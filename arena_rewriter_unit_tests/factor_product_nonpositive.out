@@ -13,6 +13,12 @@ arena-simplify
 extra: opt-in product sign split
 (goals
 (goal
-  (or (and (< y 0.0) (> x 0.0)) (and (> y 0.0) (< x 0.0)) (= x 0.0) (= y 0.0))
+  (<= (* x y) 0.0)
+  :precision precise :depth 1)
+)
+extra: growth guard disabled, arena-simplify
+(goals
+(goal
+  (<= (* x y) 0.0)
   :precision precise :depth 1)
 )

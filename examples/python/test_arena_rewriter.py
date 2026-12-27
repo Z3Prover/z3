@@ -139,8 +139,7 @@ class ArenaRewriterTests(unittest.TestCase):
                     x, y, z, w, v = z3.BitVecs("linear_x linear_y linear_z linear_w linear_v", 8, ctx)
                     source = x + y == y + z
                     pipeline = z3.With(z3.Tactic("arena-pipeline", ctx), arena_linear=True,
-                                       arena_solve_eqs_keep_others=True, arena_check=True,
-                                       arena_hash_consing=shared)
+                                       arena_solve_eqs_keep_others=True, arena_check=True)
                     goal = z3.Goal(proofs=proofs, ctx=ctx)
                     goal.add(source)
                     result = pipeline(goal)[0]
@@ -173,7 +172,7 @@ class ArenaRewriterTests(unittest.TestCase):
 
                     # Exercise reconstruction before linear planning and final extraction.
                     convert = z3.With(z3.Tactic("arena-pipeline", ctx), arena_linear=True,
-                                      arena_check=True, arena_hash_consing=shared)
+                                      arena_check=True)
                     original = [v == x + y, w == v, z3.ULT(w - (z + y), x)]
                     sat = z3.Then(convert, z3.Tactic("smt", ctx)).solver()
                     sat.add(*original)
@@ -266,7 +265,7 @@ class ArenaRewriterTests(unittest.TestCase):
                     source, expected = z3.ULT(low, bound), z3.Not(z3.ULE(bound, narrow))
                     baseline = z3.Not(z3.ULE(bound, low))
                     pipeline = z3.With(z3.Tactic("arena-pipeline", ctx), arena_query_lookahead=True,
-                                       arena_lookahead=True, arena_check=True, arena_hash_consing=shared)
+                                       arena_lookahead=True, arena_check=True)
                     goal = z3.Goal(proofs=proofs, ctx=ctx)
                     goal.add(source)
                     result = pipeline(goal)
@@ -390,8 +389,7 @@ class ArenaRewriterTests(unittest.TestCase):
                         (assert (pipeline_p (bvadd pipeline_w pipeline_c)))
                         (assert (pipeline_p (bvadd pipeline_a pipeline_b pipeline_d)))
                     """, decls=declarations, ctx=ctx)
-                    pipeline = z3.With(z3.Tactic("arena-pipeline", ctx), arena_check=True,
-                                       arena_hash_consing=shared)
+                    pipeline = z3.With(z3.Tactic("arena-pipeline", ctx), arena_check=True)
                     goal = z3.Goal(proofs=proofs, ctx=ctx)
                     goal.add(original)
                     result = pipeline(goal)
@@ -608,7 +606,7 @@ class ArenaRewriterTests(unittest.TestCase):
                 z3.Star(z3.Union(z3.Union(z3.Star(r), r), z3.Plus(v))),
             )
             for sharing in (False, True):
-                tactic = z3.With(z3.Tactic("arena-simplify", ctx=ctx), arena_hash_consing=sharing)
+                tactic = z3.With(z3.Tactic("arena-simplify", ctx=ctx))
                 for source in cases:
                     with self.subTest(proofs=proofs, sharing=sharing, source=source):
                         goal = z3.Goal(ctx=ctx)
@@ -639,8 +637,7 @@ class ArenaRewriterTests(unittest.TestCase):
                                 "".join(f"(assert (P (bvadd s y{i})))" for i in range(size)))
                         goal = z3.Goal(ctx=ctx)
                         goal.add(*z3.parse_smt2_string(text, ctx=ctx))
-                        result = z3.With(z3.Tactic("arena-simplify", ctx=ctx),
-                                         arena_hash_consing=sharing, arena_dag_aware=dag_aware)(goal)[0]
+                        result = z3.With(z3.Tactic("arena-simplify", ctx=ctx), arena_dag_aware=dag_aware)(goal)[0]
                         edges = BENCH.dag_metrics(result)["edges"]
                         if dag_aware:
                             self.assertLessEqual(edges, 5 * size)
@@ -670,12 +667,10 @@ class ArenaRewriterTests(unittest.TestCase):
                     goal = z3.Goal(ctx=ctx)
                     goal.add(*z3.parse_smt2_string(shape, ctx=ctx))
                     for sharing in (False, True):
-                        result = z3.With(z3.Tactic("arena-simplify", ctx=ctx),
-                                         arena_hash_consing=sharing)(goal)[0]
+                        result = z3.With(z3.Tactic("arena-simplify", ctx=ctx))(goal)[0]
                         self.assertLessEqual(BENCH.dag_metrics(result)["edges"], 8 * size)
                         # Re-import must not unlock an expanding associative pass.
-                        again = z3.With(z3.Tactic("arena-simplify", ctx=ctx),
-                                        arena_hash_consing=sharing)(result)[0]
+                        again = z3.With(z3.Tactic("arena-simplify", ctx=ctx))(result)[0]
                         self.assertEqual(BENCH.dag_metrics(result), BENCH.dag_metrics(again))
                         solver = z3.Solver(ctx=ctx)
                         solver.set(timeout=5000)
@@ -692,7 +687,7 @@ class ArenaRewriterTests(unittest.TestCase):
                  (z3.If(c, x, inner), z3.If(z3.Or(c, d), x, y)),
                  (z3.If(z3.Or(c, d, z3.Not(z3.Or(c, d))), x, y), x))
         for sharing in (False, True):
-            tactic = z3.With(z3.Tactic("arena-simplify"), arena_hash_consing=sharing)
+            tactic = z3.With(z3.Tactic("arena-simplify"))
             for source, expected in cases:
                 with self.subTest(sharing=sharing, source=source):
                     goal = z3.Goal()
@@ -829,8 +824,7 @@ class ArenaRewriterTests(unittest.TestCase):
             for sharing in (False, True):
                 for checking in (False, True):
                     with self.subTest(proofs=proofs, hash_consing=sharing, checking=checking):
-                        tactic = z3.With(z3.Tactic("arena-simplify", ctx=ctx),
-                                         arena_hash_consing=sharing, arena_check=checking, arena_lookahead=True)
+                        tactic = z3.With(z3.Tactic("arena-simplify", ctx=ctx), arena_check=checking, arena_lookahead=True)
                         self.assertTrue(tactic(goal)[0].as_expr().eq(q == 0))
                         solver = z3.Then(tactic, z3.Tactic("smt", ctx=ctx)).solver()
                         solver.add(goal.as_expr(), q != 0)

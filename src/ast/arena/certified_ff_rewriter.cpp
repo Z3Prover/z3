@@ -90,7 +90,7 @@ br_status certified_ff_rewriter::rewrite(node_id lhs, node_id rhs, bool equality
         };
         auto source = equality ? b.mk_basic(OP_EQ, {lhs, rhs}) : lhs;
         p.source = encode(source, 0);
-        auto status = valid ? (equality ? native.reduce_eq(lhs, rhs, result) : native.reduce(lhs, result)) : BR_FAILED;
+        auto status = valid ? (equality ? native.reduce_eq(lhs, rhs, result).first : native.reduce(lhs, result).first) : BR_FAILED;
         if (status != BR_FAILED) {
             p.target = encode(result, 0);
             if (valid && Z3_Arena_FiniteField_Rewriter_check(p)) {

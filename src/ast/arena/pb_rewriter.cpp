@@ -5,13 +5,13 @@ Copyright (c) 2026 Microsoft Corporation
 #include <algorithm>
 
 namespace arena {
-br_status pb_rewriter::reduce(node_id n, node_id& result) {
-    if (b.a.get_kind(n) != AST_APP || b.a.get_decl(n)->get_family_id() != get_family_id()) return BR_FAILED;
+std::pair<br_status, symbol> pb_rewriter::reduce(node_id n, node_id& result) {
+    if (b.a.get_kind(n) != AST_APP || b.a.get_decl(n)->get_family_id() != get_family_id()) return {BR_FAILED, symbol::null};
     if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
     auto* f = b.a.get_decl(n);
     auto kind = f->get_decl_kind();
     if (kind != OP_AT_MOST_K && kind != OP_AT_LEAST_K && kind != OP_PB_LE && kind != OP_PB_GE && kind != OP_PB_EQ)
-        return BR_FAILED;
+        return {BR_FAILED, symbol::null};
     bool le = kind == OP_AT_MOST_K || kind == OP_PB_LE;
     bool equality = kind == OP_PB_EQ;
     rational target = u.get_k(f);
@@ -63,23 +63,23 @@ br_status pb_rewriter::reduce(node_id n, node_id& result) {
     }
     if ((!equality && target <= rational(0)) ||
         (equality && high.is_zero() && target.is_zero())) {
-        result = b.boolean(true); return BR_DONE;
+        result = b.boolean(true); return {BR_DONE, symbol::null};
     }
     if (target > high || (equality && target.is_neg())) {
-        result = b.boolean(false); return BR_DONE;
+        result = b.boolean(false); return {BR_DONE, symbol::null};
     }
     if (terms.size() == 1) {
         bool off = equality ? target.is_zero() : rational(0) >= target;
         bool on = equality ? terms[0].coefficient == target : terms[0].coefficient >= target;
         result = off == on ? b.boolean(on) : on ? terms[0].arg : b.negate(terms[0].arg);
-        return BR_REWRITE1;
+        return {BR_REWRITE1, symbol::null};
     }
     if (!equality)
         for (auto const& t : terms) {
             if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
             if (t.coefficient >= target && high - t.coefficient < target) {
                 result = t.arg;
-                return BR_REWRITE1;
+                return {BR_REWRITE1, symbol::null};
             }
         }
     auto combine = [&](decl_kind op, vector<node_id> const& args) {
@@ -98,7 +98,7 @@ br_status pb_rewriter::reduce(node_id n, node_id& result) {
         vector<node_id> args;
         for (auto const& t : terms) args.push_back(t.arg);
         result = target.is_zero() ? b.negate(combine(OP_OR, args)) : combine(OP_AND, args);
-        return BR_REWRITE3;
+        return {BR_REWRITE3, symbol::null};
     }
     if (!equality) {
         high = rational(0);
@@ -146,7 +146,7 @@ br_status pb_rewriter::reduce(node_id n, node_id& result) {
         }
         if (below.is_pos() && below < target && !sufficient.empty()) {
             result = combine(OP_OR, sufficient);
-            return BR_REWRITE3;
+            return {BR_REWRITE3, symbol::null};
         }
     }
     std::sort(terms.begin(), terms.end(), order);
@@ -179,7 +179,7 @@ br_status pb_rewriter::reduce(node_id n, node_id& result) {
         }
         if (unit && ((target.is_one() && terms.size() < 10) || target == rational(terms.size()))) {
             result = constraint(terms, target);
-            return BR_REWRITE3;
+            return {BR_REWRITE3, symbol::null};
         }
         vector<node_id> conjunction, disjunction;
         vector<term> residual;
@@ -199,15 +199,15 @@ br_status pb_rewriter::reduce(node_id n, node_id& result) {
             disjunction.push_back(constraint(residual, target));
             conjunction.push_back(combine(OP_OR, disjunction));
             result = combine(OP_AND, conjunction);
-            return BR_REWRITE3;
+            return {BR_REWRITE3, symbol::null};
         }
     }
     auto output_kind = equality ? OP_PB_EQ : OP_PB_GE;
     bool changed = kind != output_kind || target != u.get_k(f) || terms.size() != b.a.num_args(n);
     for (unsigned i = 0; !changed && i < terms.size(); ++i)
         changed = !b.equal(terms[i].arg, b.a.arg(n, i)) || terms[i].coefficient != u.get_coeff(f, i);
-    if (!changed) return BR_FAILED;
+    if (!changed) return {BR_FAILED, symbol::null};
     result = constraint(terms, target);
-    return BR_REWRITE1;
+    return {BR_REWRITE1, symbol::null};
 }
 }

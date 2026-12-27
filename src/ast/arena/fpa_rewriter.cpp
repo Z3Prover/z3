@@ -101,7 +101,7 @@ br_status fpa_rewriter::to_bv(node_id n, bool is_signed, node_id& result) {
     if (!rounding(args[0], rm) || !literal(args[1], value)) return BR_FAILED;
     unsigned width = b.bv.get_bv_size(b.a.get_sort(n));
     auto unspecified = [&]() {
-        if (!fpa_rewriter_params(*m_params).hi_fp_unspecified()) return BR_FAILED;
+        if (!fpa_params().hi_fp_unspecified()) return BR_FAILED;
         result = b.bv_number(rational(0), width);
         return BR_DONE;
     };
@@ -254,25 +254,25 @@ br_status fpa_rewriter::zero_fma(argument_view args, node_id& result) {
     return BR_REWRITE_FULL;
 }
 
-br_status fpa_rewriter::reduce(node_id n, node_id& result) {
-    if (b.a.get_kind(n) != AST_APP || b.a.get_decl(n)->get_family_id() != get_family_id()) return BR_FAILED;
+std::pair<br_status, symbol> fpa_rewriter::reduce(node_id n, node_id& result) {
+    if (b.a.get_kind(n) != AST_APP || b.a.get_decl(n)->get_family_id() != get_family_id()) return {BR_FAILED, symbol::null};
     if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
     auto args = b.args_view(n);
     auto k = b.a.get_decl(n)->get_decl_kind();
-    if (args.empty()) return BR_FAILED;
+    if (args.empty()) return {BR_FAILED, symbol::null};
     auto& fm = u.fm();
     scoped_mpf x(fm), y(fm), z(fm), out(fm);
     mpf_rounding_mode rm;
     if (k == OP_FPA_TO_FP || k == OP_FPA_TO_FP_UNSIGNED) {
         if (args.size() == 3 && b.bv.is_bv_sort(b.a.get_sort(args[0]))) k = OP_FPA_FP;
-        else return to_fp(n, result);
+        else return {to_fp(n, result), symbol::null};
     }
     if (k == OP_FPA_TO_UBV || k == OP_FPA_TO_UBV_I ||
         k == OP_FPA_TO_SBV || k == OP_FPA_TO_SBV_I)
-        return to_bv(n, k == OP_FPA_TO_SBV || k == OP_FPA_TO_SBV_I, result);
+        return {to_bv(n, k == OP_FPA_TO_SBV || k == OP_FPA_TO_SBV_I, result), symbol::null};
     if (k == OP_FPA_BV2RM) {
         rational value;
-        if (!b.bv_numeral(args[0], value)) return BR_FAILED;
+        if (!b.bv_numeral(args[0], value)) return {BR_FAILED, symbol::null};
         decl_kind rm_kind;
         switch (value.get_uint64()) {
         case BV_RM_TIES_TO_EVEN: rm_kind = OP_FPA_RM_NEAREST_TIES_TO_EVEN; break;
@@ -282,14 +282,14 @@ br_status fpa_rewriter::reduce(node_id n, node_id& result) {
         default: rm_kind = OP_FPA_RM_TOWARD_ZERO; break;
         }
         result = b.mk(get_family_id(), rm_kind, {});
-        return BR_DONE;
+        return {BR_DONE, symbol::null};
     }
     if (k == OP_FPA_BVWRAP) {
-        if (!b.is(args[0], get_family_id(), OP_FPA_FP)) return BR_FAILED;
+        if (!b.is(args[0], get_family_id(), OP_FPA_FP)) return {BR_FAILED, symbol::null};
         unsigned width = b.bv.get_bv_size(b.a.get_sort(n)), remaining = width;
         node_id bits;
         for (auto field : b.args_view(args[0])) {
-            if (!b.is_bv(field, OP_EXTRACT)) return BR_FAILED;
+            if (!b.is_bv(field, OP_EXTRACT)) return {BR_FAILED, symbol::null};
             auto* decl = b.a.get_decl(field);
             unsigned field_width = b.bv.get_bv_size(b.a.get_sort(field));
             auto source = b.a.arg(field, 0);
@@ -297,67 +297,67 @@ br_status fpa_rewriter::reduce(node_id n, node_id& result) {
                 decl->get_parameter(0).get_int() != static_cast<int>(remaining - 1) ||
                 decl->get_parameter(1).get_int() != static_cast<int>(remaining - field_width) ||
                 b.bv.get_bv_size(b.a.get_sort(source)) != width ||
-                (bits != node_id{} && !b.equal(bits, source))) return BR_FAILED;
+                (bits != node_id{} && !b.equal(bits, source))) return {BR_FAILED, symbol::null};
             bits = source;
             remaining -= field_width;
         }
-        if (remaining) return BR_FAILED;
+        if (remaining) return {BR_FAILED, symbol::null};
         result = bits;
-        return BR_DONE;
+        return {BR_DONE, symbol::null};
     }
     if (k == OP_FPA_SUB) {
         if (rounding(args[0], rm) && literal(args[1], x) && literal(args[2], y)) {
             fm.sub(rm, x, y, out);
             result = number(out);
-            return BR_DONE;
+            return {BR_DONE, symbol::null};
         }
         auto negative = b.mk(get_family_id(), OP_FPA_NEG, {args[2]});
         result = b.mk(get_family_id(), OP_FPA_ADD, {args[0], args[1], negative});
-        return BR_REWRITE_FULL;
+        return {BR_REWRITE_FULL, symbol::null};
     }
     if (k == OP_FPA_FP) {
         rational sign, exponent, significand;
         if (!b.bv_numeral(args[0], sign) || !b.bv_numeral(args[1], exponent) ||
             !b.bv_numeral(args[2], significand) || !exponent.is_int64())
-            return BR_FAILED;
+            return {BR_FAILED, symbol::null};
         unsigned ebits = b.bv.get_bv_size(b.a.get_sort(args[1]));
         unsigned sbits = b.bv.get_bv_size(b.a.get_sort(args[2])) + 1;
-        if (sbits > 0xffffu) return BR_FAILED;
+        if (sbits > 0xffffu) return {BR_FAILED, symbol::null};
         fm.set(out, ebits, sbits, sign.is_one(),
                fm.unbias_exp(ebits, exponent.get_int64()), significand.to_mpq().numerator());
         result = number(out);
-        return BR_DONE;
+        return {BR_DONE, symbol::null};
     }
     if (k == OP_FPA_MIN || k == OP_FPA_MAX || k == OP_FPA_MIN_I || k == OP_FPA_MAX_I) {
         bool lx = literal(args[0], x), ly = literal(args[1], y);
-        if (lx && fm.is_nan(x)) { result = args[1]; return BR_DONE; }
-        if (ly && fm.is_nan(y)) { result = args[0]; return BR_DONE; }
+        if (lx && fm.is_nan(x)) { result = args[1]; return {BR_DONE, symbol::null}; }
+        if (ly && fm.is_nan(y)) { result = args[0]; return {BR_DONE, symbol::null}; }
         if (!lx || !ly || (fm.is_zero(x) && fm.is_zero(y) && fm.sgn(x) != fm.sgn(y)))
-            return BR_FAILED;
+            return {BR_FAILED, symbol::null};
         if (k == OP_FPA_MIN || k == OP_FPA_MIN_I) fm.minimum(x, y, out);
         else fm.maximum(x, y, out);
         result = number(out);
-        return BR_DONE;
+        return {BR_DONE, symbol::null};
     }
     if (k == OP_FPA_TO_IEEE_BV || k == OP_FPA_TO_IEEE_BV_I) {
-        if (!literal(args[0], x)) return BR_FAILED;
+        if (!literal(args[0], x)) return {BR_FAILED, symbol::null};
         if (fm.is_nan(x)) {
-            if (!fpa_rewriter_params(*m_params).hi_fp_unspecified()) return BR_FAILED;
+            if (!fpa_params().hi_fp_unspecified()) return {BR_FAILED, symbol::null};
             unsigned sbits = x.get().get_sbits(), ebits = x.get().get_ebits();
             auto value = rational::power_of_two(ebits + sbits - 1) -
                 rational::power_of_two(sbits - 1) + rational(1);
             result = b.bv_number(value, ebits + sbits);
-            return BR_DONE;
+            return {BR_DONE, symbol::null};
         }
         scoped_mpz value(fm.mpq_manager());
         fm.to_ieee_bv_mpz(x, value);
         result = b.bv_number(rational(value), x.get().get_ebits() + x.get().get_sbits());
-        return BR_DONE;
+        return {BR_DONE, symbol::null};
     }
     if (k == OP_FPA_TO_REAL || k == OP_FPA_TO_REAL_I) {
-        if (!literal(args[0], x)) return BR_FAILED;
+        if (!literal(args[0], x)) return {BR_FAILED, symbol::null};
         if (fm.is_nan(x) || fm.is_inf(x)) {
-            if (!fpa_rewriter_params(*m_params).hi_fp_unspecified()) return BR_FAILED;
+            if (!fpa_params().hi_fp_unspecified()) return {BR_FAILED, symbol::null};
             result = b.number(rational(0), b.arith.mk_real());
         }
         else {
@@ -365,35 +365,35 @@ br_status fpa_rewriter::reduce(node_id n, node_id& result) {
             fm.to_rational(x, value);
             result = b.number(rational(value.get()), b.arith.mk_real());
         }
-        return BR_DONE;
+        return {BR_DONE, symbol::null};
     }
     if (k == OP_FPA_NEG || k == OP_FPA_ABS) {
         if (literal(args[0], x)) {
             if (k == OP_FPA_NEG) fm.neg(x, out); else fm.abs(x, out);
-            result = number(out); return BR_DONE;
+            result = number(out); return {BR_DONE, symbol::null};
         }
         if (b.is(args[0], get_family_id(), k)) {
-            result = k == OP_FPA_NEG ? b.a.arg(args[0], 0) : args[0]; return BR_DONE;
+            result = k == OP_FPA_NEG ? b.a.arg(args[0], 0) : args[0]; return {BR_DONE, symbol::null};
         }
-        return BR_FAILED;
+        return {BR_FAILED, symbol::null};
     }
     if (k >= OP_FPA_IS_NAN && k <= OP_FPA_IS_POSITIVE)
-        return predicate(k, args[0], result);
+        return {predicate(k, args[0], result), symbol::null};
     if (k == OP_FPA_GT || k == OP_FPA_GE) {
         result = b.mk(get_family_id(), k == OP_FPA_GT ? OP_FPA_LT : OP_FPA_LE, {args[1], args[0]});
-        return BR_REWRITE1;
+        return {BR_REWRITE1, symbol::null};
     }
     if (k >= OP_FPA_EQ && k <= OP_FPA_GE) {
         bool lx = literal(args[0], x), ly = literal(args[1], y);
-        if ((lx && fm.is_nan(x)) || (ly && fm.is_nan(y))) { result = b.boolean(false); return BR_DONE; }
+        if ((lx && fm.is_nan(x)) || (ly && fm.is_nan(y))) { result = b.boolean(false); return {BR_DONE, symbol::null}; }
         if (!lx || !ly) {
             if ((k == OP_FPA_LT || k == OP_FPA_GT) && b.equal(args[0], args[1])) {
-                result = b.boolean(false); return BR_DONE;
+                result = b.boolean(false); return {BR_DONE, symbol::null};
             }
             if (k == OP_FPA_LT) {
                 if ((lx && fm.is_pinf(x)) || (ly && fm.is_ninf(y))) {
                     result = b.boolean(false);
-                    return BR_DONE;
+                    return {BR_DONE, symbol::null};
                 }
                 if ((lx && fm.is_ninf(x)) || (ly && fm.is_pinf(y))) {
                     auto symbolic = lx ? args[1] : args[0];
@@ -404,59 +404,59 @@ br_status fpa_rewriter::reduce(node_id n, node_id& result) {
                     auto not_infinity = b.negate(equal_infinity);
                     auto not_nan = b.negate(equal_nan);
                     result = b.mk_basic(OP_AND, {not_infinity, not_nan});
-                    return BR_REWRITE3;
+                    return {BR_REWRITE3, symbol::null};
                 }
             }
-            return BR_FAILED;
+            return {BR_FAILED, symbol::null};
         }
         bool value = k == OP_FPA_EQ ? fm.eq(x, y) : k == OP_FPA_LT ? fm.lt(x, y) :
             k == OP_FPA_GT ? fm.gt(x, y) : k == OP_FPA_LE ? fm.le(x, y) : fm.ge(x, y);
-        result = b.boolean(value); return BR_DONE;
+        result = b.boolean(value); return {BR_DONE, symbol::null};
     }
     if (k == OP_FPA_REM) {
-        if (!literal(args[0], x) || !literal(args[1], y)) return BR_FAILED;
-        fm.rem(x, y, out); result = number(out); return BR_DONE;
+        if (!literal(args[0], x) || !literal(args[1], y)) return {BR_FAILED, symbol::null};
+        fm.rem(x, y, out); result = number(out); return {BR_DONE, symbol::null};
     }
     bool known_rm = rounding(args[0], rm);
     if (k == OP_FPA_ADD && (!known_rm || !literal(args[1], x) || !literal(args[2], y)) &&
         b.compare(args[2], args[1]) < 0) {
         result = b.mk(get_family_id(), OP_FPA_ADD, {args[0], args[2], args[1]});
-        return BR_REWRITE2;
+        return {BR_REWRITE2, symbol::null};
     }
-    if (!known_rm) return BR_FAILED;
+    if (!known_rm) return {BR_FAILED, symbol::null};
     if (k == OP_FPA_ADD || k == OP_FPA_MUL || k == OP_FPA_DIV || k == OP_FPA_FMA) {
         if (!literal(args[1], x) || !literal(args[2], y))
-            return k == OP_FPA_FMA ? zero_fma(args, result) : BR_FAILED;
+            return {k == OP_FPA_FMA ? zero_fma(args, result) : BR_FAILED, symbol::null};
         switch (k) {
         case OP_FPA_ADD: fm.add(rm, x, y, out); break;
         case OP_FPA_MUL: fm.mul(rm, x, y, out); break;
         case OP_FPA_DIV: fm.div(rm, x, y, out); break;
         case OP_FPA_FMA:
-            if (!literal(args[3], z)) return zero_fma(args, result);
+            if (!literal(args[3], z)) return {zero_fma(args, result), symbol::null};
             fm.fma(rm, x, y, z, out); break;
         }
-        result = number(out); return BR_DONE;
+        result = number(out); return {BR_DONE, symbol::null};
     }
     if (k == OP_FPA_SQRT || k == OP_FPA_ROUND_TO_INTEGRAL) {
-        if (!literal(args[1], x)) return BR_FAILED;
+        if (!literal(args[1], x)) return {BR_FAILED, symbol::null};
         if (k == OP_FPA_SQRT) fm.sqrt(rm, x, out); else fm.round_to_integral(rm, x, out);
-        result = number(out); return BR_DONE;
+        result = number(out); return {BR_DONE, symbol::null};
     }
-    return BR_FAILED;
+    return {BR_FAILED, symbol::null};
 }
 
-br_status fpa_rewriter::reduce_eq(node_id lhs, node_id rhs, node_id& result) {
-    if (b.a.get_sort(lhs) != b.a.get_sort(rhs)) return BR_FAILED;
+std::pair<br_status, symbol> fpa_rewriter::reduce_eq(node_id lhs, node_id rhs, node_id& result) {
+    if (b.a.get_sort(lhs) != b.a.get_sort(rhs)) return {BR_FAILED, symbol::null};
     if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
     if (u.is_rm(b.a.get_sort(lhs))) {
         mpf_rounding_mode x, y;
-        if (!rounding(lhs, x) || !rounding(rhs, y)) return BR_FAILED;
-        result = b.boolean(x == y); return BR_DONE;
+        if (!rounding(lhs, x) || !rounding(rhs, y)) return {BR_FAILED, symbol::null};
+        result = b.boolean(x == y); return {BR_DONE, symbol::null};
     }
     scoped_mpf x(u.fm()), y(u.fm());
-    if (!literal(lhs, x) || !literal(rhs, y)) return BR_FAILED;
+    if (!literal(lhs, x) || !literal(rhs, y)) return {BR_FAILED, symbol::null};
     // SMT equality distinguishes signed zeros and identifies all NaNs, unlike fp.eq.
     result = b.boolean((u.fm().is_nan(x) && u.fm().is_nan(y)) || u.fm().eq_core(x, y));
-    return BR_DONE;
+    return {BR_DONE, symbol::null};
 }
 }

@@ -14,6 +14,6 @@ public:
     certified_pb_rewriter(rewrite_builder& builder, params_ref const& params):
         certified_rewriter_plugin(params), b(builder), u(builder.m), native(builder, params) {}
     family_id get_family_id() const override { return u.get_family_id(); }
-    br_status reduce(node_id n, node_id& result, symbol& rule) override;
+    std::pair<br_status, symbol> reduce(node_id n, node_id& result) override;
 };
 }

@@ -1,0 +1,11 @@
+(goals
+(goal
+  (ite p (and (= x 1) (> x 0)) (and (= x 2) (> x 1)))
+  :precision precise :depth 1)
+)
+(goals
+(goal
+  (ite p (= x 1) (= x 2))
+  :precision precise :depth 1)
+)
+sat

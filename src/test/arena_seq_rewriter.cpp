@@ -1,6 +1,7 @@
 /*++
 Copyright (c) 2026 Microsoft Corporation
 --*/
+#include "util/gparams.h"
 #include "ast/arena/arena_rewriter.h"
 #include "ast/arena/seq_rewriter.h"
 #include "ast/arena/char_rewriter.h"
@@ -155,7 +156,7 @@ void sequences_and_characters() {
     check(m, q.str.mk_length(unit), one);
     check(m, q.str.mk_at(unit, zero), unit);
     check(m, q.str.mk_nth(unit, zero), x);
-    check(m, m.mk_eq(unit, other), m.mk_eq(ar.mk_add(x, ar.mk_mul(ar.mk_int(-1), y)), zero));
+    check(m, m.mk_eq(unit, other), m.mk_eq(x, y));
     check(m, m.mk_eq(e, unit), m.mk_false());
     expr_ref c(m.mk_const(symbol("ch"), q.mk_char_sort()), m), a(q.mk_char('a'), m), digit(q.mk_char('7'), m);
     auto cf = q.get_char_family_id();
@@ -238,25 +239,25 @@ void native_payload_barrier() {
     auto expected_id = bridge.import_expr(expected);
     auto asts = m.get_num_asts();
     arena::node_id result;
-    ENSURE(seq_rw.reduce(id, result) == BR_DONE);
+    ENSURE(seq_rw.reduce(id, result).first == BR_DONE);
     ENSURE(m.get_num_asts() == asts && builder.equal(result, expected_id));
     expr_ref char_input(q.mk_char2int(q.mk_char('a')), m), char_expected(ar.mk_int('a'), m);
     id = bridge.import_expr(char_input);
     expected_id = bridge.import_expr(char_expected);
     asts = m.get_num_asts();
-    ENSURE(char_rw.reduce(id, result) == BR_DONE);
+    ENSURE(char_rw.reduce(id, result).first == BR_DONE);
     ENSURE(m.get_num_asts() == asts && builder.equal(result, expected_id));
     expr_ref seq_symbol(m.mk_const(symbol("unknown_seq"), q.mk_string_sort()), m);
     expr_ref nth(q.str.mk_nth(seq_symbol, ar.mk_int(-1)), m);
     id = bridge.import_expr(nth);
     auto nodes = a.num_nodes();
-    ENSURE(seq_rw.reduce(id, result) == BR_FAILED && a.num_nodes() == nodes);
+    ENSURE(seq_rw.reduce(id, result).first == BR_FAILED && a.num_nodes() == nodes);
     params_ref params;
     params.set_bool("coalesce_chars", false);
     seq_rw.updt_params(params);
     expr_ref unit(q.str.mk_unit(q.mk_char('a')), m);
     id = bridge.import_expr(unit);
-    ENSURE(seq_rw.reduce(id, result) == BR_FAILED);
+    ENSURE(seq_rw.reduce(id, result).first == BR_FAILED);
 }
 
 void regex_union_budget() {
@@ -266,9 +267,8 @@ void regex_union_budget() {
         seq_util q(m);
         sort_ref regex(q.re.mk_re(q.mk_string_sort()), m);
         expr_ref r(m.mk_const(symbol("budget_r"), regex), m);
-        for (bool sharing : {false, true}) {
+        {
             params_ref params;
-            params.set_bool("arena_hash_consing", sharing);
             arena::rewrite_arena a(m);
             arena::rewrite_arena_bridge bridge(a);
             arena::rewrite_builder b(a, params);
@@ -279,7 +279,7 @@ void regex_union_budget() {
                 expr_ref input(q.re.mk_star(body), m);
                 auto n = bridge.import_expr(input);
                 arena::node_id result;
-                auto status = native.reduce(n, result);
+                auto status = native.reduce(n, result).first;
                 ENSURE(status == (leaves == 2048 ? BR_REWRITE_FULL : BR_FAILED));
                 if (status != BR_FAILED) ENSURE(bridge.export_expr(result));
             }
@@ -333,13 +333,15 @@ void benchmark_gap_rules() {
     auto expected = bridge.import_expr(yes);
     auto asts = m.get_num_asts();
     arena::node_id result;
-    ENSURE(native.reduce(input, result) == BR_DONE);
+    ENSURE(native.reduce(input, result).first == BR_DONE);
     ENSURE(m.get_num_asts() == asts && builder.equal(result, expected));
 }
 
 }
 
 void tst_arena_seq_rewriter() {
+    struct reset_globals { ~reset_globals() { gparams::reset(); } } reset;
+    gparams::set("rewriter.arena_certified", "true");
     regex_union_budget();
     strings();
     sequences_and_characters();

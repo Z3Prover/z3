@@ -10,3 +10,5 @@
 (apply (with simplify :split_concat_eq true))
 (echo "extra: split_concat_eq enabled, arena-simplify")
 (apply (with arena-simplify :split_concat_eq true))
+(echo "extra: growth guard disabled, arena-simplify")
+(apply (using-params arena-simplify :arena_no_expand false))

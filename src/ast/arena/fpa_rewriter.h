@@ -3,10 +3,13 @@ Copyright (c) 2026 Microsoft Corporation
 --*/
 #pragma once
 #include "ast/arena/rewriter_plugin.h"
+#include "params/fpa_rewriter_params.hpp"
 #include "ast/fpa_decl_plugin.h"
 
 namespace arena {
 class fpa_rewriter : public rewriter_plugin {
+    cached_params<fpa_rewriter_params> m_fpa_params;
+    fpa_rewriter_params const& fpa_params() const { return m_fpa_params.get(*this); }
     rewrite_builder& b;
     fpa_util u;
     bool literal(node_id n, mpf& value);
@@ -22,7 +25,7 @@ public:
     explicit fpa_rewriter(rewrite_builder& builder, params_ref const& p = params_ref()):
         rewriter_plugin(p), b(builder), u(builder.m) {}
     family_id get_family_id() const override { return u.get_family_id(); }
-    br_status reduce(node_id n, node_id& result) override;
-    br_status reduce_eq(node_id lhs, node_id rhs, node_id& result) override;
+    std::pair<br_status, symbol> reduce(node_id n, node_id& result) override;
+    std::pair<br_status, symbol> reduce_eq(node_id lhs, node_id rhs, node_id& result) override;
 };
 }

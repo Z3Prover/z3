@@ -1,23 +1,12 @@
 ; Z3 native proof AST returned by the arena rewriter.
 ; Variable declarations are in the corresponding .input.smt2.
-; Proof checker: PASS; discharged rewrite side conditions: 6
-(let ((a!1 (+ (* (+ x 1) x) (* (+ x 1) 1)))
-      (a!2 (= (* (+ x 1) (+ x 1)) (+ (+ (* x x) (* 2 x)) 1)))
-      (a!3 (= (+ (* x x) x (+ x 1)) (+ (* x x) (* 2 x) 1))))
-  (trans (monotonicity (trans ((_ rewrite *) (= (* (+ x 1) (+ x 1)) a!1))
-                              (trans (monotonicity ((_ rewrite *)
-                                                     (= (* (+ x 1) x)
-                                                        (+ (* x x) x)))
-                                                   ((_ rewrite *)
-                                                     (= (* (+ x 1) 1) (+ x 1)))
-                                                   (= a!1
-                                                      (+ (+ (* x x) x) (+ x 1))))
-                                     (rewrite (= (+ (+ (* x x) x) (+ x 1))
-                                                 (+ (* x x) x (+ x 1))))
-                                     (= a!1 (+ (* x x) x (+ x 1))))
-                              (= (* (+ x 1) (+ x 1)) (+ (* x x) x (+ x 1))))
+; Proof checker: PASS; discharged rewrite side conditions: 3
+(let ((a!1 (= (* (+ x 1) (+ x 1)) (+ (+ (* x x) (* 2 x)) 1)))
+      (a!2 (= (+ (* x x) (* 2 x) 1) (+ (* x x) (* 2 x) 1))))
+  (trans (monotonicity ((_ rewrite *)
+                         (= (* (+ x 1) (+ x 1)) (+ (* x x) (* 2 x) 1)))
                        (rewrite (= (+ (+ (* x x) (* 2 x)) 1)
                                    (+ (* x x) (* 2 x) 1)))
-                       (= a!2 a!3))
-         ((_ rewrite =) (= a!3 (= (+ (* (- 1) x) (+ x 1)) 1)))
-         (= a!2 (= (+ (* (- 1) x) (+ x 1)) 1))))
+                       (= a!1 a!2))
+         ((_ rewrite =) (= a!2 true))
+         (= a!1 true)))

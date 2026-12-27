@@ -11,7 +11,6 @@ Copyright (c) 2026 Microsoft Corporation
 #include "util/params.h"
 #include <functional>
 
-class expr_substitution;
 class statistics;
 
 namespace arena {
@@ -25,6 +24,7 @@ class arena_rewriter {
     friend class solve_eqs_arena;
     friend class app_rewriter;
     friend class value_propagator;
+    friend class context_solver;
     struct app_policy {};
     arena_rewriter(ast_manager& m, app_policy, app_rewriter::reducer reduce);
     scoped_ptr<rewrite_arena> m_owned_arena;
@@ -33,8 +33,17 @@ class arena_rewriter {
     bool reduce_node(rewrite_arena::node_id n, rewrite_arena::node_id& result, symbol& rule);
     void prepare_plugins();
     void check_state() const;
+    // permanent: no caller rolls back across this call, so each replacement drops the undo
+    // journal (it grows with every replacement's ancestor cone).
     void normalize_query(std::function<void()> const& step,
-                         std::function<bool(rewrite_arena::node_id)> const& extra = {});
+                         std::function<bool(rewrite_arena::node_id)> const& extra = {},
+                         bool permanent = false);
+    // Restores a fixpoint of normalize_query after edits since `since`, given that the query
+    // was at one there: only nodes whose use counts changed, and their parents, can reduce.
+    // max_ancestors bounds the live ancestors seeded per round beyond the changed rows; a bounded
+    // normalization need not reach a fixpoint (lookahead trials restore it once at the end).
+    void normalize_query_since(rewrite_arena::checkpoint since, std::function<void()> const& step,
+                               unsigned max_ancestors = UINT_MAX);
     query_lookahead::result lookahead_query(std::function<void()> const& step, unsigned_vector const& frozen = {});
 public:
     explicit arena_rewriter(ast_manager& m, params_ref const& params = params_ref());
@@ -48,6 +57,13 @@ public:
     void updt_params(params_ref const& params);
     // Pin the original query while its assertions are normalized individually.
     void set_query_roots(unsigned count, expr* const* roots);
+    // Within a batch, imported inputs persist across operator() calls, so formulas sharing
+    // subterms import them once; end_batch rolls them back. Batches do not nest.
+    // Without keep_undo (owned arena only) each formula's kept work becomes permanent,
+    // which drops its undo journal: the batch cannot be ended, and the caller discards
+    // the rewriter instead (as arena-simplify does).
+    void begin_batch(bool keep_undo = true);
+    void end_batch();
 
     // Internalize once, normalize arena nodes, then export expressions and proofs.
     ast_manager& m() const;
@@ -61,7 +77,6 @@ public:
     void operator()(expr_ref& term);
     void operator()(expr* t, expr_ref& result);
     void operator()(expr* t, expr_ref& result, proof_ref& result_pr);
-    expr_ref operator()(expr* n, unsigned num_bindings, expr* const* bindings);
     expr_ref mk_app(func_decl* f, unsigned num_args, expr* const* args);
     expr_ref mk_app(func_decl* f, ptr_vector<expr> const& args) { return mk_app(f, args.size(), args.data()); }
     expr_ref mk_app(func_decl* f, expr_ref_vector const& args) { return mk_app(f, args.size(), args.data()); }
@@ -69,11 +84,9 @@ public:
     bool reduce_quantifier(quantifier* old_q, expr* new_body, expr* const* new_patterns,
                            expr* const* new_no_patterns, expr_ref& result, proof_ref& result_pr);
     void cleanup();
-    // Reset the installed substitution; unchanged contexts retain their cached results.
+    // Reset the step count; cached results are retained. A rewriter must be used in
+    // one proof mode: either always with proofs enabled or always without.
     void reset();
-    void set_substitution(expr_substitution* s);
-    expr_dependency* get_used_dependencies();
-    void reset_used_dependencies();
 };
 
 }

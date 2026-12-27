@@ -140,7 +140,7 @@ br_status certified_fpa_rewriter::rewrite(node_id lhs, node_id rhs, bool equalit
                     break;
                 }
         if (status == BR_FAILED)
-            status = equality ? native.reduce_eq(lhs, rhs, result) : native.reduce(lhs, result);
+            status = equality ? native.reduce_eq(lhs, rhs, result).first : native.reduce(lhs, result).first;
         if (status != BR_FAILED && !b.equal(source, result)) {
             p.target = describe(result);
             bool accepted = false;

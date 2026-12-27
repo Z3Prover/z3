@@ -17,7 +17,6 @@ public:
     using reducer = std::function<bool(app*, expr_ref&, proof_ref&)>;
 private:
     scoped_ptr<arena_rewriter> m_rewriter;
-    bool const m_proofs;
 public:
     app_rewriter(ast_manager& m, reducer reduce);
     ~app_rewriter();

@@ -7,6 +7,12 @@ simplify
 arena-simplify
 (goals
 (goal
+  (= (fp.sub roundNearestTiesToEven x y) z)
+  :precision precise :depth 1)
+)
+extra: growth guard disabled, arena-simplify
+(goals
+(goal
   (= (fp.add roundNearestTiesToEven x (fp.neg y)) z)
   :precision precise :depth 1)
 )

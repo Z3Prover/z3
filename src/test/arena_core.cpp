@@ -7,6 +7,7 @@ int main() {
     memory::initialize(0);
     {
         ast_manager m(ast_config{PGM_ENABLED});
+        reg_decl_plugins(m);
         expr_ref p(m.mk_const(symbol("p"), m.mk_bool_sort()), m), truth(m.mk_true(), m);
         expr_ref source(m.mk_and(p, truth), m), result(m);
         proof_ref pr(m);

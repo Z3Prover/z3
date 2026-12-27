@@ -12,3 +12,5 @@
 (apply (with simplify :blast_select_store true))
 (echo "extra: blast_select_store enabled, arena-simplify")
 (apply (with arena-simplify :blast_select_store true))
+(echo "extra: growth guard disabled, arena-simplify")
+(apply (using-params arena-simplify :arena_no_expand false))

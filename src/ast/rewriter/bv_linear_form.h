@@ -30,14 +30,15 @@ struct linear_form {
                 items[j++] = it;
         }
         items.shrink(j);
-        rational modulus = rational::power_of_two(w);
+        // mod2k avoids the process-wide power-of-two cache, which holds every power up to
+        // 2^w and is quadratic in the width.
         j = 0;
         for (auto const& it : items) {
-            rational k = mod(it.k, modulus);
+            rational k = mod2k(it.k, w);
             if (!k.is_zero()) items[j++] = {it.l, k};
         }
         items.shrink(j);
-        c = mod(c, modulus);
+        c = mod2k(c, w);
     }
 
     void add_scaled(linear_form const& f, rational const& k) {
@@ -47,8 +48,11 @@ struct linear_form {
         for (auto const& it : f.items) items.push_back({it.l, k * it.k});
     }
     bool leaf_like() const { return c.is_zero() && items.size() == 1 && items[0].k.is_one(); }
+    // k > 2^(width-1), by bit length rather than a cached power of two.
     static bool negative(rational const& k, unsigned width) {
-        return k > rational::power_of_two(width - 1);
+        if (!k.is_pos()) return false;
+        unsigned bits = k.get_num_bits();
+        return bits != width ? bits > width : !k.is_power_of_two();
     }
 };
 

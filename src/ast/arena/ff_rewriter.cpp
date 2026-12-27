@@ -83,9 +83,9 @@ bool ff_rewriter::occurs(node_id variable, node_id term) {
     }
     return false;
 }
-br_status ff_rewriter::reduce(node_id n, node_id& result) {
+std::pair<br_status, symbol> ff_rewriter::reduce(node_id n, node_id& result) {
     if (b.a.get_kind(n) != AST_APP || b.a.get_decl(n)->get_family_id() != get_family_id())
-        return BR_FAILED;
+        return {BR_FAILED, symbol::null};
     auto mark = b.a.mark();
     if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
     auto k = b.a.get_decl(n)->get_decl_kind();
@@ -97,7 +97,7 @@ br_status ff_rewriter::reduce(node_id n, node_id& result) {
         rational total(0), weight(1);
         for (auto arg : args) {
             if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
-            if (!literal(arg, value)) return BR_FAILED;
+            if (!literal(arg, value)) return {BR_FAILED, symbol::null};
             total = mod(total + weight * value, p);
             weight = mod(weight * rational(2), p);
         }
@@ -132,17 +132,17 @@ br_status ff_rewriter::reduce(node_id n, node_id& result) {
                   [&](unsigned x, unsigned y) { return b.compare({x}, {y}) < 0; });
         result = product(factors, mod(coefficient, p), s);
     }
-    else return BR_FAILED;
-    if (b.compare(result, n) == 0) {
+    else return {BR_FAILED, symbol::null};
+    if (b.equal(result, n)) {
         b.a.rollback(mark);
-        return BR_FAILED;
+        return {BR_FAILED, symbol::null};
     }
-    return BR_REWRITE1;
+    return {BR_REWRITE1, symbol::null};
 }
-br_status ff_rewriter::reduce_eq(node_id lhs, node_id rhs, node_id& result) {
+std::pair<br_status, symbol> ff_rewriter::reduce_eq(node_id lhs, node_id rhs, node_id& result) {
     if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
     auto* s = b.a.get_sort(lhs);
-    if (s != b.a.get_sort(rhs) || !u.is_ff(s)) return BR_FAILED;
+    if (s != b.a.get_sort(rhs) || !u.is_ff(s)) return {BR_FAILED, symbol::null};
     auto mark = b.a.mark();
     auto const& p = u.modulus(s);
     coefficients terms(monomial_order{b});
@@ -152,7 +152,7 @@ br_status ff_rewriter::reduce_eq(node_id lhs, node_id rhs, node_id& result) {
     collect(rhs, rational(-1), p, terms, constant, count);
     if (terms.empty()) {
         result = b.boolean(constant.is_zero());
-        return BR_DONE;
+        return {BR_DONE, symbol::null};
     }
     auto inverse = [&](rational const& c, rational& inv) {
         rational k, g = gcd(c, p, inv, k);
@@ -162,7 +162,7 @@ br_status ff_rewriter::reduce_eq(node_id lhs, node_id rhs, node_id& result) {
     if (terms.size() == 1) {
         auto const& [factors, coefficient] = *terms.begin();
         rational inv;
-        if (!inverse(coefficient, inv)) return BR_FAILED;
+        if (!inverse(coefficient, inv)) return {BR_FAILED, symbol::null};
         auto left = product(factors, rational(1), s);
         auto right = number(-constant * inv, s);
         result = b.mk_basic(OP_EQ, {left, right});
@@ -195,7 +195,7 @@ br_status ff_rewriter::reduce_eq(node_id lhs, node_id rhs, node_id& result) {
         if (pivot != terms.end()) {
             node_id v{pivot->first[0]};
             rational inv;
-            if (!inverse(pivot->second, inv)) return BR_FAILED;
+            if (!inverse(pivot->second, inv)) return {BR_FAILED, symbol::null};
             terms.erase(pivot);
             for (auto& [factors, coefficient] : terms) coefficient = mod(-inv * coefficient, p);
             auto right = sum(terms, mod(-inv * constant, p), s);
@@ -206,13 +206,13 @@ br_status ff_rewriter::reduce_eq(node_id lhs, node_id rhs, node_id& result) {
             auto right = number(-constant, s);
             result = b.mk_basic(OP_EQ, {left, right});
         }
-        else return BR_FAILED;
+        else return {BR_FAILED, symbol::null};
     }
     auto old = b.mk_basic(OP_EQ, {lhs, rhs});
-    if (b.compare(result, old) == 0) {
+    if (b.equal(result, old)) {
         b.a.rollback(mark);
-        return BR_FAILED;
+        return {BR_FAILED, symbol::null};
     }
-    return BR_REWRITE_FULL;
+    return {BR_REWRITE_FULL, symbol::null};
 }
 }

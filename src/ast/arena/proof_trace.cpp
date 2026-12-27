@@ -8,9 +8,13 @@ Copyright (c) 2026 Microsoft Corporation
 
 namespace arena {
 
+expr_ref proof_trace::term(node_id id) {
+    return id.valid() ? bridge.export_expr(id) : expr_ref(m);
+}
+
 unsigned proof_trace::add(kind k, node_id before, node_id after, unsigned n,
                           unsigned const* premises, symbol const& rule) {
-    scoped_ptr<step> s(alloc(step, m, k, before, after));
+    scoped_ptr<step> s(alloc(step, m, k, term(before), term(after)));
     s->rule = rule;
     for (unsigned i = 0; i < n; ++i)
         if (premises[i] != none) s->premises.push_back(premises[i]);
@@ -27,12 +31,12 @@ unsigned proof_trace::transitivity(unsigned first, unsigned second) {
     if (first == none) return second;
     if (second == none) return first;
     unsigned premises[] = {first, second};
-    return add(kind::transitivity, {}, {}, 2, premises);
+    return add(kind::transitivity, node_id{}, node_id{}, 2, premises);
 }
 
 unsigned proof_trace::given(proof* p) {
     if (!p) return none;
-    auto id = add(kind::given, {}, {});
+    auto id = add(kind::given, node_id{}, node_id{});
     steps[id]->value = p;
     return id;
 }
@@ -52,8 +56,8 @@ proof_ref proof_trace::extract(unsigned id) {
         if (s.tag == kind::transitivity)
             s.value = m.mk_transitivity(steps[s.premises[0]]->value, steps[s.premises[1]]->value);
         else {
-            expr_ref before = bridge.export_expr(s.before);
-            expr_ref after = bridge.export_expr(s.after);
+            expr* before = s.before;
+            expr* after = s.after;
             switch (s.tag) {
             case kind::rewrite: s.value = m.mk_rewrite(before, after, s.rule); break;
             case kind::congruence: {

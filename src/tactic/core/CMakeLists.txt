@@ -1,6 +1,7 @@
 z3_add_component(core_tactics
   SOURCES
     arena_simplify_tactic.cpp
+    arena2_simplify_tactic.cpp
     blast_term_ite_tactic.cpp
     cofactor_elim_term_ite.cpp
     collect_statistics_tactic.cpp
@@ -27,6 +28,7 @@ z3_add_component(core_tactics
     collect_occs.cpp
   REGISTRATION_HEADERS
     arena_simplify_tactic.h
+    arena2_simplify_tactic.h
     blast_term_ite_tactic.h
     cofactor_term_ite_tactic.h
     collect_statistics_tactic.h
@@ -55,6 +57,7 @@ z3_add_component(core_tactics
     tseitin_cnf_tactic.h
   COMPONENT_DEPENDENCIES
     arena
+    arena2
     normal_forms
     rewriter
     tactic

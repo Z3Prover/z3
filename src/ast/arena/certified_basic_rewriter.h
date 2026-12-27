@@ -21,7 +21,7 @@ public:
         certified_rewriter_plugin(params), b(builder), m_family(builder.m.get_basic_family_id()),
         m_builder(builder), m_native(builder, params) {}
     family_id get_family_id() const override { return m_family; }
-    br_status reduce(node_id n, node_id& result, symbol& rule) override;
+    std::pair<br_status, symbol> reduce(node_id n, node_id& result) override;
     void updt_params(params_ref const& params) override {
         certified_rewriter_plugin::updt_params(params);
         certified_rewriter_plugin::updt_params(params);

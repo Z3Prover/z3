@@ -126,7 +126,6 @@ class maximize_bv_sharing_rw {
     arena::app_rewriter m_rewriter;
     act_cache m_unchanged, m_unchanged_proofs;
     unsigned m_steps = 0;
-    bool const m_proofs;
 public:
     explicit maximize_bv_sharing_rw(ast_manager& m);
     ast_manager& m() const { return m_rewriter.m(); }

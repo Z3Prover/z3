@@ -7,7 +7,7 @@ simplify
 arena-simplify
 (goals
 (goal
-  (= (+ (select (store a i x) j) (* (- 1) y)) 0)
+  (= (select (store a i x) j) y)
   :precision precise :depth 1)
 )
 extra: blast_select_store enabled, simplify
@@ -19,8 +19,12 @@ extra: blast_select_store enabled, simplify
 extra: blast_select_store enabled, arena-simplify
 (goals
 (goal
-  (ite (= (+ i (* (- 1) j)) 0)
-       (= (+ x (* (- 1) y)) 0)
-       (= (+ (select a j) (* (- 1) y)) 0))
+  (= (select (store a i x) j) y)
+  :precision precise :depth 1)
+)
+extra: growth guard disabled, arena-simplify
+(goals
+(goal
+  (= (select (store a i x) j) y)
   :precision precise :depth 1)
 )

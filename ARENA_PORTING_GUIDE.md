@@ -34,8 +34,9 @@ over an older statement that a feature is missing.
 | Theory-local reductions | Native Basic, arithmetic, BV, array, sequence/regex, character, datatype, finite-domain, finite-field, finite-set, FP, PB and recursive-function modules under `src\ast\arena` | Registration is not full rule parity, option parity or full certification. Port missing signatures incrementally. Arithmetic factoring also already has an arena implementation. |
 | Binders and substitution | `arena_der_rewriter.h/.cpp`, `quantifier_rewriter.h/.cpp` and the arena facade | Reuse these services for additional clients; more sophisticated quantifier passes are separate work. |
 | Equation solving | `solve_eqs_arena.h/.cpp`, `solve_eqs_plugin.h/.cpp`, `solve_eqs_theory_plugins.cpp`, `assertion_bridge.h/.cpp` | Contextual extraction, remaining non-invertible forms, inference proofs and broader lifecycle certification. Basic/BV are no longer the only extractors. |
-| Unconstrained elimination | `src\ast\simplifiers\elim_unconstrained_arena.cpp` | Scheduling and orphan retirement are arena-driven, but theory inversion still uses AST-based `expr_inverter`. The pass does not support proof mode. |
+| Unconstrained elimination | `src\ast\simplifiers\elim_unconstrained_arena.cpp` | Scheduling and orphan retirement are arena-driven, but theory inversion still uses AST-based `expr_inverter`. It shares the legacy pass's acceptance rule (monomorphic uninterpreted constants outside every binder; `unconstrained_candidate.h`) and, like it, passes proof-mode goals through unchanged. |
 | Value propagation | `src\ast\arena\value_propagator.cpp`, `src\ast\simplifiers\propagate_values_arena.cpp` | Initial opt-in ground/quantifier-free port with live-user scheduling, native term matching and assertion-version proofs. Pipeline wiring and binder-aware propagation remain. |
+| Contextual equations | `src\ast\arena\context_solver.cpp`, `src\ast\simplifiers\solve_context_eqs_arena.cpp` | Opt-in dominator-scoped, same-model rewriting with residual guards and componentwise non-growth. Witness-producing elimination, binder support and pipeline integration remain. |
 | BV linear normalization and compression | `src\ast\arena\linear_bv.h/.cpp`, `rewrite_session.h/.cpp`, `query_lookahead.h/.cpp` | Broader integration and measured candidate quality. These are not missing ports. |
 | Specialized structural traversal | `src\ast\arena\app_rewriter.h`; `src\ast\rewriter\maximize_ac_sharing.h` uses it | The AC pair-sharing kernel remains AST-based. Traversal migration is not native-kernel migration. |
 | Public integration | `arena-simplify`, `solve-eqs-arena`, `arena-pipeline`, `elim-unconstrained-arena` and optional arena BV sharing | These are opt-in boundaries, not a global conversion of every simplifier or solver. |
@@ -61,7 +62,7 @@ the whole module.
 | P0 | Extend the existing goal-owned arena pipeline | Eliminate repeated import/export between adjacent passes | L; couples pass lifetimes, transactions and model trails |
 | P0 | Extend/integrate `propagate_values` port | Reuse live uses instead of repeated formula-wide propagation sweeps | M; initial opt-in port exists, with binder support and shared-pipeline integration remaining |
 | P0 | Remaining `th_rewriter` rule/option parity | Makes more real callers eligible for arena execution | M-L per family; duplicate normalizers and normal-form drift |
-| P1 | `solve_context_eqs` and remaining `extract_eqs` cases | Expose eliminations beyond top-level equations | L; branch-local facts and non-invertible laws need residuals/witnesses |
+| P1 | Extend the dominator context port and remaining `extract_eqs` cases | Expose eliminations beyond top-level equations | L; initial guarded substitutions and dual guarded-definition extraction exist; declaration elimination and non-invertible laws still need model witnesses |
 | P1 | Native kernels for existing unconstrained elimination | Remove repeated AST materialization around `expr_inverter` | M-L per theory; inverse-model reconstruction is essential |
 | P1 | Native AC pair sharing and additional BV preprocessing | Preserve shared circuits across normalization and slicing | L; smaller word DAGs can produce larger Boolean circuits |
 | P1 | `bound_simplifier`, BV bounds and dominator simplification | Reuse contextual facts and reschedule only affected terms | L; context-sensitive caches and explanations are difficult |
@@ -120,9 +121,21 @@ steps are binder-aware scheduling and wiring the borrowing engine into the
 existing shared owner. Its fixed-point/step-budget contract is deliberately
 separate from legacy `max_rounds`.
 
-For context solving, port the legacy safety analysis for nested Boolean
-contexts, not just its expression traversal. Existing arena ITE/complementary
-branch extraction does not establish parity with arbitrary context solving.
+The opt-in `solve-context-eqs-arena` pass uses an arena-native dominator tree,
+not the legacy nested-equation safety traversal. Explicit control vertices
+introduce sequential AND/OR facts, ITE branch conditions and implication
+antecedents. Scoped substitution caches include context identity; separate
+edge results prevent assumptions from leaking through shared nodes. The
+existing equation plugins supply solved forms, but guarded preprocessing
+consequences are not invoked on local facts.
+
+Whole-query gates, distinct nodes and edges must each not increase, including
+frozen assertion versions. Defining guards remain, preserving the original
+models, proofs and dependencies without a model converter. This is not yet
+legacy contextual declaration-elimination parity: fresh modulo witnesses,
+quantified inputs and branch-dependent model reconstruction remain unported.
+The initial pass is forward-context/order sensitive and is not an implicit
+stage in `arena-pipeline`. `Arena.md` records its focused validation cone.
 
 For arithmetic/BV bounds, retain the established interval and arithmetic
 engines initially; map their variables to arena terms and adapt their consumers.

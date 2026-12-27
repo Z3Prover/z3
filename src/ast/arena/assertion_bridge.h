@@ -34,6 +34,10 @@ private:
     struct update { unsigned slot, previous; };
     svector<update> m_undo;
     unsigned_vector m_scopes;
+    // Seeds with a proof or a dependency; without them (and proofs off) a version's
+    // justification is empty, so reads skip computing its premises.
+    unsigned m_justified_seeds = 0;
+    mutable unsigned m_premise_queries = 0;
     unsigned append(unsigned slot, version* v);
     void undo(unsigned limit);
     unsigned_vector premises(unsigned id) const;
@@ -49,6 +53,7 @@ public:
     unsigned size() const { return m_current.size(); }
     unsigned current(unsigned i) const;
     unsigned log_size() const { return m_log.size(); }
+    unsigned num_premise_queries() const { return m_premise_queries; }
     version const& at(unsigned id) const;
     void refresh();
     void refresh(unsigned i);
@@ -57,6 +62,10 @@ public:
     dependent_expr const& read(unsigned i) { return read_version(current(i)); }
     dependent_expr const& read_version(unsigned id);
     proof_ref assertion_proof(unsigned id, expr* before, expr* after) override;
+    // Justifies the arena rewrite between two proof versions: its equality proof when
+    // proofs are enabled, and the dependencies of the assertions the rewrite uses.
+    // Returns false when a used assertion was refreshed to false and cannot justify its step.
+    bool rewrite_justification(unsigned from, unsigned to, proof_ref& pr, expr_dependency_ref& dep);
 };
 
 }

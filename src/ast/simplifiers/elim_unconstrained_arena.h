@@ -7,7 +7,7 @@ Copyright (c) 2026 Microsoft Corporation
 
 class elim_unconstrained_arena : public dependent_expr_simplifier {
     params_ref m_params;
-    unsigned m_eliminated = 0, m_orphaned = 0, m_candidates = 0;
+    unsigned m_eliminated = 0, m_orphaned = 0, m_candidates = 0, m_nonground = 0;
 public:
     elim_unconstrained_arena(ast_manager& m, params_ref const& p, dependent_expr_state& s):
         dependent_expr_simplifier(m, s), m_params(p) {}
@@ -16,7 +16,9 @@ public:
     void updt_params(params_ref const& p) override { m_params.append(p); }
     void collect_param_descrs(param_descrs& r) override;
     void collect_statistics(statistics& st) const override;
-    void reset_statistics() override { m_eliminated = m_orphaned = m_candidates = 0; }
+    void reset_statistics() override { m_eliminated = m_orphaned = m_candidates = m_nonground = 0; }
+    // Elimination has no proof rule: in proof mode the pass leaves formulas unchanged.
+    bool supports_proofs() const override { return false; }
 };
 
 Z3_ADD_SIMPLIFIER(elim_unconstrained_arena, "elim-unconstrained-arena",

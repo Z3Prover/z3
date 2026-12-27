@@ -10,6 +10,8 @@ Copyright (c) 2026 Microsoft Corporation
 #include <map>
 #include <stdexcept>
 #include <tuple>
+#include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace arena {
@@ -110,18 +112,45 @@ bool rewrite_session::cost::operator<(cost const& other) const {
 }
 
 rewrite_session::cost rewrite_session::measure() const {
+    node_index_map<unsigned> ids;
+    return measure(ids);
+}
+
+rewrite_session::cost rewrite_session::measure(node_index_map<unsigned>& ids) const {
     auto add = query_cost::add;
-    using key = std::pair<unsigned, std::vector<unsigned>>;
-    std::map<key, unsigned> canonical;
-    u_map<unsigned> ids;
+    // Keys are slices of one flat buffer, [decl, child ids...], so measuring allocates no
+    // per-node vectors; compress_bv measures the whole query for every sharing trial.
+    unsigned_vector buffer;
+    struct key { unsigned offset, size; };
+    struct key_hash {
+        unsigned_vector const& buffer;
+        size_t operator()(key const& k) const {
+            unsigned h = 0;
+            for (unsigned i = 0; i < k.size; ++i) h = combine_hash(h, hash_u(buffer[k.offset + i]));
+            return h;
+        }
+    };
+    struct key_eq {
+        unsigned_vector const& buffer;
+        bool operator()(key const& x, key const& y) const {
+            if (x.size != y.size) return false;
+            for (unsigned i = 0; i < x.size; ++i)
+                if (buffer[x.offset + i] != buffer[y.offset + i]) return false;
+            return true;
+        }
+    };
+    // Ids follow insertion order, so hashed containers give the same cost as ordered ones.
+    std::unordered_map<key, unsigned, key_hash, key_eq> canonical(64, key_hash{buffer}, key_eq{buffer});
+    ids.reset();
     cost result;
     for_each_postorder([&](node_id n) {
-        key k{m_arena.get_decl(n)->get_id(), {}};
+        unsigned offset = buffer.size();
+        buffer.push_back(m_arena.get_decl(n)->get_id());
         for (unsigned i = 0; i < m_arena.num_args(n); ++i)
-            k.second.push_back(ids.find(m_arena.arg(n, i).index));
-        auto [it, fresh] = canonical.emplace(std::move(k), static_cast<unsigned>(canonical.size()));
+            buffer.push_back(ids.find(m_arena.arg(n, i).index));
+        auto [it, fresh] = canonical.emplace(key{offset, buffer.size() - offset}, static_cast<unsigned>(canonical.size()));
         ids.insert(n.index, it->second);
-        if (!fresh) return;
+        if (!fresh) { buffer.shrink(offset); return; }
         ++result.nodes;
         unsigned arity = m_arena.num_args(n);
         result.edges = add(result.edges, arity);
@@ -152,21 +181,51 @@ bool rewrite_session::private_store(node_id n) {
 rewrite_session::compression_status rewrite_session::compress_bv() {
     m_rewriter.check_state();
     trial session(m_arena);
-    m_steps = m_trials = 0;
+    m_steps = m_trials = m_skipped_measures = 0;
     struct pair { node_id x, y; func_decl* decl; };
     unsigned max_trials = m_arena_params.max_trials();
     auto status = compression_status::trial_limit;
     while (m_trials < max_trials) {
-        cost best_cost = measure();
+        node_index_map<unsigned> ids;
+        cost best_cost = measure(ids);
         pair best{};
         auto nodes = postorder();
-        auto apply = [&](pair const& p) {
+        // Structural ids of the binary add/mul nodes in the query before any trial. A trial
+        // only replaces operand lists, so a node whose cone it changes contains the shared
+        // pair and is too large to equal it: the pair is structurally new exactly when its
+        // key is absent here.
+        struct binary_key {
+            unsigned decl, x, y;
+            bool operator==(binary_key const&) const = default;
+        };
+        struct binary_hash {
+            size_t operator()(binary_key const& k) const { return combine_hash(hash_u_u(k.decl, k.x), hash_u(k.y)); }
+        };
+        std::unordered_set<binary_key, binary_hash> binary;
+        // The n-ary sums and products, in postorder. A trial replaces only these, and a
+        // replacement redirects only the replaced node, so no other node can become one
+        // during a trial: scanning them instead of the whole query is exact.
+        vector<node_id> lists;
+        for (auto n : nodes)
+            if (m_arena.num_args(n) >= 3 && (m_builder.is_bv(n, OP_BADD) || m_builder.is_bv(n, OP_BMUL)))
+                lists.push_back(n);
+        for (auto n : nodes)
+            if (m_arena.num_args(n) == 2 && (m_builder.is_bv(n, OP_BADD) || m_builder.is_bv(n, OP_BMUL)))
+                binary.insert({m_arena.get_decl(n)->get_id(), ids.find(m_arena.find(m_arena.arg(n, 0)).index),
+                               ids.find(m_arena.find(m_arena.arg(n, 1)).index)});
+        // Returns the number of rewritten operand lists; fresh reports whether the shared
+        // pair is a new row with no structurally equal binary node in the query.
+        auto apply = [&](pair const& p, bool& fresh) {
+            size_t before = m_arena.num_nodes();
             auto shared = m_builder.mk_app(p.decl, {p.x, p.y});
-            bool changed = false;
-            for (auto n : nodes) {
+            fresh = m_arena.num_nodes() > before &&
+                !binary.contains({p.decl->get_id(), ids.find(m_arena.find(p.x).index), ids.find(m_arena.find(p.y).index)});
+            unsigned changed = 0;
+            for (auto n : lists) {
                 if (!m_builder.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
                 n = m_arena.find(n);
-                if (m_arena.get_decl(n) != p.decl || m_arena.num_args(n) < 3) continue;
+                if (m_arena.get_decl(n) != p.decl) continue;
+                if (m_arena.num_args(n) < 3) continue;
                 auto args = m_builder.args_view(n);
                 unsigned x = args.size(), y = args.size();
                 for (unsigned i = 0; i < args.size(); ++i) {
@@ -178,7 +237,7 @@ rewrite_session::compression_status rewrite_session::compress_bv() {
                 for (unsigned i = 0; i < args.size(); ++i) if (i != x && i != y) next.push_back(args[i]);
                 auto replacement = m_builder.mk_app(p.decl, next);
                 m_arena.replace(n, replacement, symbol("arena.bv.share"));
-                changed = true;
+                ++changed;
             }
             return changed;
         };
@@ -193,7 +252,13 @@ rewrite_session::compression_status rewrite_session::compress_bv() {
                     ++m_trials;
                     trial candidate(m_arena);
                     pair p{args[i], args[j], m_arena.get_decl(n)};
-                    if (apply(p)) {
+                    bool fresh;
+                    unsigned changed = apply(p, fresh);
+                    // A new pair node shared by a single operand list adds a node and an edge
+                    // and keeps the gate weight (w + w(k-2) = w(k-1)), so it cannot improve
+                    // the cost; skip measuring the whole query.
+                    if (changed == 1 && fresh) { ++m_skipped_measures; continue; }
+                    if (changed) {
                         auto c = measure();
                         if (c < best_cost) { best_cost = c; best = p; }
                     }
@@ -208,7 +273,8 @@ rewrite_session::compression_status rewrite_session::compress_bv() {
         }
         step();
         trial candidate(m_arena);
-        if (!apply(best) || !(measure() == best_cost))
+        bool fresh;
+        if (!apply(best, fresh) || !(measure() == best_cost))
             throw std::logic_error("arena candidate changed during replay");
         m_rewriter.check_state();
         candidate.commit();

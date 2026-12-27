@@ -7,7 +7,7 @@ simplify
 arena-simplify
 (goals
 (goal
-  (= x (ite p #b1 #b0))
+  (= (= x #b1) p)
   :precision precise :depth 1)
 )
 extra: bit2bool disabled, simplify
@@ -17,6 +17,12 @@ extra: bit2bool disabled, simplify
   :precision precise :depth 1)
 )
 extra: bit2bool disabled, arena-simplify
+(goals
+(goal
+  (= (= x #b1) p)
+  :precision precise :depth 1)
+)
+extra: growth guard disabled, arena-simplify
 (goals
 (goal
   (= x (ite p #b1 #b0))

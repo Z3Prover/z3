@@ -18,8 +18,8 @@ Abstract:
 
 namespace arena {
 
-// The manager and bridge must outlive the trace. Recorded nodes must remain
-// valid and unchanged until extraction.
+// The manager and bridge must outlive the trace. A step's terms are exported when
+// the step is recorded, so later replacements in the arena do not change them.
 class proof_trace {
 public:
     using node_id = rewrite_arena::node_id;
@@ -28,15 +28,16 @@ public:
 private:
     struct step {
         kind tag;
-        node_id before, after;
+        expr_ref before, after;
         symbol rule;
         sbuffer<unsigned, 3> premises;
         proof_ref value;
-        step(ast_manager& m, kind k, node_id a, node_id b): tag(k), before(a), after(b), value(m) {}
+        step(ast_manager& m, kind k, expr* a, expr* b): tag(k), before(a, m), after(b, m), value(m) {}
     };
     ast_manager& m;
     rewrite_arena_bridge& bridge;
     scoped_ptr_vector<step> steps;
+    expr_ref term(node_id id);
 public:
     proof_trace(ast_manager& m, rewrite_arena_bridge& bridge): m(m), bridge(bridge) {}
     unsigned mark() const { return steps.size(); }

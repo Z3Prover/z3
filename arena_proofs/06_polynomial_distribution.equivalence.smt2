@@ -8,6 +8,5 @@
 (declare-fun s () (_ BitVec 3))
 (declare-fun t () (_ BitVec 3))
 ; Negation of the proof's equality; expected result: unsat.
-(assert (not (= (= (* (+ x 1) (+ x 1)) (+ (+ (* x x) (* 2 x)) 1))
-   (= (+ (* (- 1) x) (+ x 1)) 1))))
+(assert (not (= (= (* (+ x 1) (+ x 1)) (+ (+ (* x x) (* 2 x)) 1)) true)))
 (check-sat)

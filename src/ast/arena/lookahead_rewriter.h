@@ -15,7 +15,7 @@ class lookahead_rewriter {
 public:
     struct reducer {
         virtual ~reducer() = default;
-        virtual br_status reduce_core(node_id, node_id&, symbol&) = 0;
+        virtual std::pair<br_status, symbol> reduce_core(node_id, node_id&) = 0;
     };
 private:
     struct budget {};

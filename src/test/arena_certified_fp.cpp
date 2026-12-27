@@ -1,6 +1,7 @@
 /*++
 Copyright (c) 2026 Microsoft Corporation
 --*/
+#include "util/gparams.h"
 #include "ast/arena/arena_rewriter.h"
 #include "ast/arena/certified_fpa_rewriter.h"
 #include "ast/arena/generated/Z3_Arena_FloatingPoint_Rewriter.h"
@@ -12,6 +13,8 @@ Copyright (c) 2026 Microsoft Corporation
 #include <iostream>
 
 void tst_arena_certified_fp() {
+    struct reset_globals { ~reset_globals() { gparams::reset(); } } reset;
+    gparams::set("rewriter.arena_certified", "true");
     unsigned applications = 0, fallbacks = 0;
     for (bool proofs : {false, true}) {
         ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
@@ -50,10 +53,9 @@ void tst_arena_certified_fp() {
             auto imports = statistics.import_visits, exports = statistics.export_visits;
             auto materializations = statistics.materializations;
             arena::node_id result;
-            symbol rule;
-            auto status = m.is_eq(before) ?
-                producer.reduce_eq(a.arg(root, 0), a.arg(root, 1), result, rule) :
-                producer.reduce(root, result, rule);
+            auto [status, rule] = m.is_eq(before) ?
+                producer.reduce_eq(a.arg(root, 0), a.arg(root, 1), result) :
+                producer.reduce(root, result);
             ENSURE(statistics.import_visits == imports && statistics.export_visits == exports);
             ENSURE(statistics.materializations == materializations && m.get_num_asts() == asts);
             if (!expected) {
@@ -145,10 +147,9 @@ void tst_arena_certified_fp() {
         m.limit().push(1);
         while (m.inc()) {}
         arena::node_id result;
-        symbol rule;
         auto nodes = a.num_nodes();
         bool canceled = false;
-        try { producer.reduce(root, result, rule); }
+        try { producer.reduce(root, result); }
         catch (rewriter_exception const&) { canceled = true; }
         m.limit().pop();
         ENSURE(canceled && a.num_nodes() == nodes && a.check_invariant());

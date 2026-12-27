@@ -186,7 +186,7 @@ maximize_bv_sharing_rw::maximize_bv_sharing_rw(ast_manager& m):
     m_rewriter(m, [this](app* source, expr_ref& result, proof_ref& pr) {
         return m_cfg.reduce_app(source->get_decl(), source->get_num_args(), source->get_args(), result, pr) == BR_DONE;
     }),
-    m_unchanged(m), m_unchanged_proofs(m), m_proofs(m.proofs_enabled()) {}
+    m_unchanged(m), m_unchanged_proofs(m) {}
 
 void maximize_bv_sharing_rw::operator()(expr* term, expr_ref& result, proof_ref& pr) {
     pr = nullptr;
@@ -202,7 +202,7 @@ void maximize_bv_sharing_rw::operator()(expr* term, expr_ref& result, proof_ref&
             if (seen.is_marked(e)) continue;
             seen.mark(e);
             if (e != input.get() && m_unchanged.find(e)) {
-                if (m_proofs) m_unchanged_proofs.find(e);
+                if (m().proofs_enabled()) m_unchanged_proofs.find(e);
                 continue;
             }
             if (is_quantifier(e) || (is_app(e) && m_cfg.is_target(to_app(e)))) {
@@ -219,10 +219,10 @@ void maximize_bv_sharing_rw::operator()(expr* term, expr_ref& result, proof_ref&
         if (!todo.empty()) throw rewriter_exception(m().limit().get_cancel_msg());
         for (unsigned i = shared.size(); i-- > 0;) {
             m_unchanged.insert(shared[i], shared[i]);
-            if (m_proofs) m_unchanged_proofs.insert(shared[i], nullptr);
+            if (m().proofs_enabled()) m_unchanged_proofs.insert(shared[i], nullptr);
         }
         result = input;
-        if (m_proofs) pr = m().mk_reflexivity(input);
+        if (m().proofs_enabled()) pr = m().mk_reflexivity(input);
     }
     catch (...) {
         if (m().limit().is_canceled()) {

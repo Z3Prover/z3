@@ -32,8 +32,18 @@ not the legacy eliminator's AST-node graph or heap. Only inversion arguments
 and final assertions cross the AST boundary. It shares the legacy converter's
 model-trail installation code: fresh symbols are hidden, definitions are
 composed backwards, and original changed constraints are retained for
-incremental replay. Frozen declarations and declarations in quantified formulas
-are not eliminated.
+incremental replay. Frozen declarations are not eliminated.
+
+Both passes share one acceptance rule (`unconstrained_candidate.h`): only
+uninterpreted **monomorphic** constants are candidates. A polymorphic instance
+such as `c<(_ BitVec 8)>` can be constrained by lazily instantiated polymorphic
+axioms or by a processed prefix, which freezes the root `c` and not the instance.
+Constants are disabled by binder scope: a constant that occurs anywhere under a
+quantifier or lambda (body, patterns or no-patterns) is never eliminated, while
+constants occurring only outside every binder stay candidates even when the
+same formula contains a quantifier. Pattern nodes are never parents. Proof mode
+is pass-through for both (`supports_proofs()` is false); this is the only
+difference from the legacy rule besides valid alternative inversions.
 
 `rewrite_arena::eliminate` explicitly denotes equisatisfiable preprocessing,
 not an equality rewrite. It rejects proof-enabled arenas and admission logging;
@@ -44,6 +54,9 @@ There is no individual-row collection or ID reuse while history is retained.
 
 `src\test\elim_unconstrained_arena.cpp` checks deep cascades, orphan-induced
 wakeups, model reconstruction, immutable prefixes, replay and resource limits.
+Its differential fixtures run both passes and require the same eliminated
+constants and valid reconstructed models for binder scopes, patterns, lambdas,
+recursive functions, declaration parameters, polymorphic instances and proof mode.
 The public paired fixtures are replayed with original-model validation:
 
 ```powershell
@@ -102,6 +115,63 @@ sequence, string and BV values, the quantified-input guard and unsat cores.
 The runner enforces `model_validate=true`. This is native proof reconstruction,
 not new F*/Pulse certification or a measured performance claim.
 
+## Dominator-scoped contextual equations
+
+The opt-in `solve-context-eqs-arena` tactic and simplifier use the native
+`context_solver` borrowing engine. This is a new dominator analysis, not a copy
+of `solve_context_eqs` or the AST-based dominator simplifier. Existing defaults
+and `arena-pipeline` are unchanged.
+
+The graph contains arena application vertices and explicit Boolean context
+vertices. Later AND operands assume earlier operands true; OR operands assume
+them false. ITE arms assume their respective condition, and implication
+consequents assume the antecedent. Sequential context spines avoid copying
+every prefix. Topological ordering and binary-lifting LCA compute immediate
+dominators; a scoped iterative traversal then rebuilds terms. Context identity
+is part of every substitution-cache key. Separate occurrence results at control
+edges allow one use of a shared term to simplify without publishing that
+conditional result to another branch or assertion.
+
+True contextual equations reuse the existing basic/theory equation plugins.
+Their global preprocessing hooks are not called on branch-local assumptions.
+The basic plugin additionally recognizes the dual guarded definition
+`(and (or p (= x a)) (or (not p) (= x b)))`, yielding
+`x = ite(p,b,a)`. Complementary orientations are checked independently.
+
+Conditional substitutions are never passed to `replace_asserted`. Only complete
+Boolean assertion roots receive unconditional rewrite records. Defining guards
+remain in the output, so the transformation preserves the original models and
+requires no model converter. Root changes are transactional: the whole live
+query, including frozen assertion versions, must not grow in **any** of
+`query_view`'s gates, distinct nodes or edges. Failed cost checks roll back the
+entire proposal. Dependencies remain those of the source assertion; frozen
+prefixes are never republished. All results/proofs are materialized before
+updating the suffix.
+
+The adapter currently requires a ground, quantifier-free goal. It performs one
+forward-context traversal, not repeated bidirectional sweeps or cross-assertion
+fact propagation. `arena_context_max_nodes` (20000) bounds cost snapshots;
+`arena_context_max_visits` (200000) and `arena_max_steps` bound traversal and
+reductions/commits. Cancellation or step exhaustion is atomic. This is guarded
+rewriting, **not** complete contextual declaration elimination: fresh modulo
+witnesses, arbitrary non-invertible laws and branch-specific model
+reconstruction remain separate work. Producer/F*/Pulse coverage is unchanged.
+
+```powershell
+.\build\test-z3.exe solve_context_eqs_arena
+python solve_context_eqs_arena_unit_tests\run.py --z3 build\z3.exe
+python arena_rewriter_unit_tests\run.py --z3 build\z3.exe --case "solve_eqs*"
+```
+
+The native suite checks same-model equivalence, reconstructed models, proof
+checker side conditions, scoped/shared/nonmonotone contexts, arithmetic/BV
+inversion, preserved residuals, duplicate roots, exact source dependencies,
+frozen prefixes, non-growth refusal and cancellation/limit retry. The public
+paired `.smt2`/`.out` fixtures compare `solve-eqs` with the new tactic and enforce
+`model_validate=true`. The validation cone additionally selects `rewrite_arena`,
+`arena_rewriter`, `arena_theory_plugins` and `propagate_values_arena`: these cover
+the reused transaction/proof infrastructure and shared equation plugins.
+
 ## Scoped equation propagation: implementation status
 
 `src\ast\arena\solve_eqs_arena.h/.cpp` exposes `push`, `pop`,
@@ -138,7 +208,10 @@ Additional plugins can be registered through `solve_eqs_arena::register_plugin`.
 The built-in theory extractors cover arithmetic, arrays, finite fields,
 datatypes, sequences/strings and floating-point negation. Integer isolation
 through nonzero numeral coefficients uses integer quotients and retains the
-original equation to enforce divisibility. Constructor-field projections and
+original equation to enforce divisibility. It is off by default
+(`arena_solve_eqs_max_quotient_terms` = 0, the largest equation, in
+monomials, to isolate from): on bit-level circuits the substituted
+quotients expand the query. Constructor-field projections and
 concatenation-to-extraction definitions likewise retain constructor, prefix,
 suffix and length constraints. These consequence-producing preprocessing rules
 carry premise dependencies and are disabled in proof mode. Unary
@@ -208,7 +281,7 @@ Retained definitions remain frozen snapshots. Selection is heuristic, not an
 optimal extraction or a complete quantifier-elimination procedure; even BV
 coefficients and other non-invertible forms still require theory-specific side
 conditions. The external SeaHorn certificate format and its search-only congruence
-census are not emitted. Tests cover both proof modes and hash-consing settings,
+census are not emitted. Tests cover both proof modes,
 cost choices and rejection, cyclic/overlapping batches, projected models, replayed
 dependencies, frozen prefixes, cancellation, nested scopes and 1-, 4- and 65-bit
 solving.
@@ -302,7 +375,7 @@ Variable[row]:
 Quantifier[row]:
     CommonState
     quantifier* -> pinned binder metadata template
-    body (one inline ArgumentSlot)
+    arguments (body, patterns, no-patterns)
 
 Nullary[row]:
     CommonState
@@ -391,8 +464,7 @@ That is **structural equality, not semantic equality**.
 
 `find_app`, `find_var` and `find_quantifier` return a null handle on a miss;
 `mk_shared_app`, `mk_shared_var` and `mk_shared_quantifier` reuse a match or call
-the corresponding raw constructor. `rewrite_builder::mk_shared` provides the
-family/operator form without changing the existing builder defaults. Lookup
+the corresponding raw constructor. Lookup
 does not follow the root of either a supplied child or the returned duplicate.
 All retained nodes are eligible, including nodes with rewrite successors. The
 earliest matching row is returned unchanged. Hash-consing subterms during their
@@ -402,20 +474,22 @@ names/sorts, weight, qid/skid, patterns and no-patterns; its original template
 body is deliberately replaced in the key by the supplied body handle. Hash collisions always
 receive exact key comparison, with no alpha-equivalence or AC normalization.
 
-Set `arena_hash_consing=true` to make the rewriter's builders reuse application
-and variable construction signatures; the default is `false`. For example:
+The rewriter's builders always hash-cons application and variable construction;
+the former `arena_hash_consing` option has been removed. This covers native
+plugins, application rebuilding, smart constructors, lookahead and
+persistent-session builders. Raw arena constructors, bridge imports (which
+already preserve AST sharing), and binder reconstruction are unchanged. It does
+not merge existing nodes or perform congruence closure. Rollback uses the
+existing insertion-level signature-index undo.
 
-```python
-z3.With(z3.Tactic("arena-simplify"), arena_hash_consing=True)(goal)
-```
-
-The option covers native plugins, application rebuilding, smart constructors,
-lookahead and persistent-session builders. `arena_rewriter::updt_params` can
-toggle it and invalidates cached rewrite results. The setting is local to each
-rewriter/builder, not the shared arena. Raw arena constructors, bridge imports
-(which already preserve AST sharing), and binder reconstruction are unchanged.
-It does not merge existing nodes or perform congruence closure. Rollback uses
-the existing insertion-level signature-index undo.
+Without proofs, builders use `mk_shared_*`: a match that has since been rewritten
+is reused, and accessors read it as its result, so a rebuilt term reuses work
+already done. With proofs, a congruence step names the term it constructed, so
+builders use `mk_current_app`/`mk_current_var`. These reuse a match only while it
+is unreplaced and its current children are exactly the requested arguments.
+Otherwise they build a new row and make it the signature's representative
+(`arena_table::prefer_signature`). Rolling that row back erases the entry, and
+later lookups miss.
 
 Each argument retains its immutable construction ID separately from its mutable
 active rewrite target. The hash-table key uses the former. Existing rewriting
@@ -622,7 +696,7 @@ Validation should cover equivalence, sharing, scoped substitution, metadata inva
 
 ## 8. Initial core implementation
 
-`src\ast\arena\rewrite_arena.h` and `rewrite_arena.cpp` implement the storage and mutation layer as `arena::rewrite_arena`. Use `util/vector.h` containers and `scoped_ptr` ownership, not `std::vector` or `std::unique_ptr`. Seven typed page pools replace the generic node vector and separate argument tables. Each pool owns stable 256-row pages through `scoped_ptr_vector`. Fixed-arity rows store only the common operational state, declaration pointer and inline argument slots; variadic rows own separately allocated, fixed-size argument vectors through `scoped_ptr`.
+`src\ast\arena\arena_table.h` implements the paged DAG, with argument slots, parent-use lists and a per-row extension. The seven typed pools own stable 256-row pages through `scoped_ptr_vector`. Fixed-arity application rows embed their argument slots; quantifier and variadic rows embed fixed-size argument vectors that own their buffers. Each row caches groundness, binder presence and depth over its original children at construction. `rewrite_arena` supplies the per-row representative, proof and query state, and journals structural changes alongside rewrite operations.
 
 The core supports applications with exact declaration identity, de Bruijn variables, and quantifiers with arena body/annotation slots, a pinned metadata template and an optional retained-declaration selection. It provides directed representative lookup, owner-free use handles, private argument retargeting, sort/cycle validation, ancestor proof recording, internal undo records, nested scopes and same-scope suffix rollback. Node IDs use 32-bit kind-tagged indices without generations; this initial implementation is single-threaded and does not use atomic increments. Representative lookup does not compress paths.
 
@@ -1197,7 +1271,7 @@ rewriting.
 | Reduced in both proof modes | `rewrite_arena.cpp`, `allocate`, `version_term`, `record`, `record_ancestors`; `arena_rewriter.cpp`, `proof_trace` | The core records immutable versions without eager AST snapshots. Proof recipes retain arena handles and are extracted only after normalization. Version history and ancestor propagation still cost time/memory; final exports construct requested ASTs. |
 | Removed per reduction | `arena_rewriter.cpp`, `normalization`, `run`; `rewrite_arena_bridge.cpp`, import/export | The boundary internalizes input/context DAGs before the node worklist starts. Reduction, rebuilding, binder changes and revisits operate only on arena nodes. Exports occur after normalization and reuse undo-aligned immutable-version caches. Boundary conversion and persistent-session retention remain measurable costs. |
 | High | `rewrite_arena.cpp`, `replace`, `affected`, `record_ancestors` | Core replacement walks ancestors for discovery and immutable proof-version dependencies. The unused completion-invalidation walk has been removed. Changed wide ancestors require scanning their arguments. Reuse one affected closure and maintain dependency order. The AST adapter dispatches local reductions without committing replacements; it is not a persistent whole-query replacement scheduler. |
-| High | `rewrite_builder.cpp`, `equal`, `compare`; raw `mk_app` | Default native builders still allocate structurally identical candidates and compare them with an explicit term walk before rolling back no-ops. Optional construction-time hash-consing is now available; benchmark before enabling it by default, and retain structural equality as a fallback. |
+| High | `rewrite_builder.cpp`, `equal`, `compare`; raw `mk_app` | Builders now always hash-cons construction, so identical candidates share rows. `equal` decides identical, shallow-mismatch and same-children cases without allocating, and walks the terms only otherwise. Structural equality remains the fallback for rows that differ only below the top level. |
 | High | `basic_rewriter.cpp`, `junction`; `bv_rewriter.cpp`, `bitwise`, `polynomial`; `arith_rewriter.cpp`, `collect` | Duplicate/complement checks and monomial merging scan accumulated results, invoking structural comparisons. Wide junctions and sums can require quadratic comparisons. Bucket by exact structural term/factor keys, verify collisions, and preserve multiplicities and output ordering. |
 | Medium | `rewrite_arena.cpp`, `link`, `unlink`, `retarget`, `save_node`, `save_slot`, `record` | An edge move records several full slot/node inverses; a slot can be saved repeatedly within one operation. Full-state tagged union records also make small updates pay for the largest inverse payload. Measure undo bytes, then coalesce first writes within a well-defined operation boundary or specialize inverse payloads. |
 | Medium | `certified_rewrite_builder.cpp`, `describe`, `input`, `input_eq`; certified plugin adapters | Each attempt builds a multi-node request, classifies sorts/operators/numerals and reads parameters, including fields irrelevant to many rule cases. Equality dispatch may build several requests before native fallback. Add cheap operator/coverage filters and operation-specific views; keep classification faithful and rollback-safe. |
@@ -1245,6 +1319,57 @@ different-ID shared DAGs such as `x[k+1]=f(x[k],x[k])`. Regression tests exercis
 an actual kind-tagged-ID key collision, deep equal DAGs and replacement/undo.
 Repeated comparisons in separate sorting/rule calls can still duplicate work;
 revision-keyed summaries with exact collision checks remain a possible follow-up.
+`compare` first descends without allocation while at most one child pair
+differs by identity, as `ast_lt` does, and AC sorts run only on unsorted lists.
+Wide junction and bitwise duplicate sets key current representatives by
+hash-consed identity (`identity_index`); lists below eight entries still compare
+structurally. See `ARENA_PERF.md`, round 2.
+Like `ast_lt`, `compare` orders by the representative row's creation depth
+before descending; ITE rules use `equal` with a two-pair budget, close to legacy
+pointer equality. `arena-simplify` wraps its goal in an `arena_rewriter` batch
+(`begin_batch`/`end_batch`), so subterms shared across formulas and cached results
+are imported once per goal rather than once per formula transaction. See round 3.
+`equal`/`compare` read representative rows directly, small duplicate sets use a
+two-pair `equal` budget, plugin parameter views are cached per local/global
+parameter generation (`gparams::generation()`), and the hot `rewrite_arena`
+accessors are inline. See round 3, part 2.
+The signature (hash-consing) index is an open-addressed table of row IDs keyed by
+construction-time children (`argument::original`), with an fmix64-finalized hash;
+`arena.signature-probes`/`arena.signature-finds` expose clustering. See round 4.
+Each allocation journals a single `allocation_undo` entry, which also truncates the
+row's definition proof record on rollback; `append_record` writes that record unjournaled.
+`compare` orders lexicographically like `ast_lt`. It and `equal` share an exact pair memo:
+inline for the first 64 pairs, then a hash map. `identity_index` keeps small sets inline.
+`arena_rewriter` caches its rewriter options per parameter update. See round 5.
+In a batch, the query is goal-wide: `begin_batch` registers every query root once,
+and transactions skip `add_root` for persistent batch roots (`arena.query-visits`).
+`rewrite_arena::is_root` is an O(1) per-row `root_slots` counter, journaled with
+the node state and transferred by `replace`. See round 6.
+`rewrite_arena` accessors read rows unchecked after a validating `find`.
+`normalize` consumes already-completed children without pushing frames
+(`arena.normalization-frames`), and query-use counts are a dense vector by AST id.
+See round 7.
+Without proofs, a batch keeps each formula's arena work (rewrite records, allocations
+and the shared-result marks in `batch_shared`) until `end_batch`, instead of the
+export/rollback/re-import expression cache. An invalidation in a batch, or a failed
+formula, rolls back to the mark set after `begin_batch` registered its roots. See round 8.
+`arena-simplify` discards its rewriter after each application rather than rolling the
+batch back. `compare` descends through first differing children without traversal
+state, falling back to the memoized walk only at unshared duplicates, and
+`rewrite_builder::sort_nodes` sorts with each operand's row read once. See round 9.
+BV `concat` returns `BR_FAILED` when it would rebuild the same application and builds
+fused numeral/extract runs once; hot temporaries use stack buffers and maps are
+allocated lazily. See round 10.
+Plugins report a result equal to the input's representative as `BR_FAILED`, like
+legacy; Boolean junctions and equalities reuse the original via `mk_like`, and BV
+`sum_changes` also accepts negated summands. `mk_shared_app`/`mk_current_app` skip the
+hash-cons lookup when an argument is an unreplaced row without uses: such a lookup
+must miss, because edges leave a child only on replacement and rollback removes rows
+with their edges. See round 11.
+`sort_nodes` orders by per-operand preorder prefixes of shallow keys (the order of
+`compare`, which decides when a prefix runs out); `arena_table::shape` reads a row with
+one dispatch. The undo, proof-version and child-version logs are `paged_log`s, and a row
+built after a missed lookup is entered with that lookup's hash. See round 12.
 
 Flattening and polynomial collection also read occurrences rather than unique
 nodes. That is sometimes semantically necessary (a sum is not idempotent), but

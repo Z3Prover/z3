@@ -3,7 +3,7 @@ Copyright (c) 2026 Microsoft Corporation
 --*/
 #include "ast/arena/query_view.h"
 #include <algorithm>
-#include <map>
+#include <unordered_map>
 #include <vector>
 
 namespace arena {
@@ -26,8 +26,16 @@ uint64_t query_cost::weight(rewrite_builder const& b, func_decl* decl, unsigned 
 
 query_view::query_view(rewrite_builder& b, unsigned max_nodes, ast_ref_vector& pins, unsigned_vector const& frozen) {
     using signature = std::pair<unsigned, std::vector<unsigned>>;
-    std::map<signature, unsigned> canonical;
-    u_map<unsigned> ids, root_counts;
+    struct signature_hash {
+        size_t operator()(signature const& s) const {
+            uint64_t h = s.first;
+            for (unsigned c : s.second) h = (h ^ c) * UINT64_C(1099511628211);
+            return static_cast<size_t>(h ^ (h >> 32));
+        }
+    };
+    // Canonical ids follow insertion order, so the container's iteration order is irrelevant.
+    std::unordered_map<signature, unsigned, signature_hash> canonical;
+    node_index_map<unsigned> ids, root_counts;
     auto& a = b.a;
     uint64_t visits = 0;
     auto visit = [&] {
@@ -50,7 +58,7 @@ query_view::query_view(rewrite_builder& b, unsigned max_nodes, ast_ref_vector& p
         }
         return it->second;
     };
-    u_map<unsigned> versions;
+    node_index_map<unsigned> versions;
     struct version_frame { unsigned version, next = 0; };
     vector<version_frame> version_todo;
     for (unsigned root : frozen) {

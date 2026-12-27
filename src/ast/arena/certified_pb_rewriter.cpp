@@ -8,9 +8,10 @@ Copyright (c) 2026 Microsoft Corporation
 #include <unordered_map>
 
 namespace arena {
-br_status certified_pb_rewriter::reduce(node_id source, node_id& result, symbol& rule) {
+std::pair<br_status, symbol> certified_pb_rewriter::reduce(node_id source, node_id& result) {
+    symbol rule;
     if (b.a.get_kind(source) != AST_APP ||
-        b.a.get_decl(source)->get_family_id() != get_family_id()) return BR_FAILED;
+        b.a.get_decl(source)->get_family_id() != get_family_id()) return {BR_FAILED, symbol::null};
     auto mark = b.a.mark();
     try {
         Z3_Arena_Pb_Rewriter_packet p{};
@@ -107,16 +108,16 @@ br_status certified_pb_rewriter::reduce(node_id source, node_id& result, symbol&
             return out;
         };
         p.source = encode(source, 0);
-        auto status = valid ? native.reduce(source, result) : BR_FAILED;
+        auto status = valid ? native.reduce(source, result).first : BR_FAILED;
         if (status != BR_FAILED) {
             p.target = encode(result, 0);
             if (valid && Z3_Arena_Pb_Rewriter_check(p)) {
                 rule = b.a.get_decl(source)->get_name();
-                return status;
+                return {status, rule};
             }
         }
         b.a.rollback(mark);
-        return BR_FAILED;
+        return {BR_FAILED, symbol::null};
     }
     catch (...) {
         b.a.rollback(mark);

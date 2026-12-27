@@ -15,11 +15,15 @@ public:
     certified_ff_rewriter(rewrite_builder& builder, params_ref const& params):
         certified_rewriter_plugin(params), b(builder), u(builder.m), native(builder, params) {}
     family_id get_family_id() const override { return u.get_fid(); }
-    br_status reduce(node_id n, node_id& result, symbol& rule) override {
-        return rewrite(n, {}, false, result, rule);
+    std::pair<br_status, symbol> reduce(node_id n, node_id& result) override {
+        symbol rule;
+        auto br = rewrite(n, {}, false, result, rule);
+        return {br, rule};
     }
-    br_status reduce_eq(node_id lhs, node_id rhs, node_id& result, symbol& rule) override {
-        return rewrite(lhs, rhs, true, result, rule);
+    std::pair<br_status, symbol> reduce_eq(node_id lhs, node_id rhs, node_id& result) override {
+        symbol rule;
+        auto br = rewrite(lhs, rhs, true, result, rule);
+        return {br, rule};
     }
 };
 }

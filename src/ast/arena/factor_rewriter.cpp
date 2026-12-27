@@ -7,21 +7,21 @@ Copyright (c) 2026 Microsoft Corporation
 
 namespace arena {
 
-br_status factor_rewriter::reduce(node_id n, node_id& result) {
+std::pair<br_status, symbol> factor_rewriter::reduce(node_id n, node_id& result) {
     if (b.a.get_kind(n) != AST_APP || b.a.get_decl(n)->get_family_id() != get_family_id())
-        return BR_FAILED;
+        return {BR_FAILED, symbol::null};
     auto kind = b.a.get_decl(n)->get_decl_kind();
     switch (kind) {
-    case OP_GE: return comparison(OP_LE, b.a.arg(n, 1), b.a.arg(n, 0), result);
-    case OP_GT: return comparison(OP_LT, b.a.arg(n, 1), b.a.arg(n, 0), result);
+    case OP_GE: return {comparison(OP_LE, b.a.arg(n, 1), b.a.arg(n, 0), result), symbol::null};
+    case OP_GT: return {comparison(OP_LT, b.a.arg(n, 1), b.a.arg(n, 0), result), symbol::null};
     case OP_LE:
-    case OP_LT: return comparison(kind, b.a.arg(n, 0), b.a.arg(n, 1), result);
-    default: return BR_FAILED;
+    case OP_LT: return {comparison(kind, b.a.arg(n, 0), b.a.arg(n, 1), result), symbol::null};
+    default: return {BR_FAILED, symbol::null};
     }
 }
 
-br_status factor_rewriter::reduce_eq(node_id lhs, node_id rhs, node_id& result) {
-    return comparison(equality_kind, lhs, rhs, result);
+std::pair<br_status, symbol> factor_rewriter::reduce_eq(node_id lhs, node_id rhs, node_id& result) {
+    return {comparison(equality_kind, lhs, rhs, result), symbol::null};
 }
 
 br_status factor_rewriter::comparison(decl_kind kind, node_id lhs, node_id rhs, node_id& result) {

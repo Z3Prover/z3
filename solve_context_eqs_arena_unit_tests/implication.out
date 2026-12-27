@@ -1,0 +1,10 @@
+(goals
+(goal
+  (=> (= x 1) (or (> x 0) q))
+  :precision precise :depth 1)
+)
+(goals
+(goal
+  :precision precise :depth 1)
+)
+sat

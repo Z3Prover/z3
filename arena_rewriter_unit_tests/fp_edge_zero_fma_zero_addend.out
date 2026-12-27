@@ -18,6 +18,13 @@ simplify
 arena-simplify
 (goals
 (goal
+  (= (fp.fma roundTowardNegative (_ +zero 8 24) x (_ +zero 8 24)) y)
+  (= (fp.fma roundTowardPositive x (_ -zero 8 24) (_ -zero 8 24)) z)
+  :precision precise :depth 1)
+)
+extra: growth guard disabled, arena-simplify
+(goals
+(goal
   (let ((a!1 (ite (or (fp.isNaN x) (fp.isInfinite x))
                   (_ NaN 8 24)
                   (fp.add roundTowardNegative

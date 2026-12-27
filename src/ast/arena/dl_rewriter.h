@@ -14,7 +14,7 @@ public:
     explicit dl_rewriter(rewrite_builder& builder, params_ref const& p = params_ref()):
         rewriter_plugin(p), b(builder), u(builder.m) {}
     family_id get_family_id() const override { return u.get_family_id(); }
-    br_status reduce(node_id n, node_id& result) override;
-    br_status reduce_eq(node_id lhs, node_id rhs, node_id& result) override;
+    std::pair<br_status, symbol> reduce(node_id n, node_id& result) override;
+    std::pair<br_status, symbol> reduce_eq(node_id lhs, node_id rhs, node_id& result) override;
 };
 }

@@ -1,0 +1,318 @@
+{
+  "arena2_app_rewriter.h": {
+    "source": "src/ast/arena/app_rewriter.h",
+    "sha256": "b48d95f6ec0c9cc27f0c446e1a28a7f59a9ce351802c893465a5d173ff30f21c"
+  },
+  "arena2_arith_rewriter.cpp": {
+    "source": "src/ast/arena/arith_rewriter.cpp",
+    "sha256": "95d1ff88fa8743d1f99e4e9e79c340d2e497e7fea0e103e9e7e83f01d01bc18a"
+  },
+  "arena2_arith_rewriter.h": {
+    "source": "src/ast/arena/arith_rewriter.h",
+    "sha256": "f0dbb9a92d71005804ace26d67d92d06652a76467a9b24bb3e9b7ebd5ebcbadc"
+  },
+  "arena2_array_rewriter.cpp": {
+    "source": "src/ast/arena/array_rewriter.cpp",
+    "sha256": "78de2027ca26419fd8ca203860413c31ba70e6378d32ffd17c0a07b6d691d395"
+  },
+  "arena2_array_rewriter.h": {
+    "source": "src/ast/arena/array_rewriter.h",
+    "sha256": "6d13b0921702561bfe7c63a99db93ae1054a990af00e9681d083546e0f34d1fe"
+  },
+  "arena2_assertion_bridge.cpp": {
+    "source": "src/ast/arena/assertion_bridge.cpp",
+    "sha256": "1c1f6a6fd0a11930806cfe122ba82b7178a68b34e26812e6565c5c2c0e54ccba"
+  },
+  "arena2_assertion_bridge.h": {
+    "source": "src/ast/arena/assertion_bridge.h",
+    "sha256": "9e5160fa28f69176f00e72df740ad04d1728a4fd584fc0cebbfde40fc6da7543"
+  },
+  "arena2_basic_rewriter.cpp": {
+    "source": "src/ast/arena/basic_rewriter.cpp",
+    "sha256": "2969d5391abc2a41171be4cc8c5d79efeac7dc962c0cdf3297e37afccfa1fe5d"
+  },
+  "arena2_basic_rewriter.h": {
+    "source": "src/ast/arena/basic_rewriter.h",
+    "sha256": "4a8fab4626c0361d8ead9f2f660cf69d0fd0d953c5e4a94721674f0a5b179cc1"
+  },
+  "arena2_builder.cpp": {
+    "source": "src/ast/arena/rewrite_builder.cpp",
+    "sha256": "baeb30a526c1ed09ba96aa941bcc7df6dbc694ac0d8b0be8497cf3685409a9eb"
+  },
+  "arena2_builder.h": {
+    "source": "src/ast/arena/rewrite_builder.h",
+    "sha256": "bb26cd0c4502ff7b6e7c196a6a086cd3f292107cc4f8d0c99e6fbabcaab9e25f"
+  },
+  "arena2_bv_rewriter.cpp": {
+    "source": "src/ast/arena/bv_rewriter.cpp",
+    "sha256": "d4cecc05b76171863ef2792f126740d8ab24c4a392b6f4dca9089ab96f1609e5"
+  },
+  "arena2_bv_rewriter.h": {
+    "source": "src/ast/arena/bv_rewriter.h",
+    "sha256": "b4c7310e2690ab7f83ff47351ad4f5cc8cf2e20d22b3f009969d3a3b9d5f645f"
+  },
+  "arena2_char_rewriter.cpp": {
+    "source": "src/ast/arena/char_rewriter.cpp",
+    "sha256": "9166b166a8a56bdda94a3a6fa10e22a7362d85a682e54ba6c938ab3bed862b63"
+  },
+  "arena2_char_rewriter.h": {
+    "source": "src/ast/arena/char_rewriter.h",
+    "sha256": "40f21af1ff3920849be3c4609ad2fe4b29c6c42fc3dee3b7454675cf57fabedb"
+  },
+  "arena2_context_solver.cpp": {
+    "source": "src/ast/arena/context_solver.cpp",
+    "sha256": "3f05d8b349ba662716eef8ecb3e96c63f5e53b29d594a8d812049f37491aae77"
+  },
+  "arena2_context_solver.h": {
+    "source": "src/ast/arena/context_solver.h",
+    "sha256": "9632702683d3c78fefccc795bbf453f7ee77cc40944b7085b88bc575b7a75aa1"
+  },
+  "arena2_cross_theory_rewriter.cpp": {
+    "source": "src/ast/arena/cross_theory_rewriter.cpp",
+    "sha256": "cf4d8247e62174808a32ad599fca3d2a2029813a3fe1c10ca1c8b1cc6cf4f1e6"
+  },
+  "arena2_cross_theory_rewriter.h": {
+    "source": "src/ast/arena/cross_theory_rewriter.h",
+    "sha256": "894b6db25fcce6af509dd8e11a7e0f7ab10ce2efc87ef2f933a8c96f620320a1"
+  },
+  "arena2_datatype_rewriter.cpp": {
+    "source": "src/ast/arena/datatype_rewriter.cpp",
+    "sha256": "dc5964bc99fdbf6dfb0833c8938c457d519ddd5c6c20afc11346f5d67ebc9854"
+  },
+  "arena2_datatype_rewriter.h": {
+    "source": "src/ast/arena/datatype_rewriter.h",
+    "sha256": "9449e9adf583e91c8b80274aff9473a378618eee2f3fa1ad58db28a83d15e962"
+  },
+  "arena2_der_rewriter.cpp": {
+    "source": "src/ast/arena/arena_der_rewriter.cpp",
+    "sha256": "258b09300cfa6d6fd5ec8a95581b4de699814100dfd45bac051cfd5f2dadfad8"
+  },
+  "arena2_der_rewriter.h": {
+    "source": "src/ast/arena/arena_der_rewriter.h",
+    "sha256": "dad0aabfe039788216ed55044a11dfd102aa3c88dcb6391caad5f3cf5f21f3d0"
+  },
+  "arena2_dl_rewriter.cpp": {
+    "source": "src/ast/arena/dl_rewriter.cpp",
+    "sha256": "ea0a74ec742c29dc153a2c34c9ac7df8af169f4fcead2409a50d13a71ba029ac"
+  },
+  "arena2_dl_rewriter.h": {
+    "source": "src/ast/arena/dl_rewriter.h",
+    "sha256": "8fa12ac2aa369ea119e619efcc074a45d3cfd932b11e5739feba4a8c21eb7371"
+  },
+  "arena2_factor_rewriter.cpp": {
+    "source": "src/ast/arena/factor_rewriter.cpp",
+    "sha256": "f860bd801fc8c541906a16d8ede455402f3e1a2f09d88cc3ee0896e7a2218bbc"
+  },
+  "arena2_factor_rewriter.h": {
+    "source": "src/ast/arena/factor_rewriter.h",
+    "sha256": "f41604220f2d3bb4b7a186f2b6f646f4a361e5a910aa2a132c353b16754f8862"
+  },
+  "arena2_ff_rewriter.cpp": {
+    "source": "src/ast/arena/ff_rewriter.cpp",
+    "sha256": "62dcbd02fd6d3dcf9aa53c694b49125e3b8789609d9e6f03d0b22c1eac0a8304"
+  },
+  "arena2_ff_rewriter.h": {
+    "source": "src/ast/arena/ff_rewriter.h",
+    "sha256": "aadd6e5293f9d059381ecd89fa190efe7ccf504b266bec0b744c165eba82d6f2"
+  },
+  "arena2_finite_set_rewriter.cpp": {
+    "source": "src/ast/arena/finite_set_rewriter.cpp",
+    "sha256": "9b8dc6758990306b7b9c0a5c3e7bf071b1b19fe0dfa4ed536565270fbba778df"
+  },
+  "arena2_finite_set_rewriter.h": {
+    "source": "src/ast/arena/finite_set_rewriter.h",
+    "sha256": "6b13688972de53373c0645b657fd727cc589ac909011ee1d3ffd597d3b0e493b"
+  },
+  "arena2_fpa_rewriter.cpp": {
+    "source": "src/ast/arena/fpa_rewriter.cpp",
+    "sha256": "eba0489f32b60b6d8c2c5b36ada782405fbc89ffa685b86e81f761fa2435355c"
+  },
+  "arena2_fpa_rewriter.h": {
+    "source": "src/ast/arena/fpa_rewriter.h",
+    "sha256": "a83c9a9bae79925c9c45bda3a07e98a3c55a01ac10394d80dc80450ac69195d3"
+  },
+  "arena2_linear_bv.cpp": {
+    "source": "src/ast/arena/linear_bv.cpp",
+    "sha256": "e4cd6e9a1ef218cd8de1b966193e7fbc4f94e44fced42507887697b2ddd0eda8"
+  },
+  "arena2_linear_bv.h": {
+    "source": "src/ast/arena/linear_bv.h",
+    "sha256": "4112afce49db660ccc89e28ef9b9d3816e4ed9a51cd2b0ebaabcb4cb50bf740e"
+  },
+  "arena2_lookahead_rewriter.cpp": {
+    "source": "src/ast/arena/lookahead_rewriter.cpp",
+    "sha256": "d51c4c69ef8531b975b66842da71bbf10dea2fff7365556baf21e25d203deb6a"
+  },
+  "arena2_lookahead_rewriter.h": {
+    "source": "src/ast/arena/lookahead_rewriter.h",
+    "sha256": "f3447ab833d179e5f4404d1f5f9e5225a8d23c2a25a565386f4393a24cf3f045"
+  },
+  "arena2_node_set.h": {
+    "source": "src/ast/arena/node_set.h",
+    "sha256": "12ac81a70d82b65f1a714438baa3b2a1f5cbdfcc3431de4620db17d31fb7eac2"
+  },
+  "arena2_pb_rewriter.cpp": {
+    "source": "src/ast/arena/pb_rewriter.cpp",
+    "sha256": "dbcbe39978f057512dae9d8d4245ef2103e4f391b14d9fe6c66293d52de83eeb"
+  },
+  "arena2_pb_rewriter.h": {
+    "source": "src/ast/arena/pb_rewriter.h",
+    "sha256": "e2a8701f54272116eb97e949708fcb0dca10c0f65ee3c477ec4f15215ff3f1e5"
+  },
+  "arena2_proof_trace.cpp": {
+    "source": "src/ast/arena/proof_trace.cpp",
+    "sha256": "6589b51c21cf6532b7b1404146b5b7bb35370699624727ccd1bbabd0b59b5dfb"
+  },
+  "arena2_proof_trace.h": {
+    "source": "src/ast/arena/proof_trace.h",
+    "sha256": "26714cbfb084cc48a4d78dcf571b99f90b481870681f61bb3a760243e97eb6ed"
+  },
+  "arena2_quantifier_rewriter.cpp": {
+    "source": "src/ast/arena/quantifier_rewriter.cpp",
+    "sha256": "70009f28122cb4290bd573730cba003956a0062bd1c8eae09072357cd2825f76"
+  },
+  "arena2_quantifier_rewriter.h": {
+    "source": "src/ast/arena/quantifier_rewriter.h",
+    "sha256": "bf7295211fda751e3522cee8f3f1e4cb4876b67b7ec9ee6a698ce327c0ecfede"
+  },
+  "arena2_query_lookahead.cpp": {
+    "source": "src/ast/arena/query_lookahead.cpp",
+    "sha256": "6c5ec681857c9a76fc2348dc5181dae785f9a3f480f8a821c813dcd261786902"
+  },
+  "arena2_query_lookahead.h": {
+    "source": "src/ast/arena/query_lookahead.h",
+    "sha256": "47d71943d2fcb678ee152b961c8520a51589aa42c2030c436fcb7e6852e8d102"
+  },
+  "arena2_query_view.cpp": {
+    "source": "src/ast/arena/query_view.cpp",
+    "sha256": "2668cec9d743e9c47e6ffa4dbe39ac3a8d7eeca5b873d0f53a352a76e7b2cce4"
+  },
+  "arena2_query_view.h": {
+    "source": "src/ast/arena/query_view.h",
+    "sha256": "d422c2c8cd794db4b9116a4eebf757effb839baafa3a7f22e023d7b0154b42a5"
+  },
+  "arena2_recfun_rewriter.cpp": {
+    "source": "src/ast/arena/recfun_rewriter.cpp",
+    "sha256": "40e432350a3dfcc976eaf958d1fab8fcca3b19649058db4c0386988246d3bd22"
+  },
+  "arena2_recfun_rewriter.h": {
+    "source": "src/ast/arena/recfun_rewriter.h",
+    "sha256": "fecf30aa8c19811cb0dfc05034fed32ac4867d50c79aa3a893cf2076db8e2697"
+  },
+  "arena2_rewriter.cpp": {
+    "source": "src/ast/arena/arena_rewriter.cpp",
+    "sha256": "7d6dae8e00d88bbe1362e203cceafc43407ca72370bb8312a43f3e2ecfcaa345"
+  },
+  "arena2_rewriter.h": {
+    "source": "src/ast/arena/arena_rewriter.h",
+    "sha256": "0a447f1a4497497836c0aeca5d299a5d89b88481560be9b2f671297e47f4a387"
+  },
+  "arena2_rewriter_plugin.h": {
+    "source": "src/ast/arena/rewriter_plugin.h",
+    "sha256": "3a596cac687168daf0ee94a2493f86a0c783278e7cb1112c09ee9bfb9a09c61c"
+  },
+  "arena2_seq_rewriter.cpp": {
+    "source": "src/ast/arena/seq_rewriter.cpp",
+    "sha256": "effef98adb5f89a3bbe27574dbcb450b5282221860985c1aef3ebef4175a7734"
+  },
+  "arena2_seq_rewriter.h": {
+    "source": "src/ast/arena/seq_rewriter.h",
+    "sha256": "a6fa12fd7c1fe924ba45d17daff5ce5555cb506fd5081292bedf5d324f9e45ae"
+  },
+  "arena2_session.cpp": {
+    "source": "src/ast/arena/rewrite_session.cpp",
+    "sha256": "f8fb2fd8c833d848c6e637eb276878a5535aaa000c8a5efd6ce944976c08cc32"
+  },
+  "arena2_session.h": {
+    "source": "src/ast/arena/rewrite_session.h",
+    "sha256": "5419c3cd4e5473ce995ff59e13c34cd456b24c1a62344060bc913ee8066dae0c"
+  },
+  "arena2_solve_eqs.cpp": {
+    "source": "src/ast/arena/solve_eqs_arena.cpp",
+    "sha256": "01f311c66af9d2117fe23aa642c92764c352560863ae02122b96122974d36df5"
+  },
+  "arena2_solve_eqs.h": {
+    "source": "src/ast/arena/solve_eqs_arena.h",
+    "sha256": "13cc40937359faef2e46a90c7709a49f519705d776b61b5d722200aa738fd708"
+  },
+  "arena2_solve_eqs_plugin.cpp": {
+    "source": "src/ast/arena/solve_eqs_plugin.cpp",
+    "sha256": "6415d609ba91d595d175ddc8448e099aa12311f945f6eecc5f2fe6992e3420a6"
+  },
+  "arena2_solve_eqs_plugin.h": {
+    "source": "src/ast/arena/solve_eqs_plugin.h",
+    "sha256": "c781a1a4bfebef67a1303b02314bbbf8a2979482eaac2a8cbcc3f688b439149a"
+  },
+  "arena2_solve_eqs_theory_plugins.cpp": {
+    "source": "src/ast/arena/solve_eqs_theory_plugins.cpp",
+    "sha256": "4b64925a9cb3c380eae70c388f3140ae78c47d9dc1f0dcaf7ef80c11958ef127"
+  },
+  "arena2_value_propagator.cpp": {
+    "source": "src/ast/arena/value_propagator.cpp",
+    "sha256": "b13b8053febe1555bb4ba66d9bd99ab4ef563a868cec0e3cfb824d600ba8be30"
+  },
+  "arena2_value_propagator.h": {
+    "source": "src/ast/arena/value_propagator.h",
+    "sha256": "707b467ed435d8b5dbee1d16548571a5af10055c43a98b56bcbcc755e87bd9f4"
+  },
+  "src/ast/simplifiers/elim_unconstrained_arena2.cpp": {
+    "source": "src/ast/simplifiers/elim_unconstrained_arena.cpp",
+    "sha256": "13ae1cad7a98fc6c8547b544cdc178fdfe441c96631b5d9565afbd856370adf8"
+  },
+  "src/ast/simplifiers/elim_unconstrained_arena2.h": {
+    "source": "src/ast/simplifiers/elim_unconstrained_arena.h",
+    "sha256": "50c039f4e32be380b4e68f282fcd744d01d27adaaf7ac06d665471c08068d5d8"
+  },
+  "src/ast/simplifiers/propagate_values_arena2.cpp": {
+    "source": "src/ast/simplifiers/propagate_values_arena.cpp",
+    "sha256": "0c76871141dd89076770dd9f9ae1c671141d310b9a535de071fc28a993251a5d"
+  },
+  "src/ast/simplifiers/propagate_values_arena2.h": {
+    "source": "src/ast/simplifiers/propagate_values_arena.h",
+    "sha256": "8a0af6e6b340f2a828a9cad7bb08ed37e8d6a070a373a484f24aeb6a9d6781c2"
+  },
+  "src/ast/simplifiers/solve_context_eqs_arena2.cpp": {
+    "source": "src/ast/simplifiers/solve_context_eqs_arena.cpp",
+    "sha256": "f9cd80be525e8e0298c7cfdddeac4b24eeef218d06cb149bffc4abfd3d2b1594"
+  },
+  "src/ast/simplifiers/solve_context_eqs_arena2.h": {
+    "source": "src/ast/simplifiers/solve_context_eqs_arena.h",
+    "sha256": "f19dc20978526870b7e5fc2c8f9709d2df880daec26d407a88e723a75c672a4f"
+  },
+  "src/tactic/core/arena2_simplify_tactic.cpp": {
+    "source": "src/tactic/core/arena_simplify_tactic.cpp",
+    "sha256": "1d6ce215586caaad7ab2c23a700c2d03ce6878b3365651f26e2925a81534e609"
+  },
+  "src/tactic/core/arena2_simplify_tactic.h": {
+    "source": "src/tactic/core/arena_simplify_tactic.h",
+    "sha256": "04e55b6c3f88bf595236d3a4ac12cc040c7d94336b67554f366393313ba14942"
+  },
+  "src/test/arena2_bv_sharing.cpp": {
+    "source": "src/test/arena_bv_sharing.cpp",
+    "sha256": "a98c3305ed05c3c26918d23c0e2873e0ff39d660fcac1fa4b681e43aa5652cbd"
+  },
+  "src/test/arena2_rewriter.cpp": {
+    "source": "src/test/arena_rewriter.cpp",
+    "sha256": "b089ce45cf62320c19fee427d459b4926b273e1b023bac3fb87df4a33f64d7d6"
+  },
+  "src/test/arena2_seq_rewriter.cpp": {
+    "source": "src/test/arena_seq_rewriter.cpp",
+    "sha256": "519eba16b294cde2f97947b248d640bdef02571ad6c424305742eddfb5314202"
+  },
+  "src/test/arena2_theory_plugins.cpp": {
+    "source": "src/test/arena_theory_plugins.cpp",
+    "sha256": "03269ffd1ac290af31c09af3334c1b9fd89a82471a98ec4a3305376f6037afea"
+  },
+  "src/test/elim_unconstrained_arena2.cpp": {
+    "source": "src/test/elim_unconstrained_arena.cpp",
+    "sha256": "4c7cdc1c4ba2bb32f19df37ed10fdfd85f7568e01d0aa56d60d2f43cb1323abc"
+  },
+  "src/test/propagate_values_arena2.cpp": {
+    "source": "src/test/propagate_values_arena.cpp",
+    "sha256": "440cb312d710209d5035980851495ca15263ae1f6af2df39a3012040fdf23430"
+  },
+  "src/test/solve_context_eqs_arena2.cpp": {
+    "source": "src/test/solve_context_eqs_arena.cpp",
+    "sha256": "5d5010250335c109f68a358f2f7450e10eeda68541dd8a152bbbcdafa2da2491"
+  }
+}

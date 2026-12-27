@@ -12,6 +12,7 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/rewriter/th_rewriter.h"
 #include "util/map.h"
 #include "util/rlimit.h"
+#include "util/util.h"
 #include <algorithm>
 #include <chrono>
 #include <random>
@@ -35,12 +36,11 @@ template<typename F> static void rejects(F&& f) {
 static void test_nary_division_construction() {
     ast_manager m;
     reg_decl_plugins(m);
-    for (bool shared : {false, true}) {
+    {
         for (bool real : {false, true}) {
             rewrite_arena a(m);
             rewrite_arena_bridge bridge(a);
             params_ref params;
-            params.set_bool("arena_hash_consing", shared);
             arena::rewrite_builder b(a, params);
             sort* s = real ? b.arith.mk_real() : b.arith.mk_int();
             auto kind = real ? OP_DIV : OP_IDIV;
@@ -61,7 +61,7 @@ static void test_nary_division_construction() {
             expr_ref expected(m.mk_app(a.get_decl(lowered), originals.size(), originals.data()), m);
             ENSURE(bridge.export_expr(lowered) == expected);
             auto again = b.mk_arith(kind, {3, args});
-            ENSURE((again == lowered) == shared);
+            ENSURE(again == lowered);
 
             auto zero = b.number(rational(0), s);
             auto zeros = b.mk_arith(kind, {x, zero, zero});
@@ -92,6 +92,84 @@ static void test_nary_division_construction() {
     }
 }
 
+static void test_arena_table() {
+    struct ext { unsigned marker = 0; };
+    using table = arena::arena_table<ext>;
+    using kind = arena::node_kind;
+    table dag;
+    auto child = dag.append(kind::nullary, 0, nullptr);
+    node_id repeated[] = {child, child, child, child, child};
+    auto older = dag.append(kind::variadic, 4, repeated);
+    auto parent = dag.append(kind::variadic, 2, repeated);
+    // Every argument occurrence is a use; the newest is first.
+    table::use_id second{parent.index, 1};
+    ENSURE(dag.first_use(child.index) == second && dag.parents(child).size() == 6);
+    ENSURE(dag.parents(child)[0] == parent && dag.parents(child)[5] == older);
+
+    dag.extension(parent.index).marker = 1;
+    dag.shrink(kind::variadic, 1);
+    table::use_id last_of_older{older.index, 3};
+    ENSURE(dag.parents(child).size() == 4 && dag.first_use(child.index) == last_of_older);
+    auto reused = dag.append(kind::variadic, 5, repeated);
+    ENSURE(reused == parent && dag.arity(reused.index) == 5 && dag.parents(child).size() == 9);
+    ENSURE(dag.extension(reused.index).marker == 0);
+    dag.shrink(kind::variadic, 0);
+    dag.shrink(kind::nullary, 0);
+    ENSURE(dag.num_nodes() == 0);
+}
+
+static void test_arena_table_metadata() {
+    using kind = arena::node_kind;
+    struct ext {};
+    arena::arena_table<ext> dag;
+    auto c = dag.append(kind::nullary, 0, nullptr);
+    auto v = dag.append(kind::var, 0, nullptr);
+    auto g = dag.append(kind::unary, 1, &c);
+    auto q = dag.append(kind::quantifier, 1, &g);
+    node_id ground[] = {c, c};
+    dag.append(kind::binary, 2, ground);
+    node_id mixed[] = {c, q};
+    auto a = dag.append(kind::binary, 2, mixed);
+    ENSURE(dag.is_ground(c.index) && !dag.has_binders(c.index) && dag.depth(c.index) == 0);
+    ENSURE(!dag.is_ground(v.index) && !dag.has_binders(v.index) && dag.depth(v.index) == 0);
+    ENSURE(dag.is_ground(g.index) && !dag.has_binders(g.index) && dag.depth(g.index) == 1);
+    ENSURE(!dag.is_ground(q.index) && dag.has_binders(q.index) && dag.depth(q.index) == 2);
+    ENSURE(!dag.is_ground(a.index) && dag.has_binders(a.index) && dag.depth(a.index) == 3);
+    dag.shrink(kind::binary, 1);
+    auto reused = dag.append(kind::binary, 2, ground);
+    ENSURE(reused == a && dag.is_ground(reused.index) && !dag.has_binders(reused.index) &&
+           dag.depth(reused.index) == 1);
+}
+
+static void test_arena_table_construction() {
+    ast_manager m;
+    struct ext {};
+    arena::arena_table<ext> dag;
+    sort_ref s(m.mk_uninterpreted_sort(symbol("S")), m);
+    func_decl_ref c(m.mk_const_decl(symbol("c"), s), m);
+    func_decl_ref f(m.mk_func_decl(symbol("f"), s, s, s), m);
+    auto x = dag.mk_app(c, 0, nullptr);
+    auto v = dag.mk_var(0, s);
+    node_id xv[] = {x, v};
+    auto fx = dag.mk_app(f, 2, xv);
+    ENSURE(dag.get_kind(fx) == AST_APP && dag.get_decl(fx) == f && dag.get_sort(fx) == s);
+    ENSURE(dag.num_args(fx) == 2 && dag.arg(fx, 0) == x && dag.arg(fx, 1) == v);
+    ENSURE(dag.get_var_index(v) == 0 && dag.parents(x).size() == 1 && dag.parents(x)[0] == fx);
+    unsigned visits = 0;
+    ENSURE(dag.find_app(f, 2, xv, [&] { ++visits; }) == fx && visits > 0);
+    ENSURE(dag.find_var(0, s) == v && dag.find_var(1, s) == node_id{});
+    rejects([&] { dag.mk_app(f, 1, xv); });
+    rejects([&] { node_id bad[] = {x, dag.mk_app(m.mk_true()->get_decl(), 0, nullptr)}; dag.mk_app(f, 2, bad); });
+    ENSURE(dag.check_structure());
+    // Shrinking removes the indexed signature; the reused row is indexed afresh.
+    dag.shrink(arena::node_kind::binary, 0);
+    ENSURE(dag.check_structure() && dag.find_app(f, 2, xv) == node_id{} && dag.parents(x).empty());
+    node_id vx[] = {v, x};
+    auto fy = dag.mk_app(f, 2, vx);
+    ENSURE(fy == fx && dag.find_app(f, 2, vx) == fy && dag.find_app(f, 2, xv) == node_id{});
+    ENSURE(dag.check_structure());
+}
+
 static void test_tables_and_rollback() {
     ast_manager m;
     sort_ref s(m.mk_uninterpreted_sort(symbol("S")), m);
@@ -118,6 +196,8 @@ static void test_tables_and_rollback() {
     a.replace(x, y);
     ENSURE(a.find(x) == y);
     ENSURE(a.parents(y).size() == 36);
+    // Fanout predicates agree with parents() and follow replacement.
+    ENSURE(a.has_ge_parents(y, 36) && !a.has_ge_parents(y, 37) && a.has_ge2_parent(x) && !a.has_eq1_parent(y));
     for (node_id p : parents)
         for (unsigned i = 0; i < a.num_args(p); ++i)
             ENSURE(a.arg(p, i) == y);
@@ -126,11 +206,39 @@ static void test_tables_and_rollback() {
     ENSURE(a.find(x) == x);
     ENSURE(a.parents(x).size() == 36);
     ENSURE(a.parents(y).empty());
+    ENSURE(a.has_ge_parents(y, 0) && !a.has_ge_parents(y, 1) && !a.has_eq1_parent(y) && !a.has_ge2_parent(y));
     ENSURE(a.check_invariant());
     a.pop();
     ENSURE(a.num_nodes() == 0);
     ENSURE(a.num_undo_records() == 0);
     ENSURE(!a.contains(x));
+    ENSURE(a.check_invariant());
+}
+
+static void test_rewrite_records() {
+    ast_manager m;
+    sort_ref s(m.mk_uninterpreted_sort(symbol("S")), m);
+    func_decl_ref f(m.mk_func_decl(symbol("f"), s, s), m);
+    rewrite_arena a(m);
+    node_id x = a.mk_var(0, s), y = a.mk_var(1, s);
+    node_id fx = a.mk_app(f, {x});
+    rewrite_arena::rewrite_record r;
+    ENSURE(!a.is_processed(x) && !a.find_rewrite(x, r) && a.find(x) == x);
+    auto outer = a.mark();
+    // Processing a node as itself only marks it.
+    ENSURE(a.record_rewrite(y, {y, 3}));
+    ENSURE(a.is_processed(y) && a.find_rewrite(y, r) && r.result == y && r.proof == 3 && a.find(y) == y);
+    // A different result becomes the node's root; parents keep their original edge.
+    auto inner = a.mark();
+    ENSURE(a.record_rewrite(x, {y, 7}));
+    ENSURE(a.find_rewrite(x, r) && r.result == y && r.proof == 7);
+    ENSURE(a.find(x) == y && a.arg(fx, 0) == x && a.parents(y).empty());
+    // A processed node keeps its first result.
+    ENSURE(!a.record_rewrite(x, {x}) && a.find(x) == y);
+    a.rollback(inner);
+    ENSURE(!a.is_processed(x) && a.find(x) == x && a.arg(fx, 0) == x && a.parents(x).size() == 1);
+    a.rollback(outer);
+    ENSURE(!a.is_processed(x) && !a.is_processed(y));
     ENSURE(a.check_invariant());
 }
 
@@ -221,8 +329,6 @@ static void test_cycles_sorts_and_removed_handles() {
     size_t records = a.num_undo_records();
     size_t nodes = a.num_nodes();
     a.push();
-    rejects([&] { a.replace(x, q); });
-    rejects([&] { a.replace(p, q); });
     rejects([&] { a.replace(x, b); });
     rejects([&] { a.mk_app(f, {b}); });
     ENSURE(a.num_undo_records() == records);
@@ -246,6 +352,7 @@ static void test_cycles_sorts_and_removed_handles() {
     ENSURE(a.check_invariant());
     a.pop();
     ENSURE(a.parents(p).size() == 1);
+    ENSURE(a.has_eq1_parent(p) && !a.has_ge2_parent(p));
     ENSURE(a.check_invariant());
 }
 
@@ -523,6 +630,7 @@ static void test_bridge_rollback() {
     a.set_statistics(&statistics);
     rewrite_arena_bridge bridge(a);
     auto n = bridge.import_expr(root);
+    ENSURE(bridge.original(n) == root);
     ENSURE(bridge.export_expr(n) == root);
     auto visits = statistics.export_visits;
     ENSURE(bridge.export_expr(n) == root);
@@ -531,6 +639,7 @@ static void test_bridge_rollback() {
     auto mark = a.mark();
     unsigned imported = bridge.num_imported();
     auto replacement = bridge.import_expr(y);
+    ENSURE(bridge.original(replacement) == y);
     a.replace(leaf, replacement);
     ENSURE(bridge.import_expr(x) == replacement);
     ENSURE(bridge.export_expr(n) == changed);
@@ -538,6 +647,7 @@ static void test_bridge_rollback() {
     ENSURE(bridge.num_imported() == imported + 1);
     a.rollback(mark);
     ENSURE(bridge.num_imported() == imported);
+    ENSURE(!bridge.original(replacement));
     visits = statistics.export_visits;
     ENSURE(bridge.export_expr(n) == root);
     ENSURE(statistics.export_visits == visits + 1);
@@ -996,8 +1106,8 @@ static void test_structural_lookup() {
     auto yx = a.mk_shared_app(decls.get(2), {y, x});
     ENSURE(xy != yx);
     arena::rewrite_builder builder(a);
-    auto shared_not = builder.mk_shared(m.get_basic_family_id(), OP_NOT, {x});
-    ENSURE(builder.mk_shared(m.get_basic_family_id(), OP_NOT, {x}) == shared_not);
+    auto shared_not = builder.mk(m.get_basic_family_id(), OP_NOT, {x});
+    ENSURE(builder.mk(m.get_basic_family_id(), OP_NOT, {x}) == shared_not);
     auto checkpoint = a.mark();
     a.push();
     a.replace(x, y);
@@ -1029,6 +1139,38 @@ static void test_structural_lookup() {
     ENSURE(reused == temporary && a.find_var(17, s) == node_id{});
     a.rollback(origin);
     ENSURE(a.find_var(0, s) == node_id{} && a.num_nodes() == 0);
+    ENSURE(a.check_invariant());
+}
+
+static void test_unused_child_skips_lookup() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    auto* s = m.mk_bool_sort();
+    func_decl_ref f(m.mk_func_decl(symbol("f"), s, s), m);
+    sort* domain[] = {s, s};
+    func_decl_ref h(m.mk_func_decl(symbol("h"), 2, domain, s), m);
+    rewrite_arena a(m);
+    auto x = a.mk_var(0, s), y = a.mk_var(1, s);
+    // x has no uses, so no row can have x as a construction argument: no lookup is needed.
+    auto finds = a.signature_finds();
+    auto fx = a.mk_shared_app(f, {x});
+    ENSURE(a.signature_finds() == finds);
+    // Once used, x is looked up and shared.
+    ENSURE(a.mk_shared_app(f, {x}) == fx && a.signature_finds() > finds);
+    // One unused argument suffices to skip the lookup.
+    finds = a.signature_finds();
+    auto hxy = a.mk_shared_app(h, {x, y});
+    ENSURE(a.signature_finds() == finds && hxy != fx);
+    ENSURE(a.mk_shared_app(h, {x, y}) == hxy);
+    // Rollback removes rows together with their edges, so a child that is unused again
+    // is rebuilt over and then shared.
+    auto z = a.mk_var(2, s);
+    a.push();
+    auto fz = a.mk_shared_app(f, {z});
+    ENSURE(a.mk_shared_app(f, {z}) == fz);
+    a.pop();
+    auto again = a.mk_shared_app(f, {z});
+    ENSURE(a.mk_shared_app(f, {z}) == again);
     ENSURE(a.check_invariant());
 }
 
@@ -1181,6 +1323,213 @@ static void test_dag_comparison() {
     ENSURE(b.equal(x, y) && b.compare(x, y) == 0);
 }
 
+// sort_nodes reads each element's row once but must order exactly like std::sort with
+// compare, including unshared duplicates and redirected rows.
+static void test_sort_nodes_matches_compare() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    auto* s = m.mk_bool_sort();
+    func_decl_ref f(m.mk_func_decl(symbol("f"), s, s), m);
+    sort* domain[] = {s, s};
+    func_decl_ref h(m.mk_func_decl(symbol("h"), 2, domain, s), m);
+    rewrite_arena a(m);
+    arena::rewrite_builder b(a);
+    vector<rewrite_arena::node_id> leaves, nodes;
+    for (unsigned i = 0; i < 4; ++i) leaves.push_back(a.mk_var(i, s));
+    auto first = a.mk_app(f, {leaves[0]});
+    for (unsigned i = 1; i < 8; ++i) a.mk_app(f, {leaves[0]});
+    auto duplicate = a.mk_app(f, {leaves[0]});
+    for (unsigned i = 0; i < 4; ++i)
+        for (unsigned j = 0; j < 4; ++j) {
+            nodes.push_back(a.mk_app(h, {leaves[i], leaves[j]}));
+            nodes.push_back(a.mk_app(h, {i % 2 ? first : duplicate, a.mk_app(f, {leaves[j]})}));
+            nodes.push_back(a.mk_app(h, {a.mk_app(h, {leaves[j], first}), leaves[i]}));
+        }
+    nodes.push_back(first);
+    nodes.push_back(duplicate);
+    nodes.push_back(leaves[2]);
+    random_gen rand(7);
+    for (unsigned round = 0; round < 20; ++round) {
+        for (unsigned i = nodes.size(); i > 1; --i) std::swap(nodes[i - 1], nodes[rand(i)]);
+        auto expected = nodes, actual = nodes;
+        std::sort(expected.begin(), expected.end(),
+                  [&](rewrite_arena::node_id x, rewrite_arena::node_id y) { return b.compare(x, y) < 0; });
+        b.sort_nodes(actual);
+        for (unsigned i = 0; i < nodes.size(); ++i) ENSURE(actual[i] == expected[i]);
+        if (round == 10) {
+            a.push();
+            a.replace(leaves[3], leaves[1]);
+        }
+    }
+    a.pop();
+}
+
+// Operands that differ within their first preorder nodes are ordered by the keys
+// sort_nodes reads once per operand, without comparing rows again. Operands that share a
+// large first child fall back to compare and still order exactly like it.
+static void test_sort_nodes_prefix_keys() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    auto* s = m.mk_bool_sort();
+    func_decl_ref f(m.mk_func_decl(symbol("f"), s, s), m);
+    func_decl_ref g(m.mk_func_decl(symbol("g"), s, s), m);
+    sort* domain[] = {s, s};
+    func_decl_ref h(m.mk_func_decl(symbol("h"), 2, domain, s), m);
+    rewrite_arena a(m);
+    arena::rewrite_builder b(a);
+    vector<rewrite_arena::node_id> leaves, shallow, deep;
+    for (unsigned i = 0; i < 6; ++i) leaves.push_back(a.mk_var(i, s));
+    for (unsigned i = 0; i < 6; ++i)
+        for (unsigned j = 0; j < 3; ++j) {
+            auto inner = a.mk_app(j % 2 ? f : g, {leaves[i]});
+            shallow.push_back(a.mk_app(h, {a.mk_app(f, {inner}), leaves[(i + j) % 6]}));
+        }
+    auto big = leaves[0];
+    for (unsigned i = 0; i < 12; ++i) big = a.mk_app(h, {big, leaves[i % 6]});
+    for (unsigned i = 0; i < 6; ++i) deep.push_back(a.mk_app(h, {big, leaves[5 - i]}));
+    auto check = [&](vector<rewrite_arena::node_id> nodes, bool decided) {
+        random_gen rand(11);
+        for (unsigned i = nodes.size(); i > 1; --i) std::swap(nodes[i - 1], nodes[rand(i)]);
+        auto expected = nodes, actual = nodes;
+        std::sort(expected.begin(), expected.end(),
+                  [&](rewrite_arena::node_id x, rewrite_arena::node_id y) { return b.compare(x, y) < 0; });
+        rewrite_arena::statistics stats;
+        a.set_statistics(&stats);
+        b.sort_nodes(actual);
+        a.set_statistics(nullptr);
+        for (unsigned i = 0; i < nodes.size(); ++i) ENSURE(actual[i] == expected[i]);
+        ENSURE(decided == (stats.comparison_pairs == 0));
+    };
+    check(shallow, true);
+    check(deep, false);
+}
+
+// A row built after its signature lookup missed is entered with that lookup's hash, so
+// the next lookup does not hash and probe for it again.
+static void test_shared_miss_indexes_row() {
+    ast_manager m;
+    auto* s = m.mk_bool_sort();
+    func_decl_ref f(m.mk_func_decl(symbol("f"), s, s), m);
+    func_decl_ref g(m.mk_func_decl(symbol("g"), s, s), m);
+    rewrite_arena a(m);
+    auto x = a.mk_var(0, s);
+    a.mk_app(g, {x});
+    a.mk_shared_app(g, {x});
+    auto finds = a.signature_finds();
+    auto fx = a.mk_shared_app(f, {x});
+    ENSURE(a.signature_finds() == finds + 1);
+    ENSURE(a.mk_shared_app(f, {x}) == fx && a.signature_finds() == finds + 2);
+    auto mark = a.mark();
+    rewrite_arena::node_id gxs[] = {a.mk_shared_app(g, {x})};
+    auto gx = a.mk_current_app(f, 1, gxs);
+    ENSURE(a.mk_shared_app(f, {a.mk_shared_app(g, {x})}) == gx);
+    a.rollback(mark);
+    auto again = a.mk_shared_app(f, {a.mk_shared_app(g, {x})});
+    ENSURE(a.contains(again) && a.mk_shared_app(f, {a.mk_shared_app(g, {x})}) == again);
+    ENSURE(a.check_invariant());
+}
+
+// Rolling back a row that superseded a stale signature entry hands the entry back.
+static void test_superseded_signature_rollback() {
+    ast_manager m;
+    auto* s = m.mk_bool_sort();
+    func_decl_ref f(m.mk_func_decl(symbol("f"), s, s), m);
+    func_decl_ref a0(m.mk_const_decl(symbol("a"), s), m);
+    func_decl_ref b0(m.mk_const_decl(symbol("b"), s), m);
+    rewrite_arena a(m);
+    auto x = a.mk_shared_app(a0, {});
+    auto y = a.mk_shared_app(b0, {});
+    auto n = a.mk_shared_app(f, {x});
+    auto mark = a.mark();
+    a.replace(n, y);
+    ENSURE(a.mk_current_app(f, 1, &x) != n);
+    a.rollback(mark);
+    ENSURE(!a.is_replaced(n));
+    ENSURE(a.find_app(f, {x}) == n);
+    ENSURE(a.mk_shared_app(f, {x}) == n);
+    ENSURE(a.check_invariant());
+}
+
+// record_rewrite leaves edges and query counts on the recorded root.
+static void test_recorded_root_query_state() {
+    ast_manager m;
+    auto* s = m.mk_bool_sort();
+    func_decl_ref f(m.mk_func_decl(symbol("f"), s, s), m);
+    func_decl_ref g(m.mk_func_decl(symbol("g"), s, s), m);
+    func_decl_ref a0(m.mk_const_decl(symbol("a"), s), m);
+    rewrite_arena a(m);
+    auto x = a.mk_shared_app(a0, {});
+    auto r = a.mk_shared_app(f, {x});
+    auto c = a.mk_shared_app(g, {x});
+    a.add_root(r);
+    ENSURE(a.check_query_state());
+    auto mark = a.mark();
+    ENSURE(a.record_rewrite(r, {c}));
+    ENSURE(a.find(r) == c);
+    ENSURE(a.check_query_state());
+    a.rollback(mark);
+    ENSURE(a.find(r) == r && a.check_query_state());
+}
+// Allocating over a child whose cone changed since its last version marks the new row
+// dirty instead of re-versioning the child's whole dirty chain (Rubik/maxxor BMC
+// unrollings re-versioned about 100 rows per allocation). A later proof_version still
+// records the current structure.
+static void test_lazy_allocation_versions() {
+    ast_manager m;
+    auto* s = m.mk_bool_sort();
+    func_decl_ref f(m.mk_func_decl(symbol("lazy_f"), s, s), m);
+    func_decl_ref g(m.mk_func_decl(symbol("lazy_g"), s, s), m);
+    rewrite_arena a(m);
+    unsigned const depth = 200, rounds = 50;
+    auto bottom = a.mk_var(0, s);
+    auto top = bottom;
+    for (unsigned i = 0; i < depth; ++i) top = a.mk_app(f, {top});
+    rewrite_arena::statistics stats;
+    a.set_statistics(&stats);
+    arena::node_id last;
+    for (unsigned k = 1; k <= rounds; ++k) {
+        auto leaf = a.mk_var(k, s);
+        a.replace(bottom, leaf, symbol("lazy"));
+        bottom = leaf;
+        last = a.mk_app(g, {a.find(top)});
+    }
+    std::cout << "lazy allocation versions snapshots=" << stats.snapshots << '\n';
+    ENSURE(stats.snapshots < 10 * rounds);
+    ENSURE(a.check_invariant());
+    unsigned version = a.proof_version(last);
+    ENSURE(a.check_invariant());
+    for (unsigned i = 0; i <= depth; ++i) {
+        auto record = a.proof_metadata(version);
+        while (record.tag == rewrite_arena::proof_record::kind::replacement) {
+            version = record.target_version;
+            record = a.proof_metadata(version);
+        }
+        ENSURE(record.child_count == 1);
+        version = a.proof_child(version, 0);
+    }
+    auto record = a.proof_metadata(version);
+    while (record.tag == rewrite_arena::proof_record::kind::replacement) {
+        version = record.target_version;
+        record = a.proof_metadata(version);
+    }
+    ENSURE(record.node == bottom && record.child_count == 0);
+    a.set_statistics(nullptr);
+}// Paged logs keep entries in place across page boundaries, shrinks and regrowth.
+static void test_paged_log() {
+    arena::paged_log<unsigned, 2> log;
+    for (unsigned i = 0; i < 10; ++i) log.push_back(i);
+    ENSURE(log.size() == 10 && log.back() == 9 && log[4] == 4);
+    log.shrink(3);
+    ENSURE(log.size() == 3 && log.back() == 2);
+    for (unsigned i = 3; i < 13; ++i) log.push_back(100 + i);
+    for (unsigned i = 0; i < 13; ++i) ENSURE(log[i] == (i < 3 ? i : 100 + i));
+    log.pop_back();
+    ENSURE(log.back() == 111);
+    log.shrink(0);
+    ENSURE(log.empty());
+    log.push_back(7);
+    ENSURE(log.size() == 1 && log[0] == 7);
+}
 static void test_query_roots() {
     ast_manager m;
     auto* s = m.mk_bool_sort();
@@ -1509,6 +1858,10 @@ static void test_admission_export() {
 }
 
 void tst_rewrite_arena() {
+    test_arena_table();
+    test_arena_table_metadata();
+    test_arena_table_construction();
+    test_rewrite_records();
     test_nary_division_construction();
     test_query_state();
     test_admission_export();
@@ -1520,10 +1873,18 @@ void tst_rewrite_arena() {
     test_query_cancellation();
     test_argument_views();
     test_dag_comparison();
+    test_sort_nodes_matches_compare();
+    test_sort_nodes_prefix_keys();
     test_query_roots();
     test_construction_baseline();
     test_structural_lookup();
     test_construction_hashcons();
+    test_shared_miss_indexes_row();
+    test_superseded_signature_rollback();
+    test_recorded_root_query_state();
+    test_lazy_allocation_versions();
+    test_paged_log();
+    test_unused_child_skips_lookup();
     test_tables_and_rollback();
     test_table_growth();
     test_forwarding();

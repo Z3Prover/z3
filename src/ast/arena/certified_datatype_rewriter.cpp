@@ -7,17 +7,21 @@ Copyright (c) 2026 Microsoft Corporation
 
 namespace arena {
 
-br_status certified_datatype_rewriter::reduce(node_id n, node_id& result, symbol& rule) {
+std::pair<br_status, symbol> certified_datatype_rewriter::reduce(node_id n, node_id& result) {
+    symbol rule;
     if (b.a.get_kind(n) != AST_APP || b.a.get_decl(n)->get_family_id() != get_family_id())
-        return BR_FAILED;
+        return {BR_FAILED, symbol::null};
     auto kind = b.a.get_decl(n)->get_decl_kind();
     if (kind != OP_DT_RECOGNISER && kind != OP_DT_IS && kind != OP_DT_ACCESSOR && kind != OP_DT_UPDATE_FIELD)
-        return BR_FAILED;
-    return rewrite(n, {}, false, result, rule);
+        return {BR_FAILED, symbol::null};
+    auto br = rewrite(n, {}, false, result, rule);
+    return {br, rule};
 }
 
-br_status certified_datatype_rewriter::reduce_eq(node_id lhs, node_id rhs, node_id& result, symbol& rule) {
-    return rewrite(lhs, rhs, true, result, rule);
+std::pair<br_status, symbol> certified_datatype_rewriter::reduce_eq(node_id lhs, node_id rhs, node_id& result) {
+    symbol rule;
+    auto br = rewrite(lhs, rhs, true, result, rule);
+    return {br, rule};
 }
 
 br_status certified_datatype_rewriter::rewrite(node_id source, node_id rhs, bool equality, node_id& result, symbol& rule) {

@@ -15,8 +15,8 @@ public:
     explicit factor_rewriter(rewrite_builder& builder, params_ref const& params = params_ref()):
         rewriter_plugin(params), b(builder) {}
     family_id get_family_id() const override { return b.arith.get_family_id(); }
-    br_status reduce(node_id n, node_id& result) override;
-    br_status reduce_eq(node_id lhs, node_id rhs, node_id& result) override;
+    std::pair<br_status, symbol> reduce(node_id n, node_id& result) override;
+    std::pair<br_status, symbol> reduce_eq(node_id lhs, node_id rhs, node_id& result) override;
 };
 
 }

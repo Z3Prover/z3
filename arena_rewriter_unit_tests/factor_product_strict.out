@@ -13,8 +13,12 @@ arena-simplify
 extra: opt-in strict integer product
 (goals
 (goal
-  (not (= x 0))
-  (not (= y 0))
-  (<= y (- 1))
+  (< (* x x y) 0)
+  :precision precise :depth 1)
+)
+extra: growth guard disabled, arena-simplify
+(goals
+(goal
+  (<= (* x x y) (- 1))
   :precision precise :depth 1)
 )

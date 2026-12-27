@@ -9,22 +9,26 @@ Copyright (c) 2026 Microsoft Corporation
 
 namespace arena {
 
-br_status certified_arith_rewriter::reduce(node_id n, node_id& result, symbol& rule) {
+std::pair<br_status, symbol> certified_arith_rewriter::reduce(node_id n, node_id& result) {
+    symbol rule;
     auto status = reduce_complex(n, {}, false, result, rule);
-    if (status != BR_FAILED) return status;
+    if (status != BR_FAILED) return {status, rule};
     auto input = m_builder.input(n);
     auto plan = Z3_Arena_Arith_Rewriter_reduce(input);
     if (plan.kind == 303 && !input.left.number_valid) {
         unsigned choices = input.left.op == 2 ? input.left.arity : 1;
         unsigned blowup = poly_rewriter_params(*m_params).som_blowup();
         if (!poly_rewriter_params(*m_params).som() || !blowup || choices > blowup)
-            return BR_FAILED;
+            return {BR_FAILED, symbol::null};
     }
-    return m_builder.apply(n, plan, result, rule);
+    auto br = m_builder.apply(n, plan, result, rule);
+    return {br, rule};
 }
 
-br_status certified_arith_rewriter::reduce_eq(node_id lhs, node_id rhs, node_id& result, symbol& rule) {
-    return reduce_complex(lhs, rhs, true, result, rule);
+std::pair<br_status, symbol> certified_arith_rewriter::reduce_eq(node_id lhs, node_id rhs, node_id& result) {
+    symbol rule;
+    auto br = reduce_complex(lhs, rhs, true, result, rule);
+    return {br, rule};
 }
 
 br_status certified_arith_rewriter::reduce_complex(

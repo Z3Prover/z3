@@ -8,3 +8,5 @@
 (apply arena-simplify)
 (echo "extra: opt-in factor across both sides")
 (apply (using-params arena-simplify :arena_factor true))
+(echo "extra: growth guard disabled, arena-simplify")
+(apply (using-params arena-simplify :arena_no_expand false))

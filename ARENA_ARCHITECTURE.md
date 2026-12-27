@@ -1,0 +1,105 @@
+# Arena rewriter revision plan
+
+## Baseline and goal
+
+The [paired CoZ3 QF_BV runs](https://z3prover.github.io/coz3/compare_stats.html?a=run-1562-arena2-qfbv-arena-simplify-4fbe35d8-stats.md&b=run-1561-arena2-qfbv-simplify-4fbe35d8-stats.md) pin `4fbe35d8`, the same corpus and a five-second limit. Arena simplification solved 34,386 instances versus 41,476 with arena simplification off; the reports list 11,785 versus 4,715 terminated runs. These are end-to-end results, not a profile of the rewriter or proof of the regression's cause.
+
+The working hypothesis is repeated normalization of already processed DAGs, especially on reducer-generated full revisits. In `src\ast\arena\arena_rewriter.cpp`, `ast_rewriter::normalization` already has an exact-request memo, but it is local to a call and its keys distinguish scope, annotation mode and revisit depth. Cross-call reuse goes through AST export/import, including scans of imported terms. Separately, `normalize_query` uses destructive replacements and whole-cone completion sweeps to account for changing query-level guards. Measure these paths separately before attributing the benchmark gap.
+
+The target is one traversal per distinct live request, not per tree occurrence or per revisit of an already finished result. Keep the default ground QF_BV path cheap, while preserving the proof, dependency, substitution, annotation, and resource contracts of the binder-capable path. Do not change rewrite rules, normal forms, or public defaults as part of the initial migration.
+
+## Storage and replacement records
+
+| Layer | Responsibility |
+|---|---|
+| `arena_table<Ext>` | Plain DAG: kind-tagged rows with children, use lists over those children (linked on construction, moved by `set_child`, unlinked by `shrink`), checked constructors (`mk_app`, `mk_var`, `mk_quantifier`, `rebuild_quantifier`), the hash-consing signature index over construction-time children (`find_*`), stored-row accessors, `parents`, construction-time `is_ground`/`has_binders`/`depth`, and `check_structure()`. Knows nothing about replacement or rewriting and keeps no undo log. |
+| `rewrite_arena` | All replacement information. The row extension's `root` is null for an unprocessed node; `replace` and normalization set it, and `find` follows it. `replace` also redirects table edges with journaled `set_child` calls; normalization records do not. Also roots, query counts, proof versions, undo journal and admission. |
+| `arena_rewriter` | Schedules normalization; resolves a node's children through their rewrite records and reduces the declaration over the retargeted children. |
+
+Conceptually, a source node owns zero or more replacement records:
+
+```text
+replacement = { context_id, result_root, proof_index, dependencies }
+request     = { source, context_id, mode, coverage }
+```
+
+`result_root` names the result for this request, not a new unconditional representative for `source`. An unchanged result is a completed record too. `proof_index` identifies a source-to-result recipe in a store whose lifetime matches the record; a call-local `proof_trace` index must not escape its call. Keep recipes lazy and share premise references. Compose congruence and transitivity as needed and replay the recorded dependencies on a hit, including an identity result that used a dependency. Never merge dependencies from a speculative or rejected candidate. Preserve the existing dependency-reporting API.
+
+Start with a per-node fast slot for the null-context, normal, full request and a sparse side table for other keys; do not allocate a map for each row or require an AST export to install a hit. Scope the store to the owning rewriter/session and its configuration generation. Keep the existing expression-facing cache as a compatibility adapter until import, reset and retention behavior have parity; remove bulk import/export scans only when lazy lookup has replaced both their cache and sharing responsibilities.
+
+## Context and validity
+
+- **Null context** means the result has no dependency on bindings, substitutions, local facts, or context-sensitive cost policy. It does not mean merely “no enclosing quantifier.” A ground term can match an expression substitution, and a binder-free term can depend on de Bruijn bindings. Use the table's shape flags for a fast path only after the environment and reducer policy establish independence. No free-variable footprint or cross-context proof lifting is needed in the first version.
+- **Non-null context** is a stable interned handle, not a mutable stack address or just a binder depth. The invocation context identifies the effective binding vector (including holes), substitution snapshot with evidence and dependencies, and any local facts or sharing policy in use. Entering a quantifier derives a child context from its parent and binder declaration signature, preserving de Bruijn order and shifts. Sibling scopes with different effective environments cannot collide. Reuse an existing context ID only for equivalent interpretation and policy.
+- **Mode and coverage** are separate from logical context. Preserve ordinary versus annotation traversal, proof requirements, callback policy, and bounded versus full revisits. Initially match exactly, with a separate full-request fast path. Do not treat a depth-limited result, a raw callback result, or `BR_DONE` as proof that the returned node itself has been fully normalized. Use a stronger coverage relation only after specifying and testing the contract. Keep traversal fuel distinct from the row's structural depth.
+- **Validity** includes option changes, plugin preparation/state, proof-mode changes, substitutions, root/shared-use policy and arena mutation/rollback. Initially invalidate on untracked changes rather than guess which records survive. Reuse across calls only if the input graph and environment are still valid. If plugin or callback state has no stable revision or cacheability contract, keep its existing call-local/retention semantics.
+- **Lifetime** must not depend on reusable row indices or checkpoints by themselves. Journal cache insertions and pinned evidence with the arena operation, or discard the affected generation before rows can be reused. Cancellation and exceptions roll back candidates, records, recipes and dependency state together. A record created speculatively must not become visible after a failed candidate, lookahead, or scope pop.
+
+## Traversal structure
+
+Keep one non-recursive scheduler over request frames. On entry, check the exact completed record **before** descending, scanning substitutions, or invoking a reducer (the key must already account for substitution precedence). On a miss, mark the request in progress and dispatch by kind. Only a completed frame publishes a result, including a no-op. Share frame and argument storage; do not keep references into a growable work stack across pushes.
+
+| Handler | Responsibility |
+|---|---|
+| `rewrite_var` | Resolve a substitution or the effective binding, shift by the active binder scope without capture, or return identity. Do not traverse or re-normalize the substituted result unless required by the existing contract. |
+| `enter_app` / `finish_app` | Respect substitution precedence, run certified pre-equality reduction where applicable, schedule children, build congruence, apply sharing-aware flattening, and dispatch the local reducer. Keep candidate rollback and rewrite-status interpretation in helpers. |
+| `enter_quantifier` / `finish_quantifier` | Enter the derived context; schedule body, patterns and no-patterns in their appropriate modes; preserve binder metadata and filter annotations according to the existing policy; build quantifier evidence and apply the existing binder/DER reductions. Keep lambda and compatibility callback behavior explicit. |
+
+Common helpers handle lookup/publication, child results, candidate transactions, proof composition and dependency joins. Keep shallow smart construction separate: `mk_app` and `mk_eq` must not become full DAG traversals.
+
+For `BR_REWRITE*`, schedule the returned candidate under the requested coverage and context, so a valid complete record stops the revisit at entry. Track in-progress requests separately from completed ones. Detect candidate revisit cycles, including cycles reached through a change in revisit coverage, without publishing an unfinished result; decline and roll back the looping candidate, preserving the already justified prefix. Preserve resource/cancellation checks on cache misses, edges and candidate chains, including callbacks producing fresh distinct nodes. Do not add a blanket depth cutoff to hide the regression.
+
+For a fixed epoch and context, the work target is proportional to distinct requests missed, their outgoing child occurrences, and actual reducer work. A repeated completed root takes a lookup and result delivery, not a scan of its cone or of all imported nodes. This is not a bound on the number of new terms or contexts a reducer may generate. Bound retention by the owner lifecycle and measure memory, including pinned proofs and dependencies.
+
+## Migration and gates
+
+1. **Instrument and freeze a baseline.** On the current source, separately count request entries, hits before descent, child-edge visits, reducer calls, full/bounded revisits, prepared/imported/exported nodes, and query sweeps. Use a shared diamond/fan DAG, a reducer returning an already-normalized large candidate, a repeat invocation on an unchanged root, and a fixed QF_BV slice including historical terminations. Retain revision, commands, corpus, limits, and output/proof mode. Separate cold imports, warm hits, and fresh result growth.
+2. **Split handlers without changing behavior.** Move variable, application and binder logic out of `normalization::normalize`. Preserve substitution precedence, annotation policy, certified rule dispatch, proof endpoints, resource checks, and exact `BR_*` transitions. Use differential comparisons against the current path for normal forms and reported dependencies.
+3. **Introduce functional records, ground first.** Replace call-local lookup and revisit bookkeeping for the null-context workload, with stable record ownership and lazy publication. Keep the old path selectable during validation. Require visit counts on shared DAGs to scale with unique misses plus edges, and require a warm full hit to cause no child visits or reducer calls. Then enable non-null contexts with exact keys and remove redundant scans where counters demonstrate that the new cache replaces them.
+4. **Validate binders and lifecycle.** Test the same source under distinct equal-depth environments, nested binders and lambdas, shifted open bindings, substitution of a ground term, bounded versus full revisits, and pattern versus ordinary traversal. Verify source-to-result proof endpoints and dependency replay on hits; exercise plugin/option changes, cancellation and retry, rollback with ID reuse, and callback compatibility. Keep `rewrite_arena`'s global replacement interface for existing query clients throughout this step.
+5. **Replace query completion sweeps separately.** Seed the dirty queue once; enqueue changed representatives, new cones and affected users. When a rule guard depends on use counts, roots, or facts, version or explicitly track that dependency and enqueue affected sites even if the child ID did not change. Retain the current sweep for guards without a safe invalidation mechanism. Only remove it after differential fixpoint checks on sharing, solve-eqs, lookahead and rollback.
+6. **Performance gate before promotion.** Build `test-z3` and start with `rewrite_arena` and `arena_rewriter`; add `arena_bv_sharing`, `arena_seq_rewriter`, and `arena_theory_plugins` when shared normalization, query scheduling, or dispatcher contracts move. Re-run the paired QF_BV slice under identical solver options except for the selected path. Record wall time, solved/terminated results, rewrite work, peak memory, and changes in output DAG size; use a binder-rich preservation slice separately. Require no semantic drift or budget regression, reduced repeated-work counters, and a measured end-to-end improvement before replacing the default path. Repeat the historical full paired corpus before making whole-corpus claims.
+
+## Implementation checkpoint
+
+Completed rewrites are stored in `rewrite_arena` itself, using the row's `root`. A node is processed when its `root` is not null: `record_rewrite` sets it to the normalization result, or to the node itself when unchanged, together with the call-local proof index (`rewrite_proof`). It refuses an already processed node. Reducers must be well formed: a result never contains the node it replaces. Only debug builds check this (`SASSERT(!reaches(result, id))`), so release builds no longer walk the result's cone. `find_rewrite` reads the record back. Recording journals the row, so the run's arena transaction removes it and row reuse after rollback cannot see stale records; the same arena must not host overlapping normalizations. Recording does not redirect edges, so terms stay immutable while normalization is in flight. A parent keeps its original argument; when the parent is processed, a child whose result differs produces a congruence step from the parent to a rebuilt term, and that term is then reduced. `resolve` follows recorded roots from a result, composing proofs by transitivity. Because these links do not maintain query counts, `run` checks query state only before the transaction and after its rollback. Destructive query normalization still uses `replace`, which redirects edges and maintains query state.
+
+`arena_rewriter` no longer supports `set_substitution` or dependency reporting (`get_used_dependencies`/`reset_used_dependencies`); rewrite records carry no dependency. Its only dependency source was an installed `expr_substitution`, which `th_rewriter` already routes to the legacy engine. Arena simplifiers attribute dependencies through `replace_asserted` and `assertion_bridge`, which joins the premises' dependencies lazily. Bindings (`operator()(n, k, bindings)`) and context-indexed rewriting have also been removed, together with `th_rewriter`'s bindings overload. With no bindings or substitutions, a node's normal form no longer depends on its enclosing binders, so the binder-context store (`context_store`, child/transient contexts and generations) is gone: requests and records are keyed by the node alone, variables are returned unchanged, and AST-cache publication is also permitted under binders. The annotation traversal mode is gone too: it only rebuilt patterns without reducing them, which is the identity once bindings are gone. Unless `rewrite_patterns` is set, patterns and no-patterns are passed through unchanged, as in `rewriter_tpl`. The expression-facing cache is a single map: `cache_context` is gone. A rewriter is used in one proof mode, which `run` reads from the `ast_manager` (debug builds assert that it does not change between calls); `app_rewriter` and `maximize_bv_sharing_rw` also read it from the manager instead of capturing it at construction. Statements below about contexts, substitution snapshots and dependency replay describe the earlier design.
+
+Global replacement redirects edges. `replace(from, to)` moves every edge into `from`, including those of replaced owners, to `to` with `arena_table::set_child`, journaling the old child, and sets `from.root = to`. Construction likewise redirects edges to replaced arguments. Every table child is therefore a representative: `arg(n, i)` is the table child of `find(n)`, and the current uses of a representative are its table uses whose owner is not replaced, which `parents`, `uses` and ancestor invalidation iterate without allocation. Hash-consing still matches construction arguments (the index keys own copies of a row's children taken before its first redirection), so a shared hit's proof origin is the requested term. Proof import provenance and the admission transcript use the supplied construction arguments, not the current edges. A short-lived design kept edges immutable and found uses through a per-class member tree; it was replaced by this one.
+
+Coverage depth is no longer part of the key. Every reducer candidate (`BR_REWRITE1..3` and `BR_REWRITE_FULL`) is scheduled as an ordinary request. Its subterms that already have a record for the same context and mode stop at entry; only new, unprocessed subterms are descended into. A completed result is also recorded as its own normal form in that context and mode, unless it is a substitution source, so a candidate that reuses earlier results does not reprocess them. Bounded rewrites are therefore no longer truncated: new subterms are fully normalized. Active-candidate cycle detection and resource limits still guard termination.
+
+Eligible results are still buffered for the AST-node cache and published only after normalization finishes. Proof steps are exported eagerly: each `proof_trace` step stores the terms current when it is added, because later root links change what a node's accessors show; canceled or failed runs remove any entries they published. Contextual records do not yet survive the call.
+
+The request key is now `(node, context_id, annotation)`. Context IDs intern the parent environment, binder identity and scope increment; cumulative de Bruijn scope is recovered from the ID rather than stored separately in each request. Stable AST-binder contexts live with the retained invocation environment and pin their binder ASTs. Transient binders include a unique normalization generation, preventing an arena row reused in a later call from colliding; those IDs are reclaimed when normalization ends. The external environment still includes bindings, substitution evidence/dependencies and proof mode, and the four-context retention bound applies to these intern tables as well.
+
+Variable rewriting, quantifier rebuilding/reduction, and application rebuilding/flattening remain separate handlers around the shared iterative scheduler. Reducer candidates are tracked separately while active; a candidate that revisits an active request is rolled back without publishing its speculative rewrite. Published AST-cache records own exported expressions, proof objects and dependencies; they never retain arena handles or call-local proof-trace indices.
+
+The expression-facing cache retains up to four recent invocation environments. Each owns an exact binding/substitution snapshot and source/result ASTs with proof and dependency references, never arena handles. A hit can reuse an earlier environment without replaying its traversal. Invalidation clears all contexts on next use; the callback path still retains only its current context. An unsuccessful invocation publishes neither new cache entries nor used dependencies.
+
+On the Windows x64 Ninja Debug configuration in `out\build\x64-release`, `test-z3` built successfully. The focused cache, dependency, rollback and deferred-proof regressions all ran before `arena_rewriter` reached the existing legacy `!m_proof_gen` assertion at `theory_arena_backend` (`arena_rewriter.cpp:5318`). In the latest combined run, `rewrite_arena`, `arena_seq_rewriter` and `arena_theory_plugins` passed; `arena_rewriter` stopped at that assertion after 22.6s. No QF_BV performance comparison was run.
+
+Native theory registration is unconditional. The certified (verified) theory
+plugins load only when `rewriter.arena_certified` is true; the default is false.
+Enabling it later through `updt_params` loads the missing built-ins once and keeps
+plugins registered explicitly with `register_certified_plugin`. The certified test
+suites enable the parameter. Standalone arena test managers install the declaration plugins
+with `reg_decl_plugins`; callback-only rewriters still skip native reducer
+registration. The facade's binding-overload comparison runs only with proofs
+disabled, as required by the legacy binding API. At `d88db39a9` plus local
+registration and fixture edits, the standalone `test-arena-core` and all eight
+selected `test-z3` suites passed, including the full `arena_rewriter` suite
+(893.0s wall time for the combined run).
+
+The focused `arena_rewrite_records` selector exercises exact-context reuse,
+revisit cycles, proofs, dependencies and rollback. Its repeated binder
+substitution regression failed at the expected cache-hit assertion with the
+old substitution lookup order and passed with the record lookup first. The
+record-only build passed this selector and seven related native suites in
+4.4s wall time. `arena_rewriter::imp` now holds `rewriter_params` directly,
+bound to its owned local parameters, and refreshes the global defaults at
+operation entry instead of copying them in per-node checks. The final direct
+member passed the same eight Debug selectors in 24.1s wall time, including
+step-limit changes through both global and local parameters. Query completion
+sweeps and the paired QF_BV performance gate remain outstanding.

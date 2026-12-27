@@ -9,6 +9,19 @@ Abstract:
 
     Undoable, kind-tagged paged storage for transient rewrite terms.
 
+    Admission logging is an opt-in, rollback-aware transcript, not a gate on
+    native rewrites. It records definitions, replacements, and root-slot changes
+    for independent replay by scripts\arena_admission.py. The exporter is limited
+    to ground Bool/BV and does not support assertion-dependent replacements.
+
+    The query is the DAG reachable from registered roots, not all allocated rows.
+    A node's query count is the number of root slots resolving to it plus the
+    number of incoming argument slots from reachable parents. Root changes and
+    replacements call adjust_query to update these counts and the reachable
+    list. A parent's outgoing slots contribute only once, so updates propagate
+    to its children only when its count crosses zero. Rollback restores both
+    the counts and the list.
+
 --*/
 #include "ast/arena/rewrite_arena.h"
 #include "ast/arena/rewrite_arena_bridge.h"
@@ -18,7 +31,6 @@ Abstract:
 #include "util/uint_set.h"
 #include "util/buffer.h"
 #include "util/map.h"
-#include "util/scoped_ptr_vector.h"
 #include <algorithm>
 #include <array>
 #include <limits>
@@ -26,139 +38,50 @@ Abstract:
 #include <stdexcept>
 #include <type_traits>
 #include <unordered_map>
+#include <unordered_set>
 
 namespace arena {
 
-bool rewrite_arena::same_binder(quantifier* x, quantifier* y) {
-    if (x == y)
-        return true;
-    if (x->get_kind() != y->get_kind() || x->get_weight() != y->get_weight() ||
-        x->get_qid() != y->get_qid() || x->get_skid() != y->get_skid() ||
-        x->get_num_decls() != y->get_num_decls() || x->get_num_patterns() != y->get_num_patterns() ||
-        x->get_num_no_patterns() != y->get_num_no_patterns())
-        return false;
-    for (unsigned i = 0; i < x->get_num_decls(); ++i)
-        if (x->get_decl_sort(i) != y->get_decl_sort(i) || x->get_decl_name(i) != y->get_decl_name(i))
-            return false;
-    for (unsigned i = 0; i < x->get_num_patterns(); ++i)
-        if (x->get_pattern(i) != y->get_pattern(i))
-            return false;
-    for (unsigned i = 0; i < x->get_num_no_patterns(); ++i)
-        if (x->get_no_pattern(i) != y->get_no_pattern(i))
-            return false;
-    return true;
+namespace {
+    using rewrite_ext = rewrite_row_ext;
+    static_assert(rewrite_arena::proof_record::no_premise == ~0u);
 }
 
-struct rewrite_arena::imp {
-    static constexpr unsigned page_shift = 8;
-    static constexpr unsigned page_size = 1u << page_shift;
-    static constexpr unsigned row_mask = (1u << node_id::kind_shift) - 1;
-    static constexpr unsigned kind_count = static_cast<unsigned>(node_kind::invalid);
+struct rewrite_arena::imp : arena_table<rewrite_ext> {
+    using table = arena_table<rewrite_ext>;
     using visited_set = std::array<uint_set, kind_count>;
 
-    struct use_id {
-        unsigned node_index = node_id::null_index;
-        unsigned argument_index = 0;
-        bool operator==(use_id const&) const = default;
-        bool valid() const { return node_index != node_id::null_index; }
-    };
-
-    struct argument {
-        // Construction identity is independent of the mutable rewrite target.
-        node_id original;
-        node_id target;
-        use_id prev, next;
-        bool linked = false;
-    };
-
-    struct node_state {
+    struct node_undo {
+        unsigned index;
         node_id root;
-        use_id first_use;
-        unsigned proof_index = proof_record::no_premise;
-        unsigned query_count = 0;
-        unsigned query_index = ~0u;
-        bool dirty = false;
+        unsigned proof_index;
+        unsigned rewrite_proof;
+        unsigned root_slots;
+        bool dirty;
+        bool recorded;
     };
-
-    template<unsigned N> struct application_row {
-        node_state state;
-        func_decl* decl = nullptr;
-        std::array<argument, N> args;
-    };
-
-    struct nullary_row {
-        node_state state;
-        func_decl* decl = nullptr;
-    };
-
-    struct variable_row {
-        node_state state;
-        sort* s = nullptr;
-        unsigned index = 0;
-    };
-
-    struct quantifier_row {
-        node_state state;
-        quantifier* q = nullptr;
-        scoped_ptr<vector<argument>> args;
-        unsigned_vector declarations;
-        unsigned patterns = 0;
-        bool derived = false;
-    };
-
-    struct variadic_row {
-        node_state state;
-        func_decl* decl = nullptr;
-        scoped_ptr<vector<argument>> args;
-    };
-
-    template<typename Row> class paged_table {
-        struct page { std::array<Row, page_size> rows; };
-        scoped_ptr_vector<page> m_pages;
-        unsigned m_size = 0;
-    public:
-        unsigned size() const { return m_size; }
-        Row& operator[](unsigned i) { return m_pages[i >> page_shift]->rows[i & (page_size - 1)]; }
-        Row const& operator[](unsigned i) const { return m_pages[i >> page_shift]->rows[i & (page_size - 1)]; }
-        Row& append() {
-            if ((m_size & (page_size - 1)) == 0) {
-                scoped_ptr<page> p(alloc(page));
-                m_pages.push_back(p.get());
-                p.detach();
-            }
-            return (*this)[m_size++];
-        }
-        void shrink(unsigned size) {
-            while (m_size > size)
-                (*this)[--m_size] = Row();
-            m_pages.resize((m_size + page_size - 1) >> page_shift);
-        }
-    };
-
-    struct node_undo { unsigned index; node_id root; use_id first_use; unsigned proof_index; bool dirty; };
-    struct argument_undo { use_id id; argument old; };
-    struct allocation_undo { node_kind kind; unsigned size; unsigned pins; };
+    // Also undoes the new row's definition proof record, which starts at `proof`.
+    struct allocation_undo { node_kind kind; unsigned size; unsigned pins; unsigned proof; };
     struct proof_undo { unsigned size; unsigned pins; unsigned children; };
     struct root_undo { unsigned size; unsigned index; node_id old; };
     struct query_undo { unsigned node_index; unsigned count; unsigned index; unsigned size; };
-    struct admission_undo { unsigned size; };
+    struct admission_undo { unsigned size; unsigned args; };
+    struct edge_undo { use_id use; node_id old; };
     struct update_record {
-        enum class tag_t { node, argument, allocation, proof, root, query, admission };
+        enum class tag_t { node, allocation, proof, root, query, admission, edge };
         uint64_t serial;
         tag_t tag;
         union {
             node_undo node_value;
-            argument_undo argument_value;
             allocation_undo allocation_value;
             proof_undo proof_value;
             root_undo root_value;
             query_undo query_value;
             admission_undo admission_value;
+            edge_undo edge_value;
         };
         update_record(uint64_t serial, node_undo const& u):
             serial(serial), tag(tag_t::node), node_value(u) {}
-        update_record(uint64_t serial, argument_undo const& u):
-            serial(serial), tag(tag_t::argument), argument_value(u) {}
         update_record(uint64_t serial, allocation_undo const& u):
             serial(serial), tag(tag_t::allocation), allocation_value(u) {}
         update_record(uint64_t serial, proof_undo const& u):
@@ -169,6 +92,8 @@ struct rewrite_arena::imp {
             serial(serial), tag(tag_t::query), query_value(u) {}
         update_record(uint64_t serial, admission_undo const& u):
             serial(serial), tag(tag_t::admission), admission_value(u) {}
+        update_record(uint64_t serial, edge_undo const& u):
+            serial(serial), tag(tag_t::edge), edge_value(u) {}
     };
     static_assert(std::is_trivially_copyable_v<update_record>);
 
@@ -179,17 +104,13 @@ struct rewrite_arena::imp {
 
     ast_ref_vector pins;
     expr_ref_vector proof_terms;
-    svector<proof_record> proof_journal;
-    unsigned_vector proof_children;
-    paged_table<variable_row> variables;
-    paged_table<quantifier_row> quantifiers;
-    paged_table<nullary_row> nullary;
-    paged_table<application_row<1>> unary;
-    paged_table<application_row<2>> binary;
-    paged_table<application_row<3>> ternary;
-    paged_table<variadic_row> variadic;
-    svector<update_record> journal;
+    paged_log<proof_record> proof_journal;
+    paged_log<unsigned> proof_children;
+    paged_log<update_record> journal;
     svector<scope> scopes;
+    // Serial a checkpoint at journal position 0 carries; forget_undo advances it so that
+    // checkpoints taken before the journal was dropped no longer validate.
+    uint64_t base_serial = 0;
     ptr_vector<rewrite_arena_bridge> bridges;
     uint64_t next_token = 1;
     statistics* stats = nullptr;
@@ -200,15 +121,23 @@ struct rewrite_arena::imp {
         node_id node, target;
         unsigned slot = 0;
         unsigned assertion = proof_record::no_premise;
+        // Definitions: offset of their construction arguments in admission_args.
+        unsigned args = 0;
     };
     bool admission_enabled = false;
     vector<admission_event> admission;
+    vector<node_id> admission_args;
     std::unordered_map<unsigned, uint64_t> admission_births;
     uint64_t next_birth = 1;
     void admit(admission_event const& e) {
         if (!admission_enabled) return;
-        save(admission_undo{admission.size()});
+        save(admission_undo{admission.size(), admission_args.size()});
         admission.push_back(e);
+    }
+    void admit_definition(node_id id, unsigned count, node_id const* args) {
+        if (!admission_enabled) return;
+        admit({admission_event::kind::definition, id, {}, 0, proof_record::no_premise, admission_args.size()});
+        for (unsigned i = 0; i < count; ++i) admission_args.push_back(args[i]);
     }
 
     void count(uint64_t statistics::* field) const { if (stats) ++(stats->*field); }
@@ -249,230 +178,16 @@ struct rewrite_arena::imp {
             }
             // Only a reachability transition changes the contribution of outgoing edges.
             for (unsigned i = 0; i < arity(current.index); ++i)
-                todo.push_back({slot({current.index, i}).target, 1});
+                todo.push_back({slot({current.index, i}).child, 1});
         }
     }
 
-    struct signature {
-        node_kind kind;
-        func_decl* decl;
-        sort* s;
-        quantifier* q;
-        unsigned var_index;
-        sbuffer<uint32_t, 3> children;
-        unsigned size() const { return children.size(); }
-        uint32_t child(unsigned i) const { return children[i]; }
-    };
-
-    struct signature_probe {
-        node_kind kind;
-        func_decl* decl;
-        sort* s;
-        quantifier* q;
-        unsigned var_index, count;
-        node_id const* args;
-        imp const* owner = nullptr;
-        node_id node;
-        unsigned size() const { return count; }
-        uint32_t child(unsigned i) const {
-            return owner ? owner->slot({node.index, i}).original.index : args[i].index;
-        }
-    };
-
-    struct signature_hash {
-        using is_transparent = void;
-        template<typename Key>
-        size_t operator()(Key const& key) const {
-            size_t h = static_cast<unsigned>(key.kind);
-            auto combine = [&](size_t v) { h ^= v + 0x9e3779b9u + (h << 6) + (h >> 2); };
-            combine(std::hash<func_decl*>()(key.decl));
-            combine(std::hash<sort*>()(key.s));
-            combine(key.var_index);
-            // Binder metadata is compared exactly, including on hash collisions.
-            if (key.q) combine(key.q->get_kind());
-            for (unsigned i = 0; i < key.size(); ++i) combine(key.child(i));
-            return h;
-        }
-    };
-
-    struct signature_equal {
-        using is_transparent = void;
-        template<typename X, typename Y>
-        bool operator()(X const& x, Y const& y) const {
-            if (x.kind != y.kind || x.decl != y.decl || x.s != y.s ||
-                x.var_index != y.var_index || x.size() != y.size() ||
-                (x.q != y.q && (!x.q || !y.q || !rewrite_arena::same_binder(x.q, y.q)))) return false;
-            for (unsigned i = 0; i < x.size(); ++i)
-                if (x.child(i) != y.child(i)) return false;
-            return true;
-        }
-    };
-
-    mutable std::unordered_map<signature, node_id, signature_hash, signature_equal> signatures;
-    mutable std::array<unsigned, kind_count> signature_limits{};
     size_t node_limit = SIZE_MAX;
 
     explicit imp(ast_manager& m): pins(m), proof_terms(m) {}
 
-    signature_probe make_signature(node_kind k, func_decl* decl, sort* s, quantifier* q,
-                             unsigned index, unsigned count, node_id const* args) const {
-        for (unsigned i = 0; i < count; ++i) {
-            auto child = args[i];
-            if (!contains(child))
-                throw std::invalid_argument("invalid rewrite arena node");
-            sort* expected = q ? q->get_expr()->get_sort() : decl->get_domain(decl->is_associative() ? 0 : i);
-            if (sort_of(child.index) != expected)
-                throw std::invalid_argument("rewrite arena argument sort mismatch");
-        }
-        return {k, decl, s, q, index, count, args};
-    }
-
-    signature_probe make_signature(node_id id) const {
-        auto k = id.kind();
-        // Template-only lookup must not alias a binder with arena-local metadata changes.
-        bool derived = k == node_kind::quantifier && quantifiers[row(id.index)].derived;
-        return {k, k >= node_kind::nullary ? declaration(id.index) : nullptr,
-                              k == node_kind::var ? sort_of(id.index) : nullptr,
-                              k == node_kind::quantifier ? quantifiers[row(id.index)].q : nullptr,
-                              k == node_kind::var ? variables[row(id.index)].index : derived ? row(id.index) + 1 : 0,
-                              k == node_kind::quantifier && !derived ? 1 : arity(id.index), nullptr, this, id};
-    }
-
-    node_id lookup(signature_probe const& key) const {
-        for (unsigned k = 0; k < kind_count; ++k) {
-            auto kind = static_cast<node_kind>(k);
-            while (signature_limits[k] < size(kind)) {
-                node_id id{encode(kind, signature_limits[k])};
-                auto probe = make_signature(id);
-                if (signatures.find(probe) == signatures.end()) {
-                    signature owned{probe.kind, probe.decl, probe.s, probe.q, probe.var_index, {}};
-                    for (unsigned i = 0; i < probe.size(); ++i) owned.children.push_back(probe.child(i));
-                    signatures.emplace(std::move(owned), id);
-                }
-                ++signature_limits[k];
-                count(&statistics::signature_visits);
-            }
-        }
-        auto it = signatures.find(key);
-        return it == signatures.end() ? node_id{} : it->second;
-    }
-
-    static node_kind kind(unsigned index) { return static_cast<node_kind>(index >> node_id::kind_shift); }
-    static unsigned row(unsigned index) { return index & row_mask; }
-    static unsigned encode(node_kind k, unsigned r) { return (static_cast<unsigned>(k) << node_id::kind_shift) | r; }
-
-    unsigned size(node_kind k) const {
-        switch (k) {
-        case node_kind::var: return variables.size();
-        case node_kind::quantifier: return quantifiers.size();
-        case node_kind::nullary: return nullary.size();
-        case node_kind::unary: return unary.size();
-        case node_kind::binary: return binary.size();
-        case node_kind::ternary: return ternary.size();
-        case node_kind::variadic: return variadic.size();
-        default: return 0;
-        }
-    }
-
-    size_t num_nodes() const {
-        size_t count = 0;
-        for (unsigned k = 0; k < kind_count; ++k)
-            count += size(static_cast<node_kind>(k));
-        return count;
-    }
-
-    node_state& state(unsigned index) {
-        unsigned r = row(index);
-        switch (kind(index)) {
-        case node_kind::var: return variables[r].state;
-        case node_kind::quantifier: return quantifiers[r].state;
-        case node_kind::nullary: return nullary[r].state;
-        case node_kind::unary: return unary[r].state;
-        case node_kind::binary: return binary[r].state;
-        case node_kind::ternary: return ternary[r].state;
-        case node_kind::variadic: return variadic[r].state;
-        default: throw std::invalid_argument("invalid rewrite arena node kind");
-        }
-    }
-
-    node_state const& state(unsigned index) const { return const_cast<imp*>(this)->state(index); }
-
-    node_state& append(node_kind k) {
-        switch (k) {
-        case node_kind::var: return variables.append().state;
-        case node_kind::quantifier: return quantifiers.append().state;
-        case node_kind::nullary: return nullary.append().state;
-        case node_kind::unary: return unary.append().state;
-        case node_kind::binary: return binary.append().state;
-        case node_kind::ternary: return ternary.append().state;
-        case node_kind::variadic: return variadic.append().state;
-        default: throw std::invalid_argument("invalid rewrite arena node kind");
-        }
-    }
-
-    void shrink(node_kind k, unsigned size) {
-        switch (k) {
-        case node_kind::var: variables.shrink(size); break;
-        case node_kind::quantifier: quantifiers.shrink(size); break;
-        case node_kind::nullary: nullary.shrink(size); break;
-        case node_kind::unary: unary.shrink(size); break;
-        case node_kind::binary: binary.shrink(size); break;
-        case node_kind::ternary: ternary.shrink(size); break;
-        case node_kind::variadic: variadic.shrink(size); break;
-        default: UNREACHABLE();
-        }
-    }
-
-    func_decl*& declaration(unsigned index) {
-        unsigned r = row(index);
-        switch (kind(index)) {
-        case node_kind::nullary: return nullary[r].decl;
-        case node_kind::unary: return unary[r].decl;
-        case node_kind::binary: return binary[r].decl;
-        case node_kind::ternary: return ternary[r].decl;
-        case node_kind::variadic: return variadic[r].decl;
-        default: throw std::invalid_argument("rewrite arena node is not an application");
-        }
-    }
-
-    func_decl* declaration(unsigned index) const { return const_cast<imp*>(this)->declaration(index); }
-
-    sort* sort_of(unsigned index) const {
-        switch (kind(index)) {
-        case node_kind::var: return variables[row(index)].s;
-        case node_kind::quantifier: return quantifiers[row(index)].q->get_sort();
-        default: return declaration(index)->get_range();
-        }
-    }
-
-    unsigned arity(unsigned index) const {
-        switch (kind(index)) {
-        case node_kind::var:
-        case node_kind::nullary: return 0;
-        case node_kind::unary: return 1;
-        case node_kind::binary: return 2;
-        case node_kind::ternary: return 3;
-        case node_kind::quantifier: return quantifiers[row(index)].args->size();
-        case node_kind::variadic: return variadic[row(index)].args->size();
-        default: throw std::invalid_argument("invalid rewrite arena node kind");
-        }
-    }
-
-    argument& slot(use_id u) {
-        unsigned r = row(u.node_index);
-        switch (kind(u.node_index)) {
-        case node_kind::unary: return unary[r].args[u.argument_index];
-        case node_kind::binary: return binary[r].args[u.argument_index];
-        case node_kind::ternary: return ternary[r].args[u.argument_index];
-        case node_kind::quantifier: return (*quantifiers[r].args)[u.argument_index];
-        case node_kind::variadic: return (*variadic[r].args)[u.argument_index];
-        default: throw std::invalid_argument("rewrite arena node has no arguments");
-        }
-    }
-
-    argument const& slot(use_id u) const { return const_cast<imp*>(this)->slot(u); }
-    node_id identity(unsigned index) const { return {index}; }
-    node_id owner(use_id u) const { return identity(u.node_index); }
+    rewrite_ext& state(unsigned index) { return extension(index); }
+    rewrite_ext const& state(unsigned index) const { return extension(index); }
 
     uint64_t fresh() {
         if (next_token == std::numeric_limits<uint64_t>::max())
@@ -484,7 +199,7 @@ struct rewrite_arena::imp {
         checkpoint c;
         c.m_owner = this;
         c.m_position = journal.size();
-        c.m_serial = journal.empty() ? 0 : journal.back().serial;
+        c.m_serial = journal.empty() ? base_serial : journal.back().serial;
         c.m_scope = scopes.empty() ? 0 : scopes.back().id;
         return c;
     }
@@ -492,7 +207,7 @@ struct rewrite_arena::imp {
     void validate(checkpoint const& c) const {
         if (c.m_owner != this || c.m_scope != (scopes.empty() ? 0 : scopes.back().id) ||
             c.m_position > journal.size() ||
-            c.m_serial != (c.m_position == 0 ? 0 : journal[c.m_position - 1].serial))
+            c.m_serial != (c.m_position == 0 ? base_serial : journal[c.m_position - 1].serial))
             throw std::invalid_argument("invalid rewrite arena checkpoint");
     }
 
@@ -502,9 +217,8 @@ struct rewrite_arena::imp {
     }
     void save_node(unsigned i) {
         auto const& n = state(i);
-        save(node_undo{i, n.root, n.first_use, n.proof_index, n.dirty});
+        save(node_undo{i, n.root, n.proof_index, n.rewrite_proof, n.root_slots, n.dirty, n.recorded});
     }
-    void save_slot(use_id u) { save(argument_undo{u, slot(u)}); }
 
     void restore(unsigned position) {
         bool changed = journal.size() > position;
@@ -513,29 +227,32 @@ struct rewrite_arena::imp {
             switch (record.tag) {
             case update_record::tag_t::admission:
                 admission.shrink(record.admission_value.size);
+                admission_args.shrink(record.admission_value.args);
+                break;
+            case update_record::tag_t::edge:
+                set_child(record.edge_value.use, record.edge_value.old);
                 break;
             case update_record::tag_t::node: {
                 auto const& u = record.node_value;
                 auto& n = state(u.index);
                 n.root = u.root;
-                n.first_use = u.first_use;
+                n.rewrite_proof = u.rewrite_proof;
                 n.proof_index = u.proof_index;
+                n.root_slots = u.root_slots;
                 n.dirty = u.dirty;
+                n.recorded = u.recorded;
                 break;
             }
-            case update_record::tag_t::argument:
-                slot(record.argument_value.id) = record.argument_value.old;
-                break;
             case update_record::tag_t::allocation: {
                 auto const& u = record.allocation_value;
-                if (admission_enabled) admission_births.erase(encode(u.kind, u.size));
-                auto& limit = signature_limits[static_cast<unsigned>(u.kind)];
-                if (limit > u.size) {
-                    node_id id{encode(u.kind, u.size)};
-                    auto it = signatures.find(make_signature(id));
-                    if (it != signatures.end() && it->second == id) signatures.erase(it);
-                    limit = u.size;
+                // proof_terms has one entry per proof record.
+                if (proof_journal.size() > u.proof) {
+                    proof_children.shrink(proof_journal[u.proof].child_begin);
+                    proof_journal.shrink(u.proof);
+                    proof_terms.shrink(u.proof);
                 }
+                if (admission_enabled) admission_births.erase(encode(u.kind, u.size));
+                // Also unlinks the removed row's uses and drops its signature.
                 shrink(u.kind, u.size);
                 pins.shrink(u.pins);
                 break;
@@ -588,62 +305,45 @@ struct rewrite_arena::imp {
         }
     }
 
-    bool contains(node_id id) const {
-        return id.kind() != node_kind::invalid && row(id.index) < size(id.kind());
-    }
-
     node_id find(node_id id) const {
         if (!contains(id))
             throw std::invalid_argument("invalid rewrite arena node");
-        while (state(id.index).root != id)
-        {
+        while (replaced(id)) {
             count(&statistics::representative_hops);
             id = state(id.index).root;
         }
         return id;
     }
 
-    void link(use_id u) {
-        node_id target = slot(u).target;
-        use_id head = state(target.index).first_use;
-        save_slot(u);
-        slot(u).prev = {};
-        slot(u).next = head;
-        slot(u).linked = true;
-        if (head.valid()) {
-            save_slot(head);
-            slot(head).prev = u;
-        }
-        save_node(target.index);
-        state(target.index).first_use = u;
+    bool replaced(node_id id) const {
+        auto root = state(id.index).root;
+        return root.valid() && root != id;
     }
 
-    void unlink(use_id u) {
-        argument old = slot(u);
-        if (old.prev.valid()) {
-            save_slot(old.prev);
-            slot(old.prev).next = old.next;
-        }
-        else {
-            save_node(old.target.index);
-            state(old.target.index).first_use = old.next;
-        }
-        if (old.next.valid()) {
-            save_slot(old.next);
-            slot(old.next).prev = old.prev;
-        }
-        save_slot(u);
-        slot(u).prev = {};
-        slot(u).next = {};
-        slot(u).linked = false;
+    // Every row's edges are in its children's use lists, and edges move off a child only
+    // when it is replaced (rollback removes rows with their edges). So no row has a
+    // construction signature over an unreplaced child without uses, and looking up an
+    // application over such a child, typically one just built, must miss.
+    bool has_unused_child(unsigned count, node_id const* args) const {
+        for (unsigned i = 0; i < count; ++i)
+            if (contains(args[i]) && !replaced(args[i]) && !first_use(args[i].index).valid())
+                return true;
+        return false;
     }
 
-    void retarget(use_id u, node_id value) {
+    // Current uses of a representative: its table uses whose owner is not replaced.
+    // A replaced owner's edges are still redirected, but it is no longer a parent.
+    use_id live(use_id u) const {
+        while (u.valid() && replaced(owner(u))) u = slot(u).next;
+        return u;
+    }
+    use_id first_live_use(node_id rep) const { return live(first_use(rep.index)); }
+    use_id next_live_use(use_id u) const { return live(slot(u).next); }
+
+    void retarget(use_id u, node_id to) {
         count(&statistics::edge_patches);
-        unlink(u);
-        save_slot(u);
-        slot(u).target = value;
-        link(u);
+        save(edge_undo{u, slot(u).child});
+        set_child(u, to);
     }
 
     bool reaches(node_id from, node_id to) const {
@@ -659,24 +359,16 @@ struct rewrite_arena::imp {
                 continue;
             visited.insert(row(id.index));
             for (unsigned i = 0; i < arity(id.index); ++i)
-                todo.push_back(slot({id.index, i}).target);
+                todo.push_back(slot({id.index, i}).child);
         }
         return false;
     }
 
-    sort* expected_sort(unsigned index, unsigned i) const {
-        if (kind(index) == node_kind::quantifier)
-            return i == 0 ? quantifiers[row(index)].q->get_expr()->get_sort() :
-                sort_of(slot({index, i}).original.index);
-        func_decl* decl = declaration(index);
-        return decl->get_domain(decl->is_associative() ? 0 : i);
-    }
-
     expr_ref binder_term(node_id id, expr* const* args) {
-        auto const& row = quantifiers[imp::row(id.index)];
+        auto const& row = quantifier_at(id.index);
         auto* q = row.q;
         auto& m = pins.get_manager();
-        unsigned no_patterns = row.args->size() - row.patterns - 1;
+        unsigned no_patterns = row.args.size() - row.patterns - 1;
         if (row.declarations.empty())
             return expr_ref(m.update_quantifier(q, row.patterns, args + 1, no_patterns,
                                                args + 1 + row.patterns, args[0]), m);
@@ -728,7 +420,7 @@ struct rewrite_arena::imp {
                 expr_ref result(m);
                 switch (id.kind()) {
                 case node_kind::var:
-                    result = m.mk_var(variables[row(id.index)].index, sort_of(id.index));
+                    result = m.mk_var(variable_at(id.index).index, sort_of(id.index));
                     break;
                 case node_kind::quantifier:
                     result = binder_term(id, args.data());
@@ -748,6 +440,15 @@ struct rewrite_arena::imp {
     unsigned record(proof_record::kind tag, node_id node, node_id target,
                     symbol const& rule = symbol::null, unsigned assertion = proof_record::no_premise) {
         save(proof_undo{proof_journal.size(), proof_terms.size(), proof_children.size()});
+        save_node(node.index);
+        return append_record(tag, node, target, rule, assertion);
+    }
+
+    // Appends a proof record without journaling it. The caller undoes it: record() does
+    // so with proof and node entries, allocate() with the allocation entry, since a new
+    // row's state is discarded with the row.
+    unsigned append_record(proof_record::kind tag, node_id node, node_id target,
+                           symbol const& rule = symbol::null, unsigned assertion = proof_record::no_premise) {
         proof_terms.push_back(nullptr);
         unsigned index = proof_journal.size();
         unsigned previous = state(node.index).proof_index;
@@ -757,18 +458,16 @@ struct rewrite_arena::imp {
             target_version = state(target.index).proof_index;
         else
             for (unsigned i = 0; i < arity(node.index); ++i) {
-                proof_children.push_back(state(find(slot({node.index, i}).target).index).proof_index);
+                proof_children.push_back(state(slot({node.index, i}).child.index).proof_index);
                 count(&statistics::child_version_entries);
             }
         proof_journal.push_back({tag, node, target, nullptr, nullptr, rule, previous,
                                  target_version, begin, proof_children.size() - begin, assertion});
-        save_node(node.index);
         state(node.index).proof_index = index;
         state(node.index).dirty = false;
         count(&statistics::snapshots);
-        if (tag == proof_record::kind::definition || tag == proof_record::kind::replacement)
-            admit({tag == proof_record::kind::definition ? admission_event::kind::definition :
-                   admission_event::kind::replacement, node, target, 0, assertion});
+        if (tag == proof_record::kind::replacement)
+            admit({admission_event::kind::replacement, node, target, 0, assertion});
         if (stats) stats->peak_history_bytes = std::max<uint64_t>(stats->peak_history_bytes,
             proof_journal.size() * sizeof(proof_record) + proof_children.size() * sizeof(unsigned) +
             proof_terms.size() * sizeof(expr*));
@@ -777,7 +476,7 @@ struct rewrite_arena::imp {
 
     void invalidate_ancestors(node_id id) {
         vector<node_id> todo;
-        for (auto u = state(id.index).first_use; u.valid(); u = slot(u).next)
+        for (auto u = first_live_use(id); u.valid(); u = next_live_use(u))
             todo.push_back(owner(u));
         while (!todo.empty()) {
             auto current = todo.back();
@@ -787,7 +486,7 @@ struct rewrite_arena::imp {
             count(&statistics::ancestor_visits);
             save_node(current.index);
             state(current.index).dirty = true;
-            for (auto u = state(current.index).first_use; u.valid(); u = slot(u).next)
+            for (auto u = first_live_use(current); u.valid(); u = next_live_use(u))
                 todo.push_back(owner(u));
         }
     }
@@ -801,7 +500,7 @@ struct rewrite_arena::imp {
             if (!pins.get_manager().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
             auto& f = todo.back();
             if (f.next < arity(f.id.index)) {
-                auto child = find(slot({f.id.index, f.next++}).target);
+                auto child = slot({f.id.index, f.next++}).child;
                 if (state(child.index).dirty) todo.push_back({child});
                 continue;
             }
@@ -810,65 +509,36 @@ struct rewrite_arena::imp {
         }
     }
 
-    node_id allocate(node_kind k, func_decl* decl, sort* s, quantifier* q,
-                     unsigned var_index, unsigned count, node_id const* args,
-                     node_id binder_source = {}, unsigned patterns = ~0u,
-                     unsigned num_decls = ~0u, unsigned const* declarations = nullptr) {
+    // Wraps arena_table construction with the undo journal, AST pins, admission births,
+    // the definition proof record and statistics. The row is constructed (and hash-consed)
+    // over the supplied arguments; edges to replaced arguments are then redirected to
+    // their representatives.
+    template<typename Construct>
+    node_id allocate(node_kind k, ::ast* pin, unsigned count, node_id const* args, Construct&& construct) {
         if (node_limit != SIZE_MAX && num_nodes() >= node_limit) throw rewrite_arena::node_limit{};
-        if (size(k) > row_mask)
-            throw std::overflow_error("rewrite arena node-kind limit exceeded");
-        sbuffer<node_id, 3> children;
-        for (unsigned i = 0; i < count; ++i) {
-            node_id id = find(args[i]);
-            sort* expected = q ? (i == 0 ? q->get_expr()->get_sort() : sort_of(id.index)) :
-                decl->get_domain(decl->is_associative() ? 0 : i);
-            if (sort_of(id.index) != expected)
-                throw std::invalid_argument("rewrite arena argument sort mismatch");
-            children.push_back(id);
-        }
+        if (count && !args) throw std::invalid_argument("invalid rewrite arena arguments");
+        sbuffer<node_id, 3> current;
+        for (unsigned i = 0; i < count; ++i) current.push_back(find(args[i]));
         node_id id;
         mutate([&] {
-            for (auto child : children) ensure_version(child);
-            unsigned r = size(k);
-            save(allocation_undo{k, r, pins.size()});
-            pins.push_back(decl ? static_cast<::ast*>(decl) : q ? static_cast<::ast*>(q) : s);
-            id = {encode(k, r)};
-            node_state& n = append(k);
-            n.root = id;
+            // Versions are recorded lazily: a row over a child whose structure changed since its
+            // last version is itself dirty and is versioned when a replacement or proof_version
+            // reads it. Forcing the child here re-versioned long dirty chains per allocation.
+            bool stale = false;
+            for (auto child : current) stale |= state(child.index).dirty;
+            save(allocation_undo{k, size(k), pins.size(), proof_journal.size()});
+            pins.push_back(pin);
+            id = construct();
+            for (unsigned i = 0; i < count; ++i)
+                if (args[i] != current[i]) retarget({id.index, i}, current[i]);
+            SASSERT(id.kind() == k);
             if (admission_enabled) {
                 if (next_birth == UINT64_MAX) throw std::overflow_error("admission birth ID exhausted");
                 admission_births.emplace(id.index, next_birth++);
             }
-            if (k == node_kind::var) {
-                variables[r].s = s;
-                variables[r].index = var_index;
-            }
-            else if (k == node_kind::quantifier) {
-                auto& row = quantifiers[r];
-                row.q = q;
-                row.args = alloc(vector<argument>, count);
-                row.patterns = patterns == ~0u ? q->get_num_patterns() : patterns;
-                row.derived = binder_source != node_id{};
-                if (row.derived) {
-                    auto const& source = quantifiers[imp::row(binder_source.index)];
-                    if (num_decls == ~0u) row.declarations = source.declarations;
-                    else for (unsigned i = 0; i < num_decls; ++i)
-                        row.declarations.push_back(source.declarations.empty() ? declarations[i] : source.declarations[declarations[i]]);
-                }
-            }
-            else {
-                declaration(id.index) = decl;
-                if (k == node_kind::variadic)
-                    variadic[r].args = alloc(vector<argument>, count);
-            }
-            for (unsigned i = 0; i < count; ++i) {
-                use_id u{id.index, i};
-                // Allocation undo owns the initial, unpublished slot values.
-                slot(u).original = args[i];
-                slot(u).target = children[i];
-                link(u);
-            }
-            record(proof_record::kind::definition, id, {});
+            append_record(proof_record::kind::definition, id, {});
+            state(id.index).dirty = stale;
+            admit_definition(id, count, args);
             this->count(&statistics::allocations);
             if (stats) stats->peak_nodes = std::max<uint64_t>(stats->peak_nodes, num_nodes());
         });
@@ -883,7 +553,8 @@ struct rewrite_arena::imp {
             size_t steps = 0;
             while (contains(id)) {
                 auto next = state(id.index).root;
-                if (next == id) return id;
+                // Query counts move with replace() only, not along record_rewrite links.
+                if (!next.valid() || next == id || state(id.index).recorded) return id;
                 if (++steps > num_nodes()) break;
                 id = next;
             }
@@ -899,12 +570,20 @@ struct rewrite_arena::imp {
         };
         for (auto id : roots)
             if (id != node_id{} && !visit(id)) return false;
+        std::array<vector<unsigned>, kind_count> root_counts;
+        for (unsigned k = 0; k < kind_count; ++k)
+            root_counts[k].resize(size(static_cast<node_kind>(k)));
+        for (auto id : roots)
+            if (id != node_id{}) {
+                id = resolve(id);
+                ++root_counts[static_cast<unsigned>(id.kind())][row(id.index)];
+            }
         // Discover reachable parents from roots, never from cached query_count.
         while (!todo.empty()) {
             auto id = todo.back();
             todo.pop_back();
             for (unsigned i = 0; i < arity(id.index); ++i)
-                if (!visit(slot({id.index, i}).target)) return false;
+                if (!visit(slot({id.index, i}).child)) return false;
         }
         for (unsigned i = 0; i < reachable.size(); ++i) {
             auto id = reachable[i];
@@ -917,12 +596,15 @@ struct rewrite_arena::imp {
                 node_id self{encode(static_cast<node_kind>(k), r)};
                 auto const& n = state(self.index);
                 if (counts[k][r] != n.query_count) return false;
+                // A node linked by record_rewrite keeps its edges and query state.
+                bool moved = replaced(self) && !n.recorded;
                 if (counts[k][r]) {
-                    if (n.root != self || n.query_index >= reachable.size() ||
+                    if (moved || n.query_index >= reachable.size() ||
                         reachable[n.query_index] != self) return false;
                 }
                 else if (n.query_index != ~0u) return false;
-                if (n.root != self) continue;
+                if (moved) continue;
+                if (root_counts[k][r] != n.root_slots) return false;
                 if (n.proof_index >= proof_journal.size()) return false;
                 auto const& version = proof_journal[n.proof_index];
                 if (version.node != self) return false;
@@ -933,7 +615,7 @@ struct rewrite_arena::imp {
                     version.child_count > proof_children.size() - version.child_begin)
                     return false;
                 for (unsigned i = 0; i < version.child_count; ++i) {
-                    auto child = resolve(slot({self.index, i}).target);
+                    auto child = resolve(slot({self.index, i}).child);
                     if (child == node_id{}) return false;
                     auto const& current = state(child.index);
                     if (current.dirty || current.proof_index >= proof_journal.size() ||
@@ -947,19 +629,7 @@ struct rewrite_arena::imp {
 
     bool check_invariant() const {
         for (auto id : roots) if (id != node_id{} && !contains(id)) return false;
-        for (auto const& [key, id] : signatures)
-            if (!contains(id) || row(id.index) >= signature_limits[static_cast<unsigned>(id.kind())] ||
-                !signature_equal{}(make_signature(id), key))
-                return false;
-        for (unsigned k = 0; k < kind_count; ++k) {
-            auto kind = static_cast<node_kind>(k);
-            if (signature_limits[k] > size(kind)) return false;
-            for (unsigned r = 0; r < signature_limits[k]; ++r) {
-                node_id id{encode(kind, r)};
-                auto it = signatures.find(make_signature(id));
-                if (it == signatures.end() || it->second.index > id.index) return false;
-            }
-        }
+        if (!check_structure()) return false;
         if (proof_terms.size() != proof_journal.size())
             return false;
         for (unsigned i = 0; i < proof_journal.size(); ++i) {
@@ -1000,12 +670,9 @@ struct rewrite_arena::imp {
                 return false;
             previous_scope = scope.limit;
         }
-        std::array<vector<size_t>, kind_count> uses, query_counts;
-        size_t total = 0;
-        for (unsigned k = 0; k < kind_count; ++k) {
-            uses[k].resize(size(static_cast<node_kind>(k)));
+        std::array<vector<size_t>, kind_count> query_counts;
+        for (unsigned k = 0; k < kind_count; ++k)
             query_counts[k].resize(size(static_cast<node_kind>(k)));
-        }
         for (auto id : roots) {
             if (id == node_id{}) continue;
             id = find(id);
@@ -1020,36 +687,27 @@ struct rewrite_arena::imp {
             for (unsigned r = 0; r < size(static_cast<node_kind>(k)); ++r) {
                 unsigned index = encode(static_cast<node_kind>(k), r);
                 auto const& n = state(index);
-                node_id self = identity(index);
-                if (n.query_count ? (n.root != self || n.query_index >= reachable.size() ||
+                node_id self{index};
+                if (n.query_count ? (replaced(self) || n.query_index >= reachable.size() ||
                                     reachable[n.query_index] != self) : n.query_index != ~0u)
                     return false;
                 if (n.proof_index >= proof_journal.size() || proof_journal[n.proof_index].node != self)
                     return false;
-                if (!contains(n.root))
+                if (n.root.valid() && !contains(n.root))
                     return false;
                 node_id root = self;
                 size_t steps = 0;
-                while (state(root.index).root != root) {
+                while (replaced(root)) {
                     root = state(root.index).root;
                     if (!contains(root) || ++steps > num_nodes())
                         return false;
                 }
-                if (n.root != self && n.first_use.valid())
-                    return false;
+                // Edge sorts and use-list consistency are checked by check_structure().
                 for (unsigned i = 0; i < arity(index); ++i) {
-                    argument const& a = slot({index, i});
-                    if (!contains(a.original) || sort_of(a.original.index) != expected_sort(index, i) ||
-                        !contains(a.target) || a.linked != (n.root == self))
-                        return false;
-                    if (a.linked) {
-                        if (find(a.target) != a.target || sort_of(a.target.index) != expected_sort(index, i))
-                            return false;
-                        ++uses[static_cast<unsigned>(a.target.kind())][row(a.target.index)];
-                        ++total;
-                        if (n.query_count)
-                            ++query_counts[static_cast<unsigned>(a.target.kind())][row(a.target.index)];
-                    }
+                    auto child = slot({index, i}).child;
+                    if (replaced(child)) return false;
+                    if (n.query_count)
+                        ++query_counts[static_cast<unsigned>(child.kind())][row(child.index)];
                 }
             }
         }
@@ -1057,21 +715,11 @@ struct rewrite_arena::imp {
             for (unsigned r = 0; r < size(static_cast<node_kind>(k)); ++r) {
                 unsigned index = encode(static_cast<node_kind>(k), r);
                 auto const& n = state(index);
-                node_id self = identity(index);
+                node_id self{index};
                 if (n.query_count != query_counts[k][r]) return false;
-                use_id previous;
-                size_t count = 0;
-                for (use_id u = n.first_use; u.valid(); u = slot(u).next) {
-                    argument const& a = slot(u);
-                    if (!a.linked || a.target != self || a.prev != previous || ++count > total)
-                        return false;
-                    previous = u;
-                }
-                if (count != uses[k][r])
-                    return false;
-                if (n.root == self)
+                if (!replaced(self))
                     for (unsigned i = 0; i < arity(index); ++i)
-                        if (reaches(slot({index, i}).target, self))
+                        if (reaches(slot({index, i}).child, self))
                             return false;
             }
         }
@@ -1079,7 +727,7 @@ struct rewrite_arena::imp {
     }
 };
 
-rewrite_arena::rewrite_arena(ast_manager& m): m_imp(alloc(imp, m)) {}
+rewrite_arena::rewrite_arena(ast_manager& m): m_imp(alloc(imp, m)) { m_table = m_imp.get(); }
 rewrite_arena::~rewrite_arena() = default;
 
 ast_manager& rewrite_arena::manager() const { return m_imp->pins.get_manager(); }
@@ -1116,18 +764,28 @@ void rewrite_arena::rollback(checkpoint const& c) {
     m_imp->validate(c);
     m_imp->restore(c.m_position);
 }
+
+void rewrite_arena::forget_undo() {
+    if (num_scopes() != 0)
+        throw std::logic_error("rewrite arena undo cannot be dropped inside a scope");
+    if (m_imp->journal.empty())
+        return;
+    m_imp->base_serial = m_imp->fresh();
+    m_imp->journal.shrink(0);
+}
 rewrite_arena::node_id rewrite_arena::mk_app(func_decl* decl, unsigned count, node_id const* args) {
-    if (!decl || (count && !args) ||
-        (decl->is_associative() ? count == 0 : count != decl->get_arity()))
-        throw std::invalid_argument("invalid rewrite arena application");
-    node_kind k = static_cast<node_kind>(static_cast<unsigned>(node_kind::nullary) + std::min(count, 4u));
-    return m_imp->allocate(k, decl, nullptr, nullptr, 0, count, args);
+    imp::check_app(decl, count, args);
+    return m_imp->allocate(imp::app_kind(count), decl, count, args, [&] {
+        return m_imp->table::mk_app(decl, count, args);
+    });
 }
 
 rewrite_arena::node_id rewrite_arena::mk_var(unsigned index, sort* s) {
     if (!s)
         throw std::invalid_argument("invalid rewrite arena variable sort");
-    return m_imp->allocate(node_kind::var, nullptr, s, nullptr, index, 0, nullptr);
+    return m_imp->allocate(node_kind::var, s, 0, nullptr, [&] {
+        return m_imp->table::mk_var(index, s);
+    });
 }
 
 rewrite_arena::node_id rewrite_arena::mk_quantifier(quantifier* q, node_id body) {
@@ -1146,84 +804,57 @@ rewrite_arena::node_id rewrite_arena::mk_quantifier(quantifier* q, node_id body)
 }
 
 rewrite_arena::node_id rewrite_arena::mk_quantifier(quantifier* q, unsigned count, node_id const* args) {
-    if (!q || !args || count != 1 + q->get_num_patterns() + q->get_num_no_patterns())
+    if (!q || !args)
         throw std::invalid_argument("invalid rewrite arena quantifier arguments");
-    return m_imp->allocate(node_kind::quantifier, nullptr, nullptr, q, 0, count, args);
+    return m_imp->allocate(node_kind::quantifier, q, count, args, [&] {
+        return m_imp->table::mk_quantifier(q, count, args);
+    });
 }
 
 rewrite_arena::node_id rewrite_arena::rebuild_quantifier(node_id source, unsigned count, node_id const* args,
         unsigned patterns, unsigned declarations, unsigned const* indices) {
     source = find(source);
     auto* q = get_quantifier_template(source);
-    if (!count || !args || patterns >= count || declarations == 0 ||
-        (declarations != ~0u && (!indices || declarations > num_decls(source))))
-        throw std::invalid_argument("invalid arena binder metadata");
-    if (declarations != ~0u)
-        for (unsigned i = 0; i < declarations; ++i)
-            if (indices[i] >= num_decls(source) || (i && indices[i] <= indices[i - 1]) ||
-                (is_lambda(q) && (declarations != num_decls(source) || indices[i] != i)))
-                throw std::invalid_argument("invalid arena binder declaration");
-    return m_imp->allocate(node_kind::quantifier, nullptr, nullptr, q,
-                           0, count, args, source, patterns, declarations, indices);
+    return m_imp->allocate(node_kind::quantifier, q, count, args, [&] {
+        return m_imp->table::rebuild_quantifier(source, count, args, patterns, declarations, indices);
+    });
 }
 
-unsigned rewrite_arena::num_decls(node_id id) const {
-    get_quantifier_template(id);
-    id = find(id);
-    auto const& row = m_imp->quantifiers[imp::row(id.index)];
-    return row.declarations.empty() ? row.q->get_num_decls() : row.declarations.size();
-}
-
-unsigned rewrite_arena::decl_index(node_id id, unsigned i) const {
-    if (i >= num_decls(id)) throw std::invalid_argument("invalid arena binder declaration");
-    id = find(id);
-    auto const& row = m_imp->quantifiers[imp::row(id.index)];
-    return row.declarations.empty() ? i : row.declarations[i];
-}
-
-unsigned rewrite_arena::num_patterns(node_id id) const {
-    get_quantifier_template(id);
-    return m_imp->quantifiers[imp::row(find(id).index)].patterns;
-}
-
-bool rewrite_arena::same_binder(node_id x, node_id y) const {
-    auto* a = get_quantifier_template(x);
-    auto* b = get_quantifier_template(y);
-    if (a->get_kind() != b->get_kind() || a->get_weight() != b->get_weight() || a->get_qid() != b->get_qid() ||
-        a->get_skid() != b->get_skid() || num_decls(x) != num_decls(y) ||
-        num_patterns(x) != num_patterns(y) || num_args(x) != num_args(y)) return false;
-    for (unsigned i = 0; i < num_decls(x); ++i)
-        if (a->get_decl_sort(decl_index(x, i)) != b->get_decl_sort(decl_index(y, i)) ||
-            a->get_decl_name(decl_index(x, i)) != b->get_decl_name(decl_index(y, i))) return false;
-    return true;
-}
+unsigned rewrite_arena::num_decls(node_id id) const { return m_imp->table::num_decls(find(id)); }
+unsigned rewrite_arena::decl_index(node_id id, unsigned i) const { return m_imp->table::decl_index(find(id), i); }
+unsigned rewrite_arena::num_patterns(node_id id) const { return m_imp->table::num_patterns(find(id)); }
+bool rewrite_arena::same_binder(node_id x, node_id y) const { return m_imp->table::same_binder(find(x), find(y)); }
 
 expr_ref rewrite_arena::export_term(node_id id) const {
     return expr_ref(m_imp->version_term(proof_version(find(id)), true), manager());
 }
 
+// Lookups match construction arguments, so a hit's proof origin is the requested term.
 rewrite_arena::node_id rewrite_arena::find_app(func_decl* decl, unsigned count, node_id const* args) const {
-    if (!decl || (count && !args) ||
-        (decl->is_associative() ? count == 0 : count != decl->get_arity()))
-        throw std::invalid_argument("invalid rewrite arena application");
-    auto k = static_cast<node_kind>(static_cast<unsigned>(node_kind::nullary) + std::min(count, 4u));
-    return m_imp->lookup(m_imp->make_signature(k, decl, nullptr, nullptr, 0, count, args));
+    return m_imp->table::find_app(decl, count, args, [&] { m_imp->count(&statistics::signature_visits); });
 }
 
 rewrite_arena::node_id rewrite_arena::find_var(unsigned index, sort* s) const {
-    if (!s) throw std::invalid_argument("invalid rewrite arena variable sort");
-    return m_imp->lookup(m_imp->make_signature(node_kind::var, nullptr, s, nullptr, index, 0, nullptr));
+    return m_imp->table::find_var(index, s, [&] { m_imp->count(&statistics::signature_visits); });
 }
 
 rewrite_arena::node_id rewrite_arena::find_quantifier(quantifier* q, node_id body) const {
-    if (!q) throw std::invalid_argument("invalid rewrite arena quantifier");
-    return m_imp->lookup(m_imp->make_signature(node_kind::quantifier, nullptr, nullptr, q, 0, 1, &body));
+    return m_imp->table::find_quantifier(q, body, [&] { m_imp->count(&statistics::signature_visits); });
 }
 
 rewrite_arena::node_id rewrite_arena::mk_shared_app(func_decl* decl, unsigned count, node_id const* args) {
-    auto id = find_app(decl, count, args);
-    if (id != node_id{}) m_imp->count(&statistics::shared_hits);
-    return id == node_id{} ? mk_app(decl, count, args) : id;
+    if (m_imp->has_unused_child(count, args))
+        return mk_app(decl, count, args);
+    auto visit = [&] { m_imp->count(&statistics::signature_visits); };
+    uint32_t hash = 0;
+    auto id = m_imp->table::find_app(decl, count, args, visit, &hash);
+    if (id != node_id{}) {
+        m_imp->count(&statistics::shared_hits);
+        return id;
+    }
+    id = mk_app(decl, count, args);
+    m_imp->index_new_row(id, hash, visit);
+    return id;
 }
 
 rewrite_arena::node_id rewrite_arena::mk_shared_var(unsigned index, sort* s) {
@@ -1238,60 +869,102 @@ rewrite_arena::node_id rewrite_arena::mk_shared_quantifier(quantifier* q, node_i
     return id == node_id{} ? mk_quantifier(q, body) : id;
 }
 
+// A stale signature match (replaced, or with redirected edges) is superseded by the new
+// row, so later requests for the same term share it.
+rewrite_arena::node_id rewrite_arena::mk_current_app(func_decl* decl, unsigned count, node_id const* args) {
+    if (m_imp->has_unused_child(count, args))
+        return mk_app(decl, count, args);
+    auto visit = [&] { m_imp->count(&statistics::signature_visits); };
+    uint32_t hash = 0;
+    auto id = m_imp->table::find_app(decl, count, args, visit, &hash);
+    auto current = [&] {
+        if (id == node_id{} || is_replaced(id)) return false;
+        for (unsigned i = 0; i < count; ++i)
+            if (arg(id, i) != args[i]) return false;
+        return true;
+    };
+    if (current()) {
+        m_imp->count(&statistics::shared_hits);
+        return id;
+    }
+    auto stale = id != node_id{};
+    id = mk_app(decl, count, args);
+    if (stale) m_imp->prefer_signature(id, visit);
+    else m_imp->index_new_row(id, hash, visit);
+    return id;
+}
+
+rewrite_arena::node_id rewrite_arena::mk_current_var(unsigned index, sort* s) {
+    auto id = find_var(index, s);
+    if (id != node_id{} && !is_replaced(id)) {
+        m_imp->count(&statistics::shared_hits);
+        return id;
+    }
+    auto stale = id != node_id{};
+    id = mk_var(index, s);
+    if (stale) m_imp->prefer_signature(id, [&] { m_imp->count(&statistics::signature_visits); });
+    return id;
+}
+
 bool rewrite_arena::contains(node_id id) const { return m_imp->contains(id); }
-rewrite_arena::node_id rewrite_arena::find(node_id id) const { return m_imp->find(id); }
 bool rewrite_arena::is_replaced(node_id id) const { return find(id) != id; }
 
-ast_kind rewrite_arena::get_kind(node_id id) const {
-    switch (find(id).kind()) {
-    case node_kind::var: return AST_VAR;
-    case node_kind::quantifier: return AST_QUANTIFIER;
-    default: return AST_APP;
+bool rewrite_arena::is_processed(node_id id) const {
+    if (!m_imp->contains(id)) throw std::invalid_argument("invalid rewrite arena node");
+    return m_imp->state(id.index).root.valid();
+}
+
+bool rewrite_arena::find_rewrite(node_id id, rewrite_record& r) const {
+    if (!is_processed(id)) return false;
+    auto const& s = m_imp->state(id.index);
+    r = {s.root, s.rewrite_proof};
+    return true;
+}
+
+bool rewrite_arena::record_rewrite(node_id id, rewrite_record const& r) {
+    if (!m_imp->contains(id) || !m_imp->contains(r.result)) throw std::invalid_argument("invalid rewrite arena node");
+    if (is_processed(id) || m_imp->replaced(r.result)) return false;
+    if (r.result == id) {
+        m_imp->save_node(id.index);
+        m_imp->state(id.index).root = id;
+        m_imp->state(id.index).rewrite_proof = r.proof;
+        return true;
     }
+    if (get_sort(id) != get_sort(r.result)) return false;
+    SASSERT(!m_imp->reaches(r.result, id));
+    m_imp->save_node(id.index);
+    m_imp->state(id.index).root = r.result;
+    m_imp->state(id.index).rewrite_proof = r.proof;
+    m_imp->state(id.index).recorded = true;
+    return true;
 }
 
-sort* rewrite_arena::get_sort(node_id id) const { return m_imp->sort_of(find(id).index); }
-func_decl* rewrite_arena::get_decl(node_id id) const { return m_imp->declaration(find(id).index); }
-
-unsigned rewrite_arena::get_var_index(node_id id) const {
-    id = find(id);
-    if (id.kind() != node_kind::var)
-        throw std::invalid_argument("rewrite arena node is not a variable");
-    return m_imp->variables[imp::row(id.index)].index;
-}
-
+unsigned rewrite_arena::get_var_index(node_id id) const { return m_imp->table::get_var_index(find(id)); }
 quantifier* rewrite_arena::get_quantifier_template(node_id id) const {
-    id = find(id);
-    if (id.kind() != node_kind::quantifier)
-        throw std::invalid_argument("rewrite arena node is not a quantifier");
-    return m_imp->quantifiers[imp::row(id.index)].q;
+    return m_imp->table::get_quantifier_template(find(id));
 }
-
-unsigned rewrite_arena::num_args(node_id id) const { return m_imp->arity(find(id).index); }
-
-rewrite_arena::node_id rewrite_arena::arg(node_id id, unsigned i) const {
-    id = find(id);
-    if (i >= m_imp->arity(id.index))
-        throw std::out_of_range("rewrite arena argument index");
-    return find(m_imp->slot({id.index, i}).target);
-}
-
 vector<rewrite_arena::node_id> rewrite_arena::parents(node_id id) const {
     vector<node_id> result;
-    for (auto u = m_imp->state(find(id).index).first_use; u.valid(); u = m_imp->slot(u).next)
-        result.push_back(m_imp->owner(u));
+    for (auto u = m_imp->first_live_use(find(id)); u.valid(); u = m_imp->next_live_use(u))
+        result.push_back(imp::owner(u));
     return result;
+}
+bool rewrite_arena::has_ge_parents(node_id id, unsigned k) const {
+    if (k == 0) return true;
+    for (auto u = m_imp->first_live_use(find(id)); u.valid(); u = m_imp->next_live_use(u))
+        if (--k == 0) return true;
+    return false;
 }
 
 rewrite_arena::use_iterator& rewrite_arena::use_iterator::operator++() {
-    auto next = m_arena->m_imp->slot({m_use.parent.index, m_use.index}).next;
-    m_use = {{next.node_index}, next.argument_index};
+    auto u = m_arena->m_imp->next_live_use({m_use.parent.index, m_use.index});
+    m_use = {{u.node_index}, u.argument_index};
     return *this;
 }
 
 rewrite_arena::use_range rewrite_arena::uses(node_id id) const {
-    auto head = m_imp->state(find(id).index).first_use;
-    return {use_iterator(this, {{head.node_index}, head.argument_index}), use_iterator(this, {{}, 0})};
+    auto u = m_imp->first_live_use(find(id));
+    return {use_iterator(this, {{u.node_index}, u.argument_index}), use_iterator(this, {{}, 0})};
 }
 
 unsigned rewrite_arena::add_root(node_id id) {
@@ -1300,7 +973,10 @@ unsigned rewrite_arena::add_root(node_id id) {
     m_imp->mutate([&] {
         m_imp->save(imp::root_undo{index, index, {}});
         m_imp->roots.push_back(id);
-        m_imp->adjust_query(find(id), 1, true);
+        auto rep = find(id);
+        m_imp->save_node(rep.index);
+        ++m_imp->state(rep.index).root_slots;
+        m_imp->adjust_query(rep, 1, true);
         m_imp->admit({imp::admission_event::kind::root, id, {}, index});
     });
     return index;
@@ -1313,7 +989,11 @@ void rewrite_arena::remove_root(unsigned index) {
     m_imp->mutate([&] {
         m_imp->save(imp::root_undo{num_root_slots(), index, old});
         m_imp->roots[index] = {};
-        m_imp->adjust_query(find(old), 1, false);
+        auto rep = find(old);
+        m_imp->save_node(rep.index);
+        SASSERT(m_imp->state(rep.index).root_slots > 0);
+        --m_imp->state(rep.index).root_slots;
+        m_imp->adjust_query(rep, 1, false);
         m_imp->admit({imp::admission_event::kind::remove, old, {}, index});
     });
 }
@@ -1331,6 +1011,9 @@ unsigned rewrite_arena::query_uses(node_id id) const {
     id = find(id);
     return m_imp->state(id.index).query_count;
 }
+bool rewrite_arena::is_root(node_id id) const {
+    return m_imp->state(find(id).index).root_slots != 0;
+}
 vector<rewrite_arena::node_id> const& rewrite_arena::query_nodes() const {
     return m_imp->reachable;
 }
@@ -1343,6 +1026,23 @@ void rewrite_arena::query_changes(checkpoint const& since, vector<node_id>& chan
         auto const& entry = m_imp->journal[i];
         if (entry.tag == imp::update_record::tag_t::query)
             changes.push_back({entry.query_value.node_index});
+    }
+}
+
+void rewrite_arena::query_transitions(checkpoint const& since, vector<node_id>& born, vector<node_id>& died) const {
+    m_imp->validate(since);
+    born.reset();
+    died.reset();
+    // The first record of a row in the suffix holds its count at the checkpoint.
+    std::unordered_set<unsigned> seen;
+    for (unsigned i = since.m_position; i < m_imp->journal.size(); ++i) {
+        auto const& entry = m_imp->journal[i];
+        if (entry.tag != imp::update_record::tag_t::query) continue;
+        auto const& u = entry.query_value;
+        if (!seen.insert(u.node_index).second) continue;
+        bool now = m_imp->state(u.node_index).query_count != 0;
+        if (!u.count && now) born.push_back({u.node_index});
+        else if (u.count && !now) died.push_back({u.node_index});
     }
 }
 
@@ -1367,8 +1067,10 @@ void rewrite_arena::replace_core(node_id from, node_id to, symbol const& rule, u
     to = find(to);
     if (from == to)
         return;
-    if (get_sort(from) != get_sort(to) || m_imp->reaches(to, from))
-        throw std::invalid_argument("rewrite arena replacement has a sort mismatch or cycle");
+    if (get_sort(from) != get_sort(to))
+        throw std::invalid_argument("rewrite arena replacement has a sort mismatch");
+    // Reductions are required not to replace a node by a term containing it.
+    SASSERT(!m_imp->reaches(to, from));
     m_imp->mutate([&] {
         m_imp->ensure_version(from);
         m_imp->ensure_version(to);
@@ -1380,10 +1082,13 @@ void rewrite_arena::replace_core(node_id from, node_id to, symbol const& rule, u
             m_imp->adjust_query(to, uses, true);
             m_imp->adjust_query(from, uses, false);
         }
-        while (m_imp->state(from.index).first_use.valid())
-            m_imp->retarget(m_imp->state(from.index).first_use, to);
-        for (unsigned i = 0; i < m_imp->arity(from.index); ++i)
-            m_imp->unlink({from.index, i});
+        if (unsigned slots = m_imp->state(from.index).root_slots) {
+            m_imp->save_node(to.index);
+            m_imp->state(to.index).root_slots += slots;
+        }
+        // Redirect every edge into from, including those of replaced owners.
+        while (m_imp->first_use(from.index).valid())
+            m_imp->retarget(m_imp->first_use(from.index), to);
         m_imp->save_node(from.index);
         m_imp->state(from.index).root = to;
     });
@@ -1397,7 +1102,7 @@ size_t rewrite_arena::num_history_bytes() const {
     return m_imp->proof_journal.size() * sizeof(proof_record) +
         m_imp->proof_children.size() * sizeof(unsigned) + m_imp->proof_terms.size() * sizeof(expr*);
 }
-void rewrite_arena::set_statistics(statistics* stats) { m_imp->stats = stats; }
+void rewrite_arena::set_statistics(statistics* stats) { m_imp->stats = stats; m_stats = stats; }
 void rewrite_arena::count(uint64_t statistics::* field) const { m_imp->count(field); }
 rewrite_arena::proof_record rewrite_arena::get_proof_record(unsigned index) const {
     if (index >= num_proof_records())
@@ -1421,18 +1126,18 @@ func_decl* rewrite_arena::proof_decl(unsigned index) const {
         nullptr : m_imp->declaration(r.node.index);
 }
 
-void rewrite_arena::remember_import(node_id id, expr* original) {
+void rewrite_arena::remember_import(node_id id, expr* original, node_id const* args) {
     auto version = proof_origin(id);
     auto const record = m_imp->proof_journal[version];
     bool changed = false;
     for (unsigned i = 0; i < record.child_count; ++i) {
-        auto child = m_imp->slot({id.index, i}).original;
-        unsigned origin = proof_origin(child);
+        unsigned origin = proof_origin(args[i]);
         changed |= origin != m_imp->proof_children[record.child_begin + i];
         m_imp->proof_children[record.child_begin + i] = origin;
     }
     m_imp->proof_terms.set(version, original);
-    if (changed)
+    // A dirty row is versioned from its current children when it is next read.
+    if (changed && !m_imp->state(id.index).dirty)
         m_imp->record(proof_record::kind::congruence, id, {});
 }
 proof_ref rewrite_arena::extract_proof(node_id id) const {
@@ -1517,7 +1222,7 @@ void rewrite_arena::write_admission_log(std::ostream& out) const {
             out << ",\"args\":[";
             for (unsigned i = 0; i < m_imp->arity(n.index); ++i) {
                 if (i) out << ',';
-                out << birth(m_imp->slot({n.index, i}).original);
+                out << birth(m_imp->admission_args[event.args + i]);
             }
             out << "]}";
             break;

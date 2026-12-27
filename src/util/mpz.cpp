@@ -1329,34 +1329,16 @@ void mpz_manager<SYNCH>::bitwise_or(mpz const & a, mpz const & b, mpz & c) {
     }
     else {
 #ifndef _MP_GMP
-        mpz a1, b1, a2, b2, m, tmp;
-        set(a1, a);
-        set(b1, b);
-        set(m, 1);
-        set(c, 0);
-        while (!is_zero(a1) && !is_zero(b1)) {
-            TRACE(mpz, tout << "a1: " << to_string(a1) << ", b1: " << to_string(b1) << "\n";);
-            mod(a1, m_two64, a2);
-            mod(b1, m_two64, b2);
-            TRACE(mpz, tout << "a2: " << to_string(a2) << ", b2: " << to_string(b2) << "\n";);
-            uint64_t v = get_uint64(a2) | get_uint64(b2);
-            TRACE(mpz, tout << "uint(a2): " << get_uint64(a2) << ", uint(b2): " << get_uint64(b2) << "\n";);
-            set(tmp, v);
-            mul(tmp, m, tmp);
-            add(c, tmp, c); // c += m * v
-            mul(m, m_two64, m);
-            div(a1, m_two64, a1);
-            div(b1, m_two64, b1);
+        sign_cell ca(*this, a), cb(*this, b);
+        unsigned sa = ca.cell()->m_size, sb = cb.cell()->m_size;
+        unsigned sz = std::max(sa, sb);
+        sbuffer<digit_t, 64> r(sz, 0);
+        for (unsigned i = 0; i < sz; ++i) {
+            digit_t x = i < sa ? ca.cell()->m_digits[i] : 0;
+            digit_t y = i < sb ? cb.cell()->m_digits[i] : 0;
+            r[i] = x | y;
         }
-        if (!is_zero(a1)) {
-            mul(a1, m, a1);
-            add(c, a1, c);
-        }
-        if (!is_zero(b1)) {
-            mul(b1, m, b1);
-            add(c, b1, c);
-        }
-        del(a1); del(b1); del(a2); del(b2); del(m); del(tmp);
+        set_digits(c, sz, r.data());
 #else
         ensure_mpz_t a1(a), b1(b);
         mk_big(c);
@@ -1375,23 +1357,16 @@ void mpz_manager<SYNCH>::bitwise_and(mpz const & a, mpz const & b, mpz & c) {
     }
     else {
 #ifndef _MP_GMP
-        mpz a1, b1, a2, b2, m, tmp;
-        set(a1, a);
-        set(b1, b);
-        set(m, 1);
-        set(c, 0);
-        while (!is_zero(a1) && !is_zero(b1)) {
-            mod(a1, m_two64, a2);
-            mod(b1, m_two64, b2);
-            uint64_t v = get_uint64(a2) & get_uint64(b2);
-            set(tmp, v);
-            mul(tmp, m, tmp);
-            add(c, tmp, c); // c += m * v
-            mul(m, m_two64, m);
-            div(a1, m_two64, a1);
-            div(b1, m_two64, b1);
+        sign_cell ca(*this, a), cb(*this, b);
+        unsigned sa = ca.cell()->m_size, sb = cb.cell()->m_size;
+        unsigned sz = std::min(sa, sb);
+        sbuffer<digit_t, 64> r(sz, 0);
+        for (unsigned i = 0; i < sz; ++i) {
+            digit_t x = i < sa ? ca.cell()->m_digits[i] : 0;
+            digit_t y = i < sb ? cb.cell()->m_digits[i] : 0;
+            r[i] = x & y;
         }
-        del(a1); del(b1); del(a2); del(b2); del(m); del(tmp);
+        set_digits(c, sz, r.data());
 #else
         ensure_mpz_t a1(a), b1(b);
         mk_big(c);
@@ -1409,31 +1384,16 @@ void mpz_manager<SYNCH>::bitwise_xor(mpz const & a, mpz const & b, mpz & c) {
     }
     else {
 #ifndef _MP_GMP
-        mpz a1, b1, a2, b2, m, tmp;
-        set(a1, a);
-        set(b1, b);
-        set(m, 1);
-        set(c, 0);
-        while (!is_zero(a1) && !is_zero(b1)) {
-            mod(a1, m_two64, a2);
-            mod(b1, m_two64, b2);
-            uint64_t v = get_uint64(a2) ^ get_uint64(b2);
-            set(tmp, v);
-            mul(tmp, m, tmp);
-            add(c, tmp, c); // c += m * v
-            mul(m, m_two64, m);
-            div(a1, m_two64, a1);
-            div(b1, m_two64, b1);
+        sign_cell ca(*this, a), cb(*this, b);
+        unsigned sa = ca.cell()->m_size, sb = cb.cell()->m_size;
+        unsigned sz = std::max(sa, sb);
+        sbuffer<digit_t, 64> r(sz, 0);
+        for (unsigned i = 0; i < sz; ++i) {
+            digit_t x = i < sa ? ca.cell()->m_digits[i] : 0;
+            digit_t y = i < sb ? cb.cell()->m_digits[i] : 0;
+            r[i] = x ^ y;
         }
-        if (!is_zero(a1)) {
-            mul(a1, m, a1);
-            add(c, a1, c);
-        }
-        if (!is_zero(b1)) {
-            mul(b1, m, b1);
-            add(c, b1, c);
-        }
-        del(a1); del(b1); del(a2); del(b2); del(m); del(tmp);
+        set_digits(c, sz, r.data());
 #else
         ensure_mpz_t a1(a), b1(b);
         mk_big(c);

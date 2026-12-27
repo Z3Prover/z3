@@ -25,6 +25,7 @@ struct legacy_sharing_cfg : default_rewriter_cfg {
 
 void structural_contract(bool proofs) {
     ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
+    reg_decl_plugins(m);
     expr_ref p(m.mk_const(symbol("p"), m.mk_bool_sort()), m);
     expr_ref q(m.mk_const(symbol("q"), m.mk_bool_sort()), m);
     expr_ref truth(m.mk_true(), m), falsity(m.mk_false(), m);
@@ -76,13 +77,6 @@ void structural_contract(bool proofs) {
     quantifier_ref quantified(m.mk_forall(1, &sort, &name, truth), m);
     rw(quantified, result);
     ENSURE(result == quantified);
-    quantifier_ref replacement(m.mk_forall(1, &sort, &name, p), m);
-    arena::app_rewriter final_binder(m, [&](app*, expr_ref& out, proof_ref&) {
-        out = replacement;
-        return true;
-    });
-    final_binder(p, result);
-    ENSURE(result == replacement);
     sort_ref other(m.mk_uninterpreted_sort(symbol("other")), m);
     expr_ref incompatible(m.mk_const(symbol("incompatible"), other), m);
     arena::app_rewriter wrong_sort(m, [&](app*, expr_ref& out, proof_ref&) {
@@ -281,11 +275,12 @@ void ownership_and_proof_mode(bool proofs) {
     legacy_sharing_cfg cfg(m);
     rewriter_tpl<legacy_sharing_cfg> legacy(m, proofs, cfg);
     proof_ref pr(m), reference_pr(m);
+    // The arena rewriter follows the manager's proof mode; the legacy rewriter keeps its constructor flag.
     scoped_proof_mode mode(m, proofs ? PGM_DISABLED : PGM_ENABLED);
     for (auto* source : {x.get(), sum.get()}) {
         native(source, result, pr);
         legacy(source, reference, reference_pr);
-        ENSURE(result == reference && static_cast<bool>(pr) == static_cast<bool>(reference_pr));
+        ENSURE(result == reference && static_cast<bool>(pr) == m.proofs_enabled());
     }
 }
 

@@ -31,6 +31,9 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/seq_decl_plugin.h"
 #include "ast/ast_pp.h"
 #include "ast/ast_smt2_pp.h"
+#include "ast/occurs.h"
+#include "ast/for_each_expr.h"
+#include "util/memory_manager.h"
 #include "ast/proofs/proof_checker.h"
 #include "ast/rewriter/th_rewriter.h"
 #include "ast/rewriter/bv_rewriter.h"
@@ -42,6 +45,8 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/rewriter/bit_blaster/bit_blaster.h"
 #include "ast/expr_substitution.h"
 #include "ast/converters/generic_model_converter.h"
+#include "tactic/core/arena_simplify_tactic.h"
+#include "tactic/tactic.h"
 #include "model/model.h"
 #include "solver/solver.h"
 #include "smt/smt_solver.h"
@@ -161,7 +166,6 @@ static unsigned lookahead_stat(arena_rewriter const& rw, char const* name) {
 
 static void structured_arena_parameters() {
     struct reset_globals { ~reset_globals() { gparams::reset(); } } reset;
-    gparams::set("rewriter.arena_hash_consing", "true");
     gparams::set("rewriter.arena_max_trials", "0");
     gparams::set("rewriter.elim_sign_ext", "false");
     ast_manager m;
@@ -171,11 +175,6 @@ static void structured_arena_parameters() {
     auto x = b.mk_var(0, b.bv.mk_sort(4));
     ENSURE(b.mk_var(0, b.bv.mk_sort(4)) == x);
     params_ref local;
-    local.set_bool("arena_hash_consing", false);
-    b.updt_params(local);
-    ENSURE(b.mk_var(0, b.bv.mk_sort(4)) != x);
-    b.updt_params(params_ref());
-    ENSURE(b.mk_var(0, b.bv.mk_sort(4)) == x);
 
     arena::rewrite_session bounded(m);
     bounded.add_root(m.mk_true());
@@ -190,31 +189,30 @@ static void structured_arena_parameters() {
     arena::bv_rewriter native(b);
     arena::certified_bv_rewriter certified(b, params_ref());
     arena::node_id result;
-    symbol rule;
-    ENSURE(native.reduce(source, result) != BR_FAILED && b.equal(source, result));
-    ENSURE(certified.reduce(source, result, rule) == BR_FAILED);
+    ENSURE(native.reduce(source, result).first != BR_FAILED && b.equal(source, result));
+    ENSURE(certified.reduce(source, result).first == BR_FAILED);
     local.set_bool("elim_sign_ext", true);
     native.updt_params(local);
     certified.updt_params(local);
-    ENSURE(native.reduce(source, result) != BR_FAILED && b.is_bv(result, OP_CONCAT));
-    ENSURE(certified.reduce(source, result, rule) != BR_FAILED && b.is_bv(result, OP_CONCAT));
+    ENSURE(native.reduce(source, result).first != BR_FAILED && b.is_bv(result, OP_CONCAT));
+    ENSURE(certified.reduce(source, result).first != BR_FAILED && b.is_bv(result, OP_CONCAT));
     native.updt_params(params_ref());
     certified.updt_params(params_ref());
-    ENSURE(native.reduce(source, result) != BR_FAILED && b.equal(source, result));
-    ENSURE(certified.reduce(source, result, rule) == BR_FAILED);
+    ENSURE(native.reduce(source, result).first != BR_FAILED && b.equal(source, result));
+    ENSURE(certified.reduce(source, result).first == BR_FAILED);
 
     auto c = b.mk_var(0, m.mk_bool_sort());
     auto t = b.mk_var(1, m.mk_bool_sort());
     auto e = b.mk_var(2, m.mk_bool_sort());
     auto conditional = b.mk_basic(OP_ITE, {c, t, e});
     arena::basic_rewriter boolean(b);
-    ENSURE(boolean.reduce(conditional, result) != BR_FAILED && b.equal(conditional, result));
+    ENSURE(boolean.reduce(conditional, result).first == BR_FAILED);
     gparams::set("rewriter.elim_ite", "true");
-    ENSURE(boolean.reduce(conditional, result) != BR_FAILED && b.is_basic(result, OP_OR));
+    ENSURE(boolean.reduce(conditional, result).first != BR_FAILED && b.is_basic(result, OP_OR));
     params_ref keep_ite;
     keep_ite.set_bool("elim_ite", false);
     boolean.updt_params(keep_ite);
-    ENSURE(boolean.reduce(conditional, result) != BR_FAILED && b.equal(conditional, result));
+    ENSURE(boolean.reduce(conditional, result).first == BR_FAILED);
 }
 
 static void structured_arena_drop_definitions() {
@@ -246,31 +244,22 @@ static void structured_arena_drop_definitions() {
     }
 }
 
-static void configurable_hash_consing() {
+static void builder_hash_consing() {
     ast_manager m;
     reg_decl_plugins(m);
-    params_ref enabled, disabled;
-    enabled.set_bool("arena_hash_consing", true);
-    disabled.set_bool("arena_hash_consing", false);
     rewrite_arena a(m);
-    arena::rewrite_builder raw(a), shared(a, enabled);
-    auto x = raw.mk_var(0, m.mk_bool_sort());
-    ENSURE(raw.mk_var(0, m.mk_bool_sort()) != x);
+    arena::rewrite_builder shared(a);
+    auto x = shared.mk_var(0, m.mk_bool_sort());
     ENSURE(shared.mk_var(0, m.mk_bool_sort()) == x);
     auto first = shared.mk_basic(OP_NOT, {x});
     ENSURE(shared.mk_basic(OP_NOT, {x}) == first);
     ENSURE(shared.mk_app(a.get_decl(first), shared.args_view(first)) == first);
-    ENSURE(raw.mk_basic(OP_NOT, {x}) != first);
-    shared.updt_params(disabled);
-    ENSURE(shared.mk_basic(OP_NOT, {x}) != first);
-    shared.updt_params(enabled);
-    ENSURE(shared.mk_basic(OP_NOT, {x}) == first);
     auto mark = a.mark();
     auto fresh = shared.mk_var(7, m.mk_bool_sort());
     auto temporary = shared.mk_basic(OP_NOT, {fresh});
     ENSURE(shared.mk_basic(OP_NOT, {fresh}) == temporary);
     a.rollback(mark);
-    auto recycled = raw.mk_var(8, m.mk_bool_sort());
+    auto recycled = a.mk_var(8, m.mk_bool_sort());
     ENSURE(recycled == fresh);
     auto restored = shared.mk_var(7, m.mk_bool_sort());
     ENSURE(restored != recycled && a.get_var_index(restored) == 7);
@@ -294,15 +283,14 @@ static void configurable_hash_consing() {
         params_ref params;
         params.set_bool("cache_all", true);
         arena_rewriter rw(terms, params);
-        for (bool sharing : {false, true, false, true}) {
-            params.set_bool("arena_hash_consing", sharing);
+        for (unsigned round = 0; round < 2; ++round) {
             rw.updt_params(params);
             stats = {};
             expr_ref result(manager);
             proof_ref proof(manager);
             rw(input, result, proof);
             ENSURE(result == expected && rw.get_num_steps() > 0);
-            ENSURE((stats.shared_hits > 0) == sharing);
+            ENSURE(stats.shared_hits > 0);
             ENSURE(terms.check_invariant());
             if (proofs) {
                 proof_checker checker(manager);
@@ -317,7 +305,7 @@ static void configurable_hash_consing() {
     }
 }
 
-static void basic_ite_rules(bool hash_consing = false) {
+static void basic_ite_rules() {
     for (bool proofs : {false, true}) {
         ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
         reg_decl_plugins(m);
@@ -327,7 +315,6 @@ static void basic_ite_rules(bool hash_consing = false) {
         expr_ref d(m.mk_const(symbol("ite_d"), m.mk_bool_sort()), m);
         expr_ref z(m.mk_const(symbol("ite_z"), m.mk_bool_sort()), m);
         params_ref params;
-        params.set_bool("arena_hash_consing", hash_consing);
         auto ite = [&](expr* condition, expr* t, expr* e) { return expr_ref(m.mk_ite(condition, t, e), m); };
         auto expect = [&](expr* source, expr* target, params_ref const& settings) {
             expr_ref expected(m);
@@ -381,9 +368,9 @@ static void basic_ite_rules(bool hash_consing = false) {
             auto mark = a.mark();
             a.add_root(retained);
             arena::node_id result;
-            ENSURE(basic.reduce(root, result) != BR_FAILED && builder.equal(root, result));
+            ENSURE(basic.reduce(root, result).first == BR_FAILED);
             a.rollback(mark);
-            ENSURE(basic.reduce(root, result) != BR_FAILED);
+            ENSURE(basic.reduce(root, result).first != BR_FAILED);
             ENSURE(bridge.export_expr(result) == merged_left);
             ENSURE(a.check_invariant());
         }
@@ -407,7 +394,7 @@ static void basic_ite_rules(bool hash_consing = false) {
     }
 }
 
-static void arithmetic_porting_rules(bool hash_consing = false) {
+static void arithmetic_porting_rules() {
     for (bool proofs : {false, true}) {
         ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
         reg_decl_plugins(m);
@@ -426,7 +413,6 @@ static void arithmetic_porting_rules(bool hash_consing = false) {
         auto power = [&](expr* a, expr* b) { return expr_ref(arith.mk_power(a, b), m); };
         auto expect = [&](expr* source, expr* target, params_ref const& params = params_ref()) {
             params_ref settings(params);
-            settings.set_bool("arena_hash_consing", hash_consing);
             settings.set_bool("arena_dag_aware", false);
             expr_ref expected(m);
             arena_rewriter normalize(m, settings);
@@ -588,14 +574,13 @@ static void arithmetic_porting_rules(bool hash_consing = false) {
     }
 }
 
-static void bounded_lookahead(bool hash_consing = false) {
+static void bounded_lookahead() {
     for (bool proofs : {false, true}) {
         ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
         reg_decl_plugins(m);
         bv_util bv(m);
         params_ref enabled;
         enabled.set_bool("arena_lookahead", true);
-        enabled.set_bool("arena_hash_consing", hash_consing);
         for (unsigned width = 1; width <= 4; ++width) {
             expr_ref x(m.mk_const(symbol("lookahead_x"), bv.mk_sort(width)), m);
             expr_ref y(m.mk_const(symbol("lookahead_y"), bv.mk_sort(width)), m);
@@ -761,12 +746,12 @@ public:
     lookahead_probe(arena::rewrite_builder& b, bool reverse, unsigned mismatch, bool cancel_replay = false):
         b(b), native(b), reverse(reverse), cancel_replay(cancel_replay), mismatch(mismatch) {}
     family_id get_family_id() const override { return b.bv.get_family_id(); }
-    br_status reduce(arena::node_id n, arena::node_id& result) override { return native.reduce(n, result); }
-    br_status reduce_core(arena::node_id n, arena::node_id& result, symbol&) override {
+    std::pair<br_status, symbol> reduce(arena::node_id n, arena::node_id& result) override { return native.reduce(n, result); }
+    std::pair<br_status, symbol> reduce_core(arena::node_id n, arena::node_id& result) override {
         if (mismatch != 4) return native.reduce(n, result);
         auto zero = b.bv_number(rational(0), b.bv.get_bv_size(b.a.get_sort(n)));
         result = b.mk_bv(OP_BXOR, {n, zero});
-        return BR_REWRITE_FULL;
+        return {BR_REWRITE_FULL, symbol::null};
     }
     void get_candidates(arena::node_id, candidate_ids& ids) const override {
         ids.push_back(reverse ? 7 : 3); ids.push_back(reverse ? 3 : 7);
@@ -774,7 +759,9 @@ public:
     bool apply_candidate(arena::node_id n, unsigned id, arena::node_id& result, symbol& rule) override {
         ++applications;
         if (mismatch == 3) {
-            for (unsigned i = 0; i < 5; ++i) result = b.mk_bv(OP_BOR, {n, n});
+            // Five distinct nodes exceed the four-node budget under hash-consing.
+            result = n;
+            for (unsigned i = 0; i < 5; ++i) result = b.mk_bv(OP_BOR, {result, n});
             return true;
         }
         if (mismatch == 5 && applications == 3) {
@@ -821,9 +808,8 @@ static void lookahead_trial_isolation() {
         arena::node_id result;
         symbol rule;
         unsigned reason = arena::proof_trace::none;
-        unsigned asts = m.get_num_asts();
+        // Proof steps export their terms when recorded, so trials may build ASTs.
         bool accepted = engine.select(root, plugin, plugin, result, rule, &trace, reason);
-        ENSURE(m.get_num_asts() == asts && !counters.materializations);
         ENSURE(accepted == (mismatch == 0));
         if (accepted) {
             ENSURE(rule == symbol("lookahead.test.3") && b.equal(result, b.bv_number(rational(0), 8)));
@@ -961,7 +947,7 @@ static void arithmetic_rules() {
             arena::arith_rewriter native(b, params);
             auto mark = a.mark();
             arena::node_id result;
-            ENSURE(native.reduce(source, result) != BR_FAILED);
+            ENSURE(native.reduce(source, result).first != BR_FAILED);
             ENSURE(b.is_arith(result, limit == 2 ? OP_ADD : OP_MUL));
             expr_ref after = bridge.export_expr(result);
             valid(m, m.mk_eq(before, after));
@@ -1020,6 +1006,102 @@ static void mined_bv_gaps() {
             }
         }
     }
+}
+
+// SEA_MLIR_FEATURES.md sections 1-6: each rewrite is checked for equivalence and must not grow
+// the expression.
+static void sea_feature_rules() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    bv_util bv(m);
+    expr_ref x(m.mk_const("sea_x", bv.mk_sort(8)), m), y(m.mk_const("sea_y", bv.mk_sort(8)), m);
+    expr_ref z(m.mk_const("sea_z", bv.mk_sort(4)), m);
+    expr_ref c(m.mk_const("sea_c", m.mk_bool_sort()), m), d(m.mk_const("sea_d", m.mk_bool_sort()), m);
+    auto n8 = [&](unsigned v) { return expr_ref(bv.mk_numeral(rational(v), 8), m); };
+    auto simplify = [&](expr* raw) {
+        expr_ref e(raw, m);
+        arena_rewriter rw(m, params_ref());
+        expr_ref r(m);
+        rw(e, r);
+        check(m, e);
+        ENSURE(get_num_exprs(r) <= get_num_exprs(e));
+        return r;
+    };
+    auto contains = [&](expr* e, std::function<bool(expr*)> const& p) {
+        for (expr* s : subterms::all(expr_ref(e, m))) if (p(s)) return true;
+        return false;
+    };
+    auto has_ite = [&](expr* e) { return contains(e, [&](expr* s) { return m.is_ite(s); }); };
+    // Section 1: ite trees of numerals compared with numerals or with each other.
+    expr_ref r = simplify(m.mk_eq(m.mk_ite(c, n8(1), n8(2)), n8(1)));
+    ENSURE(r == c);
+    r = simplify(m.mk_eq(m.mk_ite(c, n8(1), n8(2)), n8(3)));
+    ENSURE(m.is_false(r));
+    r = simplify(m.mk_eq(m.mk_ite(c, n8(1), n8(2)), m.mk_ite(d, n8(1), n8(3))));
+    ENSURE(!has_ite(r) && !contains(r, [&](expr* s) { return m.is_eq(s) && bv.is_bv(to_app(s)->get_arg(0)); }));
+    // The values may have any sort.
+    arith_util arith(m);
+    seq_util seq(m);
+    r = simplify(m.mk_eq(m.mk_ite(c, arith.mk_int(1), arith.mk_int(2)), arith.mk_int(2)));
+    ENSURE(r == m.mk_not(c));
+    expr_ref a(seq.str.mk_string("a"), m), bstr(seq.str.mk_string("b"), m);
+    r = simplify(m.mk_eq(m.mk_ite(c, a, bstr), a));
+    ENSURE(r == c);
+    r = simplify(m.mk_eq(m.mk_ite(c, a, bstr), seq.str.mk_string("c")));
+    ENSURE(m.is_false(r));
+    // n-ary xor cancels equal pairs and folds negations into the parity.
+    {
+        expr* xs[] = {c, d, c};
+        r = simplify(m.mk_app(m.get_basic_family_id(), OP_XOR, 3, xs));
+        ENSURE(r == d);
+        expr* ys[] = {c, m.mk_not(c)};
+        r = simplify(m.mk_app(m.get_basic_family_id(), OP_XOR, 2, ys));
+        ENSURE(m.is_true(r));
+    }
+    // Section 6: swapped repeated ite arms.
+    // They apply when the inner condition is a negation, so that no node is added.
+    r = simplify(m.mk_ite(c, x, m.mk_ite(m.mk_not(d), y, x)));
+    ENSURE(m.is_ite(r) && to_app(r)->get_arg(1) == x && to_app(r)->get_arg(2) == y);
+    r = simplify(m.mk_ite(c, m.mk_ite(m.mk_not(d), x, y), x));
+    ENSURE(m.is_ite(r) && to_app(r)->get_arg(1) == y && to_app(r)->get_arg(2) == x);
+    // Section 2: comparisons against numerals as slice or sign-bit tests.
+    auto is_slice_eq = [&](expr* e) { return m.is_eq(e) && bv.is_extract(to_app(e)->get_arg(0)); };
+    // A slice test is used only when the query already has the slice.
+    expr_ref h(m.mk_const("sea_h", bv.mk_sort(4)), m);
+    expr_ref high(m.mk_eq(bv.mk_extract(7, 4, x), h), m);
+    r = simplify(m.mk_and(bv.mk_ule(x, n8(0x0f)), high));
+    ENSURE(!contains(r, [&](expr* s) { return bv.is_bv_ule(s); }));
+    r = simplify(m.mk_and(bv.mk_ule(n8(0xf0), x), high));
+    ENSURE(!contains(r, [&](expr* s) { return bv.is_bv_ule(s); }));
+    r = simplify(bv.mk_ule(x, n8(0x0f)));
+    ENSURE(!is_slice_eq(r));
+    expr_ref sign(m.mk_eq(bv.mk_extract(7, 7, x), m.mk_const("sea_s", bv.mk_sort(1))), m);
+    r = simplify(m.mk_and(bv.mk_sle(x, n8(0xff)), sign));
+    ENSURE(!contains(r, [&](expr* s) { return bv.is_bv_sle(s); }));
+    r = simplify(m.mk_and(bv.mk_sle(n8(0), x), sign));
+    ENSURE(!contains(r, [&](expr* s) { return bv.is_bv_sle(s); }));
+    // Without the sign-bit slice the comparison is kept.
+    r = simplify(bv.mk_sle(n8(0), x));
+    ENSURE(contains(r, [&](expr* s) { return bv.is_bv_sle(s); }));
+    // Section 3: an offset sum compared with a numeral becomes one bound on the summand.
+    r = simplify(bv.mk_ule(bv.mk_bv_add(x, n8(5)), n8(4)));
+    ENSURE(!contains(r, [&](expr* s) { return bv.is_bv_add(s); }));
+    r = simplify(bv.mk_ule(n8(5), bv.mk_bv_add(x, n8(5))));
+    ENSURE(!contains(r, [&](expr* s) { return bv.is_bv_add(s); }));
+    r = simplify(bv.mk_sle(bv.mk_bv_add(x, n8(5)), n8(0x84)));
+    // Two bounds would grow the term, so a sum with a wrapping interval is kept.
+    r = simplify(bv.mk_ule(bv.mk_bv_add(x, n8(5)), n8(0x12)));
+    ENSURE(contains(r, [&](expr* s) { return bv.is_bv_add(s); }));
+    // Section 4: known low zero bits refute equalities.
+    r = simplify(m.mk_eq(bv.mk_bv_mul(n8(2), x), n8(3)));
+    ENSURE(m.is_false(r));
+    r = simplify(m.mk_eq(bv.mk_bv_add(bv.mk_bv_mul(n8(4), x), n8(1)), bv.mk_bv_mul(n8(2), y)));
+    ENSURE(m.is_false(r));
+    // Section 5: sign-extension equalities are narrowed or refuted.
+    r = simplify(m.mk_eq(bv.mk_sign_extend(4, z), n8(0x70)));
+    ENSURE(m.is_false(r));
+    r = simplify(m.mk_eq(bv.mk_sign_extend(4, z), n8(0xf8)));
+    ENSURE(r == m.mk_eq(z, bv.mk_numeral(rational(8), 4)));
 }
 
 static void bv_nary_subtraction() {
@@ -1259,12 +1341,54 @@ static void prioritized_bv_gaps() {
         arena::node_id result;
         {
             scoped_rlimit limit(m.limit(), 1000);
-            ENSURE(plugin.reduce(input, result) != BR_FAILED && builder.equal(result, want));
+            ENSURE(plugin.reduce(input, result).first != BR_FAILED && builder.equal(result, want));
         }
         ENSURE(memory.num_nodes() - nodes < 16 && memory.check_invariant());
         memory.rollback(mark);
         ENSURE(memory.num_nodes() == nodes && memory.check_invariant());
     }
+}
+
+// Lookahead splits a bitwise operator over concatenations at the cuts of both sides (1), only
+// the left side (4) or only the right side (5). One-sided splits that coincide with the
+// two-sided split are not offered: they would cost a duplicate trial.
+static void bv_lookahead_concat_candidates() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    bv_util bv(m);
+    auto var = [&](char const* name, unsigned w) { return expr_ref(m.mk_const(name, bv.mk_sort(w)), m); };
+    auto split = [&](std::initializer_list<unsigned> widths, char const* prefix) {
+        expr_ref_vector parts(m);
+        unsigned i = 0;
+        for (unsigned w : widths)
+            parts.push_back(var((std::string(prefix) + std::to_string(i++)).c_str(), w));
+        return expr_ref(bv.mk_concat(parts.size(), parts.data()), m);
+    };
+    auto run = [&](std::initializer_list<unsigned> left, std::initializer_list<unsigned> right,
+                   std::initializer_list<unsigned> expected) {
+        rewrite_arena memory(m);
+        rewrite_arena_bridge bridge(memory);
+        arena::rewrite_builder builder(memory);
+        arena::bv_rewriter plugin(builder);
+        expr_ref source(bv.mk_bv_and(split(left, "cl"), split(right, "cr")), m);
+        auto input = bridge.import_expr(source);
+        arena::rewriter_plugin::candidate_ids ids;
+        plugin.get_candidates(input, ids);
+        std::sort(ids.begin(), ids.end());
+        ENSURE(ids.size() == expected.size() && std::equal(ids.begin(), ids.end(), expected.begin()));
+        vector<arena::node_id> targets;
+        for (unsigned id : ids) {
+            arena::node_id target;
+            symbol rule;
+            ENSURE(plugin.apply_candidate(input, id, target, rule));
+            for (auto t : targets) ENSURE(!builder.equal(t, target));
+            targets.push_back(target);
+        }
+    };
+    run({4, 4}, {4, 4}, {1});
+    run({2, 2, 4}, {4, 4}, {1, 5});
+    run({4, 4}, {2, 2, 4}, {1, 4});
+    run({2, 6}, {6, 2}, {1, 4, 5});
 }
 
 static void bv_constants() {
@@ -1364,6 +1488,17 @@ static void driver_state() {
     auto mark = a.mark();
     auto records = a.num_undo_records();
     auto proof_records = a.num_proof_records();
+    {
+        struct restore_max_steps {
+            std::string value = gparams::get_value("rewriter.max_steps");
+            ~restore_max_steps() { gparams::set("rewriter.max_steps", value.c_str()); }
+        } restore;
+        gparams::set("rewriter.max_steps", "0");
+        bool rejected = false;
+        try { rewriter(source, result, proof); }
+        catch (rewriter_exception const&) { rejected = true; }
+        ENSURE(rejected && result == source && !proof);
+    }
     params.set_uint("max_steps", 1);
     rewriter.updt_params(params);
     bool rejected = false;
@@ -1455,18 +1590,173 @@ public:
     ~test_seq_plugin() override { ++m_destroyed; }
     family_id get_family_id() const override { return m_family; }
     void updt_params(params_ref const& params) override { m_enabled = params.get_bool("test_seq_rewriting", false); }
-    br_status reduce(arena::node_id n, arena::node_id& result) override {
+    std::pair<br_status, symbol> reduce(arena::node_id n, arena::node_id& result) override {
         if (!m_enabled || !b.is(n, m_family, OP_SEQ_CONCAT) || !b.is(b.a.arg(n, 0), m_family, OP_SEQ_EMPTY))
-            return BR_FAILED;
+            return {BR_FAILED, symbol::null};
         result = b.a.arg(n, 1);
-        return BR_REWRITE_FULL;
+        return {BR_REWRITE_FULL, symbol("test.native.concat_empty")};
     }
-    br_status reduce_eq(arena::node_id lhs, arena::node_id rhs, arena::node_id& result) override {
-        if (!m_enabled || !b.is(lhs, m_family, OP_SEQ_UNIT) || !b.is(rhs, m_family, OP_SEQ_UNIT)) return BR_FAILED;
+    std::pair<br_status, symbol> reduce_eq(arena::node_id lhs, arena::node_id rhs, arena::node_id& result) override {
+        if (!m_enabled || !b.is(lhs, m_family, OP_SEQ_UNIT) || !b.is(rhs, m_family, OP_SEQ_UNIT)) return {BR_FAILED, symbol::null};
         result = b.mk_basic(OP_EQ, {b.a.arg(lhs, 0), b.a.arg(rhs, 0)});
-        return BR_REWRITE_FULL;
+        return {BR_REWRITE_FULL, symbol("test.native.unit_eq")};
     }
 };
+
+class cyclic_seq_plugin : public arena::rewriter_plugin {
+    family_id m_family;
+    expr* m_first;
+    expr* m_second;
+    arena::node_id first, second;
+public:
+    cyclic_seq_plugin(family_id family, expr* first, expr* second):
+        m_family(family), m_first(first), m_second(second) {}
+    family_id get_family_id() const override { return m_family; }
+    bool prepare(arena::rewrite_arena_bridge& bridge) override {
+        first = bridge.import_expr(m_first);
+        second = bridge.import_expr(m_second);
+        return false;
+    }
+    std::pair<br_status, symbol> reduce(arena::node_id n, arena::node_id& result) override {
+        if (n == first) { result = second; return {BR_REWRITE_FULL, symbol::null}; }
+        if (n == second) { result = first; return {BR_REWRITE_FULL, symbol::null}; }
+        return {BR_FAILED, symbol::null};
+    }
+};
+
+class candidate_cache_seq_plugin : public arena::rewriter_plugin {
+    family_id m_family;
+    expr* m_first;
+    expr* m_second;
+    arena::node_id first, second;
+public:
+    candidate_cache_seq_plugin(family_id family, expr* first, expr* second):
+        m_family(family), m_first(first), m_second(second) {}
+    family_id get_family_id() const override { return m_family; }
+    bool prepare(arena::rewrite_arena_bridge& bridge) override {
+        first = bridge.import_expr(m_first);
+        second = bridge.import_expr(m_second);
+        return false;
+    }
+    std::pair<br_status, symbol> reduce(arena::node_id n, arena::node_id& result) override {
+        if (n != first) return {BR_FAILED, symbol::null};
+        result = second;
+        return {BR_REWRITE_FULL, symbol::null};
+    }
+};
+
+static void cached_rewrite_candidate() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    test_seq_util seq(m);
+    auto* element = m.mk_bool_sort();
+    sort_ref sequence(seq.mk_seq(element), m);
+    expr_ref p(m.mk_const(symbol("candidate_p"), element), m);
+    expr_ref q(m.mk_const(symbol("candidate_q"), element), m);
+    expr_ref empty(seq.mk_empty(sequence), m);
+    expr_ref first(seq.mk_concat(empty, seq.mk_unit(p)), m);
+    expr_ref second(seq.mk_concat(empty, seq.mk_unit(q)), m);
+    expr_ref source(seq.mk_concat(second, first), m);
+    expr_ref expected(seq.mk_concat(second, second), m);
+    rewrite_arena arena(m);
+    rewrite_arena::statistics counters;
+    arena.set_statistics(&counters);
+    arena_rewriter rw(arena);
+    rw.register_plugin(alloc(candidate_cache_seq_plugin, seq.get_family_id(), first, second));
+    expr_ref result(m);
+    rw(source, result);
+    ENSURE(result == expected);
+    ENSURE(counters.normalization_cache_hits > 0);
+    ENSURE(counters.normalization_fast_hits > 0);
+    ENSURE(counters.normalization_revisits == 1);
+    ENSURE(counters.ast_child_visits == 8);
+}
+
+static void cyclic_candidate_rewrite() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    test_seq_util seq(m);
+    auto* element = m.mk_bool_sort();
+    sort_ref sequence(seq.mk_seq(element), m);
+    expr_ref p(m.mk_const(symbol("cycle_p"), element), m);
+    expr_ref q(m.mk_const(symbol("cycle_q"), element), m);
+    expr_ref empty(seq.mk_empty(sequence), m);
+    expr_ref first(seq.mk_concat(empty, seq.mk_unit(p)), m);
+    expr_ref second(seq.mk_concat(empty, seq.mk_unit(q)), m);
+    rewrite_arena arena(m);
+    rewrite_arena::statistics counters;
+    arena.set_statistics(&counters);
+    arena_rewriter rw(arena);
+    rw.register_plugin(alloc(cyclic_seq_plugin, seq.get_family_id(), first, second));
+    expr_ref result(m);
+    rw(first, result);
+    ENSURE(result == second);
+    ENSURE(counters.normalization_revisit_cycles == 1);
+}
+
+// first -> concat(second, r) and second -> concat(first, s): each rule is well formed, but
+// together they meet the active-rewrite guard.
+class interacting_seq_plugin : public arena::rewriter_plugin {
+    family_id m_family;
+    expr_ref_vector m_terms;
+    arena::node_id first, second, first_result, second_result;
+public:
+    interacting_seq_plugin(family_id family, expr_ref_vector const& terms):
+        m_family(family), m_terms(terms) {}
+    family_id get_family_id() const override { return m_family; }
+    bool prepare(arena::rewrite_arena_bridge& bridge) override {
+        first = bridge.import_expr(m_terms.get(0));
+        second = bridge.import_expr(m_terms.get(1));
+        first_result = bridge.import_expr(m_terms.get(2));
+        second_result = bridge.import_expr(m_terms.get(3));
+        return false;
+    }
+    std::pair<br_status, symbol> reduce(arena::node_id n, arena::node_id& result) override {
+        if (n == first) { result = first_result; return {BR_REWRITE_FULL, symbol::null}; }
+        if (n == second) { result = second_result; return {BR_REWRITE_FULL, symbol::null}; }
+        return {BR_FAILED, symbol::null};
+    }
+};
+
+static void guard_cut_not_memoized() {
+    // Results built on a node cut by the active-rewrite guard are not normal forms; caching
+    // them would make later normalization depend on the order of the requests.
+    ast_manager m;
+    reg_decl_plugins(m);
+    test_seq_util seq(m);
+    auto* element = m.mk_bool_sort();
+    sort_ref sequence(seq.mk_seq(element), m);
+    expr_ref empty(seq.mk_empty(sequence), m);
+    auto unit = [&](char const* name) { return expr_ref(seq.mk_unit(m.mk_const(symbol(name), element)), m); };
+    expr_ref first(seq.mk_concat(empty, unit("cut_p")), m);
+    expr_ref second(seq.mk_concat(empty, unit("cut_q")), m);
+    expr_ref_vector terms(m);
+    terms.push_back(first);
+    terms.push_back(second);
+    terms.push_back(seq.mk_concat(second, unit("cut_r")));
+    terms.push_back(seq.mk_concat(first, unit("cut_s")));
+    auto normalize = [&](rewrite_arena& arena, expr* e) {
+        arena_rewriter rw(arena);
+        rw.register_plugin(alloc(interacting_seq_plugin, seq.get_family_id(), terms));
+        expr_ref result(m);
+        rw(e, result);
+        return result;
+    };
+    rewrite_arena fresh(m);
+    expr_ref expected = normalize(fresh, second);
+    rewrite_arena arena(m);
+    rewrite_arena::statistics counters;
+    arena.set_statistics(&counters);
+    arena_rewriter rw(arena);
+    rw.register_plugin(alloc(interacting_seq_plugin, seq.get_family_id(), terms));
+    expr_ref result(m);
+    rw(first, result);
+    ENSURE(counters.normalization_guard_cuts > 0);
+    rw(second, result);
+    std::cout << "guard cut: " << mk_pp(result, m) << " fresh: " << mk_pp(expected, m) << "\n";
+    ENSURE(result == expected);
+    ENSURE(arena.check_invariant());
+}
 
 static void plugin_registration() {
     ast_manager m(ast_config{PGM_ENABLED});
@@ -1554,11 +1844,11 @@ public:
     counted_seq_plugin(rewrite_arena& a, family_id family, unsigned& destroyed,
                        unsigned& concats, unsigned& equalities):
         test_seq_plugin(a, family, destroyed), b(a), m_family(family), m_concats(concats), m_equalities(equalities) {}
-    br_status reduce(arena::node_id n, arena::node_id& result) override {
+    std::pair<br_status, symbol> reduce(arena::node_id n, arena::node_id& result) override {
         if (b.is(n, m_family, OP_SEQ_CONCAT)) ++m_concats;
         return test_seq_plugin::reduce(n, result);
     }
-    br_status reduce_eq(arena::node_id lhs, arena::node_id rhs, arena::node_id& result) override {
+    std::pair<br_status, symbol> reduce_eq(arena::node_id lhs, arena::node_id rhs, arena::node_id& result) override {
         ++m_equalities;
         return test_seq_plugin::reduce_eq(lhs, rhs, result);
     }
@@ -1581,24 +1871,21 @@ public:
     void updt_params(params_ref const& params) override {
         m_enabled = params.get_bool("test_certified_seq", false);
     }
-    br_status reduce(arena::node_id n, arena::node_id& result, symbol& rule) override {
-        if (!b.is(n, m_family, OP_SEQ_CONCAT)) return BR_FAILED;
+    std::pair<br_status, symbol> reduce(arena::node_id n, arena::node_id& result) override {
+        if (!b.is(n, m_family, OP_SEQ_CONCAT)) return {BR_FAILED, symbol::null};
         ++m_concats;
         if (!m_enabled || !b.is(b.a.arg(n, 0), m_family, OP_SEQ_EMPTY)) {
             b.number(rational(123456), b.arith.mk_int());
-            rule = symbol("test.discarded");
-            return BR_FAILED;
+            return {BR_FAILED, symbol("test.discarded")};
         }
         result = b.a.arg(n, 1);
-        rule = symbol("test.seq.concat_empty");
-        return BR_REWRITE_FULL;
+        return {BR_REWRITE_FULL, symbol("test.seq.concat_empty")};
     }
-    br_status reduce_eq(arena::node_id lhs, arena::node_id rhs, arena::node_id& result, symbol& rule) override {
+    std::pair<br_status, symbol> reduce_eq(arena::node_id lhs, arena::node_id rhs, arena::node_id& result) override {
         ++m_equalities;
-        if (!m_enabled || !b.is(lhs, m_family, OP_SEQ_UNIT) || !b.is(rhs, m_family, OP_SEQ_UNIT)) return BR_FAILED;
+        if (!m_enabled || !b.is(lhs, m_family, OP_SEQ_UNIT) || !b.is(rhs, m_family, OP_SEQ_UNIT)) return {BR_FAILED, symbol::null};
         result = b.mk_basic(OP_EQ, {b.a.arg(lhs, 0), b.a.arg(rhs, 0)});
-        rule = symbol("test.seq.unit_eq");
-        return BR_REWRITE_FULL;
+        return {BR_REWRITE_FULL, symbol("test.seq.unit_eq")};
     }
 };
 
@@ -1642,7 +1929,7 @@ static void certified_dispatch() {
         ENSURE(result == value);
         ENSURE(certified_concats == 2 && native_concats == 2);
         ENSURE(a.num_nodes() == nodes);
-        ENSURE(m.get_rewrite_rule(proof) == to_app(source)->get_decl()->get_name());
+        ENSURE(m.get_rewrite_rule(proof) == symbol("test.native.concat_empty"));
         ENSURE(bridge.export_expr(id) == source);
         a.rollback(mark);
         params.set_bool("test_certified_seq", true);
@@ -1653,6 +1940,16 @@ static void certified_dispatch() {
         rewriter(equality, result, proof);
         ENSURE(result == p);
         ENSURE(certified_equalities > 0 && native_equalities == 0);
+        auto first_rule = [&] {
+            return m.get_rewrite_rule(m.is_transitivity(proof) ? m.get_parent(proof, 0) : proof.get());
+        };
+        ENSURE(first_rule() == symbol("test.seq.unit_eq"));
+        params.set_bool("test_certified_seq", false);
+        rewriter.updt_params(params);
+        rewriter(equality, result, proof);
+        ENSURE(result == p && first_rule() == symbol("test.native.unit_eq"));
+        params.set_bool("test_certified_seq", true);
+        rewriter.updt_params(params);
         rewriter.cleanup();
         rewriter(source, result, proof);
         ENSURE(result == value && m.get_rewrite_rule(proof) == symbol("test.seq.concat_empty"));
@@ -1768,8 +2065,7 @@ static void verified_pilot() {
         auto id = bridge.import_expr(before);
         auto nodes = a.num_nodes();
         arena::node_id result;
-        symbol label;
-        auto status = plugin.reduce(id, result, label);
+        auto [status, label] = plugin.reduce(id, result);
         if (expected == rule::none) {
             ENSURE(status == BR_FAILED && a.num_nodes() == nodes);
         }
@@ -1891,10 +2187,9 @@ static void certified_bv_groups() {
         auto mark = a.mark();
         expr_ref before = bridge.export_expr(source);
         arena::node_id result;
-        auto label = a.get_decl(source)->get_name();
         auto nodes = a.num_nodes();
-        auto status = equality ? certified.reduce_eq(a.arg(source, 0), a.arg(source, 1), result, label)
-                               : certified.reduce(source, result, label);
+        auto [status, label] = equality ? certified.reduce_eq(a.arg(source, 0), a.arg(source, 1), result)
+                                        : certified.reduce(source, result);
         if (!succeeds) {
             ENSURE(status == BR_FAILED && a.num_nodes() == nodes);
             ++fallback_controls;
@@ -2082,7 +2377,7 @@ static void certified_bv_groups() {
             for (unsigned shift : {1u, w - 1}) {
                 auto source = bv(OP_BASHR, {x, b.bv_number(rational(shift), w)});
                 arena::node_id result;
-                ENSURE(native.reduce(source, result) != BR_FAILED);
+                ENSURE(native.reduce(source, result).first != BR_FAILED);
                 ENSURE(b.is_bv(result, OP_CONCAT) && a.num_args(result) == 2);
                 expr_ref before = bridge.export_expr(source), after = bridge.export_expr(result);
                 expr_ref fact(m.mk_eq(before, after), m);
@@ -2146,8 +2441,7 @@ static void certified_bv_groups() {
             auto source = bv(op, {x, rhs});
             auto mark = a.mark();
             arena::node_id result;
-            symbol label;
-            ENSURE(certified.reduce(source, result, label) != BR_FAILED);
+            ENSURE(certified.reduce(source, result).first != BR_FAILED);
             expr_ref before = bridge.export_expr(source), after = bridge.export_expr(result);
             expr_ref fact(m.mk_eq(before, after), m);
             th_rewriter reference(m, div0);
@@ -2536,13 +2830,13 @@ public:
     proof_barrier_plugin(rewrite_arena& a, family_id family, unsigned const& asts, unsigned& calls, bool const& cancel):
         b(a), family(family), expected_asts(asts), calls(calls), cancel(cancel) {}
     family_id get_family_id() const override { return family; }
-    br_status reduce(arena::node_id n, arena::node_id&) override {
+    std::pair<br_status, symbol> reduce(arena::node_id n, arena::node_id&) override {
         if (b.is(n, family, OP_SEQ_UNIT)) {
-            ENSURE(b.m.get_num_asts() == expected_asts);
+            // Proof steps export their terms when recorded, so only proof-free runs defer ASTs.
             ++calls;
             if (cancel) b.m.limit().cancel();
         }
-        return BR_FAILED;
+        return {BR_FAILED, symbol::null};
     }
 };
 
@@ -2563,9 +2857,9 @@ static void shared_proof_trace() {
     auto sum_node = bridge.import_expr(sum), boolean_node = bridge.import_expr(doubled);
     arena::node_id sum_result, boolean_result;
     unsigned asts = m.get_num_asts();
-    ENSURE(arithmetic.reduce(sum_node, sum_result) != BR_FAILED);
+    ENSURE(arithmetic.reduce(sum_node, sum_result).first != BR_FAILED);
     auto sum_reason = trace.rewrite(sum_node, sum_result, symbol("trace.arith"));
-    ENSURE(boolean.reduce(boolean_node, boolean_result) != BR_FAILED);
+    ENSURE(boolean.reduce(boolean_node, boolean_result).first != BR_FAILED);
     auto boolean_reason = trace.rewrite(boolean_node, boolean_result, symbol("trace.basic"));
     ENSURE(m.get_num_asts() == asts);
     proof_ref sum_proof = trace.extract(sum_reason);
@@ -2629,10 +2923,8 @@ static void deferred_proof_extraction() {
             ENSURE(checker.check(proof, conditions));
             for (auto* condition : conditions) valid(m, condition);
         }
-        expr_ref variable(m.mk_var(0, arith.mk_int()), m);
-        expr* binding[] = {zero};
-        ENSURE(rw(variable, 1, binding) == zero);
         if (proofs) {
+            rw.cleanup();
             expr_ref canceled(source, m);
             source = nullptr;
             length = nullptr;
@@ -2698,21 +2990,9 @@ static void independent_ast_traversal() {
         arena_rewriter rw(m, params);
         auto* s = m.mk_bool_sort();
         expr_ref p(m.mk_const(symbol("walk_p"), s), m), q(m.mk_const(symbol("walk_q"), s), m);
-        expr_ref bound(m.mk_var(0, s), m), free(m.mk_var(1, s), m);
+        expr_ref bound(m.mk_var(0, s), m);
         symbol name("b");
-        quantifier_ref all(m.mk_forall(1, &s, &name, bound), m);
-        expr_ref shared_scope(m.mk_and(bound, all), m);
-        expr* bindings[] = {p, q};
         func_decl_ref pair(m.mk_func_decl(symbol("walk_pair"), s, s, s), m);
-        expr_ref pair_body(m.mk_app(pair, bound.get(), free.get()), m);
-        expr_ref pair_expected(m.mk_app(pair, q.get(), p.get()), m);
-        {
-            scoped_no_proof no_proof(m);
-            arena_rewriter binding_rewriter(m, params);
-            auto& bindings_rw = proofs ? binding_rewriter : rw;
-            ENSURE(m.is_false(bindings_rw(shared_scope, 1, bindings)));
-            ENSURE(bindings_rw(pair_body, 2, bindings) == pair_expected);
-        }
 
         expr_ref negated(m.mk_not(p), m), twice(m.mk_not(negated), m);
         expr_ref input(m.mk_app(pair, twice.get(), q.get()), m), result(m);
@@ -2782,7 +3062,6 @@ static void lazy_cache_contexts() {
         arena_rewriter rw(m, params);
         auto* sort = m.mk_bool_sort();
         expr_ref p(m.mk_const(symbol("cache_p"), sort), m), q(m.mk_const(symbol("cache_q"), sort), m);
-        expr_ref truth(m.mk_true(), m), bound(m.mk_var(0, sort), m), free(m.mk_var(1, sort), m);
         func_decl_ref pair(m.mk_func_decl(symbol("cache_pair"), sort, sort, sort), m);
         expr_ref source(m.mk_app(pair, p.get(), q.get()), m), result(m);
         proof_ref proof(m);
@@ -2792,109 +3071,33 @@ static void lazy_cache_contexts() {
         ENSURE(rw.get_cache_size() == size);
         rw(source, result, proof);
         ENSURE(result == source && rw.get_num_steps() == 0);
-
-        expr_substitution first(m, false, false), second(m, false, false);
-        rw.set_substitution(&first);
-        rw(source, result, proof);
-        ENSURE(result == source && rw.get_num_steps() == 0);
-        first.insert(p, q);
-        rw(source, result, proof);
-        expr_ref expected(m.mk_app(pair, q.get(), q.get()), m);
-        ENSURE(result == expected && rw.get_num_steps() > 0);
-        second.insert(p, q);
-        size = rw.get_cache_size();
-        rw.set_substitution(&second);
-        ENSURE(rw.get_cache_size() == size);
-        rw(source, result, proof);
-        ENSURE(result == expected && rw.get_num_steps() == 0);
-        rw.reset();
-        rw.set_substitution(&first);
-        rw(source, result, proof);
-        ENSURE(result == expected && rw.get_num_steps() == 0);
-        rw.set_substitution(&second);
-        second.insert(p, truth);
-        rw(source, result, proof);
-        expected = m.mk_app(pair, truth.get(), q.get());
-        ENSURE(result == expected && rw.get_num_steps() > 0);
-        second.insert(p, truth);
-        rw(source, result, proof);
-        ENSURE(result == expected && rw.get_num_steps() == 0);
-        second.erase(p);
-        rw(source, result, proof);
-        ENSURE(result == source && rw.get_num_steps() > 0);
-        second.insert(p, q);
-        rw(source, result, proof);
-        rw.reset();
-        rw(source, result, proof);
-        ENSURE(result == source && rw.get_num_steps() > 0);
-
-        expr* binding[] = {p};
-        ENSURE(rw(bound, 1, binding) == p);
-        expr_ref body(m.mk_app(pair, bound.get(), free.get()), m);
-        symbol name("b");
-        quantifier_ref quantified(m.mk_forall(1, &sort, &name, body), m);
-        expr_ref expected_body(m.mk_app(pair, bound.get(), p.get()), m);
-        quantifier_ref expected_quantifier(m.mk_forall(1, &sort, &name, expected_body), m);
-        ENSURE(rw(quantified, 1, binding) == expected_quantifier);
-        expr* same_binding[] = {p};
-        rw.reset();
-        ENSURE(rw(quantified, 1, same_binding) == expected_quantifier && rw.get_num_steps() == 0);
-        binding[0] = q;
-        expected_body = m.mk_app(pair, bound.get(), q.get());
-        expected_quantifier = m.mk_forall(1, &sort, &name, expected_body);
-        ENSURE(rw(quantified, 1, binding) == expected_quantifier && rw.get_num_steps() > 0);
-        binding[0] = nullptr;
-        ENSURE(rw(quantified, 1, binding) == quantified);
-        expr* multiple[] = {p, q};
-        ENSURE(rw(free, 2, multiple) == p);
-        ENSURE(rw(free, 1, binding) == free);
-        rw(quantified, result, proof);
-        ENSURE(result == quantified);
     }
 }
 
-static void cached_dependencies() {
-    ast_manager m(ast_config{PGM_ENABLED});
+static void lazy_subterm_cache() {
+    ast_manager m;
     reg_decl_plugins(m);
+    rewrite_arena a(m);
+    rewrite_arena::statistics counters;
+    a.set_statistics(&counters);
     params_ref params;
     params.set_bool("cache_all", true);
-    arena_rewriter rw(m, params);
+    arena_rewriter rw(a, params);
     auto* sort = m.mk_bool_sort();
-    expr_ref p(m.mk_const(symbol("dep_p"), sort), m), q(m.mk_const(symbol("dep_q"), sort), m);
-    expr_ref r(m.mk_const(symbol("dep_r"), sort), m), truth(m.mk_true(), m), result(m);
-    expr_dependency_ref dp(m.mk_leaf(p), m), dq(m.mk_leaf(q), m), dr(m.mk_leaf(r), m);
-    expr_ref p_eq(m.mk_eq(p, truth), m), q_eq(m.mk_eq(q, r), m);
-    proof_ref hp(m.mk_hypothesis(p_eq), m), hq(m.mk_hypothesis(q_eq), m), proof(m);
-    expr_substitution substitution(m, true, true);
-    substitution.insert(p, truth, hp, dp);
-    substitution.insert(q, r, hq, dq);
-    rw.set_substitution(&substitution);
-    expr_ref source(m.mk_implies(p, q), m);
-    rw(source, result, proof);
-    ENSURE(result == r);
-    rw.reset_used_dependencies();
-    rw(source, result, proof);
-    ENSURE(rw.get_num_steps() == 0);
-    ptr_vector<expr> leaves;
-    m.linearize(rw.get_used_dependencies(), leaves);
-    ENSURE(leaves.size() == 2 && leaves.contains(p) && leaves.contains(q));
-    rw.reset_used_dependencies();
-    rw(p, result, proof);
-    ENSURE(result == truth && rw.get_used_dependencies() == dp);
-    rw.reset_used_dependencies();
-    rw(q, result, proof);
-    ENSURE(result == r && rw.get_used_dependencies() == dq);
+    expr_ref p(m.mk_const(symbol("lazy_cache_p"), sort), m);
+    expr_ref inner(m.mk_not(p), m), source(m.mk_not(inner), m), result(m);
+    rw(source, result);
+    ENSURE(result == p);
 
-    substitution.insert(p, truth, hp, dr);
-    rw.reset_used_dependencies();
-    rw(p, result, proof);
-    ENSURE(result == truth && proof == hp && rw.get_used_dependencies() == dr);
-    expr_ref reversed(m.mk_eq(truth, p), m);
-    proof_ref assumption(m.mk_hypothesis(reversed), m);
-    proof_ref alternative(m.mk_symmetry(assumption), m);
-    substitution.insert(p, truth, alternative, dr);
-    rw(p, result, proof);
-    ENSURE(proof == alternative);
+    func_decl_ref wrap(m.mk_func_decl(symbol("lazy_cache_wrap"), sort, sort), m);
+    expr_ref parent(m.mk_app(wrap.get(), source.get()), m);
+    auto hits = counters.ast_cache_hits;
+    auto child_visits = counters.ast_child_visits;
+    rw(parent, result);
+    expr_ref expected(m.mk_app(wrap.get(), p.get()), m);
+    ENSURE(result == expected);
+    ENSURE(counters.ast_cache_hits > hits);
+    ENSURE(counters.ast_child_visits - child_visits == 1);
 }
 
 static void cache_insertion_rollback() {
@@ -2971,32 +3174,6 @@ static void compatible_ast_interface() {
     rw(in_place);
     ENSURE(in_place == expected);
 
-    expr_substitution substitution(m, true, true);
-    expr_dependency_ref dependency(m.mk_leaf(z), m);
-    proof_ref assumed(m.mk_hypothesis(m.mk_eq(x, y)), m);
-    substitution.insert(x, y, assumed, dependency);
-    rw.set_substitution(&substitution);
-    reference.set_substitution(&substitution);
-    ENSURE(rw.mk_app(f, 1, args) == source);
-    ENSURE(rw.mk_eq(x, truth) == reference.mk_eq(x, truth));
-    ENSURE(rw.get_used_dependencies() == nullptr);
-    rw(source, result, proof);
-    reference(source, oracle, oracle_proof);
-    ENSURE(result == oracle && result == m.mk_app(f, y.get()));
-    ENSURE(rw.get_used_dependencies() == dependency);
-    ENSURE(m.get_fact(proof) == m.get_fact(oracle_proof));
-    rw.reset_used_dependencies();
-    reference.reset_used_dependencies();
-    ENSURE(rw.get_used_dependencies() == nullptr);
-    rw(source, result);
-    ENSURE(rw.get_used_dependencies() == dependency);
-    rw.reset();
-    reference.reset();
-    ENSURE(rw.get_used_dependencies() == dependency);
-    rw(source, result);
-    reference(source, oracle);
-    ENSURE(result == expected && result == oracle);
-
     expr_ref index(arith.mk_int(0), m), value(arith.mk_int(7), m);
     sort_ref array_sort(arrays.mk_array_sort(arith.mk_int(), arith.mk_int()), m);
     expr_ref array(m.mk_const(symbol("compat_array"), array_sort), m);
@@ -3029,19 +3206,11 @@ static void compatible_ast_interface() {
     reference(disjunction, oracle);
     ENSURE(result == oracle);
 
-    // Binding substitution must shift free variables when crossing a binder.
     auto* s = m.mk_bool_sort();
     symbol name("bound");
     expr_ref bound(m.mk_var(0, s), m), free(m.mk_var(1, s), m);
     expr_ref body(m.mk_eq(bound, free), m);
     quantifier_ref quantified(m.mk_forall(1, &s, &name, body), m);
-    expr* bindings[] = {bound};
-    {
-        scoped_no_proof no_proof(m);
-        arena_rewriter binding_rewriter(m);
-        th_rewriter binding_reference(m);
-        ENSURE(binding_rewriter(quantified, 1, bindings) == binding_reference(quantified, 1, bindings));
-    }
     app_ref pat_term(m.mk_app(f, bound.get()), m), pattern(m.mk_pattern(pat_term.get()), m);
     expr* patterns[] = {pattern};
     quantifier_ref annotated(m.mk_forall(1, &s, &name, body, 3, symbol("compat_q"),
@@ -3063,7 +3232,6 @@ static void compatible_ast_interface() {
     ENSURE(result == oracle);
     rw.cleanup();
     reference.cleanup();
-    ENSURE(rw.get_used_dependencies() == nullptr);
     rw(source, result);
     reference(source, oracle);
     ENSURE(result == oracle);
@@ -3114,39 +3282,6 @@ static void native_ast_reductions() {
     auto* junction = to_app(conjunction)->get_decl();
     ENSURE(m.is_true(rw.mk_app(junction, 0, nullptr)));
 
-    // A non-ground binding remains free after crossing a quantifier.
-    func_decl_ref g(m.mk_func_decl(symbol("native_g"), s, s, s), m);
-    expr_ref zero(m.mk_var(0, s), m), one(m.mk_var(1, s), m);
-    expr_ref body(m.mk_app(g, zero.get(), one.get()), m);
-    symbol name("b");
-    quantifier_ref quantified(m.mk_forall(1, &s, &name, body), m);
-    expr* bindings[] = {zero};
-    {
-        scoped_no_proof no_proof(m);
-        arena_rewriter binding_rewriter(m);
-        ENSURE(binding_rewriter(quantified, 1, bindings) == quantified);
-    }
-
-    // Annotation substitution is independent of whether patterns are rewritten.
-    expr_ref pattern_body(m.mk_app(g, zero.get(), p.get()), m);
-    app_ref pattern(m.mk_pattern(to_app(pattern_body)), m);
-    expr* patterns[] = {pattern};
-    quantifier_ref annotated(m.mk_forall(1, &s, &name, body, 1, symbol("native_qid"),
-                                         symbol::null, 1, patterns), m);
-    expr_substitution substitution(m, false, false);
-    substitution.insert(p, q);
-    rw.set_substitution(&substitution);
-    rw(annotated, result);
-    ENSURE(is_quantifier(result));
-    expr_ref expected_pattern_body(m.mk_app(g, zero.get(), q.get()), m);
-    app_ref expected_pattern(m.mk_pattern(to_app(expected_pattern_body)), m);
-    ENSURE(to_quantifier(result)->get_pattern(0) == expected_pattern);
-    rw(annotated, result, pr);
-    ENSURE(m.get_fact(pr) == m.mk_eq(annotated, result));
-    proof_checker annotation_checker(m);
-    expr_ref_vector annotation_conditions(m);
-    ENSURE(annotation_checker.check(pr, annotation_conditions));
-    ENSURE(annotation_conditions.empty());
     rw.reset();
 
     params_ref limit;
@@ -3171,12 +3306,11 @@ static void check_session_proof(ast_manager& m, proof* p, expr* before, expr* af
 }
 
 static void session_ite_privacy() {
-    for (auto mode : {PGM_DISABLED, PGM_ENABLED}) for (bool hash_consing : {false, true})
+    for (auto mode : {PGM_DISABLED, PGM_ENABLED})
     for (bool checking : {false, true}) for (unsigned carrier : {0u, 1u, 2u, 3u}) {
         ast_manager m(ast_config{mode});
         reg_decl_plugins(m);
         params_ref params;
-        params.set_bool("arena_hash_consing", hash_consing);
         params.set_bool("arena_check", checking);
         sort_ref s(m.mk_uninterpreted_sort(symbol("session-ite-sort")), m);
         if (carrier == 1) {
@@ -3386,6 +3520,52 @@ static unsigned blasted_boolean_ops(ast_manager& m, expr* one, expr* two) {
     return gates;
 }
 
+// The linear guard reuses one th_rewriter for operators without a blasting case
+// (bvneg). Its circuits may order commutative arguments differently (the cache keeps
+// nodes alive, shifting ids), but must be pure Boolean and equivalent to the fresh ones.
+static void blast_reused_fallback() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    bv_util bv(m);
+    // Named input bits keep both runs free of the blaster's fresh bit constants.
+    expr_ref_vector xs(m), ys(m);
+    for (unsigned i = 0; i < 8; ++i) {
+        xs.push_back(m.mk_const(symbol(("bx" + std::to_string(i)).c_str()), m.mk_bool_sort()));
+        ys.push_back(m.mk_const(symbol(("by" + std::to_string(i)).c_str()), m.mk_bool_sort()));
+    }
+    expr_ref x(bv.mk_bv(xs.size(), xs.data()), m), y(bv.mk_bv(ys.size(), ys.data()), m);
+    expr_ref t(x, m);
+    expr_ref_vector roots(m);
+    for (unsigned i = 0; i < 6; ++i) {
+        expr_ref neg(bv.mk_bv_neg(t), m);
+        t = bv.mk_bv_add(neg, i % 2 ? y.get() : x.get());
+        roots.push_back(m.mk_eq(bv.mk_bv_neg(neg), y));
+    }
+    auto blast = [&](bool reuse, expr_ref_vector& out) {
+        params_ref p;
+        p.set_bool("blast_reuse_fallback", reuse);
+        bit_blaster_rewriter rw(m, p);
+        expr_ref r(m);
+        proof_ref pr(m);
+        rw.start_rewrite();
+        for (auto* root : roots) {
+            rw(root, r, pr);
+            out.push_back(r);
+        }
+    };
+    expr_ref_vector fresh(m), reused(m);
+    blast(false, fresh);
+    blast(true, reused);
+    ENSURE(fresh.size() == reused.size());
+    for (unsigned i = 0; i < fresh.size(); ++i) {
+        for (expr* t : subterms::all(expr_ref(reused.get(i), m)))
+            ENSURE(m.is_bool(t));
+        solver_ref s = mk_smt_solver(m, params_ref(), symbol::null);
+        s->assert_expr(m.mk_not(m.mk_eq(fresh.get(i), reused.get(i))));
+        ENSURE(s->check_sat() == l_false);
+    }
+}
+
 static int64_t session_solve_us(ast_manager& m, expr* one, expr* two) {
     solver_ref solver = mk_smt_solver(m, params_ref(), symbol::null);
     solver->assert_expr(one); solver->assert_expr(two);
@@ -3456,7 +3636,28 @@ static void session_bv_compression(bool prefix) {
             ENSURE(single.compress_bv() == (limit == 3 ? status::complete : status::trial_limit));
             ENSURE(single.num_trials() == limit && single.export_root(root) == one);
         }
-        params_ref full_pass(checks);
+        {
+            // Every pair of a lone operand list is shared by that list only: no trial can
+            // improve the cost, so none of them measures the whole query.
+            arena::rewrite_session lone(m, checks);
+            auto root = lone.add_root(one);
+            ENSURE(lone.compress_bv() == status::complete);
+            ENSURE(lone.num_trials() == 3 && lone.num_skipped_measures() == 3);
+            ENSURE(lone.export_root(root) == one);
+        }
+        {
+            // add(a, b) already occurs in the query, so sharing it in add(a, b, c) reuses that
+            // node: the trial is measured and improves the cost.
+            expr_ref ab(bv.mk_bv_add(a, b), m);
+            expr_ref existing(m.mk_app(f, ab.get()), m);
+            arena::rewrite_session reuse(m, checks);
+            auto root = reuse.add_root(one);
+            reuse.add_root(existing);
+            auto initial = reuse.measure();
+            ENSURE(reuse.compress_bv() == status::complete);
+            ENSURE(reuse.num_skipped_measures() < reuse.num_trials() && reuse.measure() < initial);
+            valid(m, m.mk_eq(one, reuse.export_root(root)));
+        }        params_ref full_pass(checks);
         full_pass.set_uint("arena_max_trials", 6);
         arena::rewrite_session improved(m, full_pass);
         improved.add_root(one); improved.add_root(two);
@@ -3604,12 +3805,11 @@ static void assertion_payload_rollback() {
 }
 
 static void scoped_arena_equations() {
-    for (auto mode : {PGM_DISABLED, PGM_ENABLED}) for (bool shared : {false, true}) {
+    for (auto mode : {PGM_DISABLED, PGM_ENABLED}) {
         ast_manager m(ast_config{mode});
         reg_decl_plugins(m);
         arith_util arith(m);
         params_ref params;
-        params.set_bool("arena_hash_consing", shared);
         expr_ref x(m.mk_const("solve-arena-x", arith.mk_int()), m);
         expr_ref y(m.mk_const("solve-arena-y", arith.mk_int()), m);
         expr_ref zero(arith.mk_int(0), m), one(arith.mk_int(1), m), two(arith.mk_int(2), m);
@@ -3731,12 +3931,11 @@ static void scoped_arena_equations() {
 }
 
 static void arena_bv_equations() {
-    for (auto mode : {PGM_DISABLED, PGM_ENABLED}) for (bool shared : {false, true}) {
+    for (auto mode : {PGM_DISABLED, PGM_ENABLED}) {
         ast_manager m(ast_config{mode});
         reg_decl_plugins(m);
         bv_util bv(m);
         params_ref params;
-        params.set_bool("arena_hash_consing", shared);
         params.set_bool("bit2bool", false);
         params.set_bool("arena_solve_eqs_cost", false);
         params_ref algebra;
@@ -3943,9 +4142,143 @@ static void arena_bv_equations() {
     }
 }
 
+static void arena_pipeline_default_steps() {
+    // Pipeline steps grow with the goal, so by default they are not capped: a goal needing
+    // more than the generic arena step budget completes, and an explicit budget still applies.
+    ast_manager m;
+    reg_decl_plugins(m);
+    bv_util bv(m);
+    sort_ref bv_sort(bv.mk_sort(8), m);
+    func_decl_ref p(m.mk_func_decl(symbol("pipeline-steps-p"), bv_sort, m.mk_bool_sort()), m);
+    auto fill = [&](base_dependent_expr_state& state) {
+        for (unsigned i = 0; i < 6000; ++i) {
+            expr_ref x(m.mk_fresh_const("pipeline-steps-x", bv_sort), m), y(m.mk_fresh_const("pipeline-steps-y", bv_sort), m);
+            expr_ref sum(bv.mk_bv_add(y, bv.mk_numeral(rational(i % 7 + 1), 8)), m);
+            expr_ref eq(m.mk_eq(x, sum), m), use(m.mk_app(p, x.get()), m);
+            state.add(dependent_expr(m, eq, nullptr, nullptr));
+            state.add(dependent_expr(m, use, nullptr, nullptr));
+        }
+    };
+    base_dependent_expr_state state(m);
+    fill(state);
+    solve_eqs_arena_simplifier pipeline(m, params_ref(), state, true);
+    pipeline.reduce();
+    statistics stats;
+    pipeline.collect_statistics(stats);
+    unsigned steps = 0;
+    for (unsigned i = 0; i < stats.size(); ++i)
+        if (std::string(stats.get_key(i)) == "arena-pipeline.steps") steps = stats.get_uint_value(i);
+    std::cout << "arena pipeline steps: " << steps << "\n";
+    ENSURE(steps > 10000);
+    params_ref limited;
+    limited.set_uint("arena_max_steps", 10000);
+    base_dependent_expr_state capped(m);
+    fill(capped);
+    solve_eqs_arena_simplifier bounded(m, limited, capped, true);
+    bool failed = false;
+    try { bounded.reduce(); } catch (rewriter_exception const&) { failed = true; }
+    ENSURE(failed);
+}
+
+static void arena_equation_term_use_scans() {
+    // Uses of term candidates are counted from one index per phase, not by a walk of
+    // the whole query per candidate.
+    ast_manager m;
+    reg_decl_plugins(m);
+    bv_util bv(m);
+    sort_ref bv_sort(bv.mk_sort(8), m);
+    func_decl_ref f(m.mk_func_decl(symbol("term-scan-f"), bv_sort, bv_sort), m);
+    func_decl_ref g(m.mk_func_decl(symbol("term-scan-g"), bv_sort, bv_sort), m);
+    func_decl_ref p(m.mk_func_decl(symbol("term-scan-p"), bv_sort, m.mk_bool_sort()), m);
+    params_ref params;
+    params.set_bool("arena_solve_eqs_cost", false);
+    arena::solve_eqs_arena solver(m, params);
+    unsigned const count = 64;
+    for (unsigned i = 0; i < count; ++i) {
+        expr_ref x(m.mk_fresh_const("term-scan-x", bv_sort), m), y(m.mk_fresh_const("term-scan-y", bv_sort), m);
+        expr_ref fx(m.mk_app(f, x.get()), m), gy(m.mk_app(g, y.get()), m);
+        solver.assert_expr(m.mk_eq(fx, gy));
+        solver.assert_expr(m.mk_app(p, fx.get()));
+    }
+    solver.reduce();
+    ENSURE(solver.stats().substitutions > 0);
+    std::cout << "arena term-use visits: " << solver.stats().term_use_visits << "\n";
+    ENSURE(solver.stats().term_use_visits > 0);
+    ENSURE(solver.stats().term_use_visits <= 16 * count * (solver.stats().phases + 1));
+    ENSURE(solver.arena().check_invariant());
+}
+
+static void arena_equation_shared_use_scans() {
+    // Assertions sharing a deep DAG: use counts come from one walk of the shared DAG,
+    // not one walk per assertion.
+    ast_manager m;
+    reg_decl_plugins(m);
+    bv_util bv(m);
+    sort_ref bv_sort(bv.mk_sort(8), m);
+    func_decl_ref f(m.mk_func_decl(symbol("shared-scan-f"), bv_sort, bv_sort, bv_sort), m);
+    func_decl_ref p(m.mk_func_decl(symbol("shared-scan-p"), bv_sort, m.mk_bool_sort()), m);
+    params_ref params;
+    params.set_bool("arena_solve_eqs_cost", false);
+    arena::solve_eqs_arena solver(m, params);
+    unsigned const depth = 512, count = 64;
+    expr_ref chain(m.mk_const("shared-scan-y", bv_sort), m);
+    for (unsigned i = 0; i < depth; ++i)
+        chain = m.mk_app(f, chain.get(), m.mk_const(symbol(("shared-scan-z" + std::to_string(i % 7)).c_str()), bv_sort));
+    for (unsigned i = 0; i < count; ++i) {
+        expr_ref x(m.mk_fresh_const("shared-scan-x", bv_sort), m);
+        expr_ref rhs(m.mk_app(f, chain.get(), bv.mk_numeral(rational(i), 8)), m);
+        solver.assert_expr(m.mk_eq(x, rhs));
+        solver.assert_expr(m.mk_app(p, x.get()));
+    }
+    solver.reduce();
+    ENSURE(solver.stats().substitutions > 0);
+    auto visits = solver.stats().atom_use_visits;
+    std::cout << "arena shared use visits: " << visits << " phases: " << solver.stats().phases << "\n";
+    // One walk visits about 2 * (depth + 4 * count) nodes and edges; a walk per assertion
+    // visits the chain for each of the 2 * count assertions.
+    ENSURE(visits <= 4 * (depth + 4 * count) * (solver.stats().phases + 1));
+    // The free-variable check also walks the shared chain once per phase, not once per
+    // assertion.
+    auto ground = solver.stats().ground_visits;
+    std::cout << "arena ground visits: " << ground << "\n";
+    ENSURE(ground > 0 && ground <= 4 * (depth + 4 * count) * (solver.stats().phases + 1));
+    ENSURE(solver.arena().check_invariant());
+}
+
+static void arena_assertion_read_premises() {
+    // Without proofs and dependencies the justification of a rewritten assertion is empty,
+    // so reading it does not extract the assertions its rewrites relied on.
+    ast_manager m;
+    reg_decl_plugins(m);
+    bv_util bv(m);
+    sort_ref bv_sort(bv.mk_sort(8), m);
+    func_decl_ref p(m.mk_func_decl(symbol("read-premise-p"), bv_sort, m.mk_bool_sort()), m);
+    expr_ref d(m.mk_fresh_const("read-premise-d", m.mk_bool_sort()), m);
+    expr_dependency_ref dep(m.mk_leaf(d), m);
+    for (bool justified : {false, true}) {
+        arena::solve_eqs_arena solver(m);
+        for (unsigned i = 0; i < 16; ++i) {
+            expr_ref x(m.mk_fresh_const("read-premise-x", bv_sort), m), y(m.mk_fresh_const("read-premise-y", bv_sort), m);
+            expr_ref sum(bv.mk_bv_add(y, bv.mk_numeral(rational(i + 1), 8)), m);
+            expr_ref eq(m.mk_eq(x, sum), m), use(m.mk_app(p, x.get()), m);
+            solver.assert_expr(eq, nullptr, justified ? dep.get() : nullptr);
+            solver.assert_expr(use);
+        }
+        solver.reduce();
+        ENSURE(solver.stats().substitutions > 0);
+        unsigned dependent = 0;
+        for (unsigned i = 0; i < solver.num_assertions(); ++i)
+            if (solver.read(i).dep()) ++dependent;
+        unsigned queries = solver.assertions().num_premise_queries();
+        std::cout << "arena premise queries: " << queries << " justified: " << justified << "\n";
+        ENSURE(justified ? dependent > 0 && queries > 0 : dependent == 0 && queries == 0);
+        ENSURE(solver.arena().check_invariant());
+    }
+}
+
 static void arena_equation_assertion_scans() {
     using equations = arena::solve_eqs_arena;
-    for (auto mode : {PGM_DISABLED, PGM_ENABLED}) for (bool shared : {false, true}) {
+    for (auto mode : {PGM_DISABLED, PGM_ENABLED}) {
         ast_manager m(ast_config{mode});
         reg_decl_plugins(m);
         bv_util bv(m);
@@ -3954,7 +4287,6 @@ static void arena_equation_assertion_scans() {
         sort* domain[] = {bv_sort, bv_sort, bv_sort, bv_sort};
         func_decl_ref predicate(m.mk_func_decl(symbol("scan-p"), 4, domain, m.mk_bool_sort()), m);
         params_ref params;
-        params.set_bool("arena_hash_consing", shared);
         params.set_bool("arena_solve_eqs_cost", false);
         equations solver(m, params), expected(m, params);
         unsigned_vector predicate_slots, unused_slots;
@@ -4004,10 +4336,30 @@ static void arena_equation_assertion_scans() {
     }
 }
 
+// Proposes x := y for r(x, y) but solves to x itself, an invalid solved form.
+class invalid_solved_form_plugin : public arena::solve_eqs_plugin {
+    func_decl* m_relation;
+    unsigned& m_calls;
+public:
+    invalid_solved_form_plugin(func_decl* relation, unsigned& calls): m_relation(relation), m_calls(calls) {}
+    void get_candidates(arena::rewrite_builder& b, arena::node_id n, vector<candidate>& out) override {
+        if (b.a.get_kind(n) != AST_APP || b.a.get_decl(n) != m_relation) return;
+        candidate c;
+        c.variable = b.a.arg(n, 0);
+        c.term = b.a.arg(n, 1);
+        out.push_back(c);
+    }
+    arena::node_id solve(arena::rewrite_builder&, arena::node_id, candidate const& c, symbol& rule) override {
+        ++m_calls;
+        rule = symbol::null;
+        return c.variable;
+    }
+};
+
 static void arena_equation_planning() {
     using equations = arena::solve_eqs_arena;
     using policy = equations::policy;
-    for (auto mode : {PGM_DISABLED, PGM_ENABLED}) for (bool shared : {false, true}) {
+    for (auto mode : {PGM_DISABLED, PGM_ENABLED}) {
         ast_manager m(ast_config{mode});
         reg_decl_plugins(m);
         bv_util bv(m);
@@ -4021,7 +4373,6 @@ static void arena_equation_planning() {
         expr_ref product(bv.mk_bv_mul(three, x), m), sum(bv.mk_bv_add(product, y), m);
         expr_ref equation(m.mk_eq(sum, z), m);
         params_ref params;
-        params.set_bool("arena_hash_consing", shared);
         params.set_bool("arena_solve_eqs_drop_defs", true);
         auto check_fact = [&](dependent_expr const& d) {
             if (!m.proofs_enabled()) { ENSURE(!d.pr()); return; }
@@ -4077,6 +4428,18 @@ static void arena_equation_planning() {
         ENSURE(to_app(definitions[0].fml())->get_arg(0) == y);
         check_models(cheap, input);
 
+        // A permanent solver (the arena-pipeline simplifier discards it) solves the same way,
+        // and its full renormalizations and substitutions keep no undo journal behind.
+        equations permanent(m, params);
+        permanent.set_permanent(true);
+        permanent.set_policy(z, policy::keep);
+        add(permanent, input);
+        ENSURE(permanent.arena().num_undo_records() == 0);
+        permanent.reduce();
+        ENSURE(permanent.num_definitions() == 1 && permanent.read(0).fml() == cheap.read(0).fml());
+        ENSURE(permanent.arena().num_undo_records() < cheap.arena().num_undo_records());
+        check_models(permanent, input);
+
         equations custom(m, params);
         custom.set_policy(z, policy::keep);
         custom.set_cost([&](equations const& s) {
@@ -4125,6 +4488,9 @@ static void arena_equation_planning() {
         for (unsigned attempt = 0; attempt < 32; ++attempt) {
             unsigned log = materialized.assertions().log_size();
             materialized.reduce();
+            // The first reduction may fill bounded per-solver caches (released with the solver);
+            // repeated reductions must not accumulate further references.
+            if (attempt == 0) normalized_refs = normalized->get_ref_count(), px_refs = px->get_ref_count(), py_refs = py->get_ref_count();
             ENSURE(materialized.assertions().log_size() > log && materialized.num_definitions() == 0);
             ENSURE(normalized->get_ref_count() == normalized_refs && px->get_ref_count() == px_refs && py->get_ref_count() == py_refs);
             ENSURE(materialized.arena().check_invariant());
@@ -4154,6 +4520,18 @@ static void arena_equation_planning() {
         add(bounded, input); bounded.reduce();
         ENSURE(bounded.stats().trials == 0 && bounded.num_definitions() == 0);
         check_models(bounded, input);
+
+        // A run of rejected trials ends the costed search; without the limit, the same
+        // query costs at least two trials (see rejected above).
+        params_ref one_rejection(params);
+        one_rejection.set_uint("arena_solve_eqs_max_rejections", 1);
+        equations budget(m, one_rejection);
+        budget.set_policy(z, policy::keep);
+        budget.set_cost([](equations const&) { return equations::cost{}; });
+        budget.assert_expr(normalized); budget.assert_expr(px); budget.assert_expr(py);
+        budget.reduce();
+        ENSURE(budget.stats().trials == 1 && budget.stats().cost_rejected == 1 && budget.num_definitions() == 0);
+        check_models(budget, input);
 
         params_ref projection(params);
         projection.set_bool("arena_solve_eqs_keep_others", true);
@@ -4210,6 +4588,38 @@ static void arena_equation_planning() {
         add(single, input); single.reduce();
         ENSURE(single.stats().phases == 2);
         check_models(single, input);
+
+        {
+            // Normalizing x + 0 retargets f(x + 0) to x without merging it into f(x): the atoms
+            // over them are structurally equal copies. Both negated atoms define their atom
+            // as false; the copy is merged into the planned atom instead of waiting a phase.
+            expr_ref padded(bv.mk_bv_add(x, zero), m);
+            expr_ref copy_atom(m.mk_eq(m.mk_app(function, padded.get()), one), m);
+            expr_ref atom(m.mk_eq(fx, one), m);
+            input.reset();
+            input.push_back(m.mk_not(copy_atom)); input.push_back(m.mk_not(atom)); input.push_back(px);
+            equations copies(m, params);
+            add(copies, input); copies.reduce();
+            ENSURE(copies.stats().merged_copies == 1 && copies.stats().phases == 1);
+            check_models(copies, input);
+        }
+
+        {
+            // A negated compound atom is kept as the definition atom = false. x = ite(atom, 1, 4)
+            // is cyclic until then and is solved in a later phase as x = 4, which rewrites the
+            // atom's argument f(x). The kept definition is exported over the current argument,
+            // not the stale f(x) structure.
+            expr_ref atom(m.mk_eq(fx, one), m);
+            input.reset();
+            input.push_back(m.mk_not(atom)); input.push_back(m.mk_eq(x, m.mk_ite(atom, one, four))); input.push_back(px);
+            equations kept(m, params);
+            add(kept, input); kept.reduce();
+            expr_ref expected(m.mk_not(m.mk_eq(m.mk_app(function, four.get()), one)), m);
+            bool found = false;
+            for (unsigned i = 0; i < kept.num_assertions(); ++i) found |= kept.read(i).fml() == expected;
+            ENSURE(found);
+            check_models(kept, input);
+        }
 
         expr_ref xy(bv.mk_bv_add(x, y), m), pxy(m.mk_app(predicate, xy.get()), m);
         input.reset();
@@ -4276,6 +4686,102 @@ static void arena_equation_planning() {
         frozen_simplifier.reduce();
         ENSURE(!m.is_true(frozen[1].fml()));
         check_fact(frozen[1]);
+
+        // Stacked costed trials apply each optional equation once on top of the accepted plan;
+        // replaying plan + choice from the phase start makes the trials quadratic.
+        {
+            unsigned const n = 12;
+            expr_ref_vector chain(m);
+            obj_hashtable<func_decl> penalized;
+            for (unsigned i = 0; i < n; ++i) {
+                expr_ref u(m.mk_const(symbol(("stack-u" + std::to_string(i)).c_str()), sort), m);
+                expr_ref v(m.mk_const(symbol(("stack-v" + std::to_string(i)).c_str()), sort), m);
+                penalized.insert(to_app(u)->get_decl());
+                chain.push_back(m.mk_eq(u, bv.mk_bv_add(v, one)));
+                chain.push_back(m.mk_app(predicate, u.get()));
+                chain.push_back(m.mk_app(predicate, v.get()));
+            }
+            auto penalty = [&](equations const& s) {
+                equations::cost c;
+                for (auto k : s.arena().query_nodes())
+                    if (s.arena().get_kind(k) == AST_APP && penalized.contains(s.arena().get_decl(k))) c.gates += 1000;
+                return c;
+            };
+            params_ref replay_params(params);
+            replay_params.set_bool("arena_solve_eqs_stack_trials", false);
+            equations stacked(m, params), replayed(m, replay_params);
+            for (auto* s : {&stacked, &replayed}) {
+                s->set_cost(penalty);
+                add(*s, chain);
+                s->reduce();
+                ENSURE(s->num_definitions() == n);
+                check_models(*s, chain);
+            }
+            ENSURE(stacked.stats().trial_substitutions <= 2 * n);
+            ENSURE(replayed.stats().trial_substitutions > 3 * stacked.stats().trial_substitutions);
+        }
+
+        // An invalid solved form from a plugin is declined, not a fatal error: the
+        // equation stays and the remaining query is still simplified.
+        {
+            unsigned calls = 0;
+            func_decl_ref relation(m.mk_func_decl(symbol("plan-r"), sort, sort, m.mk_bool_sort()), m);
+            expr_ref_vector input(m);
+            input.push_back(m.mk_app(relation, x.get(), y.get()));
+            input.push_back(px);
+            input.push_back(m.mk_eq(z, bv.mk_bv_add(y, one)));
+            input.push_back(m.mk_app(predicate, z.get()));
+            equations s(m, params);
+            s.register_plugin(alloc(invalid_solved_form_plugin, relation, calls));
+            add(s, input);
+            s.reduce();
+            ENSURE(calls > 0 && s.stats().declined == calls);
+            ENSURE(s.num_definitions() == 1);
+            check_models(s, input);
+        }
+
+        // One SCC pass orders a plan (no per-item leaf walks) and still finds its cycles.
+        {
+            unsigned const n = 8;
+            expr_ref_vector chain(m), loop(m);
+            vector<expr_ref> us;
+            for (unsigned i = 0; i <= n; ++i)
+                us.push_back(expr_ref(m.mk_const(symbol(("graph-u" + std::to_string(i)).c_str()), sort), m));
+            for (unsigned i = 0; i < n; ++i) chain.push_back(m.mk_eq(us[i], bv.mk_bv_add(us[i + 1], one)));
+            for (unsigned i = 0; i <= n; ++i) chain.push_back(m.mk_app(predicate, us[i].get()));
+            expr_ref ga(m.mk_const("graph-a", sort), m), gb(m.mk_const("graph-b", sort), m);
+            loop.push_back(m.mk_eq(ga, m.mk_app(function, gb.get())));
+            loop.push_back(m.mk_eq(gb, m.mk_app(function, ga.get())));
+            loop.push_back(m.mk_app(predicate, ga.get()));
+            loop.push_back(m.mk_app(predicate, gb.get()));
+            for (bool graph : {true, false}) {
+                params_ref p(params);
+                p.set_bool("arena_solve_eqs_phase_graph", graph);
+                equations s(m, p);
+                add(s, chain);
+                s.reduce();
+                ENSURE(s.num_definitions() == n);
+                ENSURE(s.stats().order_calls > 0);
+                ENSURE(graph == (s.stats().order_visits == 0) && graph == (s.stats().graph_visits > 0));
+                check_models(s, chain);
+                equations c(m, p);
+                add(c, loop);
+                c.reduce();
+                ENSURE(c.stats().cycle_breaks > 0);
+                check_models(c, loop);
+                // Self-cyclic candidates are filtered exactly, also with signature pruning.
+                expr_ref_vector self(m);
+                self.push_back(m.mk_eq(ga, m.mk_app(function, ga.get())));
+                self.push_back(m.mk_eq(gb, bv.mk_bv_add(m.mk_app(function, gb.get()), one)));
+                self.push_back(m.mk_app(predicate, ga.get()));
+                self.push_back(m.mk_app(predicate, gb.get()));
+                equations e(m, p);
+                add(e, self);
+                e.reduce();
+                ENSURE(e.stats().self_cyclic > 0 && e.arena().check_query_state());
+                check_models(e, self);
+            }
+        }
     }
 }
 
@@ -4288,7 +4794,7 @@ public:
     unsigned_vector applied;
     query_enable_probe(arena::rewrite_builder& b, bool reverse): b(b), reverse(reverse) {}
     family_id get_family_id() const override { return b.bv.get_family_id(); }
-    br_status reduce(arena::node_id, arena::node_id&) override { return BR_FAILED; }
+    std::pair<br_status, symbol> reduce(arena::node_id, arena::node_id&) override { return {BR_FAILED, symbol::null}; }
     void get_candidates(arena::node_id n, candidate_ids& ids) const override {
         if (!b.is_bv(n, OP_BAND) || b.a.num_args(n) != 2) return;
         auto x = b.a.arg(n, 0), y = b.a.arg(n, 1);
@@ -4338,7 +4844,8 @@ static void arena_query_chains() {
         ENSURE(view.sites.size() == 10001 && view.path(view.sites[0]).size() == 10000);
         ENSURE(a.check_query_state());
     }
-    for (bool reverse : {false, true}) for (bool shared : {false, true}) {
+    for (unsigned variant = 0; variant < 4; ++variant) {
+        bool reverse = variant & 1, local = variant >> 1;
         ast_manager m(ast_config{PGM_ENABLED});
         reg_decl_plugins(m);
         bv_util bv(m);
@@ -4347,14 +4854,14 @@ static void arena_query_chains() {
         expr_ref original(bv.mk_bv_and(left, right), m);
         params_ref params;
         params.set_bool("arena_query_lookahead", true);
-        params.set_bool("arena_hash_consing", shared);
+        params.set_bool("arena_query_lookahead_local", local);
         rewrite_arena a(m);
         arena::rewrite_builder b(a, params);
         arena::rewrite_arena_bridge bridge(a);
         for (expr* root : {original.get(), left.get(), right.get()}) a.add_root(bridge.import_expr(root));
         auto count = a.num_nodes();
         uint64_t peak = 0;
-        auto normalize = [&](std::function<void()> const& charge) {
+        auto normalize = [&](std::function<void()> const& charge, rewrite_arena::checkpoint const*) {
             ast_ref_vector pins(m);
             arena::query_view view(b, 4096, pins);
             peak = std::max(peak, view.cost.gates);
@@ -4403,9 +4910,20 @@ static void arena_query_chains() {
 
         query_enable_probe unstable(b, reverse);
         unstable.mismatch = true;
-        bool failed = false;
-        try { run(unstable, params); } catch (std::logic_error const&) { failed = true; }
-        ENSURE(failed && bridge.export_expr(a.root(0)) == original && a.num_nodes() == count && a.check_query_state());
+        if (local) {
+            // Improving chains are committed where found: there is no replay to diverge.
+            a.push();
+            auto direct = run(unstable, params);
+            ENSURE(direct.fallback == 0 && direct.accepted == 1 && direct.joint == 1);
+            ENSURE(bridge.export_expr(a.root(0)) == x && a.check_query_state());
+            a.pop();
+            unstable.applied.reset();
+        }
+        else {
+            auto declined = run(unstable, params);
+            ENSURE(declined.fallback == 1 && declined.accepted == 0);
+        }
+        ENSURE(bridge.export_expr(a.root(0)) == original && a.num_nodes() == count && a.check_query_state());
         unstable.mismatch = false;
         a.push();
         auto result = run(unstable, params);
@@ -4420,7 +4938,7 @@ static void arena_query_chains() {
         bool canceled = false;
         for (unsigned budget = 20; budget <= 2000 && !canceled; budget += 20) {
             query_enable_probe interrupted(b, reverse);
-            failed = false;
+            bool failed = false;
             {
                 scoped_rlimit limit(m.limit(), budget);
                 try { run(interrupted, params); } catch (rewriter_exception const&) { failed = true; }
@@ -4437,15 +4955,16 @@ static void arena_query_chains() {
 
 static void arena_linear_forms() {
     using linear = arena::linear_bv;
-    for (auto mode : {PGM_DISABLED, PGM_ENABLED}) for (bool shared : {false, true}) {
+    for (auto mode : {PGM_DISABLED, PGM_ENABLED}) {
         ast_manager m(ast_config{mode});
         reg_decl_plugins(m);
         bv_util bv(m);
         params_ref params;
         params.set_bool("arena_linear", true);
         params.set_bool("arena_solve_eqs_keep_others", true);
-        params.set_bool("arena_hash_consing", shared);
         params.set_bool("arena_check", true);
+        // These cases pin the exact bit-blast guard; the default estimate is checked below.
+        params.set_bool("arena_linear_exact_guard", true);
         auto exercise = [&](expr* source, linear::status expected, params_ref const& p,
                             bool frozen = false, bool fail_commit = false) {
             rewrite_arena a(m);
@@ -4561,6 +5080,46 @@ static void arena_linear_forms() {
         expr_ref bit(m.mk_const("linear-bit", bv.mk_sort(1)), m);
         expr_ref bit_sum(bv.mk_bv_add(bit, bit), m);
         exercise(bit_sum, linear::status::unchanged, params);
+
+        // The default gate estimates AND gates per node over effective widths: it decides a
+        // 20000-bit plan without bit-blasting, and still rejects plans that do not pay off.
+        {
+            params_ref estimated(params);
+            estimated.set_bool("arena_linear_exact_guard", false);
+            auto* wide = bv.mk_sort(20000);
+            expr_ref x(m.mk_const("linear-wide-x", wide), m), y(m.mk_const("linear-wide-y", wide), m);
+            expr_ref z(m.mk_const("linear-wide-z", wide), m), w(m.mk_const("linear-wide-w", wide), m);
+            expr_ref xy(bv.mk_bv_add(x, y), m), yz(bv.mk_bv_add(y, z), m), zw(bv.mk_bv_add(z, w), m);
+            expr_ref equality(m.mk_eq(xy, yz), m);
+            auto accepted = exercise(equality, linear::status::accepted, estimated);
+            ENSURE(accepted.bits == 0 && accepted.gates_after < accepted.gates_before);
+            expr_ref difference(bv.mk_bv_sub(xy, zw), m);
+            auto kept = exercise(difference, linear::status::rejected, estimated);
+            ENSURE(kept.bits == 0);
+
+            // The estimate selects per root: the equality's canonical form pays, the
+            // difference's does not, and only the former is published.
+            auto* s8 = bv.mk_sort(8);
+            expr_ref a8(m.mk_const("linear-site-a", s8), m), b8(m.mk_const("linear-site-b", s8), m);
+            expr_ref c8(m.mk_const("linear-site-c", s8), m), d8(m.mk_const("linear-site-d", s8), m);
+            expr_ref ab(bv.mk_bv_add(a8, b8), m), bc(bv.mk_bv_add(b8, c8), m), cd(bv.mk_bv_add(c8, d8), m);
+            expr_ref pays(m.mk_eq(ab, bc), m), stays(bv.mk_bv_sub(ab, cd), m);
+            rewrite_arena a(m);
+            rewrite_arena_bridge bridge(a);
+            arena::rewrite_builder builder(a, estimated);
+            auto np = bridge.import_expr(pays), ns = bridge.import_expr(stays);
+            unsigned rp = a.add_root(np), rs = a.add_root(ns);
+            a.push();
+            auto sites = linear::run(builder, estimated, [] {});
+            ENSURE(sites.completion == linear::status::accepted);
+            ENSURE(sites.roots_kept == 1 && sites.roots_gated == 1);
+            ENSURE(a.root(rs) == ns && a.root(rp) != np);
+            expr_ref site_eq(m.mk_eq(pays, bridge.export_expr(a.root(rp))), m);
+            valid(m, site_eq);
+            ENSURE(a.check_query_state());
+            a.pop();
+            ENSURE(a.root(rp) == np && a.root(rs) == ns && a.check_query_state());
+        }
 
         auto* sort = bv.mk_sort(8);
         expr_ref x(m.mk_const("linear-context-x", sort), m), y(m.mk_const("linear-context-y", sort), m);
@@ -4705,8 +5264,198 @@ static void arena_linear_forms() {
     }
 }
 
+// Costed solve-eqs trials renormalize only above their substitutions once the committed query
+// is a fixpoint, instead of sweeping all independent assertions on every trial. With batched
+// trials (the default), groups of equations are costed together: the same definitions result
+// from fewer trials.
+static void arena_solve_eqs_incremental_trials(unsigned batch, unsigned budget = 0) {
+    using equations = arena::solve_eqs_arena;
+    ast_manager m;
+    reg_decl_plugins(m);
+    bv_util bv(m);
+    sort_ref sort(bv.mk_sort(4), m);
+    expr_ref three(bv.mk_numeral(rational(3), 4), m);
+    func_decl_ref predicate(m.mk_func_decl(symbol("incremental-plan-p"), sort, m.mk_bool_sort()), m);
+    params_ref params;
+    params.set_bool("arena_solve_eqs_drop_defs", true);
+    params.set_uint("arena_solve_eqs_max_trials", 1000);
+    params.set_uint("arena_solve_eqs_trial_batch", batch);
+    params.set_uint("arena_solve_eqs_cost_budget", budget);
+    unsigned const count = 32;
+    equations s(m, params);
+    rewrite_arena::statistics statistics;
+    const_cast<rewrite_arena&>(s.arena()).set_statistics(&statistics);
+    for (unsigned i = 0; i < count; ++i) {
+        auto name = [&](char const* base) { return symbol((std::string(base) + std::to_string(i)).c_str()); };
+        expr_ref x(m.mk_const(name("incremental-plan-x"), sort), m), y(m.mk_const(name("incremental-plan-y"), sort), m);
+        expr_ref z(m.mk_const(name("incremental-plan-z"), sort), m);
+        s.set_policy(z, equations::policy::keep);
+        s.assert_expr(m.mk_eq(bv.mk_bv_add(bv.mk_bv_mul(three, x), y), z));
+        s.assert_expr(m.mk_app(predicate, x.get()));
+        s.assert_expr(m.mk_app(predicate, y.get()));
+    }
+    s.reduce();
+    std::cout << "arena solve-eqs incremental trials n=" << count << " trials=" << s.stats().trials
+              << " definitions=" << s.num_definitions() << " normalization-visits=" << statistics.normalization_visits << "\n";
+    if (budget) {
+        // Once the costing budget is spent, the remaining equations are solved without trials.
+        ENSURE(s.stats().cost_budget_exhausted > 0 && s.num_definitions() == count && s.stats().trials < count);
+        return;
+    }
+    if (batch > 1) {
+        ENSURE(s.num_definitions() == count && s.stats().batches_accepted > 0 && s.stats().trials < count);
+        return;
+    }
+    ENSURE(s.stats().trials >= 2 * count && s.num_definitions() == count);
+    // Each trial replays the plan chosen so far, so both modes grow with it: whole-query sweeps
+    // visit about 500 nodes per trial here, incremental renormalization about 310.
+    ENSURE(statistics.normalization_visits < 400 * s.stats().trials);
+}
+
+// Lookahead trials renormalize only the ancestors of their edit once the committed query is
+// a fixpoint, rather than sweeping all independent assertions on every trial.
+static void arena_query_lookahead_incremental() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    bv_util bv(m);
+    func_decl_ref q(m.mk_func_decl(symbol("incremental-q"), bv.mk_sort(4), m.mk_bool_sort()), m);
+    unsigned const count = 48;
+    params_ref params;
+    params.set_bool("arena_query_lookahead", true);
+    params.set_bool("arena_lookahead", true);
+    params.set_uint("arena_query_lookahead_max_trials", 5000);
+    params.set_uint("arena_query_lookahead_max_depth", 1);
+    params.set_bool("arena_query_lookahead_pareto", false);
+    arena::solve_eqs_arena pipeline(m, params);
+    rewrite_arena::statistics core;
+    pipeline.set_statistics(&core);
+    expr_ref_vector expected(m);
+    for (unsigned i = 0; i < count; ++i) {
+        expr_ref x(m.mk_const(symbol(("incremental-x" + std::to_string(i)).c_str()), bv.mk_sort(8)), m);
+        expr_ref y(m.mk_const(symbol(("incremental-y" + std::to_string(i)).c_str()), bv.mk_sort(8)), m);
+        expr_ref sum(bv.mk_bv_add(x, y), m);
+        expr_ref low(bv.mk_extract(3, 0, sum), m);
+        expr_ref low_x(bv.mk_extract(3, 0, x), m);
+        expr_ref low_y(bv.mk_extract(3, 0, y), m);
+        expr_ref narrow(bv.mk_bv_add(low_x, low_y), m);
+        pipeline.assert_expr(m.mk_app(q, low.get()));
+        expected.push_back(m.mk_app(q, narrow.get()));
+    }
+    // Sites whose sum has another use are rejected in the first pass; no commit touches them,
+    // so the later passes leave them waiting instead of trying them again.
+    func_decl_ref p(m.mk_func_decl(symbol("incremental-p"), bv.mk_sort(8), m.mk_bool_sort()), m);
+    unsigned const kept = 8;
+    for (unsigned i = 0; i < kept; ++i) {
+        expr_ref x(m.mk_const(symbol(("incremental-kx" + std::to_string(i)).c_str()), bv.mk_sort(8)), m);
+        expr_ref y(m.mk_const(symbol(("incremental-ky" + std::to_string(i)).c_str()), bv.mk_sort(8)), m);
+        expr_ref sum(bv.mk_bv_add(x, y), m);
+        pipeline.assert_expr(m.mk_app(q, bv.mk_extract(3, 0, sum)));
+        pipeline.assert_expr(m.mk_app(p, sum.get()));
+    }
+    auto result = pipeline.reduce_pipeline();
+    ENSURE(result.lookahead.status == arena::query_lookahead::completion::complete);
+    ENSURE(result.lookahead.accepted == count);
+    for (unsigned i = 0; i < count; ++i)
+        ENSURE(pipeline.read(i).fml() == expected.get(i));
+    std::cout << "arena query lookahead incremental n=" << count << " trials=" << result.lookahead.trials
+              << " normalization-visits=" << core.normalization_visits << "\n";
+    // A whole-query sweep per trial would visit about 6 * count nodes per trial; the bounded
+    // trials plus one final pass over the committed changes visit a few dozen.
+    ENSURE(core.normalization_visits < 40 * result.lookahead.trials);
+    // Commits happen in place during a pass: no quadratic rescans (count * (count + 1) / 2).
+    ENSURE(result.lookahead.trials <= 3 * count + kept);
+    ENSURE(result.lookahead.waiting >= kept && result.lookahead.rejected >= kept);
+}
+
+// A rejected step whose result inherits many users reaches a follow-up site with more users
+// than a chain may visit. sea-mlir skips such a site and counts it (fanout); it is not a budget
+// overrun and must not end the lookahead passes.
+static void arena_query_lookahead_fanout() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    bv_util bv(m);
+    params_ref params;
+    params.set_bool("arena_query_lookahead", true);
+    params.set_bool("arena_lookahead", true);
+    params.set_uint("arena_query_lookahead_max_depth", 2);
+    arena::solve_eqs_arena pipeline(m, params);
+    expr_ref x(m.mk_const(symbol("fanout-x"), bv.mk_sort(8)), m), y(m.mk_const(symbol("fanout-y"), bv.mk_sort(8)), m);
+    expr_ref sum(bv.mk_bv_add(x, y), m), low(bv.mk_extract(3, 0, sum), m);
+    func_decl_ref p(m.mk_func_decl(symbol("fanout-p"), bv.mk_sort(8), m.mk_bool_sort()), m);
+    // The sum keeps another use, so narrowing the extract adds nodes and is rejected; its
+    // result takes over the extract's 70 users.
+    pipeline.assert_expr(m.mk_app(p, sum.get()));
+    for (unsigned i = 0; i < 70; ++i) {
+        func_decl_ref q(m.mk_func_decl(symbol(("fanout-q" + std::to_string(i)).c_str()), bv.mk_sort(4), m.mk_bool_sort()), m);
+        pipeline.assert_expr(m.mk_app(q, low.get()));
+    }
+    auto result = pipeline.reduce_pipeline();
+    ENSURE(result.lookahead.fanout > 0 && result.lookahead.over_budget == 0);
+    ENSURE(result.lookahead.status == arena::query_lookahead::completion::complete);
+}
+
+// Local lookahead trials renormalize a bounded set of ancestors: a rejected candidate under a
+// deep chain of uninterpreted ancestors does not walk the chain on every trial.
+static void arena_query_lookahead_ancestors() {
+    unsigned const count = 8, depth = 1000, fanout = 256;
+    // Variants: bounded, unbounded, bounded with readers, and both bounded ones with one trial.
+    uint64_t spent[5] = {0, 0, 0, 0, 0};
+    unsigned trials[5] = {0, 0, 0, 0, 0};
+    for (unsigned variant = 0; variant < 5; ++variant) {
+        ast_manager m;
+        reg_decl_plugins(m);
+        bv_util bv(m);
+        func_decl_ref q(m.mk_func_decl(symbol("ancestor-q"), bv.mk_sort(4), m.mk_bool_sort()), m);
+        func_decl_ref p(m.mk_func_decl(symbol("ancestor-p"), bv.mk_sort(8), m.mk_bool_sort()), m);
+        func_decl_ref g(m.mk_func_decl(symbol("ancestor-g"), m.mk_bool_sort(), m.mk_bool_sort()), m);
+        func_decl_ref_vector readers(m);
+        for (unsigned j = 0; j < fanout; ++j)
+            readers.push_back(m.mk_func_decl(symbol(("ancestor-r" + std::to_string(j)).c_str()), bv.mk_sort(8), m.mk_bool_sort()));
+        bool bounded = variant != 1, shared = variant == 2 || variant == 4, single = variant >= 3;
+        params_ref params;
+        params.set_bool("arena_query_lookahead", true);
+        if (single) params.set_uint("arena_query_lookahead_max_trials", 1);
+        params.set_bool("arena_query_lookahead_pareto", false);
+        if (!bounded) params.set_uint("arena_query_lookahead_max_ancestors", UINT_MAX);
+        arena::solve_eqs_arena pipeline(m, params);
+        rewrite_arena::statistics core;
+        pipeline.set_statistics(&core);
+        expr_ref_vector inputs(m);
+        for (unsigned i = 0; i < count; ++i) {
+            expr_ref x(m.mk_const(symbol(("ancestor-x" + std::to_string(i)).c_str()), bv.mk_sort(8)), m);
+            expr_ref y(m.mk_const(symbol(("ancestor-y" + std::to_string(i)).c_str()), bv.mk_sort(8)), m);
+            expr_ref sum(bv.mk_bv_add(x, y), m);
+            expr_ref chain(m.mk_app(q, bv.mk_extract(3, 0, sum)), m);
+            for (unsigned d = 0; d < depth; ++d) chain = m.mk_app(g, chain.get());
+            // The sum's other use makes narrowing the extract no improvement.
+            inputs.push_back(chain);
+            inputs.push_back(m.mk_app(p, sum.get()));
+            // Many readers of x: a trial changes x's use count, but its users are not renormalized.
+            if (shared)
+                for (auto* r : readers) inputs.push_back(m.mk_app(r, x.get()));
+        }
+        for (expr* e : inputs) pipeline.assert_expr(e);
+        auto visits = core.normalization_visits;
+        auto result = pipeline.reduce_pipeline();
+        visits = core.normalization_visits - visits;
+        ENSURE(result.lookahead.trials >= (single ? 1 : count) && result.lookahead.accepted == 0);
+        if (!shared && !single)
+            for (unsigned i = 0; i < inputs.size(); ++i) ENSURE(pipeline.read(i).fml() == inputs.get(i));
+        std::cout << "arena query lookahead ancestors bounded=" << bounded << " shared=" << shared << " trials=" << result.lookahead.trials
+                  << " normalization-visits=" << visits << "\n";
+        spent[variant] = visits;
+        trials[variant] = result.lookahead.trials;
+    }
+    // Unbounded, every rejected trial walks its whole chain of ancestors.
+    ENSURE(spent[0] + uint64_t(depth) * count / 2 < spent[1]);
+    // A trial changes x's use count, but x's readers are not renormalized per trial: the extra
+    // trials cost about the same with and without them.
+    ENSURE(spent[2] >= spent[4] && spent[0] >= spent[3]);
+    ENSURE(spent[2] - spent[4] < spent[0] - spent[3] + uint64_t(trials[2] - 1) * fanout / 2);
+}
+
 static void arena_query_pipeline() {
-    for (auto mode : {PGM_DISABLED, PGM_ENABLED}) for (bool shared : {false, true}) for (bool retained : {false, true}) {
+    for (auto mode : {PGM_DISABLED, PGM_ENABLED}) for (bool retained : {false, true}) {
         ast_manager m(ast_config{mode});
         reg_decl_plugins(m);
         bv_util bv(m);
@@ -4720,8 +5469,15 @@ static void arena_query_pipeline() {
         params_ref params;
         params.set_bool("arena_query_lookahead", true);
         params.set_bool("arena_lookahead", true);
-        params.set_bool("arena_hash_consing", shared);
         params.set_bool("arena_check", true);
+        if (!retained) {
+            // Narrowing saves gates but adds a node: Pareto admission (the default) declines it.
+            arena::solve_eqs_arena pareto(m, params);
+            pareto.assert_expr(source, m.proofs_enabled() ? m.mk_asserted(source) : nullptr);
+            auto declined = pareto.reduce_pipeline().lookahead;
+            ENSURE(declined.trials > 0 && declined.accepted == 0 && pareto.read(0).fml() == source);
+        }
+        params.set_bool("arena_query_lookahead_pareto", false);
         arena::solve_eqs_arena pipeline(m, params);
         rewrite_arena::statistics core;
         pipeline.set_statistics(&core);
@@ -4795,7 +5551,7 @@ static void arena_query_pipeline() {
 
 static void arena_goal_pipeline() {
     using compression = arena::rewrite_session::compression_status;
-    for (auto mode : {PGM_DISABLED, PGM_ENABLED}) for (bool shared : {false, true}) {
+    for (auto mode : {PGM_DISABLED, PGM_ENABLED}) {
         ast_manager m(ast_config{mode});
         reg_decl_plugins(m);
         bv_util bv(m);
@@ -4814,7 +5570,6 @@ static void arena_goal_pipeline() {
         for (unsigned i = 0; i < input.size(); ++i)
             labels.push_back(m.mk_fresh_const("pipeline-dependency", m.mk_bool_sort()));
         params_ref params;
-        params.set_bool("arena_hash_consing", shared);
         params.set_bool("arena_check", true);
         params.set_bool("arena_solve_eqs_drop_defs", true);
         params.set_uint("arena_max_steps", 10000);
@@ -4972,10 +5727,906 @@ static void arena_goal_pipeline() {
             m.linearize(replay[i].dep(), dependencies);
             ENSURE(dependencies.contains(labels.get(0)) && dependencies.contains(labels.get(1)));
         }
-        std::cout << "arena pipeline proof=" << m.proofs_enabled() << " shared=" << shared
+        std::cout << "arena pipeline proof=" << m.proofs_enabled()
                   << " imports=" << imports << " avoided-imports=" << sharing.statistics().import_visits
                   << " sharing-steps=" << result.sharing_steps << " peak-query-nodes=" << core.peak_query_nodes << '\n';
     }
+}
+
+// Nested bvand prefixes flatten into already sorted operand lists; renormalizing
+// them must not reorder operands into new nodes (brummayerbiere2 umulov shape).
+static void test_bitwise_prefix_chain() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    bv_util bv(m);
+    unsigned const n = 64;
+    expr_ref v1(m.mk_const("chain_v1", bv.mk_sort(n)), m), v2(m.mk_const("chain_v2", bv.mk_sort(n)), m);
+    expr_ref_vector prefixes(m);
+    prefixes.push_back(bv.mk_bv_not(bv.mk_extract(n - 1, n - 1, v2)));
+    for (unsigned k = 1; k + 1 < n; ++k)
+        prefixes.push_back(bv.mk_bv_and(prefixes.back(), bv.mk_bv_not(bv.mk_extract(n - 1 - k, n - 1 - k, v2))));
+    expr_ref e(bv.mk_bv_not(bv.mk_bv_and(bv.mk_extract(1, 1, v1), prefixes.get(0))), m);
+    for (unsigned i = 2; i + 1 < n; ++i)
+        e = bv.mk_bv_and(e, bv.mk_bv_not(bv.mk_bv_and(bv.mk_extract(i, i, v1), bv.mk_bv_not(prefixes.get(i - 1)))));
+    arena_rewriter rw(m);
+    expr_ref result(m);
+    rw(e, result);
+    ENSURE(rw.get_num_steps() < 40 * n);
+}
+
+// Like ast_lt, compare decides by depth before descending into unrolled terms.
+static void test_compare_depth_cutoff() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    auto* s = m.mk_bool_sort();
+    sort* domain[] = {s, s};
+    func_decl_ref h(m.mk_func_decl(symbol("h"), 2, domain, s), m);
+    rewrite_arena a(m);
+    arena::rewrite_builder b(a);
+    auto leaf = a.mk_var(0, s);
+    auto x = leaf;
+    auto y = a.mk_app(h, {leaf, leaf});
+    for (unsigned i = 0; i < 64; ++i) {
+        x = a.mk_app(h, {x, x});
+        y = a.mk_app(h, {y, y});
+    }
+    rewrite_arena::statistics stats;
+    a.set_statistics(&stats);
+    ENSURE(b.compare(x, y) < 0 && b.compare(y, x) > 0);
+    ENSURE(stats.comparison_pairs == 0);
+}
+
+// Small junction duplicate sets compare like the legacy pointer test: distinct deep
+// operands that differ only at their leaves are not walked to the bottom.
+static void test_small_set_bounded_dedup() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    auto* s = m.mk_bool_sort();
+    func_decl_ref h(m.mk_func_decl(symbol("dedup_h"), 1, &s, s), m);
+    rewrite_arena a(m);
+    arena::rewrite_builder b(a);
+    arena::basic_rewriter basic(b);
+    unsigned const k = 6, depth = 50;
+    vector<arena::node_id> chains;
+    for (unsigned i = 0; i < k; ++i) {
+        auto n = a.mk_var(i, s);
+        for (unsigned j = 0; j < depth; ++j) n = a.mk_app(h, {n});
+        chains.push_back(n);
+    }
+    chains.push_back(chains[0]);
+    auto conjunction = b.mk_basic(OP_AND, chains);
+    rewrite_arena::statistics stats;
+    a.set_statistics(&stats);
+    arena::node_id result;
+    ENSURE(basic.reduce(conjunction, result).first != BR_FAILED && a.num_args(result) == k);
+    ENSURE(stats.comparison_pairs < 4 * k * k);
+    a.set_statistics(nullptr);
+}
+
+// The signature index is open-addressed by low hash bits. A batch of many small
+// formulas over few constants (like 20210312-Bouvier_vlsat3_a84) once made every
+// lookup scan tens of thousands of slots; lookups must inspect few slots.
+static void test_signature_index_constants() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    bv_util bv(m);
+    unsigned const n = 513, w = 11;
+    sort_ref s(bv.mk_sort(w), m);
+    expr_ref_vector ps(m), formulas(m);
+    for (unsigned i = 0; i < n; ++i) ps.push_back(m.mk_const(symbol(("sig_p" + std::to_string(i)).c_str()), s));
+    for (unsigned i = 0; i < n; ++i) {
+        unsigned hi = i % w;
+        formulas.push_back(m.mk_not(m.mk_eq(bv.mk_extract(hi, 0, ps.get(i)), bv.mk_numeral(0, hi + 1))));
+    }
+    for (unsigned k = 0; k < 20000; ++k)
+        formulas.push_back(m.mk_eq(bv.mk_bv_and(ps.get(k % n), ps.get((7 * k + 1) % n)), bv.mk_numeral(0, w)));
+    arena_rewriter rw(m);
+    rw.set_query_roots(formulas.size(), formulas.data());
+    rw.begin_batch();
+    for (expr* e : formulas) {
+        expr_ref r(m);
+        rw(e, r);
+    }
+    rw.end_batch();
+    statistics st;
+    rw.collect_statistics(st);
+    double finds = 0, probes = 0;
+    for (unsigned i = 0; i < st.size(); ++i) {
+        if (std::string(st.get_key(i)) == "arena.signature-finds") finds = st.get_double_value(i);
+        if (std::string(st.get_key(i)) == "arena.signature-probes") probes = st.get_double_value(i);
+    }
+    std::cout << "signature index finds=" << finds << " probes=" << probes << '\n';
+    // Lookups over a child without uses must miss and are skipped, leaving about 9,000.
+    ENSURE(finds > 8000 && probes < 4 * finds);
+}
+
+// compare walks lexicographically with an inline stack; once a comparison becomes long it
+// memoizes pairs, so unshared but structurally equal DAGs stay linear.
+static void test_compare_unshared_dag() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    bv_util bv(m);
+    sort_ref s(bv.mk_sort(8), m);
+    func_decl_ref f(m.mk_func_decl(symbol("cmp_f"), s, s, s), m);
+    func_decl_ref g(m.mk_func_decl(symbol("cmp_g"), s, s, s), m);
+    rewrite_arena a(m);
+    arena::rewrite_builder b(a);
+    auto chain = [&]() {
+        auto n = a.mk_var(0, s);
+        for (unsigned i = 0; i < 40; ++i) n = a.mk_app(f, {n, n});
+        return n;
+    };
+    auto x = a.mk_app(g, {chain(), a.mk_var(1, s)});
+    auto y = a.mk_app(g, {chain(), a.mk_var(2, s)});
+    rewrite_arena::statistics stats;
+    a.set_statistics(&stats);
+    ENSURE(b.compare(x, y) < 0 && b.compare(y, x) > 0);
+    ENSURE(b.compare(x, x) == 0);
+    ENSURE(stats.comparison_pairs < 1000);
+    a.set_statistics(nullptr);
+    // Small duplicate sets match hash-consed identities and duplicate leaves.
+    arena::identity_index set(b);
+    auto v = a.mk_var(3, s);
+    ENSURE(set.insert(v) && !set.insert(a.mk_var(3, s)) && set.contains(v));
+    ENSURE(set.insert(x) && set.contains(x) && !set.contains(y));
+}
+
+// Sum terms that agree on the bounded structural hash but differ deep in their cones
+// (like the popcount variants in 20200415-Yurichev_t2) share one bucket. Rejecting
+// bucket mates by a memoized whole-cone hash avoids one deep walk per candidate pair.
+static void test_sum_deep_bucket_collisions() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    rewrite_arena a(m);
+    arena::rewrite_builder b(a);
+    arena::bv_rewriter bv(b);
+    sort_ref s(b.bv.mk_sort(8), m);
+    func_decl_ref f(m.mk_func_decl(symbol("deep_f"), s, s), m);
+    unsigned const k = 32, depth = 12;
+    vector<arena::node_id> terms;
+    for (unsigned i = 0; i < k; ++i) {
+        auto n = a.mk_var(i, s);
+        for (unsigned j = 0; j < depth; ++j) n = a.mk_app(f, {n});
+        terms.push_back(n);
+    }
+    terms.push_back(terms[0]);
+    auto sum = b.mk_bv(OP_BADD, terms);
+    rewrite_arena::statistics stats;
+    a.set_statistics(&stats);
+    arena::node_id result;
+    ENSURE(bv.reduce(sum, result).first != BR_FAILED && a.num_args(result) == k);
+    std::cout << "deep bucket comparisons=" << stats.comparison_pairs << '\n';
+    // Canonical operand ordering still compares deep terms, about k log k * depth pairs;
+    // one walk per bucket mate adds about k * k * depth / 2.
+    ENSURE(stats.comparison_pairs < 4 * k * depth);
+    a.set_statistics(nullptr);
+}
+
+// Monomials whose factors are sums agreeing in their first operands (beyond the fanout of the
+// bounded structural hash) must not share one merge bucket: in QF_LRA latendresse, the
+// substituted sums made each merge compare against hundreds of bucket mates.
+static void test_arith_sum_bucket_collisions() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    rewrite_arena a(m);
+    arena::rewrite_builder b(a);
+    arena::arith_rewriter arith(b);
+    sort_ref s(b.arith.mk_int(), m);
+    auto constant = [&](std::string const& name) {
+        func_decl_ref d(m.mk_const_decl(symbol(name.c_str()), s), m);
+        return a.mk_app(d, {});
+    };
+    vector<arena::node_id> prefix;
+    for (char const* name : {"bucket_a", "bucket_b", "bucket_c", "bucket_d"}) prefix.push_back(constant(name));
+    unsigned const k = 256;
+    vector<arena::node_id> terms;
+    for (unsigned i = 0; i < k; ++i) {
+        vector<arena::node_id> args(prefix);
+        args.push_back(constant("bucket_e" + std::to_string(i)));
+        terms.push_back(b.mk_arith(OP_MUL, {b.number(rational(2), s), b.mk_arith(OP_ADD, args)}));
+    }
+    auto sum = b.mk_arith(OP_ADD, terms);
+    rewrite_arena::statistics stats;
+    a.set_statistics(&stats);
+    arena::node_id result;
+    ENSURE(arith.reduce(sum, result).first != BR_FAILED || a.num_args(sum) == k);
+    std::cout << "arith bucket comparisons=" << stats.comparison_pairs << '\n';
+    // One bucket for all terms costs about k * k / 2 deep comparisons.
+    ENSURE(stats.comparison_pairs < 16 * k);
+    a.set_statistics(nullptr);
+}
+
+// Allocation journals one undo record per new row, and rollback still restores the
+// row's definition proof record and child versions.
+static void test_allocation_undo_record() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    bv_util bv(m);
+    sort_ref s(bv.mk_sort(8), m);
+    func_decl_ref f(m.mk_func_decl(symbol("undo_f"), s, s, s), m);
+    rewrite_arena a(m);
+    auto x = a.mk_var(0, s);
+    auto y = a.mk_var(1, s);
+    auto mark = a.mark();
+    size_t undo = a.num_undo_records(), history = a.num_history_bytes();
+    unsigned proofs = a.num_proof_records();
+    unsigned const n = 100;
+    arena::node_id t = x;
+    for (unsigned i = 0; i < n; ++i) t = a.mk_app(f, {t, y});
+    ENSURE(a.num_undo_records() == undo + n);
+    ENSURE(a.num_proof_records() == proofs + n);
+    a.rollback(mark);
+    ENSURE(a.num_undo_records() == undo && a.num_proof_records() == proofs && a.num_history_bytes() == history);
+    ENSURE(a.num_nodes() == 2 && a.check_invariant());
+    // Rows rebuilt after rollback get fresh, consistent proof versions.
+    auto u = a.mk_app(f, {x, y});
+    ENSURE(a.num_proof_records() == proofs + 1 && a.proof_version(u) == proofs);
+    ENSURE(a.check_invariant());
+}
+
+// A batch imports subterms shared by several formulas once, then rolls them back.
+static void test_batch_shared_import() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    bv_util bv(m);
+    sort* s = bv.mk_sort(8);
+    sort* domain[] = {s, s};
+    func_decl_ref f(m.mk_func_decl(symbol("batch_f"), 2, domain, s), m);
+    expr_ref shared(m.mk_const("batch_x", s), m);
+    for (unsigned i = 0; i < 200; ++i) {
+        expr_ref value(bv.mk_numeral(i, 8), m);
+        expr* args[] = {shared.get(), value.get()};
+        shared = m.mk_app(f.get(), 2u, args);
+    }
+    expr_ref_vector formulas(m);
+    for (unsigned j = 0; j < 50; ++j)
+        formulas.push_back(m.mk_eq(shared, m.mk_const(symbol(("batch_c" + std::to_string(j)).c_str()), s)));
+    auto allocations = [&](bool batch, expr_ref_vector& results) {
+        arena_rewriter rw(m);
+        rw.set_query_roots(formulas.size(), formulas.data());
+        if (batch) rw.begin_batch();
+        for (expr* e : formulas) {
+            expr_ref r(m);
+            rw(e, r);
+            results.push_back(r);
+        }
+        if (batch) rw.end_batch();
+        statistics st;
+        rw.collect_statistics(st);
+        for (unsigned i = 0; i < st.size(); ++i)
+            if (std::string(st.get_key(i)) == "arena.allocations") return st.get_double_value(i);
+        return 0.0;
+    };
+    expr_ref_vector plain(m), batched(m);
+    double unbatched = allocations(false, plain), batch = allocations(true, batched);
+    ENSURE(plain.size() == batched.size());
+    for (unsigned i = 0; i < plain.size(); ++i) ENSURE(plain.get(i) == batched.get(i));
+    ENSURE(unbatched > 40 * 200);
+    ENSURE(batch < 4 * 200);
+}
+
+// is_root tracks root slots by representative across replacement and rollback.
+static void test_root_slot_counts() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    bv_util bv(m);
+    sort_ref s(bv.mk_sort(8), m);
+    func_decl_ref f(m.mk_func_decl(symbol("root_slot_f"), s, s), m);
+    rewrite_arena a(m);
+    auto x = a.mk_var(0, s), y = a.mk_var(1, s);
+    auto fx = a.mk_app(f, {x});
+    auto mark = a.mark();
+    unsigned slot = a.add_root(fx);
+    a.add_root(fx);
+    ENSURE(a.is_root(fx) && !a.is_root(x) && a.query_uses(x) == 1);
+    a.replace(fx, y);
+    ENSURE(a.is_root(y) && a.is_root(fx) && a.check_query_state());
+    a.remove_root(slot);
+    ENSURE(a.is_root(y) && a.check_query_state());
+    a.rollback(mark);
+    ENSURE(!a.is_root(fx) && !a.is_root(y) && a.check_query_state() && a.check_invariant());
+}
+
+// Batched formulas register the goal's query roots once: formulas sharing a large cone
+// must not each re-walk it.
+static void test_batch_query_roots() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    bv_util bv(m);
+    sort* s = bv.mk_sort(8);
+    sort* domain[] = {s, s};
+    func_decl_ref f(m.mk_func_decl(symbol("batch_root_f"), 2, domain, s), m);
+    expr_ref shared(m.mk_const("batch_root_x", s), m);
+    unsigned const depth = 500, count = 200;
+    for (unsigned i = 0; i < depth; ++i) {
+        expr_ref value(bv.mk_numeral(i, 8), m);
+        expr* args[] = {shared.get(), value.get()};
+        shared = m.mk_app(f.get(), 2u, args);
+    }
+    expr_ref_vector formulas(m);
+    for (unsigned j = 0; j < count; ++j)
+        formulas.push_back(m.mk_eq(shared, m.mk_const(symbol(("batch_root_c" + std::to_string(j)).c_str()), s)));
+    auto run = [&](bool batch, expr_ref_vector& results) {
+        arena_rewriter rw(m);
+        rw.set_query_roots(formulas.size(), formulas.data());
+        if (batch) rw.begin_batch();
+        for (expr* e : formulas) {
+            expr_ref r(m);
+            rw(e, r);
+            results.push_back(r);
+        }
+        if (batch) rw.end_batch();
+        statistics st;
+        rw.collect_statistics(st);
+        for (unsigned i = 0; i < st.size(); ++i)
+            if (std::string(st.get_key(i)) == "arena.query-visits") return st.get_double_value(i);
+        return 0.0;
+    };
+    expr_ref_vector plain(m), batched(m);
+    double unbatched = run(false, plain), visits = run(true, batched);
+    for (unsigned i = 0; i < plain.size(); ++i) ENSURE(plain.get(i) == batched.get(i));
+    ENSURE(unbatched > double(count) * depth);
+    ENSURE(visits < 8.0 * (depth + count));
+}
+
+// Without proofs, a batch keeps each formula's rewrite records and shared-result marks.
+// Previously a shared result was exported to the expression cache and imported again for
+// later formulas. Here the formulas' extracts expose the rewritten chain under the shared
+// concat; the reimported chain had no records and was normalized again.
+static void test_batch_keeps_work() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    bv_util bv(m);
+    sort* s = bv.mk_sort(8);
+    sort* domain[] = {s, s};
+    func_decl_ref f(m.mk_func_decl(symbol("batch_keep_f"), 2, domain, s), m);
+    expr_ref chain(m.mk_const("batch_keep_x", s), m), zero(bv.mk_numeral(0, 8), m);
+    unsigned const depth = 300;
+    for (unsigned i = 0; i < depth; ++i) {
+        expr_ref c(m.mk_const(symbol(("batch_keep_c" + std::to_string(i)).c_str()), s), m);
+        expr_ref sum(bv.mk_bv_add(c, zero), m);
+        expr* args[] = {chain.get(), sum.get()};
+        chain = m.mk_app(f.get(), 2u, args);
+    }
+    expr_ref five(bv.mk_numeral(5, 8), m);
+    expr_ref shared(bv.mk_concat(chain, five), m);
+    expr_ref_vector formulas(m);
+    for (unsigned high = 8; high < 16; ++high)
+        for (unsigned low = 8; low <= high; ++low) {
+            expr_ref slice(bv.mk_extract(high, low, shared), m);
+            expr_ref y(m.mk_const(symbol(("batch_keep_y" + std::to_string(formulas.size())).c_str()),
+                                  bv.mk_sort(high - low + 1)), m);
+            formulas.push_back(m.mk_eq(slice, y));
+        }
+    unsigned const count = formulas.size();
+    auto run = [&](bool batch, expr_ref_vector& results, bool invalidate = false) {
+        arena_rewriter rw(m);
+        rw.set_query_roots(formulas.size(), formulas.data());
+        if (batch) rw.begin_batch();
+        for (expr* e : formulas) {
+            // An invalidation discards the kept work before the next formula.
+            if (invalidate && results.size() == count / 2) rw.updt_params(params_ref());
+            expr_ref r(m);
+            rw(e, r);
+            results.push_back(r);
+        }
+        if (batch) rw.end_batch();
+        statistics st;
+        rw.collect_statistics(st);
+        for (unsigned i = 0; i < st.size(); ++i)
+            if (std::string(st.get_key(i)) == "arena.normalization-frames") return st.get_double_value(i);
+        return 0.0;
+    };
+    expr_ref_vector plain(m), batched(m), invalidated(m);
+    run(false, plain);
+    double frames = run(true, batched);
+    run(true, invalidated, true);
+    for (unsigned i = 0; i < plain.size(); ++i)
+        ENSURE(plain.get(i) == batched.get(i) && plain.get(i) == invalidated.get(i));
+    ENSURE(batched.size() == count && batched.get(0) != formulas.get(0));
+    // Each chain level takes about four frames (1,348 in total). Normalizing the
+    // reimported rewritten chain again took 2,017.
+    ENSURE(frames < 5.0 * depth);
+}
+
+// Concatenation fuses runs of adjacent numerals and contiguous extracts of one term
+// and builds each run once, instead of allocating every pairwise intermediate.
+static void test_concat_run_fusion() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    bv_util bv(m);
+    unsigned const count = 64;
+    auto allocations = [&](arena_rewriter& rw) {
+        statistics st;
+        rw.collect_statistics(st);
+        for (unsigned i = 0; i < st.size(); ++i)
+            if (std::string(st.get_key(i)) == "arena.allocations") return st.get_double_value(i);
+        return 0.0;
+    };
+    expr_ref zero(bv.mk_numeral(0, 1), m), result(m);
+    parameter p(count);
+    expr* zero_arg = zero.get();
+    expr_ref repeated(m.mk_app(bv.get_fid(), OP_REPEAT, 1, &p, 1, &zero_arg), m);
+    arena_rewriter rw(m);
+    rw(repeated, result);
+    ENSURE(bv.is_numeral(result) && bv.get_bv_size(result) == count);
+    ENSURE(allocations(rw) < 8);
+
+    expr_ref x(m.mk_const("fusion_x", bv.mk_sort(count)), m);
+    expr_ref_vector bits(m);
+    for (unsigned i = count; i-- > 0;) bits.push_back(bv.mk_extract(i, i, x));
+    expr_ref joined(bv.mk_concat(bits.size(), bits.data()), m);
+    arena_rewriter rw2(m);
+    rw2(joined, result);
+    ENSURE(result == x);
+    // Importing the input allocates count + 2 nodes; pairwise fusion added count - 1 more.
+    ENSURE(allocations(rw2) < count + 8);
+}
+
+// Like legacy, plugins report a term that normalizes to itself as BR_FAILED, without
+// allocating: canonical junctions, equalities, negations and sums, including negated
+// summands. Sums with duplicate or unordered summands, or width-1 negations, still change.
+static void test_unchanged_reduce_reports_failed() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    rewrite_arena a(m);
+    arena::rewrite_builder b(a);
+    arena::basic_rewriter basic(b);
+    arena::bv_rewriter bv(b);
+    auto* s = m.mk_bool_sort();
+    auto p = a.mk_var(0, s), q = a.mk_var(1, s);
+    auto x = a.mk_var(2, b.bv.mk_sort(8)), y = a.mk_var(3, b.bv.mk_sort(8));
+    auto u = a.mk_var(4, b.bv.mk_sort(1)), v = a.mk_var(5, b.bv.mk_sort(1));
+    auto ordered = [&](arena::node_id l, arena::node_id r) {
+        return b.compare(l, r) < 0 ? std::make_pair(l, r) : std::make_pair(r, l);
+    };
+    auto [p0, p1] = ordered(p, q);
+    auto [x0, x1] = ordered(x, y);
+    auto [u0, u1] = ordered(u, v);
+    vector<arena::node_id> unchanged = {
+        b.mk_basic(OP_OR, {p0, p1}), b.mk_basic(OP_AND, {p, q}), b.mk_basic(OP_NOT, {p}),
+    };
+    auto neg_x1 = b.mk_bv(OP_BNEG, {x1});
+    auto sum = b.mk_bv(OP_BADD, {x0, x1});
+    auto [n0, n1] = ordered(x0, neg_x1);
+    auto ordered_negated_sum = b.mk_bv(OP_BADD, {n0, n1});
+    auto [e0, e1] = ordered(x, y);
+    unchanged.push_back(b.mk_basic(OP_EQ, {e0, e1}));
+    arena::node_id result;
+    for (auto n : unchanged) {
+        auto nodes = a.num_nodes();
+        ENSURE(basic.reduce(n, result).first == BR_FAILED && a.num_nodes() == nodes);
+    }
+    for (auto n : {sum, ordered_negated_sum}) {
+        auto nodes = a.num_nodes();
+        ENSURE(bv.reduce(n, result).first == BR_FAILED && a.num_nodes() == nodes);
+    }
+    // These still rewrite.
+    ENSURE(basic.reduce(b.mk_basic(OP_NOT, {b.mk_basic(OP_NOT, {p})}), result).first != BR_FAILED && result == p);
+    ENSURE(basic.reduce(b.mk_basic(OP_OR, {p1, p0}), result).first != BR_FAILED && b.equal(result, unchanged[0]));
+    ENSURE(bv.reduce(b.mk_bv(OP_BADD, {x1, x0}), result).first != BR_FAILED && b.equal(result, sum));
+    ENSURE(bv.reduce(b.mk_bv(OP_BADD, {x, x}), result).first != BR_FAILED);
+    ENSURE(bv.reduce(b.mk_bv(OP_BADD, {x, b.mk_bv(OP_BNEG, {x})}), result).first != BR_FAILED);
+    rational zero;
+    ENSURE(b.bv_numeral(result, zero) && zero.is_zero());
+    // At width one, -v is v, so the negation is rewritten away.
+    ENSURE(bv.reduce(b.mk_bv(OP_BADD, {u0, b.mk_bv(OP_BNEG, {u1})}), result).first != BR_FAILED);
+}
+
+// The cheap pre-check in BV equation normalization leaves only equations without
+// numerals, products or equal summands unchanged; the others still normalize.
+static void test_bv_eq_normalization_precheck() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    bv_util bv(m);
+    expr_ref x(m.mk_const("precheck_x", bv.mk_sort(8)), m), y(m.mk_const("precheck_y", bv.mk_sort(8)), m),
+        z(m.mk_const("precheck_z", bv.mk_sort(8)), m), result(m);
+    arena_rewriter rw(m);
+    expr_ref one(bv.mk_numeral(1, 8), m), xy(bv.mk_bv_add(x, y), m), x1(bv.mk_bv_add(x, one), m);
+    expr_ref commuted(m.mk_eq(xy, bv.mk_bv_add(y, x)), m), cancel(m.mk_eq(xy, bv.mk_bv_add(x, z)), m),
+        offset(m.mk_eq(x1, y), m), plain(m.mk_eq(xy, z), m);
+    rw(commuted, result);
+    ENSURE(m.is_true(result));
+    rw(cancel, result);
+    ENSURE(m.is_eq(result) && !occurs(x, result));
+    rw(offset, result);
+    ENSURE(!occurs(x1, result));
+    rw(plain, result);
+    ENSURE(m.is_eq(result) && occurs(x, result) && occurs(y, result) && occurs(z, result));
+}
+
+// Sorting a wide disjunction compares operands that differ along a chain of first
+// differing children, like the large disjunctions of conjunctions in mcm. The operands'
+// preorder keys decide these comparisons without walking the rows again.
+static void test_compare_first_child_fast_path() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    unsigned const count = 200;
+    sort* b = m.mk_bool_sort();
+    func_decl_ref f(m.mk_func_decl(symbol("fast_compare_f"), b, b), m);
+    func_decl_ref g(m.mk_func_decl(symbol("fast_compare_g"), b, b), m);
+    expr_ref q(m.mk_const("fast_compare_q", b), m);
+    expr_ref_vector conjunctions(m), reversed(m);
+    for (unsigned i = 0; i < count; ++i) {
+        expr_ref p(m.mk_const(symbol(("fast_compare_p" + std::to_string(i)).c_str()), b), m);
+        expr_ref gp(m.mk_app(g, p.get()), m);
+        conjunctions.push_back(m.mk_and(m.mk_app(f, gp.get()), q));
+    }
+    for (unsigned i = count; i-- > 0;) reversed.push_back(conjunctions.get(i));
+    expr_ref disjunction(m.mk_or(reversed.size(), reversed.data()), m), result(m);
+    arena_rewriter rw(m);
+    rw(disjunction, result);
+    ENSURE(m.is_or(result) && to_app(result)->get_num_args() == count);
+    for (unsigned i = 0; i < count; ++i) ENSURE(to_app(result)->get_arg(i) == conjunctions.get(i));
+    statistics st;
+    rw.collect_statistics(st);
+    double pairs = 0, walks = 0;
+    for (unsigned i = 0; i < st.size(); ++i) {
+        if (std::string(st.get_key(i)) == "arena.comparison-pairs") pairs = st.get_double_value(i);
+        if (std::string(st.get_key(i)) == "arena.comparison-walks") walks = st.get_double_value(i);
+    }
+    ENSURE(pairs < count && walks == 0);
+}
+
+// arena-simplify discards its rewriter, with the open batch, at the end of each
+// application instead of rolling the batch back; later applications and statistics
+// still work.
+static void test_arena_simplify_tactic_discard() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    bv_util bv(m);
+    sort* s = bv.mk_sort(8);
+    expr_ref x(m.mk_const("discard_x", s), m), y(m.mk_const("discard_y", s), m), zero(bv.mk_numeral(0, 8), m);
+    expr_ref sum(bv.mk_bv_add(x, zero), m);
+    expr_ref formula(m.mk_eq(sum, y), m), expected(m.mk_eq(x, y), m);
+    tactic_ref t = mk_arena_simplify_tactic(m, params_ref());
+    for (unsigned round = 0; round < 2; ++round) {
+        goal_ref g = alloc(goal, m);
+        g->assert_expr(formula);
+        goal_ref_buffer result;
+        (*t)(g, result);
+        ENSURE(result.size() == 1 && result[0]->size() == 1 && result[0]->form(0) == expected);
+        statistics st;
+        t->collect_statistics(st);
+        double allocations = 0;
+        for (unsigned i = 0; i < st.size(); ++i)
+            if (std::string(st.get_key(i)) == "arena.allocations") allocations = st.get_double_value(i);
+        ENSURE(allocations > 0);
+    }
+}
+
+// Arena rewriting must not enlarge a goal. A signed comparison against a literal grows by one
+// node. When the rewrites together enlarge the goal, arena-simplify keeps the growing formulas
+// and still applies a shrinking rewrite; when they do not (here they decide the goal), all are
+// kept. arena-pipeline returns its input when its result is larger. arena_no_expand=false
+// restores the unguarded results.
+static void test_arena_tactics_no_expand() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    bv_util bv(m);
+    arith_util arith(m);
+    sort* s = bv.mk_sort(32);
+    expr_ref a(m.mk_const("no_expand_a", s), m), x(m.mk_const("no_expand_x", s), m), y(m.mk_const("no_expand_y", s), m);
+    expr_ref grows(bv.mk_slt(bv.mk_numeral(10, 32), a), m);
+    expr_ref_vector growing(m);
+    for (unsigned k = 0; k < 3; ++k) growing.push_back(bv.mk_slt(bv.mk_numeral(10 + k, 32), a));
+    expr_ref shrinks(m.mk_eq(bv.mk_bv_add(x, bv.mk_numeral(0, 32)), y), m), shrunk(m.mk_eq(x, y), m);
+    expr_ref n(m.mk_const("no_expand_n", arith.mk_int()), m), d(m.mk_const("no_expand_d", arith.mk_int()), m);
+    expr_ref lt(arith.mk_lt(n, d), m), not_succ_le(m.mk_not(arith.mk_le(arith.mk_add(n, arith.mk_int(1)), d)), m);
+    for (bool guard : {true, false}) {
+        params_ref p;
+        p.set_bool("arena_no_expand", guard);
+        tactic_ref simp = mk_arena_simplify_tactic(m, p);
+        goal_ref g = alloc(goal, m);
+        for (expr* e : growing) g->assert_expr(e);
+        g->assert_expr(shrinks);
+        unsigned before = g->num_exprs();
+        goal_ref_buffer result;
+        (*simp)(g, result);
+        ENSURE(result.size() == 1 && result[0]->size() == 4);
+        ENSURE(result[0]->form(3) == shrunk);
+        for (unsigned k = 0; k < 3; ++k) ENSURE((result[0]->form(k) == growing.get(k)) == guard);
+        ENSURE((result[0]->num_exprs() <= before) == guard);
+
+        goal_ref decided = alloc(goal, m);
+        decided->assert_expr(lt);
+        decided->assert_expr(not_succ_le);
+        result.reset();
+        (*simp)(decided, result);
+        ENSURE(result.size() == 1 && result[0]->inconsistent());
+
+        tactic_ref pipe = mk_arena_pipeline_tactic(m, p);
+        goal_ref h = alloc(goal, m);
+        h->assert_expr(grows);
+        before = h->num_exprs();
+        result.reset();
+        (*pipe)(h, result);
+        ENSURE(result.size() == 1);
+        ENSURE((result[0]->num_exprs() <= before) == guard);
+        ENSURE(!guard || (result[0]->size() == 1 && result[0]->form(0) == grows));
+    }
+}
+
+// A processed request's query uses are read through its result, so kept batch work also
+// keeps the marks of shared results. Otherwise a later formula decomposed the shared sum,
+// which unbatched rewriting keeps intact.
+static void test_batch_keeps_shared_marks() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    bv_util bv(m);
+    sort* s = bv.mk_sort(8);
+    sort* domain[] = {s, s};
+    func_decl_ref f(m.mk_func_decl(symbol("batch_mark_f"), 2, domain, s), m);
+    expr_ref chain(m.mk_const("batch_mark_x", s), m), zero(bv.mk_numeral(0, 8), m), five(bv.mk_numeral(5, 8), m);
+    for (unsigned i = 0; i < 20; ++i) {
+        expr_ref c(m.mk_const(symbol(("batch_mark_c" + std::to_string(i)).c_str()), s), m);
+        expr_ref sum(bv.mk_bv_add(c, zero), m);
+        expr* args[] = {chain.get(), sum.get()};
+        chain = m.mk_app(f.get(), 2u, args);
+    }
+    expr_ref shared(bv.mk_bv_add(chain, five), m);
+    expr_ref_vector formulas(m);
+    for (unsigned j = 0; j < 10; ++j) {
+        expr_ref y(m.mk_const(symbol(("batch_mark_y" + std::to_string(j)).c_str()), s), m);
+        formulas.push_back(m.mk_eq(shared, y));
+    }
+    auto peak_undo = [](arena_rewriter const& rw) {
+        statistics st;
+        rw.collect_statistics(st);
+        for (unsigned i = 0; i < st.size(); ++i)
+            if (std::string(st.get_key(i)) == "arena.peak-undo-bytes") return st.get_double_value(i);
+        return 0.0;
+    };
+    double undo_kept = 0, undo_dropped = 0;
+    auto run = [&](bool batch, expr_ref_vector& results, bool keep_undo = true) {
+        arena_rewriter rw(m);
+        rw.set_query_roots(formulas.size(), formulas.data());
+        if (batch) rw.begin_batch(keep_undo);
+        for (expr* e : formulas) {
+            expr_ref r(m);
+            rw(e, r);
+            results.push_back(r);
+        }
+        (keep_undo ? undo_kept : undo_dropped) = peak_undo(rw);
+        if (batch && keep_undo) rw.end_batch();
+        if (batch && !keep_undo) {
+            bool rejected = false;
+            try { rw.end_batch(); } catch (std::logic_error const&) { rejected = true; }
+            ENSURE(rejected);
+        }
+    };
+    expr_ref_vector plain(m), batched(m), permanent(m);
+    run(false, plain);
+    run(true, batched);
+    run(true, permanent, false);
+    for (unsigned i = 0; i < plain.size(); ++i) ENSURE(plain.get(i) == batched.get(i));
+    // Without undo (arena-simplify) the results are the same, and each formula drops the
+    // journal of the work kept before it.
+    for (unsigned i = 0; i < plain.size(); ++i) ENSURE(plain.get(i) == permanent.get(i));
+    ENSURE(undo_dropped > 0 && undo_dropped < undo_kept);
+
+    // Checkpoints taken before the journal was dropped no longer validate; new ones do.
+    rewrite_arena a(m);
+    auto before = a.mark();
+    func_decl_ref fx(m.mk_const_decl("forget_x", s), m), fy(m.mk_const_decl("forget_y", s), m);
+    auto x = a.mk_app(fx, 0, nullptr);
+    a.forget_undo();
+    bool stale = false;
+    try { a.rollback(before); } catch (std::invalid_argument const&) { stale = true; }
+    ENSURE(stale && a.contains(x));
+    auto after = a.mark();
+    a.mk_app(fy, 0, nullptr);
+    a.rollback(after);
+    ENSURE(a.contains(x) && a.check_invariant());
+    a.push();
+    bool scoped = false;
+    try { a.forget_undo(); } catch (std::logic_error const&) { scoped = true; }
+    ENSURE(scoped);
+    a.pop();
+}
+
+static unsigned dag_aware_size(ast_manager& m, expr* formula, bool dag_aware) {
+    params_ref p;
+    p.set_bool("arena_dag_aware", dag_aware);
+    arena_rewriter rw(m, p);
+    rw.set_query_roots(1, &formula);
+    expr_ref r(m);
+    rw(formula, r);
+    return get_num_exprs(r);
+}
+
+// Rewrites the formulas as one batch over shared query roots, as the simplifier tactic does
+// for the formulas of a goal, and counts the DAG of the results.
+static unsigned dag_aware_batch_size(ast_manager& m, expr_ref_vector const& formulas, bool dag_aware) {
+    params_ref p;
+    p.set_bool("arena_dag_aware", dag_aware);
+    arena_rewriter rw(m, p);
+    rw.set_query_roots(formulas.size(), formulas.data());
+    rw.begin_batch();
+    expr_ref_vector results(m);
+    for (expr* e : formulas) {
+        expr_ref r(m);
+        rw(e, r);
+        results.push_back(r);
+    }
+    rw.end_batch();
+    return get_num_exprs(m.mk_and(results));
+}
+
+// The bit-level view of a shared 1-bit conjunction chain is built while reducing, so its
+// parents are not yet query uses. A conjunction read again by a later parent is shared
+// and is not flattened into it (legacy flattening copies every prefix: quadratic edges).
+static void test_bit_conjunction_chain_stays_shared() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    bv_util bv(m);
+    unsigned const n = 30;
+    expr_ref v(m.mk_const("chain_v", bv.mk_sort(n + 2)), m), one(bv.mk_numeral(1, 1), m);
+    auto bit = [&](unsigned i) { return expr_ref(bv.mk_extract(i, i, v), m); };
+    expr_ref prefix(bv.mk_bv_and(bv.mk_bv_not(bit(0)), bv.mk_bv_not(bit(1))), m);
+    expr_ref_vector conjuncts(m);
+    for (unsigned k = 2; k < n; ++k) {
+        prefix = bv.mk_bv_and(prefix, bv.mk_bv_not(bit(k)));
+        conjuncts.push_back(m.mk_eq(one, bv.mk_bv_or(prefix, bit(n + (k & 1)))));
+    }
+    expr_ref formula(m.mk_and(conjuncts), m);
+    unsigned shared = dag_aware_size(m, formula, true), flattened = dag_aware_size(m, formula, false);
+    ENSURE(2 * shared < flattened);
+}
+
+// Shift-and-subtract popcount: v(k+1) = ite(c, v(k) >> 1, v(k)) and s(k+1) =
+// ite(c, s(k) - v(k+1), s(k)). The shift lowers to an extract of v(k), which legacy
+// rewriting pushes into the shared ite, building a new ite per level and width.
+static void test_extract_keeps_shared_ite() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    bv_util bv(m);
+    unsigned const w = 24;
+    expr_ref v(m.mk_const("shift_x", bv.mk_sort(w)), m), zero(bv.mk_numeral(0, w), m), one(bv.mk_numeral(1, w), m);
+    expr_ref s(v), bit_one(bv.mk_numeral(1, 1), m), bit_zero(bv.mk_numeral(0, 1), m);
+    for (unsigned k = 0; k < w; ++k) {
+        expr_ref c(m.mk_eq(bit_one, m.mk_ite(m.mk_not(m.mk_eq(v, zero)), bit_one, bit_zero)), m);
+        v = m.mk_ite(c, bv.mk_bv_lshr(v, one), v);
+        s = m.mk_ite(c, bv.mk_bv_sub(s, v), s);
+    }
+    expr_ref formula(m.mk_eq(s, m.mk_const("shift_y", bv.mk_sort(w))), m);
+    unsigned shared = dag_aware_size(m, formula, true), pushed = dag_aware_size(m, formula, false);
+    ENSURE(3 * shared < pushed);
+}
+
+// A shared 1-bit disjunction chain f(k) = f(k-1) | b(k), each prefix also read by
+// (= #b1 f(k)) in its own goal formula. The Boolean projection of a shared prefix
+// inherits its sharing, so a later prefix does not flatten every earlier disjunction.
+static void test_bit_projection_inherits_sharing() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    bv_util bv(m);
+    unsigned const n = 30;
+    expr_ref x(m.mk_const("proj_x", bv.mk_sort(n)), m), zero(bv.mk_numeral(0, n), m);
+    expr_ref bit_one(bv.mk_numeral(1, 1), m), bit_zero(bv.mk_numeral(0, 1), m), f(bit_zero);
+    expr_ref_vector conjuncts(m);
+    for (unsigned k = 0; k < n; ++k) {
+        expr_ref mask(bv.mk_numeral(rational::power_of_two(k), n), m);
+        expr_ref b(m.mk_ite(m.mk_eq(bv.mk_bv_and(x, mask), zero), bit_one, bit_zero), m);
+        f = bv.mk_bv_or(f, b);
+        expr_ref p(m.mk_const(symbol(("proj_p" + std::to_string(k)).c_str()), m.mk_bool_sort()), m);
+        conjuncts.push_back(m.mk_xor(p, m.mk_eq(bit_one, f)));
+    }
+    expr_ref_vector last_first(m);
+    for (unsigned i = conjuncts.size(); i-- > 0;) last_first.push_back(conjuncts.get(i));
+    unsigned shared = dag_aware_batch_size(m, last_first, true), flattened = dag_aware_batch_size(m, last_first, false);
+    ENSURE(2 * shared < flattened);
+}
+
+// Every bit of a shared wide XNOR is read by a 1-bit conjunction chain. Projecting each
+// bit through the shared bitwise structure copies it once per position; the projection
+// of the shared term is kept instead.
+static void test_bit_projection_keeps_shared_bitwise() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    bv_util bv(m);
+    unsigned const w = 32;
+    expr_ref u(m.mk_const("xnor_u", bv.mk_sort(w)), m), v(m.mk_const("xnor_v", bv.mk_sort(w)), m);
+    expr_ref same(bv.mk_bv_and(bv.mk_bv_not(bv.mk_bv_and(bv.mk_bv_not(u), bv.mk_bv_not(v))),
+                               bv.mk_bv_not(bv.mk_bv_and(u, v))), m);
+    expr_ref chain(bv.mk_bv_not(bv.mk_extract(0, 0, same)), m);
+    for (unsigned k = 1; k < w; ++k) chain = bv.mk_bv_and(chain, bv.mk_bv_not(bv.mk_extract(k, k, same)));
+    expr_ref formula(m.mk_eq(bv.mk_numeral(1, 1), chain), m);
+    unsigned shared = dag_aware_size(m, formula, true), pushed = dag_aware_size(m, formula, false);
+    ENSURE(2 * shared < pushed);
+}
+
+// Bitwise folds compute 2^w - 1. rational::power_of_two caches all smaller powers, which
+// takes time and memory quadratic in w (about 225 MB at w = 60000) and is never released;
+// very wide terms must not trigger that cache.
+static void test_wide_bitwise_avoids_power_cache() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    bv_util bv(m);
+    unsigned const w = 60000;
+    expr_ref x(m.mk_const("wide_x", bv.mk_sort(w)), m), y(m.mk_const("wide_y", bv.mk_sort(w)), m);
+    expr_ref z(m.mk_const("wide_z", bv.mk_sort(w)), m);
+    expr_ref formula(m.mk_eq(bv.mk_bv_and(bv.mk_bv_and(x, y), z), m.mk_const("wide_u", bv.mk_sort(w))), m);
+    auto before = memory::get_allocation_size();
+    {
+        arena_rewriter rw(m);
+        expr* root = formula;
+        rw.set_query_roots(1, &root);
+        expr_ref r(m);
+        rw(formula, r);
+    }
+    auto after = memory::get_allocation_size();
+    ENSURE(after < before + 32ull * 1024 * 1024);
+}
+
+// Linear forms reduce coefficients modulo 2^w with mod2k: the process-wide power-of-two
+// cache would hold every power up to 2^w (hundreds of MB at this width).
+static void test_wide_linear_avoids_power_cache() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    bv_util bv(m);
+    unsigned const w = 60000;
+    expr_ref x(m.mk_const("wide_lin_x", bv.mk_sort(w)), m), y(m.mk_const("wide_lin_y", bv.mk_sort(w)), m);
+    expr_ref z(m.mk_const("wide_lin_z", bv.mk_sort(w)), m);
+    expr_ref xy(bv.mk_bv_add(x, y), m), yz(bv.mk_bv_add(y, z), m);
+    expr_ref equality(m.mk_eq(xy, yz), m), shifted(m.mk_eq(z, bv.mk_bv_add(x, x)), m);
+    params_ref params;
+    params.set_bool("arena_linear", true);
+    params.set_bool("arena_solve_eqs_keep_others", true);
+    auto before = memory::get_allocation_size();
+    {
+        rewrite_arena a(m);
+        rewrite_arena_bridge bridge(a);
+        arena::rewrite_builder builder(a, params);
+        a.add_root(bridge.import_expr(equality));
+        a.add_root(bridge.import_expr(shifted));
+        auto result = arena::linear_bv::run(builder, params, [] {});
+        ENSURE(result.completion == arena::linear_bv::status::accepted);
+    }
+    auto after = memory::get_allocation_size();
+    ENSURE(after < before + 32ull * 1024 * 1024);
+}
+
+// As in rewriter_tpl, normalization reads children that are already rewritten without
+// pushing a frame for them, while still using their rewritten results.
+static void test_completed_children_frames() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    bv_util bv(m);
+    sort* s = bv.mk_sort(8);
+    unsigned const k = 64;
+    ptr_vector<sort> domain(k, s);
+    func_decl_ref g(m.mk_func_decl(symbol("frames_g"), k, domain.data(), s), m);
+    func_decl_ref g2(m.mk_func_decl(symbol("frames_g2"), k, domain.data(), s), m);
+    sort* pair[] = {s, s};
+    func_decl_ref h(m.mk_func_decl(symbol("frames_h"), 2, pair, s), m);
+    expr_ref_vector children(m), simplified(m);
+    expr_ref zero(bv.mk_numeral(0, 8), m);
+    for (unsigned i = 0; i < k; ++i) {
+        expr_ref c(m.mk_const(symbol(("frames_c" + std::to_string(i)).c_str()), s), m);
+        children.push_back(bv.mk_bv_add(c, zero));
+        simplified.push_back(c);
+    }
+    expr_ref left(m.mk_app(g, k, children.data()), m), right(m.mk_app(g2, k, children.data()), m);
+    expr_ref term(m.mk_app(h, left.get(), right.get()), m), single(m.mk_app(h, left.get(), left.get()), m);
+    expr_ref expected_left(m.mk_app(g, k, simplified.data()), m);
+    expr_ref expected_right(m.mk_app(g2, k, simplified.data()), m);
+    expr_ref expected(m.mk_app(h, expected_left.get(), expected_right.get()), m);
+    auto run = [&](expr* e, expr_ref& result) {
+        arena_rewriter rw(m);
+        rw(e, result);
+        statistics st;
+        rw.collect_statistics(st);
+        for (unsigned i = 0; i < st.size(); ++i)
+            if (std::string(st.get_key(i)) == "arena.normalization-frames") return st.get_double_value(i);
+        return 0.0;
+    };
+    expr_ref result(m), baseline(m);
+    double frames = run(term, result), single_frames = run(single, baseline);
+    ENSURE(result == expected);
+    // g2's children were already rewritten under g: only g2 itself needs a frame,
+    // where pushing frames for its children would add k more.
+    ENSURE(single_frames > k && frames <= single_frames + 4);
 }
 
 static void test_wide_normalization() {
@@ -4998,10 +6649,11 @@ static void test_wide_normalization() {
         rewrite_arena::statistics counters;
         a.set_statistics(&counters);
         arena::node_id result;
-        ENSURE(basic.reduce(conjunction, result) != BR_FAILED && a.num_args(result) == size);
+        // A canonical conjunction is unchanged, which the plugin reports as BR_FAILED.
+        ENSURE(basic.reduce(conjunction, result).first == BR_FAILED);
         ENSURE(counters.comparison_pairs < 4ull * size);
-        ENSURE(bv.reduce(sum, result) != BR_FAILED && a.num_args(result) == size);
-        ENSURE(bv.reduce(product, result) != BR_FAILED && a.num_args(result) == size);
+        ENSURE(bv.reduce(sum, result).first != BR_FAILED && a.num_args(result) == size);
+        ENSURE(bv.reduce(product, result).first != BR_FAILED && a.num_args(result) == size);
         ENSURE(counters.comparison_pairs < 128ull * size);
         if (size == 1000) {
             bool canceled = false;
@@ -5024,10 +6676,10 @@ static void test_wide_normalization() {
     auto equivalent_x = a.mk_var(0, m.mk_bool_sort());
     auto duplicate = b.mk_basic(OP_AND, {x, equivalent_x});
     arena::node_id result;
-    ENSURE(basic.reduce(duplicate, result) != BR_FAILED && result == x);
+    ENSURE(basic.reduce(duplicate, result).first != BR_FAILED && result == x);
     auto not_x = b.negate(equivalent_x);
     auto contradiction = b.mk_basic(OP_AND, {x, not_x});
-    ENSURE(basic.reduce(contradiction, result) != BR_FAILED && b.is_false(result));
+    ENSURE(basic.reduce(contradiction, result).first != BR_FAILED && b.is_false(result));
 }
 
 static void theory_arena_backend(bool proofs) {
@@ -5133,10 +6785,6 @@ static void theory_arena_backend(bool proofs) {
     fallback(huge);
 
     double calls = count("rewriter.arena-calls");
-    expr* binding[] = {p, q};
-    ENSURE(rw(free, 2, binding) == legacy(free, 2, binding));
-    binding[0] = nullptr;
-    ENSURE(rw(bound, 1, binding) == legacy(bound, 1, binding));
     ENSURE(count("rewriter.arena-calls") == calls);
     rw(source, result);
     calls = count("rewriter.arena-calls");
@@ -5448,11 +7096,22 @@ static void theory_equation_parity() {
             ENSURE(s.arena().check_invariant());
         };
         expr_ref iz(m.mk_const("parity-int-z", arith.mk_int()), m);
+        // Integer quotient isolation is off by default; these cases enable it.
+        params_ref quotients(params);
+        quotients.set_uint("arena_solve_eqs_max_quotient_terms", UINT_MAX);
         for (int coefficient : {-3, 2, 3}) {
             expr_ref factor(arith.mk_int(coefficient), m);
             expr_ref scaled(arith.mk_mul(factor, ix), m), sum(arith.mk_add(scaled, iz), m);
             expr_ref eq(coefficient < 0 ? m.mk_eq(iy, sum) : m.mk_eq(sum, iy), m);
-            equations integral(m, params);
+            if (coefficient == 2) {
+                equations plain(m, params);
+                plain.set_policy(iy, equations::policy::keep);
+                plain.set_policy(iz, equations::policy::keep);
+                add(plain, eq);
+                plain.reduce();
+                ENSURE(plain.num_definitions() == 0);
+            }
+            equations integral(m, quotients);
             integral.set_policy(ix, equations::policy::must);
             integral.set_policy(iy, equations::policy::keep);
             integral.set_policy(iz, equations::policy::keep);
@@ -5464,7 +7123,7 @@ static void theory_equation_parity() {
         }
         expr_ref twice(arith.mk_mul(arith.mk_int(2), ix), m);
         expr_ref even(m.mk_eq(twice, iy), m), odd(m.mk_eq(iy, arith.mk_int(3)), m);
-        equations indivisible(m, params);
+        equations indivisible(m, quotients);
         indivisible.set_policy(ix, equations::policy::must);
         indivisible.set_policy(iy, equations::policy::keep);
         add(indivisible, even); add(indivisible, odd);
@@ -5737,64 +7396,108 @@ static void factor_backend_rules() {
     }
 }
 
+void tst_arena_rewrite_records() {
+    driver_state();
+    cyclic_candidate_rewrite();
+    guard_cut_not_memoized();
+    cached_rewrite_candidate();
+    independent_ast_traversal();
+    lazy_cache_contexts();
+    lazy_subterm_cache();
+    shared_proof_trace();
+    deferred_proof_extraction();
+    cache_insertion_rollback();
+}
+
 void tst_arena_rewriter() {
+    // First: rational's power-of-two cache is process-wide and other tests grow it.
+    test_wide_bitwise_avoids_power_cache();
+    test_wide_linear_avoids_power_cache();
+    certified_dispatch();
+    lookahead_trial_isolation();
+    tst_arena_rewrite_records();
     bv_nary_nand_nor();
     bv_nary_subtraction();
+    sea_feature_rules();
     bv_smod_zero_dividend();
     prioritized_bv_gaps();
     structured_arena_parameters();
     structured_arena_drop_definitions();
     factor_backend_rules();
     arena_equation_assertion_scans();
+    arena_equation_term_use_scans();
+    arena_equation_shared_use_scans();
+    arena_assertion_read_premises();
+    arena_pipeline_default_steps();
     xnor_bit_blaster_semantics();
+    blast_reused_fallback();
     public_parity_rules();
     theory_equation_parity();
+    native_quantifier_rules();
+    arena_only_binder_normalization();
     theory_arena_backend(false);
     theory_arena_backend(true);
     arena_linear_forms();
     arena_query_chains();
     arena_query_pipeline();
+    arena_query_lookahead_incremental();
+    arena_query_lookahead_ancestors();
+    arena_query_lookahead_fanout();
+    arena_solve_eqs_incremental_trials(1);
+    arena_solve_eqs_incremental_trials(8);
+    arena_solve_eqs_incremental_trials(1, 1);
     arena_goal_pipeline();
     test_wide_normalization();
+    test_bitwise_prefix_chain();
+    test_compare_depth_cutoff();
+    test_small_set_bounded_dedup();
+    test_signature_index_constants();
+    test_allocation_undo_record();
+    test_completed_children_frames();
+    test_compare_unshared_dag();
+    test_sum_deep_bucket_collisions();
+    test_arith_sum_bucket_collisions();
+    test_batch_shared_import();
+    test_batch_query_roots();
+    test_batch_keeps_work();
+    test_batch_keeps_shared_marks();
+    test_bit_conjunction_chain_stays_shared();
+    test_extract_keeps_shared_ite();
+    test_bit_projection_inherits_sharing();
+    test_bit_projection_keeps_shared_bitwise();
+    test_concat_run_fusion();
+    test_bv_eq_normalization_precheck();
+    test_unchanged_reduce_reports_failed();
+    test_compare_first_child_fast_path();
+    test_arena_simplify_tactic_discard();
+    test_arena_tactics_no_expand();
+    test_root_slot_counts();
     assertion_payload_rollback();
     arena_equation_planning();
     arena_bv_equations();
     scoped_arena_equations();
     basic_ite_rules();
-    basic_ite_rules(true);
-    configurable_hash_consing();
+    builder_hash_consing();
     arithmetic_porting_rules();
-    arithmetic_porting_rules(true);
     bounded_lookahead();
-    bounded_lookahead(true);
-    lookahead_trial_isolation();
     session_ite_privacy();
     persistent_sessions();
     session_private_store();
     session_bv_compression(false);
     session_bv_compression(true);
     array_rules();
-    native_quantifier_rules();
     standalone_arena_der();
-    shared_proof_trace();
-    deferred_proof_extraction();
-    arena_only_binder_normalization();
-    independent_ast_traversal();
-    lazy_cache_contexts();
-    cached_dependencies();
-    cache_insertion_rollback();
     native_ast_reductions();
     compatible_ast_interface();
     boolean_rules();
     arithmetic_rules();
     mined_bv_gaps();
     bv_constants();
+    bv_lookahead_concat_candidates();
     bv_symbolic();
-    driver_state();
     nested_replacements();
     depth_growing_replacement();
     plugin_registration();
-    certified_dispatch();
     verified_pilot();
     labeled_proofs();
     certified_bv_groups();

@@ -10,9 +10,10 @@ Copyright (c) 2026 Microsoft Corporation
 
 namespace arena {
 
-br_status certified_finite_set_rewriter::reduce(node_id n, node_id& result, symbol& rule) {
+std::pair<br_status, symbol> certified_finite_set_rewriter::reduce(node_id n, node_id& result) {
+    symbol rule;
     if (b.a.get_kind(n) != AST_APP || b.a.get_decl(n)->get_family_id() != get_family_id())
-        return BR_FAILED;
+        return {BR_FAILED, symbol::null};
     auto input = m_builder.input(n);
     auto sort_id = [&](Z3_Arena_Protocol_node const& v) {
         return v.id < 3758096384u ? b.a.get_sort({v.id})->get_id() : 0;
@@ -22,12 +23,13 @@ br_status certified_finite_set_rewriter::reduce(node_id n, node_id& result, symb
         sort_id(input.atom), sort_id(input.right0), sort_id(input.right1)};
     auto plan = Z3_Arena_FiniteSet_Rewriter_transport(input, ids);
     auto status = m_builder.apply(n, plan, result, rule);
-    return status == BR_FAILED ? extend(n, {}, false, result, rule) : status;
+    return {status == BR_FAILED ? extend(n, {}, false, result, rule) : status, rule};
 }
 
-br_status certified_finite_set_rewriter::reduce_eq(node_id lhs, node_id rhs, node_id& result, symbol& rule) {
+std::pair<br_status, symbol> certified_finite_set_rewriter::reduce_eq(node_id lhs, node_id rhs, node_id& result) {
+    symbol rule;
     auto status = extend(lhs, rhs, true, result, rule);
-    return status == BR_FAILED ? equality(lhs, rhs, result, rule) : status;
+    return {status == BR_FAILED ? equality(lhs, rhs, result, rule) : status, rule};
 }
 
 br_status certified_finite_set_rewriter::equality(node_id lhs, node_id rhs, node_id& result, symbol& rule) {

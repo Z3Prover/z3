@@ -167,6 +167,7 @@ namespace recfun {
             def_map                  m_defs;       // function->def
             case_def_map             m_case_defs;  // case_pred->def
             bool                     m_has_rec_defs = false;
+            unsigned                 m_generation = 0; // advanced whenever a definition changes
             
             ast_manager & m() { return *m_manager; }
 
@@ -204,6 +205,7 @@ namespace recfun {
             bool has_def(func_decl* f) const { return m_defs.contains(f); }
             bool has_defs() const;
             bool has_rec_defs() const { return m_has_rec_defs; }
+            unsigned generation() const { return m_generation; }
             def const& get_def(func_decl* f) const { return *(m_defs[f]); }
             promise_def get_promise_def(func_decl* f) const { return promise_def(&u(), m_defs[f]); }
             def& get_def(func_decl* f) { return *(m_defs[f]); }
@@ -254,6 +256,7 @@ namespace recfun {
 
         //<! don't use native theory if recursive function declarations are not populated with defs
         bool has_defs() const { return m_plugin->has_defs(); }
+        unsigned get_generation() const { return m_plugin->generation(); }
 
         bool has_rec_defs() const { return m_plugin->has_rec_defs(); }
 

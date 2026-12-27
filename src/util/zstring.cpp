@@ -16,6 +16,7 @@ Author:
 --*/
 #include "util/gparams.h"
 #include "util/zstring.h"
+#include "util/vector.h"
 
 static bool is_hex_digit(char ch, unsigned& d) {
     if ('0' <= ch && ch <= '9') {
@@ -117,29 +118,54 @@ zstring zstring::reverse() const {
     return result;
 }
 
+// First occurrence of pat (length m > 0) in text (length n) at a position >= offset, or -1.
+// Short patterns use direct comparison; longer ones use Knuth-Morris-Pratt, which is linear
+// in n + m where direct comparison can take n * m steps (e.g. runs of one character).
+// With reverse set, positions are counted from the end of both strings, which yields the
+// last occurrence.
+static int find_occurrence(uint32_t const* text, unsigned n, uint32_t const* pat, unsigned m,
+                           unsigned offset, bool reverse) {
+    auto t = [&](unsigned i) { return reverse ? text[n - 1 - i] : text[i]; };
+    auto p = [&](unsigned j) { return reverse ? pat[m - 1 - j] : pat[j]; };
+    if (m > n || offset > n - m) return -1;
+    if (m <= 8) {
+        for (unsigned i = offset; i <= n - m; ++i) {
+            unsigned j = 0;
+            while (j < m && t(i + j) == p(j)) ++j;
+            if (j == m) return static_cast<int>(i);
+        }
+        return -1;
+    }
+    svector<unsigned> border(m, 0u);
+    for (unsigned j = 1, k = 0; j < m; ++j) {
+        while (k > 0 && p(j) != p(k)) k = border[k - 1];
+        if (p(j) == p(k)) ++k;
+        border[j] = k;
+    }
+    for (unsigned i = offset, k = 0; i < n; ++i) {
+        while (k > 0 && t(i) != p(k)) k = border[k - 1];
+        if (t(i) == p(k)) ++k;
+        if (k == m) return static_cast<int>(i + 1 - m);
+    }
+    return -1;
+}
+
 zstring zstring::replace(zstring const& src, zstring const& dst) const {
-    zstring result;
     if (length() < src.length()) {
         return zstring(*this);
     }
     if (src.length() == 0) {
         return dst + zstring(*this);
     }
-    bool found = false;
-    for (unsigned i = 0; i < length(); ++i) {
-        bool eq = !found && i + src.length() <= length();
-        for (unsigned j = 0; eq && j < src.length(); ++j) {
-            eq = m_buffer[i+j] == src[j];
-        }
-        if (eq) {
-            result.m_buffer.append(dst.m_buffer);
-            found = true;
-            i += src.length() - 1;
-        }
-        else {
-            result.m_buffer.push_back(m_buffer[i]);
-        }
+    int pos = find_occurrence(m_buffer.data(), length(), src.m_buffer.data(), src.length(), 0, false);
+    if (pos < 0) {
+        return zstring(*this);
     }
+    zstring result;
+    unsigned i = static_cast<unsigned>(pos);
+    result.m_buffer.append(i, m_buffer.data());
+    result.m_buffer.append(dst.m_buffer);
+    result.m_buffer.append(length() - i - src.length(), m_buffer.data() + i + src.length());
     return result;
 }
 
@@ -184,15 +210,8 @@ bool zstring::prefixof(zstring const& other) const {
 
 bool zstring::contains(zstring const& other) const {
     if (other.length() > length()) return false;
-    unsigned last = length() - other.length();
-    bool cont = false;
-    for (unsigned i = 0; !cont && i <= last; ++i) {
-        cont = true;
-        for (unsigned j = 0; cont && j < other.length(); ++j) {
-            cont = other[j] == m_buffer[j+i];
-        }
-    }
-    return cont;
+    if (other.length() == 0) return true;
+    return find_occurrence(m_buffer.data(), length(), other.m_buffer.data(), other.length(), 0, false) >= 0;
 }
 
 int zstring::indexofu(zstring const& other, unsigned offset) const {
@@ -200,32 +219,14 @@ int zstring::indexofu(zstring const& other, unsigned offset) const {
     if (offset == length()) return -1;
     if (offset > other.length() + offset) return -1;
     if (other.length() + offset > length()) return -1;
-    unsigned last = length() - other.length();
-    for (unsigned i = offset; i <= last; ++i) {
-        bool prefix = true;
-        for (unsigned j = 0; prefix && j < other.length(); ++j) {
-            prefix = m_buffer[i + j] == other[j];
-        }
-        if (prefix) {
-            return static_cast<int>(i);
-        }
-    }
-    return -1;
+    return find_occurrence(m_buffer.data(), length(), other.m_buffer.data(), other.length(), offset, false);
 }
 
 int zstring::last_indexof(zstring const& other) const {
     if (other.length() == 0) return length();
     if (other.length() > length()) return -1;
-    for (unsigned last = length() - other.length() + 1; last-- > 0; ) {
-        bool suffix = true;
-        for (unsigned j = 0; suffix && j < other.length(); ++j) {
-            suffix = m_buffer[last + j] == other[j];
-        }
-        if (suffix) {
-            return static_cast<int>(last);
-        }
-    }
-    return -1;
+    int r = find_occurrence(m_buffer.data(), length(), other.m_buffer.data(), other.length(), 0, true);
+    return r < 0 ? -1 : static_cast<int>(length() - other.length()) - r;
 }
 
 zstring zstring::extract(unsigned offset, unsigned len) const {

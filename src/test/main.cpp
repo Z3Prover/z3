@@ -69,6 +69,7 @@
     X(arena_rewriter) \
     X(elim_unconstrained_arena) \
     X(propagate_values_arena) \
+    X(solve_context_eqs_arena) \
     X(arena_bv_sharing) \
     X(arena_seq_rewriter) \
     X(arena_fpa_rewriter) \
@@ -214,6 +215,7 @@
     X(zstring)
 
 #define FOR_EACH_EXTRA_TEST(X, X_ARGV) \
+    X(arena_rewrite_records) \
     X(arena_proofs) \
     X_ARGV(arena_unit_tests) \
     X(seq_parikh_long) \

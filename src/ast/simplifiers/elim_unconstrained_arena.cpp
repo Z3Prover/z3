@@ -2,6 +2,7 @@
 Copyright (c) 2026 Microsoft Corporation
 --*/
 #include "ast/simplifiers/elim_unconstrained_arena.h"
+#include "ast/simplifiers/unconstrained_candidate.h"
 #include "ast/arena/node_set.h"
 #include "ast/arena/rewrite_arena_bridge.h"
 #include "ast/converters/expr_inverter.h"
@@ -20,6 +21,7 @@ void elim_unconstrained_arena::collect_statistics(statistics& st) const {
     st.update("arena-elim-unconstrained", m_eliminated);
     st.update("arena-elim-unconstrained.orphaned", m_orphaned);
     st.update("arena-elim-unconstrained.candidates", m_candidates);
+    st.update("arena-elim-unconstrained.nonground", m_nonground);
 }
 
 void elim_unconstrained_arena::reduce() {
@@ -36,23 +38,50 @@ void elim_unconstrained_arena::reduce() {
     arena_params params(m_params);
     arena::rewrite_arena a(m);
     arena::rewrite_arena_bridge bridge(a);
-    expr_mark disabled;
+    // A constant under a binder is not unconstrained: instantiation can create further
+    // occurrences. Disable it, everywhere, if it occurs in a binder's body, patterns or
+    // no-patterns. Constants that occur only outside every binder stay candidates.
+    expr_mark disabled, bound, outer;
+    ptr_buffer<expr> todo_bound;
+    auto push_children = [&](quantifier* q) {
+        todo_bound.push_back(q->get_expr());
+        for (unsigned k = 0; k < q->get_num_patterns(); ++k) todo_bound.push_back(q->get_pattern(k));
+        for (unsigned k = 0; k < q->get_num_no_patterns(); ++k) todo_bound.push_back(q->get_no_pattern(k));
+    };
+    auto disable_bound = [&](quantifier* q) {
+        push_children(q);
+        while (!todo_bound.empty()) {
+            expr* e = todo_bound.back();
+            todo_bound.pop_back();
+            if (bound.is_marked(e)) continue;
+            bound.mark(e);
+            if (is_uninterp_const(e)) disabled.mark(e);
+            if (is_app(e)) for (expr* arg : *to_app(e)) todo_bound.push_back(arg);
+            else if (is_quantifier(e)) push_children(to_quantifier(e));
+        }
+    };
     unsigned_vector roots;
     for (unsigned i = qhead(); i < qtail(); ++i) {
         if (!m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
         expr_ref f(m_fmls[i].fml(), m);
         roots.push_back(a.add_root(bridge.import_expr(f)));
-        // Never abstract a declaration that also occurs underneath a binder.
-        if (has_quantifiers(f))
-            for (expr* e : subterms::all(f))
-                if (is_uninterp_const(e)) disabled.mark(e);
+        if (!has_quantifiers(f)) continue;
+        ptr_buffer<expr> todo;
+        todo.push_back(f);
+        while (!todo.empty()) {
+            expr* e = todo.back();
+            todo.pop_back();
+            if (outer.is_marked(e)) continue;
+            outer.mark(e);
+            if (is_quantifier(e)) disable_bound(to_quantifier(e));
+            else if (is_app(e)) for (expr* arg : *to_app(e)) todo.push_back(arg);
+        }
     }
 
     using node_id = arena::rewrite_arena::node_id;
     auto is_variable = [&](node_id n) {
         return !a.is_replaced(n) && a.get_kind(n) == AST_APP && !a.num_args(n) &&
-            a.get_decl(n)->get_family_id() == null_family_id &&
-            !a.get_decl(n)->is_polymorphic() && !m_fmls.frozen(a.get_decl(n)) &&
+            is_unconstrained_candidate(a.get_decl(n)) && !m_fmls.frozen(a.get_decl(n)) &&
             !disabled.is_marked(m.mk_const(a.get_decl(n)));
     };
     std::function<bool(expr*)> is_var = [&](expr* e) {
@@ -88,11 +117,17 @@ void elim_unconstrained_arena::reduce() {
                 break;
             }
         }
-        if (parent == node_id{} || a.get_kind(parent) != AST_APP) continue;
+        if (parent == node_id{} || a.get_kind(parent) != AST_APP ||
+            is_decl_of(a.get_decl(parent), pattern_family_id, OP_PATTERN)) continue;
         ++m_candidates;
         expr_ref_vector args(m);
         for (unsigned j = 0; j < a.num_args(parent); ++j)
             args.push_back(bridge.export_expr(a.arg(parent, j)));
+        // Like the legacy pass, invert only ground parents: a quantifier argument is not ground.
+        if (!all_of(args, [&](expr* arg) { return is_ground(arg); })) {
+            ++m_nonground;
+            continue;
+        }
         generic_model_converter_ref attempt = alloc(generic_model_converter, m, name());
         inverter.set_model_converter(attempt.get());
         expr_ref result(m);

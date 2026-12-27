@@ -7,6 +7,6 @@ simplify
 arena-simplify
 (goals
 (goal
-  (= (+ (ubv_to_int ((_ int_to_bv 8) x)) (* (- 1) y)) 0)
+  (= (ubv_to_int ((_ int_to_bv 8) x)) y)
   :precision precise :depth 1)
 )

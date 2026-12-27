@@ -7,12 +7,12 @@ simplify
 arena-simplify
 (goals
 (goal
-  (or (= (+ y z) 0.0) (= x 0.0))
+  (or (= x 0.0) (= (+ y z) 0.0))
   :precision precise :depth 1)
 )
 extra: opt-in common-factor equality
 (goals
 (goal
-  (or (= (+ y z) 0.0) (= x 0.0))
+  (or (= x 0.0) (= (+ y z) 0.0))
   :precision precise :depth 1)
 )

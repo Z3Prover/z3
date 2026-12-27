@@ -38,16 +38,20 @@ public:
             };
             if (m_ite_solver && b.is_basic(n, OP_ITE))
                 conditional(b.a.arg(n, 0), b.a.arg(n, 1), b.a.arg(n, 2));
-            if (m_ite_solver && b.is_basic(n, OP_OR) && b.a.num_args(n) == 2) {
+            if (m_ite_solver && (b.is_basic(n, OP_OR) || b.is_basic(n, OP_AND)) && b.a.num_args(n) == 2) {
                 auto lhs = b.a.arg(n, 0), rhs = b.a.arg(n, 1);
-                if (b.is_basic(lhs, OP_AND) && b.is_basic(rhs, OP_AND) &&
+                auto inner = b.is_basic(n, OP_OR) ? OP_AND : OP_OR;
+                if (b.is_basic(lhs, inner) && b.is_basic(rhs, inner) &&
                     b.a.num_args(lhs) == 2 && b.a.num_args(rhs) == 2)
                     for (unsigned i = 0; i < 2; ++i)
                         for (unsigned j = 0; j < 2; ++j) {
                             auto x = b.a.arg(lhs, i), y = b.a.arg(rhs, j);
                             if ((b.is_basic(x, OP_NOT) && b.equal(b.a.arg(x, 0), y)) ||
-                                (b.is_basic(y, OP_NOT) && b.equal(x, b.a.arg(y, 0))))
-                                conditional(x, b.a.arg(lhs, 1 - i), b.a.arg(rhs, 1 - j));
+                                (b.is_basic(y, OP_NOT) && b.equal(x, b.a.arg(y, 0)))) {
+                                auto yes = b.a.arg(lhs, 1 - i), no = b.a.arg(rhs, 1 - j);
+                                if (inner == OP_OR) std::swap(yes, no);
+                                conditional(x, yes, no);
+                            }
                         }
             }
             auto variable = b.is_basic(n, OP_NOT) ? b.a.arg(n, 0) : n;
@@ -123,6 +127,7 @@ public:
                 if (is_variable(b, f.n) && path.size() > 1) {
                     candidate c{f.n, {}, priority::theory};
                     c.path = path;
+                    for (auto const& g : todo) c.nodes.push_back(g.n);
                     c.written = side == 0;
                     out.push_back(std::move(c));
                 }

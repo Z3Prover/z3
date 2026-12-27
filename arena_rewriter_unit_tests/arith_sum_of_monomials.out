@@ -7,7 +7,7 @@ simplify
 arena-simplify
 (goals
 (goal
-  (= (+ (* (+ x 1.0) (+ y 2.0)) (* (- 1.0) z)) 0.0)
+  (= (* (+ x 1.0) (+ y 2.0)) z)
   :precision precise :depth 1)
 )
 extra: som enabled, simplify
@@ -19,6 +19,6 @@ extra: som enabled, simplify
 extra: som enabled, arena-simplify
 (goals
 (goal
-  (= (+ (* x y) y (* 2.0 x) (* (- 1.0) z)) (- 2.0))
+  (= (+ (* x y) (* 2.0 x) y) (+ z (- 2.0)))
   :precision precise :depth 1)
 )

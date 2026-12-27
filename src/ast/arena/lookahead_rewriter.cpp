@@ -135,9 +135,8 @@ lookahead_rewriter::value lookahead_rewriter::normalize(node_id root, node_id so
         unsigned prefix = trace && changed ? trace->add(proof_trace::kind::congruence,
             f.node, current, reasons.size(), reasons.data()) : proof_trace::none;
         node_id candidate;
-        symbol rule;
         auto mark = b.a.mark();
-        auto status = reduce.reduce_core(current, candidate, rule);
+        auto [status, rule] = reduce.reduce_core(current, candidate);
         if (status == BR_FAILED || b.equal(current, candidate)) {
             b.a.rollback(mark);
             finish({current, prefix}); continue;

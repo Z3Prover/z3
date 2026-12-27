@@ -9,6 +9,12 @@ simplify
 arena-simplify
 (goals
 (goal
+  (fp.isNormal ((_ to_fp 3 3) roundNearestTiesToEven (to_real x)))
+  :precision precise :depth 1)
+)
+extra: growth guard disabled, arena-simplify
+(goals
+(goal
   (not (= x 0))
   (not (<= x (- 15)))
   (not (>= x 15))

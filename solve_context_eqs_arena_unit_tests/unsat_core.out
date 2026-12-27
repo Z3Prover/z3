@@ -1,0 +1,12 @@
+(goals
+(goal
+  false
+  :precision precise :depth 1)
+)
+(goals
+(goal
+  false
+  :precision precise :depth 1)
+)
+unsat
+(no_escape impossible_branch)

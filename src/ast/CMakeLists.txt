@@ -59,6 +59,7 @@ z3_add_component(ast
 )
 
 add_subdirectory(arena)
+add_subdirectory(arena2)
 add_subdirectory(converters)
 add_subdirectory(euf)
 add_subdirectory(ff)

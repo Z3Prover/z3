@@ -19,8 +19,6 @@ extra: algebraic evaluator disabled, simplify
 extra: algebraic evaluator disabled, arena-simplify
 (goals
 (goal
-  (= (+ (* (root-obj (+ (^ x 2) (- 2)) 2) (root-obj (+ (^ x 2) (- 2)) 2))
-        (* (- 1.0) x))
-     0.0)
+  (= (* (root-obj (+ (^ x 2) (- 2)) 2) (root-obj (+ (^ x 2) (- 2)) 2)) x)
   :precision precise :depth 1)
 )

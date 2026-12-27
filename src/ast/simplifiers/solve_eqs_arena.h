@@ -20,10 +20,14 @@ class solve_eqs_arena_simplifier : public dependent_expr_simplifier {
     unsigned m_linear_accepted = 0, m_linear_rejected = 0, m_linear_capped = 0, m_linear_limited = 0;
     unsigned m_linear_prefix_skipped = 0, m_linear_sums = 0, m_linear_equalities = 0;
     uint64_t m_linear_before = 0, m_linear_after = 0, m_linear_entries = 0, m_linear_bits = 0;
+    unsigned m_linear_roots_kept = 0, m_linear_roots_gated = 0;
 public:
     solve_eqs_arena_simplifier(ast_manager& m, params_ref const& p, dependent_expr_state& s, bool pipeline = false):
         dependent_expr_simplifier(m, s), m_params(p), m_pipeline(pipeline) {
         if (!p.contains("arena_solve_eqs_drop_defs")) m_params.set_default_bool("arena_solve_eqs_drop_defs", true);
+        // Steps grow with the goal (one per normalized node), so a fixed budget fails large
+        // goals outright; like legacy solve-eqs, the simplifier is bounded by resource limits.
+        if (!p.contains("arena_max_steps")) m_params.set_uint("arena_max_steps", UINT_MAX);
     }
     char const* name() const override { return m_pipeline ? "arena-pipeline" : "solve-eqs-arena"; }
     bool supports_proofs() const override { return true; }
@@ -34,8 +38,22 @@ public:
         st.update("arena-solve-eqs-trials", m_stats.trials);
         st.update("arena-solve-eqs-cycle-breaks", m_stats.cycle_breaks);
         st.update("arena-solve-eqs-cost-rejected", m_stats.cost_rejected);
+        st.update("arena-solve-eqs-deferred", m_stats.deferred);
+        st.update("arena-solve-eqs-batches-accepted", m_stats.batches_accepted);
+        st.update("arena-solve-eqs-batches-rejected", m_stats.batches_rejected);
+        st.update("arena-solve-eqs-cost-budget-exhausted", m_stats.cost_budget_exhausted);
+        st.update("arena-solve-eqs-declined", m_stats.declined);
+        st.update("arena-solve-eqs-replay-drift", m_stats.replay_drift);
+        st.update("arena-solve-eqs-merged-copies", m_stats.merged_copies);
+        st.update("arena-solve-eqs-order-calls", m_stats.order_calls);
+        st.update("arena-solve-eqs-order-visits", static_cast<double>(m_stats.order_visits));
+        st.update("arena-solve-eqs-occurs-visits", static_cast<double>(m_stats.occurs_visits));
+        st.update("arena-solve-eqs-self-cyclic", m_stats.self_cyclic);
+        st.update("arena-solve-eqs-graph-visits", static_cast<double>(m_stats.graph_visits));
         st.update("arena-solve-eqs-dropped", m_stats.dropped);
         st.update("arena-solve-eqs-atom-use-visits", static_cast<double>(m_stats.atom_use_visits));
+        st.update("arena-solve-eqs-term-use-visits", static_cast<double>(m_stats.term_use_visits));
+        st.update("arena-solve-eqs-ground-visits", static_cast<double>(m_stats.ground_visits));
         if (m_pipeline) {
             st.update("arena-pipeline.imports", m_imports);
             st.update("arena-pipeline.exports", m_exports);
@@ -60,6 +78,10 @@ public:
             st.update("arena-pipeline.lookahead-rejected", m_lookahead.rejected);
             st.update("arena-pipeline.lookahead-over-budget", m_lookahead.over_budget);
             st.update("arena-pipeline.lookahead-watch-rebuilds", m_lookahead.watch_rebuilds);
+            st.update("arena-pipeline.lookahead-fallback", m_lookahead.fallback);
+            st.update("arena-pipeline.lookahead-sweeps", m_lookahead.sweeps);
+            st.update("arena-pipeline.lookahead-waiting", m_lookahead.waiting);
+            st.update("arena-pipeline.lookahead-fanout", m_lookahead.fanout);
             st.update("arena-pipeline.lookahead-completed", m_lookahead_completed);
             st.update("arena-pipeline.lookahead-trial-limit", m_lookahead_limited);
             st.update("arena-pipeline.lookahead-prefix-skipped", m_lookahead_prefix_skipped);
@@ -78,6 +100,8 @@ public:
             add("arena-pipeline.linear-gates-after", m_linear_after);
             add("arena-pipeline.linear-form-entries", m_linear_entries);
             add("arena-pipeline.linear-guard-bits", m_linear_bits);
+        st.update("arena-pipeline.linear-roots-kept", m_linear_roots_kept);
+        st.update("arena-pipeline.linear-roots-gated", m_linear_roots_gated);
         }
     }
     void reset_statistics() override {
@@ -91,17 +115,21 @@ public:
         m_linear_accepted = m_linear_rejected = m_linear_capped = m_linear_limited = 0;
         m_linear_prefix_skipped = m_linear_sums = m_linear_equalities = 0;
         m_linear_before = m_linear_after = m_linear_entries = m_linear_bits = 0;
+        m_linear_roots_kept = m_linear_roots_gated = 0;
     }
     void updt_params(params_ref const& p) override { m_params.append(p); }
     void collect_param_descrs(param_descrs& r) override {
         arena::solve_eqs_arena::get_param_descrs(r);
         r.erase("arena_solve_eqs_drop_defs");
         r.insert("arena_solve_eqs_drop_defs", CPK_BOOL, "drop definitions using the model reconstruction trail", "true");
+        r.erase("arena_max_steps");
         if (m_pipeline) {
             arena::linear_bv::get_param_descrs(r);
             r.erase("arena_max_steps");
-            r.insert("arena_max_steps", CPK_UINT, "maximum committed normalization, equation, query lookahead, linear and sharing steps in one arena pipeline", "10000");
+            r.insert("arena_max_steps", CPK_UINT, "maximum committed normalization, equation, query lookahead, linear and sharing steps in one arena pipeline", "4294967295");
         }
+        else
+            r.insert("arena_max_steps", CPK_UINT, "maximum committed arena normalization and substitution steps", "4294967295");
     }
     void reduce() override {
         unsigned first = qhead(), end = qtail();
@@ -133,6 +161,8 @@ public:
             else context = first;
         }
         arena::solve_eqs_arena solver(m, params);
+        // The solver is local and read only after reduce succeeds: it needs no undo journal.
+        solver.set_permanent(true);
         if (m_pipeline) solver.set_statistics(&m_arena_stats);
         for (unsigned i = 0; i < context; ++i) {
             auto const& d = m_fmls[i];
@@ -182,8 +212,22 @@ public:
         m_stats.trials += stats.trials;
         m_stats.cycle_breaks += stats.cycle_breaks;
         m_stats.cost_rejected += stats.cost_rejected;
+        m_stats.deferred += stats.deferred;
+        m_stats.batches_accepted += stats.batches_accepted;
+        m_stats.batches_rejected += stats.batches_rejected;
+        m_stats.cost_budget_exhausted += stats.cost_budget_exhausted;
+        m_stats.declined += stats.declined;
+        m_stats.replay_drift += stats.replay_drift;
+        m_stats.merged_copies += stats.merged_copies;
+        m_stats.order_calls += stats.order_calls;
+        m_stats.order_visits += stats.order_visits;
+        m_stats.occurs_visits += stats.occurs_visits;
+        m_stats.graph_visits += stats.graph_visits;
+        m_stats.self_cyclic += stats.self_cyclic;
         m_stats.dropped += stats.dropped;
         m_stats.atom_use_visits += stats.atom_use_visits;
+        m_stats.term_use_visits += stats.term_use_visits;
+        m_stats.ground_visits += stats.ground_visits;
         if (m_pipeline) {
             m_imports += end - first + context;
             m_exports += output.size() + definitions.size();
@@ -202,6 +246,8 @@ public:
             m_lookahead.actions += l.actions;
             m_lookahead.joint += l.joint; m_lookahead.rejected += l.rejected;
             m_lookahead.over_budget += l.over_budget; m_lookahead.watch_rebuilds += l.watch_rebuilds;
+            m_lookahead.fallback += l.fallback; m_lookahead.sweeps += l.sweeps; m_lookahead.waiting += l.waiting;
+            m_lookahead.fanout += l.fanout;
             m_lookahead.gates_before = arena::query_cost::add(m_lookahead.gates_before, l.gates_before);
             m_lookahead.gates_after = arena::query_cost::add(m_lookahead.gates_after, l.gates_after);
             m_lookahead.freed = arena::query_cost::add(m_lookahead.freed, l.freed);
@@ -220,6 +266,8 @@ public:
             m_linear_after = arena::query_cost::add(m_linear_after, lin.gates_after);
             m_linear_entries = arena::query_cost::add(m_linear_entries, lin.form_entries);
             m_linear_bits = arena::query_cost::add(m_linear_bits, lin.bits);
+        m_linear_roots_kept += lin.roots_kept;
+        m_linear_roots_gated += lin.roots_gated;
         }
     }
 };

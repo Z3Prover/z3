@@ -4,3 +4,5 @@
 (apply simplify)
 (echo "arena-simplify")
 (apply arena-simplify)
+(echo "extra: growth guard disabled, arena-simplify")
+(apply (using-params arena-simplify :arena_no_expand false))

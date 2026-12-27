@@ -1,0 +1,51 @@
+z3_add_component(arena2
+  SOURCES
+    arena2_arith_rewriter.cpp
+    arena2_array_rewriter.cpp
+    arena2_basic_rewriter.cpp
+    arena2_builder.cpp
+    arena2_bv_rewriter.cpp
+    arena2_char_rewriter.cpp
+    arena2_cross_theory_rewriter.cpp
+    arena2_datatype_rewriter.cpp
+    arena2_der_rewriter.cpp
+    arena2_dl_rewriter.cpp
+    arena2_factor_rewriter.cpp
+    arena2_ff_rewriter.cpp
+    arena2_finite_set_rewriter.cpp
+    arena2_fpa_rewriter.cpp
+    arena2_legacy_rewriter.cpp
+    arena2_lookahead_rewriter.cpp
+    arena2_pb_rewriter.cpp
+    arena2_proof.cpp
+    arena2_proof_trace.cpp
+    arena2_quantifier_rewriter.cpp
+    arena2_query_lookahead.cpp
+    arena2_query_view.cpp
+    arena2_recfun_rewriter.cpp
+    arena2_rewriter.cpp
+    arena2_seq_rewriter.cpp
+    arena2_session.cpp
+    rewrite_arena2.cpp
+  COMPONENT_DEPENDENCIES
+    ast
+    params
+    util
+    # ARENA2_PLAN.md 14: legacy theory rewriters as a selectable rule source.
+    rewriter
+)
+
+# Equation solving and assertion orchestration need the bit-blaster; arena2 core must not.
+z3_add_component(arena2_pipeline
+  SOURCES
+    arena2_assertion_bridge.cpp
+    arena2_context_solver.cpp
+    arena2_linear_bv.cpp
+    arena2_solve_eqs.cpp
+    arena2_solve_eqs_plugin.cpp
+    arena2_solve_eqs_theory_plugins.cpp
+    arena2_value_propagator.cpp
+  COMPONENT_DEPENDENCIES
+    arena2
+    bit_blaster
+)

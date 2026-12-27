@@ -5,24 +5,24 @@ Copyright (c) 2026 Microsoft Corporation
 #pragma once
 
 #include "ast/arena/rewriter_plugin.h"
+#include "ast/arena/certified_rewrite_builder.h"
 
 namespace arena {
 
 class certified_rewriter_plugin : public rewriter_plugin {
 protected:
-    explicit certified_rewriter_plugin(params_ref const& params = params_ref()): rewriter_plugin(params) {}
+    certified_options m_options;
+    explicit certified_rewriter_plugin(params_ref const& params = params_ref()):
+        rewriter_plugin(params), m_options(*m_params) {}
 public:
-    br_status reduce(node_id n, node_id& result) final {
-        symbol rule;
-        return reduce(n, result, rule);
+    bool prepare(rewrite_arena_bridge&) override { m_options = certified_options(*m_params); return false; }
+    void updt_params(params_ref const& params) override {
+        rewriter_plugin::updt_params(params);
+        m_options = certified_options(*m_params);
     }
-    br_status reduce_eq(node_id lhs, node_id rhs, node_id& result) final {
-        symbol rule;
-        return reduce_eq(lhs, rhs, result, rule);
+    virtual std::pair<br_status, symbol> reduce_eq_pre(node_id lhs, node_id rhs, node_id& result) {
+        return {BR_FAILED, symbol::null};
     }
-    virtual br_status reduce(node_id n, node_id& result, symbol& rule) = 0;
-    virtual br_status reduce_eq_pre(node_id lhs, node_id rhs, node_id& result, symbol& rule) { return BR_FAILED; }
-    virtual br_status reduce_eq(node_id lhs, node_id rhs, node_id& result, symbol& rule) { return BR_FAILED; }
 };
 
 }

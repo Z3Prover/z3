@@ -90,25 +90,28 @@ Z3_Arena_Protocol_node certified_rewrite_builder::view(node_id n) const {
     if (b.a.get_kind(n) != AST_APP) return result;
     auto* decl = b.a.get_decl(n);
     result.parameters = decl->get_num_parameters();
-    if (b.is_basic(n, OP_NOT)) result.op = 1;
-    else if (b.is_arith(n, OP_ADD)) result.op = 2;
-    else if (b.is_arith(n, OP_MUL)) result.op = 3;
-    else if (b.is_arith(n, OP_LT)) result.op = 4;
-    else if (b.is_arith(n, OP_LE)) result.op = 7;
-    else if (b.is_arith(n, OP_SUB)) result.op = 80;
-    else if (b.is_arith(n, OP_UMINUS)) result.op = 81;
-    else if (b.is_arith(n, OP_POWER) && result.sort_tag == 1 && decl->get_arity() == 2 &&
+    // Test the declaration directly rather than re-reading the node for each operator.
+    auto is = [&](family_id f, decl_kind k) { return is_decl_of(decl, f, k); };
+    family_id basic = basic_family_id, arith = b.arith.get_family_id();
+    if (is(basic, OP_NOT)) result.op = 1;
+    else if (is(arith, OP_ADD)) result.op = 2;
+    else if (is(arith, OP_MUL)) result.op = 3;
+    else if (is(arith, OP_LT)) result.op = 4;
+    else if (is(arith, OP_LE)) result.op = 7;
+    else if (is(arith, OP_SUB)) result.op = 80;
+    else if (is(arith, OP_UMINUS)) result.op = 81;
+    else if (is(arith, OP_POWER) && result.sort_tag == 1 && decl->get_arity() == 2 &&
              b.arith.is_int(decl->get_domain(0)) && b.arith.is_int(decl->get_domain(1)))
         result.op = 117;
-    else if (b.is_basic(n, OP_EQ)) result.op = 51;
-    else if (b.is_basic(n, OP_ITE)) result.op = 52;
-    else if (b.is_basic(n, OP_TRUE)) result.op = 82;
-    else if (b.is_basic(n, OP_FALSE)) result.op = 83;
-    else if (b.is_basic(n, OP_AND)) result.op = 84;
-    else if (b.is_basic(n, OP_OR)) result.op = 85;
-    else if (b.is_basic(n, OP_XOR)) result.op = 86;
-    else if (b.is_basic(n, OP_IMPLIES)) result.op = 87;
-    else if (b.is_bv(n, OP_EXTRACT) && result.parameters == 2 &&
+    else if (is(basic, OP_EQ)) result.op = 51;
+    else if (is(basic, OP_ITE)) result.op = 52;
+    else if (is(basic, OP_TRUE)) result.op = 82;
+    else if (is(basic, OP_FALSE)) result.op = 83;
+    else if (is(basic, OP_AND)) result.op = 84;
+    else if (is(basic, OP_OR)) result.op = 85;
+    else if (is(basic, OP_XOR)) result.op = 86;
+    else if (is(basic, OP_IMPLIES)) result.op = 87;
+    else if (is(b.bv.get_family_id(), OP_EXTRACT) && result.parameters == 2 &&
              decl->get_parameter(0).is_int() && decl->get_parameter(1).is_int() &&
              decl->get_parameter(0).get_int() >= 0 && decl->get_parameter(1).get_int() >= 0) {
         result.op = 8;
@@ -258,12 +261,12 @@ Z3_Arena_Protocol_node certified_rewrite_builder::view(node_id n) const {
         }
     }
     rational value;
-    if (b.numeral(n, value)) {
+    if (is(arith, OP_NUM) && b.numeral(n, value)) {
         result.op = value.is_zero() ? 5 : 6;
         result.number_valid = value.is_int32();
         if (result.number_valid) result.number = value.get_int32();
     }
-    else if (b.bv_numeral(n, value)) {
+    else if (decl->get_family_id() == b.bv.get_family_id() && b.bv_numeral(n, value)) {
         result.op = 76;
         result.value_valid = value.is_unsigned();
         if (result.value_valid) result.value = value.get_unsigned();
@@ -319,22 +322,34 @@ Z3_Arena_Protocol_request certified_rewrite_builder::input(node_id source) const
     return p;
 }
 
-Z3_Arena_Protocol_request certified_rewrite_builder::input(node_id source, params_ref const& params) const {
+certified_options::certified_options(params_ref const& params) {
+    bool_rewriter_params boolean(params);
+    bv_rewriter_params bv(params);
+    flat = boolean.flat();
+    extract_prop = bv.bv_extract_prop();
+    elim_sign_ext = bv.elim_sign_ext();
+    not_simpl = bv.bv_not_simpl();
+    hi_div0 = bv.hi_div0();
+    bit2bool = bv.bit2bool();
+    split_concat_eq = bv.split_concat_eq();
+}
+
+Z3_Arena_Protocol_request certified_rewrite_builder::input(node_id source, certified_options const& options) const {
     auto p = input(source);
-    p.flat = bool_rewriter_params(params).flat();
+    p.flat = options.flat;
     for (auto child : b.args_view(source))
         if (!b.can_flatten(child)) p.flat = false;
-    p.extract_prop = bv_rewriter_params(params).bv_extract_prop();
-    p.elim_sign_ext = bv_rewriter_params(params).elim_sign_ext();
-    p.not_simpl = bv_rewriter_params(params).bv_not_simpl();
-    p.hi_div0 = bv_rewriter_params(params).hi_div0();
-    p.bit2bool = bv_rewriter_params(params).bit2bool();
-    p.split_concat_eq = bv_rewriter_params(params).split_concat_eq();
+    p.extract_prop = options.extract_prop;
+    p.elim_sign_ext = options.elim_sign_ext;
+    p.not_simpl = options.not_simpl;
+    p.hi_div0 = options.hi_div0;
+    p.bit2bool = options.bit2bool;
+    p.split_concat_eq = options.split_concat_eq;
     return p;
 }
 
-Z3_Arena_Protocol_request certified_rewrite_builder::input_eq(node_id lhs, node_id rhs, params_ref const& params) const {
-    auto p = input(lhs, params);
+Z3_Arena_Protocol_request certified_rewrite_builder::input_eq(node_id lhs, node_id rhs, certified_options const& options) const {
+    auto p = input(lhs, options);
     p.source = {};
     p.left = view(lhs);
     p.right = view(rhs);

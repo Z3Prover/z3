@@ -61,6 +61,7 @@ z3_add_component(arena
 z3_add_component(arena_pipeline
   SOURCES
     assertion_bridge.cpp
+    context_solver.cpp
     linear_bv.cpp
     value_propagator.cpp
     solve_eqs_arena.cpp

@@ -23,6 +23,7 @@ Notes:
 #include "util/region.h"
 #include "util/map.h"
 #include "util/rational.h"
+#include <atomic>
 #include <charconv>
 
 static DECLARE_MUTEX(gparams_mux);
@@ -656,20 +657,29 @@ gparams::global_registration::global_registration(collect_descrs_t collect):
     g_global_registrations = this;
 }
 
+static std::atomic<unsigned> g_generation{0};
+
+unsigned gparams::generation() {
+    return g_generation.load(std::memory_order_acquire);
+}
+
 void gparams::reset() {
     SASSERT(g_imp);
     g_imp->reset();
+    g_generation.fetch_add(1, std::memory_order_acq_rel);
 }
 
 void gparams::set(char const * name, char const * value) {
     TRACE(gparams, tout << "setting [" << name << "] <- '" << value << "'\n";);
     SASSERT(g_imp);
     g_imp->set(name, value);
+    g_generation.fetch_add(1, std::memory_order_acq_rel);
 }
 
 void gparams::set(symbol const & name, char const * value) {
     SASSERT(g_imp);
     g_imp->set(name.bare_str(), value);
+    g_generation.fetch_add(1, std::memory_order_acq_rel);
 }
 
 std::string gparams::get_value(char const * name) {

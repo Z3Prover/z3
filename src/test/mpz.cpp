@@ -21,6 +21,8 @@ Revision History:
 #include "util/rational.h"
 #include "util/timeit.h"
 #include "util/scoped_numeral.h"
+#include "util/util.h"
+#include <algorithm>
 #include <iostream>
 #include <climits>
 
@@ -524,7 +526,45 @@ static void tst_hash_small_big_bug() {
     ENSURE(a.hash() == rational(-1).hash());
 }
 
+static void tst_bitwise_wide() {
+    random_gen r(7);
+    auto random = [&](unsigned bits) {
+        rational v(0);
+        for (unsigned i = 0; i < bits; ++i)
+            if (r() & 1) v += rational::power_of_two(i);
+        return v;
+    };
+    unsigned const widths[] = { 0, 1, 31, 32, 33, 63, 64, 65, 200, 1000 };
+    for (unsigned wa : widths)
+        for (unsigned wb : widths) {
+            rational a = random(wa), b = random(wb);
+            rational ops[3] = { bitwise_and(a, b), bitwise_or(a, b), bitwise_xor(a, b) };
+            unsigned top = std::max(wa, wb) + 2;
+            for (unsigned i = 0; i < top; ++i) {
+                bool x = a.get_bit(i), y = b.get_bit(i);
+                ENSURE(ops[0].get_bit(i) == (x && y));
+                ENSURE(ops[1].get_bit(i) == (x || y));
+                ENSURE(ops[2].get_bit(i) == (x != y));
+            }
+            for (auto const& v : ops) {
+                ENSURE(v < rational::power_of_two(top));
+                ENSURE(v.get_num_bits() == v.get_num_digits(rational(2)));
+            }
+            ENSURE(bitwise_xor(ops[2], b) == a);
+        }
+    synch_mpz_manager m;
+    mpz x, y;
+    m.set(x, "340282366920938463463374607431768211455"); // 2^128 - 1
+    m.set(y, "18446744073709551616");                    // 2^64
+    m.bitwise_and(x, y, x);
+    ENSURE(m.eq(x, y));
+    m.bitwise_xor(x, y, x);
+    ENSURE(m.is_zero(x));
+    m.del(x); m.del(y);
+}
+
 void tst_mpz() {
+    tst_bitwise_wide();
     tst_hash_small_big_bug();
     disable_trace("mpz");
     enable_trace("mpz_2k");

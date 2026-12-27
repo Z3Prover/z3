@@ -45,7 +45,7 @@ bool seq_rewriter::empty(node_id n) const {
 }
 
 node_id seq_rewriter::string(zstring const& s) {
-    if (!s.empty() && !seq_rewriter_params(*m_params).coalesce_chars()) {
+    if (!s.empty() && !seq_params().coalesce_chars()) {
         vector<node_id> units;
         for (auto c : s) {
             if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
@@ -68,7 +68,7 @@ br_status seq_rewriter::concat(node_id n, node_id& result) {
     auto args = b.args_view(n);
     for (unsigned i = args.size(); i-- > 0;) todo.push_back(args[i]);
     bool changed = false;
-    bool coalesce = seq_rewriter_params(*m_params).coalesce_chars();
+    bool coalesce = seq_params().coalesce_chars();
     zstring pending;
     auto flush = [&]() {
         if (!pending.empty()) { flat.push_back(string(pending)); pending.reset(); }
@@ -276,24 +276,24 @@ br_status seq_rewriter::regex(node_id n, node_id& result) {
     return revisit ? BR_REWRITE_FULL : BR_DONE;
 }
 
-br_status seq_rewriter::reduce(node_id n, node_id& result) {
-    if (b.a.get_kind(n) != AST_APP || b.a.get_decl(n)->get_family_id() != get_family_id()) return BR_FAILED;
+std::pair<br_status, symbol> seq_rewriter::reduce(node_id n, node_id& result) {
+    if (b.a.get_kind(n) != AST_APP || b.a.get_decl(n)->get_family_id() != get_family_id()) return {BR_FAILED, symbol::null};
     auto args = b.args_view(n);
     auto k = b.a.get_decl(n)->get_decl_kind();
     zstring s, t, u;
     rational i, len;
     switch (k) {
     case OP_STRING_CONST:
-        if (!seq_rewriter_params(*m_params).coalesce_chars() && value(n, s) && !s.empty()) {
+        if (!seq_params().coalesce_chars() && value(n, s) && !s.empty()) {
             result = string(s);
-            return BR_DONE;
+            return {BR_DONE, symbol::null};
         }
-        return BR_FAILED;
+        return {BR_FAILED, symbol::null};
     case OP_SEQ_UNIT:
-        if (!seq_rewriter_params(*m_params).coalesce_chars() || !value(n, s)) return BR_FAILED;
+        if (!seq_params().coalesce_chars() || !value(n, s)) return {BR_FAILED, symbol::null};
         result = string(s);
         break;
-    case OP_SEQ_CONCAT: return concat(n, result);
+    case OP_SEQ_CONCAT: return {concat(n, result), symbol::null};
     case OP_SEQ_LENGTH:
         if (value(args[0], s)) result = integer(rational(s.length()));
         else if (empty(args[0])) result = integer(rational(0));
@@ -302,9 +302,9 @@ br_status seq_rewriter::reduce(node_id n, node_id& result) {
             vector<node_id> lengths;
             for (auto arg : b.args_view(args[0])) lengths.push_back(mk(OP_SEQ_LENGTH, {arg}));
             result = b.mk_arith(OP_ADD, lengths);
-            return BR_REWRITE_FULL;
+            return {BR_REWRITE_FULL, symbol::null};
         }
-        else return BR_FAILED;
+        else return {BR_FAILED, symbol::null};
         break;
     case OP_SEQ_EXTRACT:
     case OP_SEQ_AT: {
@@ -323,18 +323,18 @@ br_status seq_rewriter::reduce(node_id n, node_id& result) {
         else if (vi && i.is_zero() && k == OP_SEQ_EXTRACT &&
                  is(args[2], OP_SEQ_LENGTH) && b.equal(args[0], b.a.arg(args[2], 0))) result = args[0];
         else if (vi && i.is_zero() && is(args[0], OP_SEQ_UNIT) && vl && len.is_pos()) result = args[0];
-        else return BR_FAILED;
+        else return {BR_FAILED, symbol::null};
         break;
     }
     case OP_SEQ_NTH:
     case OP_SEQ_NTH_I:
-        if (!b.numeral(args[1], i) || !i.is_unsigned()) return BR_FAILED;
+        if (!b.numeral(args[1], i) || !i.is_unsigned()) return {BR_FAILED, symbol::null};
         if (is(args[0], OP_SEQ_UNIT) && i.is_zero()) result = b.a.arg(args[0], 0);
         else if (value(args[0], s) && i < rational(s.length())) {
             parameter p(s[i.get_unsigned()]);
             result = b.mk(seq.get_char_family_id(), OP_CHAR_CONST, {}, 1, &p);
         }
-        else return BR_FAILED;
+        else return {BR_FAILED, symbol::null};
         break;
     case OP_SEQ_CONTAINS:
         if (value(args[1], t) && is(args[0], OP_SEQ_CONCAT)) {
@@ -349,7 +349,7 @@ br_status seq_rewriter::reduce(node_id n, node_id& result) {
                 }
                 else if (value(arg, s)) {
                     run += s;
-                    if (run.contains(t)) { result = b.boolean(true); return BR_DONE; }
+                    if (run.contains(t)) { result = b.boolean(true); return {BR_DONE, symbol::null}; }
                 }
                 else run.reset();
             }
@@ -360,19 +360,19 @@ br_status seq_rewriter::reduce(node_id n, node_id& result) {
         if (b.equal(args[0], args[1]) || empty(args[k == OP_SEQ_CONTAINS ? 1 : 0])) result = b.boolean(true);
         else if (value(args[0], s) && value(args[1], t))
             result = b.boolean(k == OP_SEQ_CONTAINS ? s.contains(t) : k == OP_SEQ_PREFIX ? s.prefixof(t) : s.suffixof(t));
-        else return BR_FAILED;
+        else return {BR_FAILED, symbol::null};
         break;
     case OP_SEQ_INDEX:
-        if (!b.numeral(args[2], i)) return BR_FAILED;
+        if (!b.numeral(args[2], i)) return {BR_FAILED, symbol::null};
         if (i.is_neg()) result = integer(rational(-1));
         else if (value(args[0], s) && value(args[1], t)) {
             result = integer(i > rational(s.length()) ? rational(-1) : rational(s.indexofu(t, i.get_unsigned())));
         }
         else if (i.is_zero() && (empty(args[1]) || b.equal(args[0], args[1]))) result = integer(rational(0));
-        else return BR_FAILED;
+        else return {BR_FAILED, symbol::null};
         break;
     case OP_SEQ_LAST_INDEX:
-        if (!value(args[0], s) || !value(args[1], t)) return BR_FAILED;
+        if (!value(args[0], s) || !value(args[1], t)) return {BR_FAILED, symbol::null};
         result = integer(rational(s.last_indexof(t)));
         break;
     case OP_SEQ_REPLACE:
@@ -381,7 +381,7 @@ br_status seq_rewriter::reduce(node_id n, node_id& result) {
         else if (k == OP_SEQ_REPLACE && b.equal(args[0], args[1])) result = args[2];
         else if (k == OP_SEQ_REPLACE && empty(args[1])) {
             result = mk(OP_SEQ_CONCAT, {args[2], args[0]});
-            return BR_REWRITE_FULL;
+            return {BR_REWRITE_FULL, symbol::null};
         }
         else if (value(args[0], s) && value(args[1], t) && value(args[2], u)) {
             if (k == OP_SEQ_REPLACE) result = string(s.replace(t, u));
@@ -398,10 +398,10 @@ br_status seq_rewriter::reduce(node_id n, node_id& result) {
                 result = string(out);
             }
         }
-        else return BR_FAILED;
+        else return {BR_FAILED, symbol::null};
         break;
     case OP_STRING_ITOS:
-        if (!b.numeral(args[0], i)) return BR_FAILED;
+        if (!b.numeral(args[0], i)) return {BR_FAILED, symbol::null};
         result = string(i.is_neg() ? zstring() : zstring(i));
         break;
     case OP_STRING_STOI:
@@ -410,9 +410,9 @@ br_status seq_rewriter::reduce(node_id n, node_id& result) {
             auto zero = integer(rational(0));
             auto nonnegative = b.mk_arith(OP_GE, {number, zero});
             result = b.mk_basic(OP_ITE, {nonnegative, number, integer(rational(-1))});
-            return BR_REWRITE_FULL;
+            return {BR_REWRITE_FULL, symbol::null};
         }
-        if (!value(args[0], s)) return BR_FAILED;
+        if (!value(args[0], s)) return {BR_FAILED, symbol::null};
         i = rational(0);
         if (s.empty()) i = rational(-1);
         for (auto c : s) {
@@ -424,7 +424,7 @@ br_status seq_rewriter::reduce(node_id n, node_id& result) {
         break;
     case OP_STRING_UBVTOS:
     case OP_STRING_SBVTOS:
-        if (!b.bv_numeral(args[0], i)) return BR_FAILED;
+        if (!b.bv_numeral(args[0], i)) return {BR_FAILED, symbol::null};
         if (k == OP_STRING_SBVTOS) {
             unsigned width = b.bv.get_bv_size(b.a.get_sort(args[0]));
             if (i >= rational::power_of_two(width - 1)) i -= rational::power_of_two(width);
@@ -432,53 +432,53 @@ br_status seq_rewriter::reduce(node_id n, node_id& result) {
         result = string(zstring(i));
         break;
     case OP_STRING_TO_CODE:
-        if (!value(args[0], s)) return BR_FAILED;
+        if (!value(args[0], s)) return {BR_FAILED, symbol::null};
         result = integer(s.length() == 1 ? rational(s[0]) : rational(-1));
         break;
     case OP_STRING_FROM_CODE:
-        if (!b.numeral(args[0], i)) return BR_FAILED;
+        if (!b.numeral(args[0], i)) return {BR_FAILED, symbol::null};
         result = string(i.is_unsigned() && i <= rational(seq.max_char()) ? zstring(i.get_unsigned()) : zstring());
         break;
     case OP_STRING_IS_DIGIT:
-        if (!value(args[0], s)) return BR_FAILED;
+        if (!value(args[0], s)) return {BR_FAILED, symbol::null};
         result = b.boolean(s.length() == 1 && '0' <= s[0] && s[0] <= '9');
         break;
     case OP_STRING_LT:
     case OP_STRING_LE:
         if (b.equal(args[0], args[1])) result = b.boolean(k == OP_STRING_LE);
         else if (value(args[0], s) && value(args[1], t)) result = b.boolean(s < t || (k == OP_STRING_LE && s == t));
-        else return BR_FAILED;
+        else return {BR_FAILED, symbol::null};
         break;
     case OP_SEQ_IN_RE:
         if (is(args[1], OP_RE_EMPTY_SET)) result = b.boolean(false);
         else if (is(args[1], OP_RE_FULL_SEQ_SET)) result = b.boolean(true);
         else if (is(args[1], OP_SEQ_TO_RE)) {
             result = b.mk_basic(OP_EQ, {args[0], b.a.arg(args[1], 0)});
-            return BR_REWRITE_FULL;
+            return {BR_REWRITE_FULL, symbol::null};
         }
         else if (value(args[0], s)) {
             unsigned budget = 4096;
             auto answer = matches(args[1], s, 0, budget);
-            if (answer == l_undef) return BR_FAILED;
+            if (answer == l_undef) return {BR_FAILED, symbol::null};
             result = b.boolean(answer == l_true);
         }
-        else return BR_FAILED;
+        else return {BR_FAILED, symbol::null};
         break;
-    default: return regex(n, result);
+    default: return {regex(n, result), symbol::null};
     }
-    return BR_DONE;
+    return {BR_DONE, symbol::null};
 }
 
-br_status seq_rewriter::reduce_eq(node_id lhs, node_id rhs, node_id& result) {
+std::pair<br_status, symbol> seq_rewriter::reduce_eq(node_id lhs, node_id rhs, node_id& result) {
     zstring s, t;
     if (value(lhs, s) && value(rhs, t)) result = b.boolean(s == t);
     else if (is(lhs, OP_SEQ_UNIT) && is(rhs, OP_SEQ_UNIT)) {
         result = b.mk_basic(OP_EQ, {b.a.arg(lhs, 0), b.a.arg(rhs, 0)});
-        return BR_REWRITE_FULL;
+        return {BR_REWRITE_FULL, symbol::null};
     }
     else if ((empty(lhs) && is(rhs, OP_SEQ_UNIT)) || (empty(rhs) && is(lhs, OP_SEQ_UNIT))) result = b.boolean(false);
-    else return BR_FAILED;
-    return BR_DONE;
+    else return {BR_FAILED, symbol::null};
+    return {BR_DONE, symbol::null};
 }
 
 }

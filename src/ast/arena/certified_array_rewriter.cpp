@@ -8,16 +8,20 @@ Copyright (c) 2026 Microsoft Corporation
 
 namespace arena {
 
-br_status certified_array_rewriter::reduce(node_id n, node_id& result, symbol& rule) {
+std::pair<br_status, symbol> certified_array_rewriter::reduce(node_id n, node_id& result) {
+    symbol rule;
     if (b.a.get_kind(n) != AST_APP || b.a.get_decl(n)->get_family_id() != get_family_id())
-        return BR_FAILED;
-    return rewrite(n, {}, false, result, rule);
+        return {BR_FAILED, symbol::null};
+    auto br = rewrite(n, {}, false, result, rule);
+    return {br, rule};
 }
 
-br_status certified_array_rewriter::reduce_eq(node_id lhs, node_id rhs, node_id& result, symbol& rule) {
+std::pair<br_status, symbol> certified_array_rewriter::reduce_eq(node_id lhs, node_id rhs, node_id& result) {
+    symbol rule;
     if (!b.is(lhs, get_family_id(), OP_CONST_ARRAY) && !b.is(lhs, get_family_id(), OP_STORE))
         std::swap(lhs, rhs);
-    return rewrite(lhs, rhs, true, result, rule);
+    auto br = rewrite(lhs, rhs, true, result, rule);
+    return {br, rule};
 }
 
 br_status certified_array_rewriter::rewrite(node_id lhs, node_id rhs, bool equality, node_id& result, symbol& rule) {

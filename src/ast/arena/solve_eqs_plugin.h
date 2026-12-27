@@ -17,6 +17,9 @@ public:
         node_id variable, term;
         priority rank = priority::definition;
         unsigned_vector path;
+        // The node reached by each path step. Solving reads the structure along the path, so
+        // a candidate is stale once an edge changed or a node on it was replaced.
+        vector<node_id> nodes;
         bool written = true;
         node_id condition, then_term, else_term;
     };

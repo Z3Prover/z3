@@ -56,6 +56,7 @@ unsigned assertion_bridge::assert_expr(expr* e, proof* p, expr_dependency* d) {
     auto node = m_bridge.import_original(e);
     scoped_ptr<version> v(alloc(version, node, a.proof_origin(node), a.add_root(node)));
     v->seed = alloc(dependent_expr, m, e, p, d);
+    if (p || d) ++m_justified_seeds;
     return append(size(), v.detach());
 }
 
@@ -72,6 +73,7 @@ unsigned assertion_bridge::assert_node(rewrite_arena::node_id node, proof* p, ex
         throw std::invalid_argument("invalid arena assertion node or proof");
     scoped_ptr<version> v(alloc(version, node, recipe, a.add_root(node)));
     v->seed = alloc(dependent_expr, m, e, p, d);
+    if (p || d) ++m_justified_seeds;
     return append(size(), v.detach());
 }
 
@@ -135,6 +137,7 @@ unsigned_vector assertion_bridge::premises(unsigned id) const {
         result.push_back(v.previous);
         return result;
     }
+    ++m_premise_queries;
     auto result = rewrite_arena_proof_extractor(a).assertions(at(v.previous).recipe, v.recipe);
     result.push_back(v.previous);
     return result;
@@ -149,7 +152,9 @@ dependent_expr const& assertion_bridge::read_version(unsigned id) {
         auto& v = *m_log[current];
         if (v.cached) { todo.pop_back(); continue; }
         if (!m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
-        auto deps = premises(current);
+        unsigned_vector deps;
+        if (m_justified_seeds || m.proofs_enabled()) deps = premises(current);
+        else if (!v.seed) deps.push_back(v.previous);
         bool ready = true;
         for (auto dep : deps) {
             if (dep >= current) throw std::logic_error("cyclic arena assertion justification");
@@ -202,6 +207,22 @@ proof_ref assertion_bridge::assertion_proof(unsigned id, expr* before, expr* aft
     if (x == after && y == before) p = m.mk_symmetry(p);
     else if (x != before || y != after) throw std::logic_error("arena assertion equality endpoints differ");
     return p;
+}
+
+bool assertion_bridge::rewrite_justification(unsigned from, unsigned to, proof_ref& pr, expr_dependency_ref& dep) {
+    pr.reset();
+    dep.reset();
+    if (!m_justified_seeds && !m.proofs_enabled()) return true;
+    rewrite_arena_proof_extractor extractor(a);
+    for (unsigned id : extractor.assertions(from, to)) {
+        auto const& assertion = read_version(id);
+        // A retained assertion refreshed to false no longer has the endpoints of its step.
+        if (m.is_false(assertion.fml())) return false;
+        expr_dependency_ref d(assertion.dep(), m);
+        dep = m.mk_join(dep, d);
+    }
+    if (m.proofs_enabled()) pr = extractor.extract(from, to, this);
+    return true;
 }
 
 }

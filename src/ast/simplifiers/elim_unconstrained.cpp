@@ -118,11 +118,12 @@ eliminate:
 #include "ast/recfun_decl_plugin.h"
 #include "ast/polymorphism_util.h"
 #include "ast/simplifiers/elim_unconstrained.h"
+#include "ast/simplifiers/unconstrained_candidate.h"
 
 elim_unconstrained::elim_unconstrained(ast_manager& m, dependent_expr_state& fmls) :
     dependent_expr_simplifier(m, fmls), m_inverter(m), m_lt(*this), m_heap(1024, m_lt), m_trail(m), m_args(m) {
     std::function<bool(expr*)> is_var = [&](expr* e) {
-        return is_uninterp_const(e) && !m_fmls.frozen(e) && !m_disabled.is_marked(e) && get_node(e).is_root() && get_node(e).num_parents() <= 1;
+        return is_uninterp_const(e) && is_unconstrained_candidate(e) && !m_fmls.frozen(e) && !m_disabled.is_marked(e) && get_node(e).is_root() && get_node(e).num_parents() <= 1;
     };
     m_inverter.set_is_var(is_var);
 }
@@ -189,8 +190,10 @@ void elim_unconstrained::eliminate() {
         expr* rt = rn.term();
         SASSERT(!m_heap.contains(rt->get_id()));
         m_heap.reserve(rt->get_id() + 1);
-        if (is_uninterp_const(rt)) 
-            m_heap.insert(rt->get_id());
+        if (is_uninterp_const(rt)) {
+            if (is_unconstrained_candidate(rt))
+                m_heap.insert(rt->get_id());
+        }
         else
             m_created_compound = true;
     }
@@ -298,7 +301,8 @@ void elim_unconstrained::init_nodes() {
         
         if (is_uninterp_const(e)) {
             get_node(e); // ensure the node exists
-            m_heap.insert(e->get_id());
+            if (is_unconstrained_candidate(e))
+                m_heap.insert(e->get_id());
         }
     }
 

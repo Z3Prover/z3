@@ -7,6 +7,7 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/arena/arena_rewriter.h"
 #include "ast/arena/rewrite_arena_bridge.h"
 #include "ast/arena/rewrite_builder.h"
+#include "ast/arena/node_set.h"
 
 namespace arena {
 
@@ -22,7 +23,7 @@ class rewrite_session {
     params_ref m_params;
     arena_params m_arena_params;
     rewrite_arena::statistics m_statistics;
-    unsigned m_steps = 0, m_trials = 0;
+    unsigned m_steps = 0, m_trials = 0, m_skipped_measures = 0;
     void step();
     template<typename Visit> void for_each_postorder(Visit&& visit) const;
     vector<node_id> postorder() const;
@@ -52,10 +53,14 @@ public:
     expr_ref export_root(unsigned slot) { return m_bridge.export_expr(m_arena.root(slot)); }
     proof_ref proof(unsigned slot);
     cost measure() const;
+    // Also records each reachable node's structural id (equal ids iff structurally equal).
+    cost measure(node_index_map<unsigned>& ids) const;
     rewrite_arena const& arena() const { return m_arena; }
     rewrite_arena::statistics const& statistics() const { return m_statistics; }
     unsigned num_steps() const { return m_steps; }
     unsigned num_trials() const { return m_trials; }
+    // Sharing trials decided without measuring the query.
+    unsigned num_skipped_measures() const { return m_skipped_measures; }
 };
 
 }

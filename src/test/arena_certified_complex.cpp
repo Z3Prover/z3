@@ -1,6 +1,7 @@
 /*++
 Copyright (c) 2026 Microsoft Corporation
 --*/
+#include "util/gparams.h"
 #include "ast/arena/arena_rewriter.h"
 #include "ast/arena/certified_arith_rewriter.h"
 #include "ast/arena/rewrite_arena_bridge.h"
@@ -10,6 +11,8 @@ Copyright (c) 2026 Microsoft Corporation
 #include <iostream>
 
 void tst_arena_certified_complex() {
+    struct reset_globals { ~reset_globals() { gparams::reset(); } } reset;
+    gparams::set("rewriter.arena_certified", "true");
     unsigned applications = 0, fallbacks = 0;
     for (bool proofs : {false, true}) {
         ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
@@ -35,10 +38,9 @@ void tst_arena_certified_complex() {
             auto root = bridge.import_expr(before);
             auto nodes = arena.num_nodes();
             arena::node_id result;
-            symbol rule;
-            auto status = m.is_eq(before) ?
-                producer.reduce_eq(arena.arg(root, 0), arena.arg(root, 1), result, rule) :
-                producer.reduce(root, result, rule);
+            auto [status, rule] = m.is_eq(before) ?
+                producer.reduce_eq(arena.arg(root, 0), arena.arg(root, 1), result) :
+                producer.reduce(root, result);
             if (!supported) {
                 ENSURE(status == BR_FAILED && arena.num_nodes() == nodes);
                 ++fallbacks;

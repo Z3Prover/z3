@@ -8,7 +8,7 @@ simplify
 arena-simplify
 (goals
 (goal
-  (= (+ (unbox b) (* (- 1) (f z))) (- 2))
+  (= (unbox b) (+ (f z) (- 2)))
   (p b)
   :precision precise :depth 1)
 )
@@ -22,7 +22,7 @@ extra: solve-eqs
 extra: solve-eqs-arena
 (goals
 (goal
-  (p (box (+ (- 2) (f z))))
+  (p (box (+ (f z) (- 2))))
   :precision precise :depth 1)
 )
 sat

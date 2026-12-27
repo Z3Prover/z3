@@ -26,6 +26,7 @@ struct simplify_tactic::imp {
     ast_manager &   m_manager;
     th_rewriter     m_r;
     unsigned        m_num_steps;
+    unsigned        m_num_asts = 0;
 
     imp(ast_manager & m, params_ref const & p):
         m_manager(m),
@@ -42,15 +43,18 @@ struct simplify_tactic::imp {
     }
 
     void collect_statistics(statistics& st) {
-        st.update("rewriter.steps", m_num_steps);
+        if (m_num_steps) st.update("rewriter.steps", m_num_steps);
+        if (m_num_asts) st.update("rewriter.asts-created", m_num_asts);
         m_r.collect_statistics(st);
     }
 
     void operator()(goal & g) {
         tactic_report report("simplifier", g);
         m_num_steps = 0;
+        m_num_asts = 0;
         if (g.inconsistent())
             return;
+        unsigned num_asts = m().get_num_asts();
         expr_ref   new_curr(m());
         proof_ref  new_pr(m());
         unsigned size = g.size();
@@ -66,6 +70,8 @@ struct simplify_tactic::imp {
             }
             g.update(idx, new_curr, new_pr, g.dep(idx));
         }
+        // The rewriter cache keeps its results alive, so growth approximates the ASTs it created.
+        m_num_asts = m().get_num_asts() > num_asts ? m().get_num_asts() - num_asts : 0;
         TRACE(simplifier, g.display(tout););
         g.elim_redundancies();
         TRACE(after_simplifier_detail, g.display_with_dependencies(tout););
@@ -113,7 +119,7 @@ void simplify_tactic::cleanup() {
         return;
     ast_manager & m = m_imp->m();
     m_saved_backend_statistics.reset();
-    m_imp->m_r.collect_statistics(m_saved_backend_statistics);
+    m_imp->collect_statistics(m_saved_backend_statistics);
     params_ref p = std::move(m_params);
     m_imp->~imp();
     new (m_imp) imp(m, p);

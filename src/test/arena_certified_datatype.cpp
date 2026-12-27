@@ -63,12 +63,12 @@ void tst_arena_certified_datatype() {
             symbol rule;
             br_status status;
             if (native_only) {
-                status = native.reduce(root, result);
+                status = native.reduce(root, result).first;
                 rule = to_app(before)->get_decl()->get_name();
             }
-            else status = m.is_eq(before) ?
-                producer.reduce_eq(a.arg(root, 0), a.arg(root, 1), result, rule) :
-                producer.reduce(root, result, rule);
+            else std::tie(status, rule) = m.is_eq(before) ?
+                producer.reduce_eq(a.arg(root, 0), a.arg(root, 1), result) :
+                producer.reduce(root, result);
             ENSURE(m.get_num_asts() == asts);
             if (!expected) {
                 ENSURE(status == BR_FAILED && a.num_nodes() == nodes);

@@ -1,0 +1,283 @@
+/*++
+Copyright (c) 2026 Microsoft Corporation
+
+--*/
+#include "tactic/core/arena2_simplify_tactic.h"
+#include "tactic/tactical.h"
+#include "ast/arena2/arena2_rewriter.h"
+#include "ast/rewriter/rewriter_types.h"
+#include "ast/simplifiers/solve_eqs_arena2.h"
+#include "ast/simplifiers/elim_unconstrained_arena2.h"
+#include "tactic/dependent_expr_state_tactic.h"
+#include "params/arena_params.hpp"
+#include <chrono>
+
+namespace {
+
+class arena2_simplify_tactic : public tactic {
+    ast_manager& m;
+    params_ref params;
+    scoped_ptr<arena2::arena_rewriter> rewriter;
+    statistics saved_statistics;
+    unsigned steps = 0, kept_originals = 0, goal_reverts = 0, skipped_roots = 0;
+    // ARENA2_PLAN.md 16.3 P1: wall-clock seconds per phase of the last call.
+    double time_setup = 0, time_rewrite = 0, time_teardown = 0, time_guard = 0;
+    // Setup split (a2t16): rewriter allocation, query use counts, batch import of the roots.
+    double time_alloc = 0, time_roots = 0;
+    // Nodes of e not yet marked in `final`, counted like goal::num_exprs (shared DAG nodes,
+    // quantifier patterns included). With mark set, they are added to `final`; otherwise they
+    // are recorded in `seen`, which is reset afterwards unless keep_seen is set.
+    unsigned new_nodes(expr* e, expr_fast_mark1& final, expr_fast_mark2& seen, bool mark, bool keep_seen = false) {
+        unsigned count = 0;
+        ptr_buffer<expr, 64> todo;
+        todo.push_back(e);
+        while (!todo.empty()) {
+            expr* n = todo.back();
+            todo.pop_back();
+            if (final.is_marked(n) || seen.is_marked(n)) continue;
+            if (mark) final.mark(n); else seen.mark(n);
+            ++count;
+            if (is_app(n))
+                for (expr* arg : *to_app(n)) todo.push_back(arg);
+            else if (is_quantifier(n)) {
+                quantifier* q = to_quantifier(n);
+                for (unsigned k = 0; k < q->get_num_children(); ++k) todo.push_back(q->get_child(k));
+            }
+        }
+        if (!mark && !keep_seen) seen.reset();
+        return count;
+    }
+
+    // Arena rewriting must not expand the goal. Each formula keeps its rewrite only if the
+    // rewrite adds no more new nodes to the output DAG built so far than the original formula
+    // would; formulas are visited in order, so shared structure counts once. A rewrite is
+    // counted as the goal stores it: goal updates split conjunctions and negated disjunctions,
+    // which can create negations, so the parts come from a scratch goal in the same proof mode.
+    // The greedy choice bounds each step, not the total against the input's sharing; the
+    // caller checks the final size.
+    void choose_non_expanding(goal const& input, expr_ref_vector const& originals,
+                              expr_ref_vector const& outputs, proof_ref_vector const& proofs,
+                              svector<bool>& keep) {
+        expr_fast_mark1 output_nodes;
+        expr_fast_mark2 seen;
+        for (unsigned i = 0; i < outputs.size(); ++i) {
+            if (i % 1024 == 0) checkpoint(m);
+            if (outputs.get(i) == originals.get(i)) {
+                new_nodes(originals.get(i), output_nodes, seen, true);
+                continue;
+            }
+            goal parts(m, input.proofs_enabled(), false, false);
+            parts.assert_expr(outputs.get(i), proofs.get(i), nullptr);
+            if (parts.inconsistent()) continue;
+            ptr_buffer<expr> stored;
+            for (unsigned k = 0; k < parts.size(); ++k) stored.push_back(parts.form(k));
+            // Nodes shared between parts count once.
+            unsigned rewritten = 0;
+            for (expr* e : stored) rewritten += new_nodes(e, output_nodes, seen, false, true);
+            seen.reset();
+            unsigned original = new_nodes(originals.get(i), output_nodes, seen, false);
+            keep[i] = rewritten > original;
+            if (keep[i]) {
+                ++kept_originals;
+                new_nodes(originals.get(i), output_nodes, seen, true);
+            }
+            else
+                for (expr* e : stored) new_nodes(e, output_nodes, seen, true);
+        }
+    }
+
+public:
+    arena2_simplify_tactic(ast_manager& m, params_ref const& p): m(m), params(p) {}
+    void updt_params(params_ref const& p) override {
+        params.append(p);
+        if (rewriter) rewriter->updt_params(p);
+    }
+    void collect_param_descrs(param_descrs& r) override { arena2::arena_rewriter::get_param_descrs(r); }
+    void collect_statistics(statistics& st) const override {
+        st.update("arena-rewriter.steps", steps);
+        st.update("arena-simplify.kept-originals", kept_originals);
+        st.update("arena-simplify.goal-reverts", goal_reverts);
+        st.update("arena2-simplify.skipped-roots", skipped_roots);
+        st.update("arena2-simplify.setup-ms", 1000 * (time_alloc + time_roots + time_setup));
+        st.update("arena2-simplify.setup.alloc-ms", 1000 * time_alloc);
+        st.update("arena2-simplify.setup.roots-ms", 1000 * time_roots);
+        st.update("arena2-simplify.setup.import-ms", 1000 * time_setup);
+        st.update("arena2-simplify.rewrite-ms", 1000 * time_rewrite);
+        st.update("arena2-simplify.teardown-ms", 1000 * time_teardown);
+        st.update("arena2-simplify.guard-ms", 1000 * time_guard);
+        if (rewriter) rewriter->collect_statistics(st);
+        else st.copy(saved_statistics);
+    }
+    void reset_statistics() override {
+        steps = kept_originals = goal_reverts = skipped_roots = 0;
+        time_setup = time_rewrite = time_teardown = time_guard = time_alloc = time_roots = 0;
+        saved_statistics.reset();
+        if (rewriter) rewriter->reset_statistics();
+    }
+    void cleanup() override {
+        if (rewriter) {
+            saved_statistics.reset();
+            rewriter->collect_statistics(saved_statistics);
+            rewriter = nullptr;
+        }
+    }
+    tactic* translate(ast_manager& target) override { return alloc(arena2_simplify_tactic, target, params); }
+    char const* name() const override { return "arena2-simplify"; }
+    void operator()(goal_ref const& input, goal_ref_buffer& result) override {
+        tactic_report report("arena2-simplify", *input);
+        steps = 0;
+        time_setup = time_rewrite = time_teardown = time_guard = time_alloc = time_roots = 0;
+        saved_statistics.reset();
+        // util/stopwatch has millisecond resolution; most goals take less.
+        auto phase = std::chrono::steady_clock::now();
+        auto lap = [&](double& slot) {
+            auto now = std::chrono::steady_clock::now();
+            slot += std::chrono::duration<double>(now - phase).count();
+            phase = now;
+        };
+        try {
+            if (!rewriter) rewriter = alloc(arena2::arena_rewriter, m, params);
+            lap(time_alloc);
+            expr_ref rewritten(m);
+            proof_ref proof(m);
+            unsigned size = input->size();
+            expr_ref_vector originals(m);
+            for (unsigned i = 0; i < size; ++i) originals.push_back(input->form(i));
+            rewriter->set_query_roots(originals.size(), originals.data());
+            lap(time_roots);
+            // cleanup_tactical discards the rewriter after this call. Discarding it here
+            // also releases the batch with the arena, instead of first undoing every
+            // update the batch kept.
+            struct discard_scope {
+                arena2_simplify_tactic& t;
+                ~discard_scope() { t.cleanup(); }
+            } discard{*this};
+            // The rewriter is discarded after this call, so kept work needs no undo journal.
+            rewriter->begin_batch(false);
+            lap(time_setup);
+            expr_ref_vector outputs(m);
+            proof_ref_vector proofs(m);
+            bool decided = false;
+            // Under the no-expand guard, a root whose rewrite only adds a node is kept as is
+            // anyway (choose_non_expanding) unless the whole goal shrinks; skip rewriting it.
+            bool skip_expanding = arena_params(params).no_expand();
+            for (unsigned i = 0; i < size && !decided; ++i) {
+                checkpoint(m);
+                if (skip_expanding && rewriter->expanding_root(input->form(i))) {
+                    ++skipped_roots;
+                    outputs.push_back(input->form(i));
+                    proofs.push_back(nullptr);
+                    continue;
+                }
+                (*rewriter)(input->form(i), rewritten, proof);
+                checkpoint(m);
+                steps += rewriter->get_num_steps();
+                if (input->proofs_enabled()) proof = m.mk_modus_ponens(input->pr(i), proof);
+                outputs.push_back(rewritten);
+                proofs.push_back(proof);
+                decided = m.is_false(rewritten);
+            }
+            // The outputs are ASTs: release the arena before the goal is updated and
+            // measured, so its nodes and history do not add to that peak.
+            lap(time_rewrite);
+            cleanup();
+            lap(time_teardown);
+            // The goal must not grow. All rewrites are kept when the resulting goal is no
+            // larger than the input; together they can decide it (elim_redundancies finds
+            // complementary literals) even when single rewrites add nodes. Otherwise each
+            // formula keeps its rewrite only if that does not add nodes, and if the goal still
+            // grows, the input is returned unchanged. A decided goal collapses to false.
+            bool guard = !decided && arena_params(params).no_expand();
+            goal_ref saved;
+            unsigned before = 0;
+            if (guard) {
+                saved = alloc(goal, *input);
+                before = input->num_exprs();
+            }
+            auto apply = [&](goal& g, svector<bool> const& keep) {
+                for (unsigned i = 0; i < outputs.size() && !g.inconsistent(); ++i)
+                    if (!keep[i]) g.update(i, outputs.get(i), proofs.get(i), g.dep(i));
+                g.elim_redundancies();
+                return !guard || g.inconsistent() || g.num_exprs() <= before;
+            };
+            svector<bool> keep(outputs.size(), false);
+            goal_ref out = input;
+            if (!apply(*input.get(), keep) && guard) {
+                out = alloc(goal, *saved);
+                choose_non_expanding(*out.get(), originals, outputs, proofs, keep);
+                if (!apply(*out.get(), keep)) {
+                    ++goal_reverts;
+                    out = saved;
+                }
+            }
+            lap(time_guard);
+            out->inc_depth();
+            result.push_back(out.get());
+        }
+        catch (rewriter_exception& ex) { throw tactic_exception(ex.what()); }
+    }
+};
+
+}
+
+tactic* mk_arena2_simplify_tactic(ast_manager& m, params_ref const& p) {
+    return clean(alloc(arena2_simplify_tactic, m, p));
+}
+
+namespace {
+
+// Returns the input goal unchanged when the wrapped arena transformation enlarged its shared
+// DAG. The wrapped tactic updates its input in place, so the input is copied first; the copy
+// keeps the input's model converter, proofs and dependencies.
+class non_expanding_tactic : public tactic {
+    tactic_ref m_t;
+    params_ref m_params;
+    unsigned m_reverts = 0;
+public:
+    non_expanding_tactic(tactic* t, params_ref const& p): m_t(t), m_params(p) {}
+    char const* name() const override { return m_t->name(); }
+    void cleanup() override { m_t->cleanup(); }
+    void collect_param_descrs(param_descrs& r) override { m_t->collect_param_descrs(r); }
+    tactic* translate(ast_manager& m) override { return alloc(non_expanding_tactic, m_t->translate(m), m_params); }
+    void updt_params(params_ref const& p) override { m_params.append(p); m_t->updt_params(p); }
+    void collect_statistics(statistics& st) const override {
+        m_t->collect_statistics(st);
+        st.update("arena-pipeline.goal-reverts", m_reverts);
+    }
+    void reset_statistics() override { m_reverts = 0; m_t->reset_statistics(); }
+    void display_pipeline(params_ref const& p, tactic_display_ctx& ctx) override { m_t->display_pipeline(p, ctx); }
+    void operator()(goal_ref const& in, goal_ref_buffer& result) override {
+        if (!arena_params(m_params).no_expand()) {
+            (*m_t)(in, result);
+            return;
+        }
+        goal_ref original = alloc(goal, *in);
+        unsigned before = in->num_exprs();
+        (*m_t)(in, result);
+        if (result.size() != 1 || result[0]->inconsistent() || result[0]->num_exprs() <= before)
+            return;
+        ++m_reverts;
+        result.reset();
+        result.push_back(original.get());
+    }
+};
+
+}
+
+tactic* mk_arena2_pipeline_tactic(ast_manager& m, params_ref const& p) {
+    return alloc(non_expanding_tactic, alloc(dependent_expr_state_tactic, m, p, mk_arena2_pipeline_simplifier), p);
+}
+
+tactic* mk_solve_eqs_arena2_tactic(ast_manager& m, params_ref const& p) {
+    return alloc(dependent_expr_state_tactic, m, p,
+        [](ast_manager& m, params_ref const& p, dependent_expr_state& s) -> dependent_expr_simplifier* {
+            return alloc(solve_eqs_arena2_simplifier, m, p, s);
+        });
+}
+
+tactic* mk_elim_unconstrained_arena2_tactic(ast_manager& m, params_ref const& p) {
+    return alloc(dependent_expr_state_tactic, m, p,
+        [](ast_manager& m, params_ref const& p, dependent_expr_state& s) -> dependent_expr_simplifier* {
+            return alloc(elim_unconstrained_arena2, m, p, s);
+        });
+}

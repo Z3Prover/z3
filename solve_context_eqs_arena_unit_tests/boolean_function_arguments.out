@@ -1,0 +1,10 @@
+(goals
+(goal
+  (ite p (= (f p) (f true)) (= (f p) (f false)))
+  :precision precise :depth 1)
+)
+(goals
+(goal
+  :precision precise :depth 1)
+)
+sat

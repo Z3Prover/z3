@@ -8,8 +8,7 @@ Copyright (c) 2026 Microsoft Corporation
 
 namespace arena {
 recfun_rewriter::recfun_rewriter(rewrite_builder& builder, params_ref const& p):
-    rewriter_plugin(p), b(builder), u(builder.m), m_pins(builder.m),
-    m_definition_pins(builder.m), m_body_pins(builder.m) { refresh_definitions(); }
+    rewriter_plugin(p), b(builder), u(builder.m), m_pins(builder.m), m_generation(u.get_generation()) {}
 
 void recfun_rewriter::updt_params(params_ref const& p) {
     rewriter_plugin::updt_params(p);
@@ -18,67 +17,58 @@ void recfun_rewriter::updt_params(params_ref const& p) {
 
 bool recfun_rewriter::refresh_definitions() {
     m_unfolds = 0;
-    auto functions = u.get_rec_funs();
-    bool changed = !m_templates_valid || functions.size() != m_definition_rhs.size();
-    for (auto* f : functions) {
-        if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
-        expr* previous = nullptr;
-        if (!m_definition_rhs.find(f, previous) || previous != u.get_def(f).get_rhs()) changed = true;
-    }
-    if (!changed) return false;
-    // A canceled compilation must be retried even if the definition set has
-    // subsequently returned to the previous snapshot.
-    m_templates_valid = false;
+    if (u.get_generation() == m_generation) return false;
+    m_generation = u.get_generation();
     m_index.reset(); m_programs.reset(); m_pins.reset();
-    for (auto* f : functions) {
-        auto* rhs = u.get_def(f).get_rhs();
-        if (!rhs) continue;
-        struct frame { expr* term; bool expanded; };
-        vector<frame> todo;
-        obj_map<expr, unsigned> indices;
-        program p;
-        bool supported = true;
-        todo.push_back({rhs, false});
-        while (!todo.empty() && supported) {
-            if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
-            auto [term, expanded] = todo.back(); todo.pop_back();
-            if (indices.contains(term)) continue;
-            if (is_quantifier(term)) { supported = false; break; }
-            if (!expanded && is_app(term)) {
-                todo.push_back({term, true});
-                for (auto* child : *to_app(term)) todo.push_back({child, false});
-                continue;
-            }
-            instruction op;
-            if (is_var(term)) {
-                op.variable = to_var(term)->get_idx();
-                if (op.variable >= f->get_arity()) { supported = false; break; }
-            }
-            else {
-                auto* app = to_app(term);
-                op.decl = app->get_decl();
-                m_pins.push_back(op.decl);
-                p.recursive |= op.decl->get_family_id() == get_family_id();
-                p.uninterpreted |= op.decl->get_family_id() == null_family_id;
-                for (auto* child : *app) op.children.push_back(indices[child]);
-            }
-            indices.insert(term, p.code.size());
-            p.code.push_back(std::move(op));
-        }
-        if (!supported) continue;
-        m_pins.push_back(f);
-        m_index.insert(f, m_programs.size());
-        m_programs.push_back(std::move(p));
-    }
-    m_definition_rhs.reset(); m_definition_pins.reset(); m_body_pins.reset();
-    for (auto* f : functions) {
-        auto* rhs = u.get_def(f).get_rhs();
-        m_definition_rhs.insert(f, rhs);
-        m_definition_pins.push_back(f);
-        if (rhs) m_body_pins.push_back(rhs);
-    }
-    m_templates_valid = true;
     return true;
+}
+
+recfun_rewriter::program const* recfun_rewriter::compile(func_decl* f) {
+    unsigned index;
+    if (m_index.find(f, index)) return &m_programs[index];
+    if (!u.has_def(f)) return nullptr;
+    auto* rhs = u.get_def(f).get_rhs();
+    if (!rhs) return nullptr;
+    struct frame { expr* term; bool expanded; };
+    vector<frame> todo;
+    obj_map<expr, unsigned> indices;
+    program p;
+    todo.push_back({rhs, false});
+    while (!todo.empty() && p.supported) {
+        if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+        auto [term, expanded] = todo.back(); todo.pop_back();
+        if (indices.contains(term)) continue;
+        if (is_quantifier(term)) { p.supported = false; break; }
+        if (!expanded && is_app(term)) {
+            todo.push_back({term, true});
+            for (auto* child : *to_app(term)) todo.push_back({child, false});
+            continue;
+        }
+        instruction op;
+        if (is_var(term)) {
+            op.variable = to_var(term)->get_idx();
+            if (op.variable >= f->get_arity()) { p.supported = false; break; }
+        }
+        else {
+            auto* app = to_app(term);
+            op.decl = app->get_decl();
+            p.recursive |= op.decl->get_family_id() == get_family_id();
+            p.uninterpreted |= op.decl->get_family_id() == null_family_id;
+            for (auto* child : *app) op.children.push_back(indices[child]);
+        }
+        indices.insert(term, p.code.size());
+        p.code.push_back(std::move(op));
+    }
+    // Pin only after a completed compilation: a canceled one is retried.
+    if (p.supported) {
+        for (auto const& op : p.code)
+            if (op.decl) m_pins.push_back(op.decl);
+    }
+    else p.code.reset();
+    m_pins.push_back(f);
+    m_index.insert(f, m_programs.size());
+    m_programs.push_back(std::move(p));
+    return &m_programs.back();
 }
 
 bool recfun_rewriter::ground_value(node_id n) const {
@@ -103,20 +93,20 @@ bool recfun_rewriter::ground_value(node_id n) const {
     return true;
 }
 
-br_status recfun_rewriter::reduce(node_id n, node_id& result) {
-    if (b.a.get_kind(n) != AST_APP || b.a.get_decl(n)->get_family_id() != get_family_id()) return BR_FAILED;
+std::pair<br_status, symbol> recfun_rewriter::reduce(node_id n, node_id& result) {
+    if (b.a.get_kind(n) != AST_APP || b.a.get_decl(n)->get_family_id() != get_family_id()) return {BR_FAILED, symbol::null};
     if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
-    if (!m_templates_valid) return BR_FAILED;
-    unsigned index;
-    if (!m_index.find(b.a.get_decl(n), index)) return BR_FAILED;
-    auto const& p = m_programs[index];
+    if (u.get_generation() != m_generation) return {BR_FAILED, symbol::null};
+    auto const* compiled = compile(b.a.get_decl(n));
+    if (!compiled || !compiled->supported) return {BR_FAILED, symbol::null};
+    auto const& p = *compiled;
     rewriter_params params(*m_params);
     if (m_unfolds >= params.max_recfun_unfoldings() || (!params.unfold_recursive_functions() && p.uninterpreted))
-        return BR_FAILED;
+        return {BR_FAILED, symbol::null};
     auto args = b.args_view(n);
     if (p.recursive) {
-        if (args.empty()) return BR_FAILED;
-        for (auto arg : args) if (!ground_value(arg)) return BR_FAILED;
+        if (args.empty()) return {BR_FAILED, symbol::null};
+        for (auto arg : args) if (!ground_value(arg)) return {BR_FAILED, symbol::null};
     }
     ++m_unfolds;
     vector<node_id> values;
@@ -129,6 +119,6 @@ br_status recfun_rewriter::reduce(node_id n, node_id& result) {
             values.push_back(b.mk_app(op.decl, children));
         }
     }
-    result = values.back(); return BR_REWRITE_FULL;
+    result = values.back(); return {BR_REWRITE_FULL, symbol::null};
 }
 }

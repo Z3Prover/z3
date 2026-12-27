@@ -7,50 +7,144 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/arena/bv_rewriter.h"
 #include <algorithm>
 #include <limits>
+#include <optional>
 #include <stdexcept>
 
 namespace arena {
 
 rational bv_rewriter::signed_value(rational const& value, unsigned w) const {
     rational normalized = mod2k(value, w);
-    return normalized >= rational::power_of_two(w - 1) ? normalized - rational::power_of_two(w) : normalized;
+    return normalized >= pow2(w - 1) ? normalized - pow2(w) : normalized;
+}
+
+bool bv_rewriter::concat_changes(argument_view args) const {
+    if (args.size() < 2) return true;
+    func_decl* prior = nullptr;
+    node_id prior_node;
+    auto fid = b.bv.get_family_id();
+    for (auto n : args) {
+        auto* d = b.a.app_decl(n);
+        if (d && d->get_family_id() != fid) d = nullptr;
+        auto k = d ? d->get_decl_kind() : LAST_BV_OP;
+        if (k == OP_CONCAT) return true;
+        bool numeral = k == OP_BV_NUM || k == OP_BIT0 || k == OP_BIT1;
+        if (numeral && prior) {
+            auto pk = prior->get_decl_kind();
+            if (pk == OP_BV_NUM || pk == OP_BIT0 || pk == OP_BIT1) return true;
+        }
+        if (k == OP_EXTRACT && prior && prior->get_decl_kind() == OP_EXTRACT &&
+            prior->get_parameter(1).get_int() == d->get_parameter(0).get_int() + 1 &&
+            b.equal(b.a.arg(prior_node, 0), b.a.arg(n, 0)))
+            return true;
+        prior = d;
+        prior_node = n;
+    }
+    return false;
 }
 
 node_id bv_rewriter::concat(argument_view args) {
-    vector<node_id> todo;
+    sbuffer<node_id, 16> todo, pieces;
     for (unsigned i = args.size(); i > 0; --i) todo.push_back(args[i - 1]);
-    vector<node_id> pieces;
+    // Adjacent numerals and contiguous extracts of one term are fused as a run and built
+    // once when the run ends, rather than allocating every pairwise intermediate.
+    enum class run_kind { none, numeral, extraction } run = run_kind::none;
+    unsigned run_length = 0, run_width = 0, high = 0, low = 0;
+    rational value;
+    node_id run_node, run_term;
+    auto flush = [&]() {
+        if (run == run_kind::none) return;
+        if (run_length == 1) pieces.push_back(run_node);
+        else if (run == run_kind::numeral) pieces.push_back(b.bv_number(value, run_width));
+        else pieces.push_back(extract_node(high, low, run_term));
+        run = run_kind::none;
+    };
     while (!todo.empty()) {
         auto n = todo.back(); todo.pop_back();
         if (b.is_bv(n, OP_CONCAT)) {
             for (unsigned i = b.a.num_args(n); i > 0; --i) todo.push_back(b.a.arg(n, i - 1));
             continue;
         }
-        if (!pieces.empty()) {
-            auto prior = pieces.back();
-            rational x, y;
-            if (b.bv_numeral(prior, x) && b.bv_numeral(n, y)) {
-                pieces.back() = b.bv_number(x * rational::power_of_two(width(n)) + y, width(prior) + width(n));
+        rational v;
+        if (b.bv_numeral(n, v)) {
+            unsigned w = width(n);
+            if (run == run_kind::numeral) {
+                value = value * pow2(w) + v;
+                run_width += w;
+                ++run_length;
                 continue;
             }
-            if (b.is_bv(prior, OP_EXTRACT) && b.is_bv(n, OP_EXTRACT) && b.equal(b.a.arg(prior, 0), b.a.arg(n, 0))) {
-                auto* p = b.a.get_decl(prior); auto* q = b.a.get_decl(n);
-                if (p->get_parameter(1).get_int() == q->get_parameter(0).get_int() + 1) {
-                    pieces.back() = extract(p->get_parameter(0).get_int(), q->get_parameter(1).get_int(), b.a.arg(n, 0));
-                    continue;
-                }
-            }
+            flush();
+            run = run_kind::numeral;
+            value = v;
+            run_width = w;
+            run_node = n;
+            run_length = 1;
+            continue;
         }
+        if (b.is_bv(n, OP_EXTRACT)) {
+            auto* d = b.a.get_decl(n);
+            unsigned h = d->get_parameter(0).get_int(), l = d->get_parameter(1).get_int();
+            auto term = b.a.arg(n, 0);
+            if (run == run_kind::extraction && low == h + 1 && b.equal(run_term, term)) {
+                low = l;
+                ++run_length;
+                continue;
+            }
+            flush();
+            run = run_kind::extraction;
+            high = h;
+            low = l;
+            run_term = term;
+            run_node = n;
+            run_length = 1;
+            continue;
+        }
+        flush();
         pieces.push_back(n);
     }
+    flush();
     if (pieces.size() == 1) return pieces[0];
     return b.mk_bv(OP_CONCAT, pieces);
+}
+
+// Builds extract(n) with only constant-time folds. Results are returned for full
+// normalization, so the remaining extract node is reduced one level at a time and
+// memoized, instead of being pushed recursively through a shared DAG.
+node_id bv_rewriter::extract_node(unsigned high, unsigned low, node_id n) {
+    if (low == 0 && high + 1 == width(n)) return n;
+    rational value;
+    if (b.bv_numeral(n, value)) return b.bv_number(div(value, pow2(low)), high - low + 1);
+    if (b.is_bv(n, OP_EXTRACT)) {
+        unsigned offset = b.a.get_decl(n)->get_parameter(1).get_int();
+        parameter nested[] = {parameter(high + offset), parameter(low + offset)};
+        return b.mk_bv(OP_EXTRACT, {b.a.arg(n, 0)}, 2, nested);
+    }
+    parameter params[] = {parameter(high), parameter(low)};
+    return b.mk_bv(OP_EXTRACT, {n}, 2, params);
+}
+
+// Extract declarations probed by the slice rules, created once per (sort, high, low).
+func_decl* bv_rewriter::extract_decl(unsigned high, unsigned low, sort* s) {
+    uint64_t key = (uint64_t(s->get_id()) << 40) ^ (uint64_t(high) << 20) ^ low;
+    func_decl* d = nullptr;
+    if (m_extract_decls.find(key, d) && d->get_domain(0) == s &&
+        d->get_parameter(0).get_int() == static_cast<int>(high) && d->get_parameter(1).get_int() == static_cast<int>(low))
+        return d;
+    parameter ps[] = {parameter(high), parameter(low)};
+    d = b.m.mk_func_decl(b.bv.get_family_id(), OP_EXTRACT, 2, ps, 1, &s);
+    m_pinned_decls.push_back(d);
+    m_extract_decls.insert(key, d);
+    return d;
+}
+
+bool bv_rewriter::single_use(node_id n) const {
+    return !b.a.has_ge2_parent(n);
 }
 
 node_id bv_rewriter::extract(unsigned high, unsigned low, node_id n) {
     if (low == 0 && high + 1 == width(n)) return n;
     rational value;
-    if (b.bv_numeral(n, value)) return b.bv_number(div(value, rational::power_of_two(low)), high - low + 1);
+    if (b.bv_numeral(n, value)) return b.bv_number(div(value, pow2(low)), high - low + 1);
     parameter params[] = {parameter(high), parameter(low)};
     if (b.is_bv(n, OP_EXTRACT)) {
         unsigned offset = b.a.get_decl(n)->get_parameter(1).get_int();
@@ -63,30 +157,40 @@ node_id bv_rewriter::extract(unsigned high, unsigned low, node_id n) {
         for (auto child : b.args_view(n)) {
             unsigned w = width(child); offset -= w;
             if (offset > high || offset + w <= low) continue;
-            pieces.push_back(extract(std::min(high, offset + w - 1) - offset, std::max(low, offset) - offset, child));
+            pieces.push_back(extract_node(std::min(high, offset + w - 1) - offset, std::max(low, offset) - offset, child));
         }
         return concat(pieces);
     }
     if (b.is_bv(n, OP_ZERO_EXT) || b.is_bv(n, OP_SIGN_EXT)) {
         auto child = b.a.arg(n, 0);
         unsigned w = width(child);
-        if (high < w) return extract(high, low, child);
+        if (high < w) return extract_node(high, low, child);
         bool sign = b.is_bv(n, OP_SIGN_EXT);
         unsigned count = high - std::max(low, w) + 1;
         node_id fill;
         if (sign) {
-            auto msb = extract(w - 1, w - 1, child);
+            auto msb = extract_node(w - 1, w - 1, child);
             parameter repeat(count);
             fill = count == 1 ? msb : b.mk_bv(OP_REPEAT, {msb}, 1, &repeat);
         }
         else fill = b.bv_number(rational(0), count);
         if (low >= w) return fill;
-        return concat({fill, extract(w - 1, low, child)});
+        return concat({fill, extract_node(w - 1, low, child)});
     }
     if (b.is_basic(n, OP_ITE)) {
-        auto t = extract(high, low, b.a.arg(n, 1));
-        auto e = extract(high, low, b.a.arg(n, 2));
-        return b.mk_basic(OP_ITE, {b.a.arg(n, 0), t, e});
+        // As in the legacy rewriter, do not duplicate a shared ite tree. A shared ite is
+        // also kept when pushing would build a second ite over non-constant branches.
+        auto then_branch = b.a.arg(n, 1), else_branch = b.a.arg(n, 2);
+        rational tv, ev;
+        bool constant = b.bv_numeral(then_branch, tv) && b.bv_numeral(else_branch, ev);
+        if ((single_use(then_branch) || single_use(else_branch) ||
+             !b.is_basic(then_branch, OP_ITE) || !b.is_basic(else_branch, OP_ITE)) &&
+            (constant || b.can_flatten(n))) {
+            auto t = extract_node(high, low, then_branch);
+            auto e = extract_node(high, low, else_branch);
+            return b.mk_basic(OP_ITE, {b.a.arg(n, 0), t, e});
+        }
+        return b.mk_bv(OP_EXTRACT, {n}, 2, params);
     }
     auto kind = b.a.get_kind(n) == AST_APP ? b.a.get_decl(n)->get_decl_kind() : LAST_BV_OP;
     bool bitop = b.is_bv(n, OP_BAND) || b.is_bv(n, OP_BOR) || b.is_bv(n, OP_BXOR) || b.is_bv(n, OP_BNOT);
@@ -99,9 +203,9 @@ node_id bv_rewriter::extract(unsigned high, unsigned low, node_id n) {
                 trim = false;
                 break;
             }
-    if (trim || ((bitop || arithmetic) && bv_rewriter_params(*m_params).bv_extract_prop())) {
+    if (trim || ((bitop || arithmetic) && bv_params().bv_extract_prop())) {
         vector<node_id> args;
-        for (auto child : b.args_view(n)) args.push_back(extract(high, low, child));
+        for (auto child : b.args_view(n)) args.push_back(extract_node(high, low, child));
         return b.mk_bv(kind, args);
     }
     return b.mk_bv(OP_EXTRACT, {n}, 2, params);
@@ -118,7 +222,7 @@ node_id bv_rewriter::extension(bool sign, unsigned count, node_id n) {
     if (sign && b.is_bv(n, OP_ZERO_EXT) && b.a.get_decl(n)->get_parameter(0).get_int() > 0)
         return extension(false, count + b.a.get_decl(n)->get_parameter(0).get_int(), b.a.arg(n, 0));
     if (!sign) return concat({b.bv_number(rational(0), count), n});
-    if (bv_rewriter_params(*m_params).elim_sign_ext()) {
+    if (bv_params().elim_sign_ext()) {
         auto msb = extract(width(n) - 1, width(n) - 1, n);
         parameter repeat(count);
         auto fill = count == 1 ? msb : b.mk_bv(OP_REPEAT, {msb}, 1, &repeat);
@@ -138,6 +242,20 @@ node_id bv_rewriter::bit(node_id n, unsigned index) {
     if (b.is_bv(n, OP_MKBV)) return b.a.arg(n, index);
     if (b.is_bv(n, OP_EXTRACT)) return predicate(b.a.arg(n, 0), index + b.a.get_decl(n)->get_parameter(1).get_int());
     if (b.is_bv(n, OP_BNOT)) return b.negate(predicate(b.a.arg(n, 0), index));
+    // Projecting a bit out of a shared wide bitwise or ite term would copy that term's
+    // structure once per projected position. Keep the projection unless at most one
+    // operand is symbolic, where it folds to a single projection.
+    if (width(n) > 1 && !b.can_flatten(n) &&
+        (b.is_bv(n, OP_BAND) || b.is_bv(n, OP_BOR) || b.is_bv(n, OP_BXOR) || b.is_basic(n, OP_ITE))) {
+        rational v;
+        unsigned symbolic = 0;
+        for (unsigned i = b.is_basic(n, OP_ITE) ? 1 : 0, count = b.a.num_args(n); i < count; ++i)
+            symbolic += !b.bv_numeral(b.a.arg(n, i), v);
+        if (symbolic > 1) {
+            parameter position(index);
+            return b.mk_bv(OP_BIT2BOOL, {n}, 1, &position);
+        }
+    }
     if (b.is_bv(n, OP_BAND) || b.is_bv(n, OP_BOR) || b.is_bv(n, OP_BXOR)) {
         decl_kind kind = b.is_bv(n, OP_BAND) ? OP_AND : b.is_bv(n, OP_BOR) ? OP_OR : OP_XOR;
         if (kind == OP_XOR) {
@@ -168,9 +286,12 @@ node_id bv_rewriter::bit(node_id n, unsigned index) {
 }
 
 node_id bv_rewriter::bitwise(decl_kind kind, argument_view args, unsigned w) {
-    rational all = rational::power_of_two(w) - rational(1);
+    rational all = pow2(w) - rational(1);
     rational constant = kind == OP_BAND ? all : rational(0);
-    vector<node_id> todo, symbolic;
+    sbuffer<node_id, 16> todo, symbolic;
+    // Allocated only for wide operand lists.
+    scoped_ptr<u_map<bool>> seen, complements;
+    bool indexed = false;
     for (unsigned i = args.size(); i > 0; --i) todo.push_back(args[i - 1]);
     while (!todo.empty()) {
         auto n = todo.back(); todo.pop_back();
@@ -179,11 +300,34 @@ node_id bv_rewriter::bitwise(decl_kind kind, argument_view args, unsigned w) {
             constant = kind == OP_BAND ? bitwise_and(constant, value) : kind == OP_BOR ? bitwise_or(constant, value) : bitwise_xor(constant, value);
             continue;
         }
-        if (b.is_bv(n, kind) && bool_rewriter_params(*m_params).flat() && b.can_flatten(n)) {
+        if (b.is_bv(n, kind) && bool_params().flat() && b.can_flatten(n)) {
             for (unsigned i = b.a.num_args(n); i > 0; --i) todo.push_back(b.a.arg(n, i - 1));
             continue;
         }
         bool duplicate = false;
+        // Wide operand lists filter candidates by hash-consed identity, as the legacy
+        // rewriter does; the exact scan below runs only on a possible match. Entries
+        // removed by XOR cancellation stay indexed, which only costs an unsuccessful scan.
+        auto id = [&](node_id x) { return b.a.find(x).index; };
+        auto index = [&](node_id x) {
+            seen->insert(id(x), true);
+            if (b.is_bv(x, OP_BNOT)) complements->insert(id(b.a.arg(x, 0)), true);
+        };
+        if (symbolic.size() >= 8) {
+            if (!indexed) {
+                indexed = true;
+                seen = alloc(u_map<bool>);
+                complements = alloc(u_map<bool>);
+                for (auto x : symbolic) index(x);
+            }
+            bool candidate = seen->contains(id(n)) || complements->contains(id(n)) ||
+                             (b.is_bv(n, OP_BNOT) && seen->contains(id(b.a.arg(n, 0))));
+            if (!candidate) {
+                symbolic.push_back(n);
+                index(n);
+                continue;
+            }
+        }
         for (unsigned i = 0; i < symbolic.size(); ++i) {
             auto prior = symbolic[i];
             bool same = b.equal(prior, n);
@@ -198,7 +342,10 @@ node_id bv_rewriter::bitwise(decl_kind kind, argument_view args, unsigned w) {
             }
             break;
         }
-        if (!duplicate) symbolic.push_back(n);
+        if (!duplicate) {
+            symbolic.push_back(n);
+            if (indexed) index(n);
+        }
     }
     if ((kind == OP_BAND && constant.is_zero()) || (kind == OP_BOR && constant == all)) return b.bv_number(constant, w);
     if (kind == OP_BAND && constant != all)
@@ -216,7 +363,7 @@ node_id bv_rewriter::bitwise(decl_kind kind, argument_view args, unsigned w) {
                 }
                 zeros += bits;
             }
-            if (zeros && constant < rational::power_of_two(zeros))
+            if (zeros && constant < pow2(zeros))
                 return b.bv_number(rational(0), w);
         }
     bool identity = kind == OP_BAND ? constant == all : constant.is_zero();
@@ -224,8 +371,8 @@ node_id bv_rewriter::bitwise(decl_kind kind, argument_view args, unsigned w) {
     if ((kind == OP_BOR || kind == OP_BXOR) && symbolic.size() > 1)
         if (auto packed = pack_fields(symbolic, w); packed != node_id{})
             return packed;
-    if (bv_rewriter_params(*m_params).bv_sort_ac())
-        std::sort(symbolic.begin(), symbolic.end(), [&](node_id x, node_id y) { return b.compare(x, y) < 0; });
+    if (bv_params().bv_sort_ac())
+        b.sort_nodes(symbolic);
     return symbolic.size() == 1 ? symbolic[0] : b.mk_bv(kind, symbolic);
 }
 
@@ -284,14 +431,14 @@ node_id bv_rewriter::pack_fields(argument_view args, unsigned w) {
 }
 
 node_id bv_rewriter::render(monomial const& term, unsigned w) {
-    rational modulus = rational::power_of_two(w);
+    rational modulus = pow2(w);
     rational coefficient = mod(term.coefficient, modulus);
     if (coefficient.is_zero() || term.factors.empty()) return b.bv_number(coefficient, w);
     node_id body = term.factors.size() == 1 ? term.factors[0] : b.mk_bv(OP_BMUL, term.factors);
     if (coefficient.is_one()) return body;
     if (coefficient + rational(1) == modulus) return b.mk_bv(OP_BNEG, {body});
     unsigned shift;
-    if (bv_rewriter_params(*m_params).mul2concat() && coefficient.is_power_of_two(shift)) {
+    if (bv_params().mul2concat() && coefficient.is_power_of_two(shift)) {
         auto low = extract(w - shift - 1, 0, body);
         return concat({low, b.bv_number(rational(0), shift)});
     }
@@ -317,13 +464,14 @@ bv_rewriter::monomial bv_rewriter::monomial_of(argument_view args, rational coef
 }
 
 bool bv_rewriter::collect(argument_view args, decl_kind kind, unsigned w, vector<monomial>& terms) {
-    rational modulus = rational::power_of_two(w);
+    rational modulus = pow2(w);
     bool combined = false;
     struct item { node_id n; rational coefficient; };
     vector<item> todo;
     for (unsigned i = args.size(); i > 0; --i) todo.push_back({args[i - 1], rational(kind == OP_BNEG || (kind == OP_BSUB && i > 1) ? -1 : 1)});
-    structural_index index(b);
-    std::unordered_map<uint64_t, vector<unsigned>> buckets;
+    constexpr unsigned small_terms = 8;
+    scoped_ptr<structural_index> index;
+    std::optional<std::unordered_map<uint64_t, vector<unsigned>>> buckets;
     while (!todo.empty()) {
         if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
         auto current = todo.back(); todo.pop_back();
@@ -335,23 +483,49 @@ bool bv_rewriter::collect(argument_view args, decl_kind kind, unsigned w, vector
         }
         if (b.is_bv(current.n, OP_BNEG)) { todo.push_back({b.a.arg(current.n, 0), -current.coefficient}); continue; }
         auto term = monomial_of({current.n}, current.coefficient, w);
-        bool merged = false;
-        uint64_t hash = term.factors.size();
-        for (auto factor : term.factors) hash = hash * UINT64_C(1099511628211) ^ index.hash(factor);
-        auto& candidates = buckets[hash];
-        for (auto position : candidates) {
-            auto& prior = terms[position];
-            if (prior.factors.size() != term.factors.size()) continue;
-            bool same = true;
-            for (unsigned i = 0; i < term.factors.size(); ++i) same &= b.equal(prior.factors[i], term.factors[i]);
-            if (same) {
-                prior.coefficient = mod(prior.coefficient + term.coefficient, modulus);
-                merged = combined = true;
-                break;
+        auto same = [&](monomial const& prior) {
+            if (prior.factors.size() != term.factors.size()) return false;
+            for (unsigned i = 0; i < term.factors.size(); ++i)
+                if (!b.equal(prior.factors[i], term.factors[i])) return false;
+            return true;
+        };
+        auto signature = [&](monomial const& m) {
+            uint64_t hash = m.factors.size();
+            for (auto factor : m.factors) hash = hash * UINT64_C(1099511628211) ^ index->hash(factor);
+            return hash;
+        };
+        // Few terms are matched directly; structural hashing pays off only for wide sums.
+        if (!index && terms.size() >= small_terms) {
+            index = alloc(structural_index, b);
+            buckets.emplace();
+            for (unsigned i = 0; i < terms.size(); ++i)
+                (*buckets)[signature(terms[i])].push_back(i);
+        }
+        monomial* prior = nullptr;
+        vector<unsigned>* candidates = nullptr;
+        if (index) {
+            candidates = &(*buckets)[signature(term)];
+            // Bucket mates often share the bounded hash but differ deep in their cones.
+            auto deep = [&](monomial const& m) {
+                for (unsigned i = 0; i < term.factors.size(); ++i)
+                    if (!index->may_equal(m.factors[i], term.factors[i])) return false;
+                return true;
+            };
+            for (auto position : *candidates) {
+                auto& t = terms[position];
+                if (t.factors.size() == term.factors.size() && deep(t) && same(t)) { prior = &t; break; }
             }
         }
-        if (!merged) {
-            candidates.push_back(terms.size());
+        else {
+            for (auto& t : terms)
+                if (same(t)) { prior = &t; break; }
+        }
+        if (prior) {
+            prior->coefficient = mod(prior->coefficient + term.coefficient, modulus);
+            combined = true;
+        }
+        else {
+            if (candidates) candidates->push_back(terms.size());
             terms.push_back(std::move(term));
         }
     }
@@ -362,8 +536,34 @@ node_id bv_rewriter::render(vector<monomial> const& terms, unsigned w) {
     vector<node_id> result;
     for (auto const& term : terms) if (!term.coefficient.is_zero()) result.push_back(render(term, w));
     if (result.empty()) return b.bv_number(rational(0), w);
-    if (bv_rewriter_params(*m_params).bv_sort_ac()) std::sort(result.begin(), result.end(), [&](node_id x, node_id y) { return b.compare(x, y) < 0; });
+    if (bv_params().bv_sort_ac())
+        b.sort_nodes(result);
     return result.size() == 1 ? result[0] : b.mk_bv(OP_BADD, result);
+}
+
+// polynomial renders a sum back to itself when its summands are distinct, already in
+// canonical order, and each renders back to itself as a monomial: a plain term (not a
+// numeral, negation, product or flattenable sum) with coefficient one, or the negation
+// of a plain term with coefficient -1 above width one. Legacy reports such sums unchanged.
+bool bv_rewriter::sum_changes(argument_view args) const {
+    constexpr unsigned small_sum = 8;
+    if (args.size() < 2 || args.size() > small_sum) return true;
+    rational value;
+    auto plain = [&](node_id n) {
+        return !b.bv_numeral(n, value) && !b.is_bv(n, OP_BNEG) && !b.is_bv(n, OP_BMUL) &&
+               !((b.is_bv(n, OP_BADD) || b.is_bv(n, OP_BSUB)) && b.can_flatten(n));
+    };
+    auto factor = [&](node_id n) { return b.is_bv(n, OP_BNEG) ? b.a.arg(n, 0) : n; };
+    bool wide = b.bv.get_bv_size(b.a.get_sort(args[0])) > 1;
+    for (unsigned i = 0; i < args.size(); ++i) {
+        auto n = args[i];
+        if (b.is_bv(n, OP_BNEG) ? !wide || !plain(b.a.arg(n, 0)) : !plain(n))
+            return true;
+        for (unsigned j = 0; j < i; ++j)
+            if (b.equal(factor(args[j]), factor(n))) return true;
+        if (i > 0 && bv_params().bv_sort_ac() && b.compare(args[i - 1], n) > 0) return true;
+    }
+    return false;
 }
 
 node_id bv_rewriter::polynomial(decl_kind kind, argument_view args, unsigned w) {
@@ -373,18 +573,105 @@ node_id bv_rewriter::polynomial(decl_kind kind, argument_view args, unsigned w) 
     return render(terms, w);
 }
 
+// Low bits known to be zero (sea's zeroLow), by a depth-bounded structural analysis.
+unsigned bv_rewriter::low_zeros(node_id n, unsigned depth) const {
+    unsigned w = width(n);
+    rational value;
+    if (b.bv_numeral(n, value)) return value.is_zero() ? w : value.trailing_zeros();
+    if (depth == 0) return 0;
+    if (b.is_bv(n, OP_BMUL)) {
+        unsigned total = 0;
+        for (auto child : b.args_view(n)) total += low_zeros(child, depth - 1);
+        return std::min(total, w);
+    }
+    if (b.is_bv(n, OP_BADD) || b.is_bv(n, OP_BAND) || b.is_bv(n, OP_BOR) || b.is_bv(n, OP_BXOR) || b.is_basic(n, OP_ITE)) {
+        // An AND is zero where any operand is; the other operations only where all are.
+        bool conjunction = b.is_bv(n, OP_BAND);
+        unsigned result = conjunction ? 0 : w;
+        auto args = b.args_view(n);
+        for (unsigned i = b.is_basic(n, OP_ITE) ? 1 : 0; i < args.size(); ++i) {
+            unsigned z = low_zeros(args[i], depth - 1);
+            result = conjunction ? std::max(result, z) : std::min(result, z);
+            if (result == (conjunction ? w : 0)) break;
+        }
+        return result;
+    }
+    if (b.is_bv(n, OP_CONCAT)) {
+        auto args = b.args_view(n);
+        unsigned total = 0;
+        for (unsigned i = args.size(); i-- > 0;) {
+            unsigned z = low_zeros(args[i], depth - 1);
+            total += z;
+            if (z < width(args[i])) break;
+        }
+        return total;
+    }
+    if (b.is_bv(n, OP_BSHL) && b.bv_numeral(b.a.arg(n, 1), value))
+        return value >= rational(w) ? w : std::min(w, low_zeros(b.a.arg(n, 0), depth - 1) + value.get_unsigned());
+    return 0;
+}
+
+unsigned bv_rewriter::low_zeros(monomial const& term, unsigned w) const {
+    rational c = mod(term.coefficient, pow2(w));
+    if (c.is_zero()) return w;
+    unsigned total = c.trailing_zeros();
+    for (auto f : term.factors) total += low_zeros(f, 4);
+    return std::min(total, w);
+}
+
 br_status bv_rewriter::normalize_eq(node_id lhs, node_id rhs, node_id& result) {
     auto additive = [&](node_id n) {
         return b.is_bv(n, OP_BADD) || b.is_bv(n, OP_BSUB) || b.is_bv(n, OP_BNEG);
     };
     if (!additive(lhs) && !additive(rhs)) return BR_FAILED;
+    // Without numerals, products or two equal summands, collect neither combines terms
+    // nor finds an offset, so the equation is left unchanged; check that cheaply first.
+    {
+        sbuffer<node_id, 8> todo, leaves;
+        todo.push_back(lhs);
+        todo.push_back(rhs);
+        bool simple = true;
+        rational value;
+        while (simple && !todo.empty()) {
+            auto n = todo.back(); todo.pop_back();
+            if (((b.is_bv(n, OP_BADD) || b.is_bv(n, OP_BSUB)) && b.can_flatten(n)) || b.is_bv(n, OP_BNEG))
+                for (auto child : b.args_view(n)) todo.push_back(child);
+            else if (b.is_bv(n, OP_BMUL) || b.bv_numeral(n, value) || leaves.size() >= 8)
+                simple = false;
+            else {
+                for (auto prior : leaves)
+                    if (b.equal(prior, n)) { simple = false; break; }
+                leaves.push_back(n);
+            }
+        }
+        if (simple) return BR_FAILED;
+    }
     unsigned w = width(lhs);
-    rational modulus = rational::power_of_two(w);
+    rational modulus = pow2(w);
     vector<monomial> terms;
     bool combined = collect({lhs, rhs}, OP_BSUB, w, terms);
     bool offset = false;
     for (auto const& term : terms)
         offset |= term.factors.empty() && !term.coefficient.is_zero();
+    // A nonzero constant difference with a bit below every term's known zero bits refutes the
+    // equation (sea's bv.eq.low-zero2).
+    {
+        rational constant(0);
+        for (auto const& term : terms)
+            if (term.factors.empty()) constant += term.coefficient;
+        constant = mod(constant, modulus);
+        if (!constant.is_zero()) {
+            // Every term needs more known zero bits than the constant has; stop at the first that does not.
+            unsigned needed = constant.trailing_zeros() + 1;
+            bool refuted = true;
+            for (auto const& term : terms)
+                if (!term.factors.empty() && low_zeros(term, w) < needed) { refuted = false; break; }
+            if (refuted) {
+                result = b.boolean(false);
+                return BR_DONE;
+            }
+        }
+    }
     // Leave irredundant equations available to query-aware variable selection.
     if (!combined && !offset) return BR_FAILED;
     unsigned scores[] = {0, 0};
@@ -434,7 +721,7 @@ br_status bv_rewriter::divide(decl_kind kind, node_id lhs, node_id rhs, node_id&
     rational x, y;
     bool nx = b.bv_numeral(lhs, x), ny = b.bv_numeral(rhs, y);
     bool regular = kind == OP_BUDIV || kind == OP_BSDIV || kind == OP_BUREM || kind == OP_BSREM || kind == OP_BSMOD;
-    bool hardware = !regular || bv_rewriter_params(*m_params).hi_div0();
+    bool hardware = !regular || bv_params().hi_div0();
     bool signed_op = kind == OP_BSDIV || kind == OP_BSDIV_I || kind == OP_BSREM || kind == OP_BSREM_I || kind == OP_BSMOD || kind == OP_BSMOD_I;
     bool quotient = kind == OP_BUDIV || kind == OP_BUDIV_I || kind == OP_BSDIV || kind == OP_BSDIV_I;
     auto fixed_kind = kind == OP_BUDIV ? OP_BUDIV_I : kind == OP_BSDIV ? OP_BSDIV_I : kind == OP_BUREM ? OP_BUREM_I : kind == OP_BSREM ? OP_BSREM_I : OP_BSMOD_I;
@@ -500,13 +787,63 @@ br_status bv_rewriter::compare(decl_kind kind, node_id lhs, node_id rhs, node_id
     bool nx = b.bv_numeral(lhs, x), ny = b.bv_numeral(rhs, y);
     if (sign) { if (nx) x = signed_value(x, w); if (ny) y = signed_value(y, w); }
     if (nx && ny) { result = b.boolean(strict ? x < y : x <= y); return BR_DONE; }
-    rational minimum = sign ? -rational::power_of_two(w - 1) : rational(0);
-    rational maximum = sign ? rational::power_of_two(w - 1) - rational(1) : rational::power_of_two(w) - rational(1);
-    if ((nx && x == minimum && !strict) || (ny && y == maximum && !strict)) { result = b.boolean(true); return BR_DONE; }
-    if ((ny && y == minimum && strict) || (nx && x == maximum && strict)) { result = b.boolean(false); return BR_DONE; }
-    if (!strict && ((ny && y == minimum) || (nx && x == maximum))) { result = b.mk_basic(OP_EQ, {lhs, rhs}); return BR_REWRITE_FULL; }
+    // The bounds are big numbers for wide sorts; only a numeral side can equal one.
+    if (nx || ny) {
+        rational minimum = sign ? -pow2(w - 1) : rational(0);
+        rational maximum = sign ? pow2(w - 1) - rational(1) : pow2(w) - rational(1);
+        if ((nx && x == minimum && !strict) || (ny && y == maximum && !strict)) { result = b.boolean(true); return BR_DONE; }
+        if ((ny && y == minimum && strict) || (nx && x == maximum && strict)) { result = b.boolean(false); return BR_DONE; }
+        if (!strict && ((ny && y == minimum) || (nx && x == maximum))) { result = b.mk_basic(OP_EQ, {lhs, rhs}); return BR_REWRITE_FULL; }
+    }
     if (strict) { result = b.negate(b.mk_bv(sign ? OP_SLEQ : OP_ULEQ, {rhs, lhs})); return BR_REWRITE_FULL; }
     if (greater) { result = b.mk_bv(sign ? OP_SLEQ : OP_ULEQ, {lhs, rhs}); return BR_REWRITE_FULL; }
+    if (nx == ny) return BR_FAILED;
+    rational modulus = pow2(w), half = pow2(w - 1);
+    // Unsigned value of the numeral side, offset by 2^(w-1) for signed orders.
+    rational c = mod(nx ? x : y, modulus);
+    node_id term = nx ? rhs : lhs;
+    // cmp.slice: x <=u 2^k-1 and 2^w-2^k <=u x test the high bits; signed comparisons against
+    // -1 and 0 test the sign bit. These results are no larger than the comparison.
+    unsigned k;
+    // The slice is new unless the query already has it; only then is the rewrite no larger.
+    auto has_slice = [&](unsigned high, unsigned low) {
+        return b.a.find_app(extract_decl(high, low, b.a.get_sort(term)), {term}) != node_id{};
+    };
+    if (!sign && ny && (c + rational(1)).is_power_of_two(k) && k > 0 && k < w && has_slice(w - 1, k)) {
+        result = b.mk_basic(OP_EQ, {extract(w - 1, k, term), b.bv_number(rational(0), w - k)});
+        return BR_REWRITE_FULL;
+    }
+    if (!sign && nx && (modulus - c).is_power_of_two(k) && k > 0 && k < w && has_slice(w - 1, k)) {
+        result = b.mk_basic(OP_EQ, {extract(w - 1, k, term), b.bv_number(pow2(w - k) - rational(1), w - k)});
+        return BR_REWRITE_FULL;
+    }
+    // The sign-bit test adds an extract unless the query already has one.
+    if (sign && ny && c == modulus - rational(1) && has_slice(w - 1, w - 1)) { result = bit(term, w - 1); return BR_REWRITE_FULL; }
+    if (sign && nx && c.is_zero() && has_slice(w - 1, w - 1)) { result = b.negate(bit(term, w - 1)); return BR_REWRITE_FULL; }
+    // cmp.range: (t + k) op c restricts t to a cyclic interval [lo, hi]. Only a private sum is
+    // rewritten, and only when the interval is all values or a single bound.
+    if (b.is_bv(term, OP_BADD) && b.a.num_args(term) == 2 && single_use(term) && b.can_flatten(term)) {
+        rational k0;
+        node_id t;
+        if (b.bv_numeral(b.a.arg(term, 0), k0)) t = b.a.arg(term, 1);
+        else if (b.bv_numeral(b.a.arg(term, 1), k0)) t = b.a.arg(term, 0);
+        rational ignored;
+        if (t != node_id{} && !b.bv_numeral(t, ignored)) {
+            if (sign) { c = mod(c + half, modulus); k0 = mod(k0 + half, modulus); }
+            // ny: t + k0 <= c; nx: c <= t + k0 (shifted values).
+            rational lo = ny ? mod(-k0, modulus) : mod(c - k0, modulus);
+            rational hi = ny ? mod(c - k0, modulus) : mod(-k0 - rational(1), modulus);
+            if (mod(hi - lo, modulus) == modulus - rational(1)) { result = b.boolean(true); return BR_DONE; }
+            if (lo <= hi && lo.is_zero()) {
+                result = b.mk_bv(OP_ULEQ, {t, b.bv_number(hi, w)});
+                return BR_REWRITE_FULL;
+            }
+            if (lo <= hi && hi == modulus - rational(1)) {
+                result = b.mk_bv(OP_ULEQ, {b.bv_number(lo, w), t});
+                return BR_REWRITE_FULL;
+            }
+        }
+    }
     return BR_FAILED;
 }
 
@@ -515,8 +852,8 @@ node_id bv_rewriter::rotate(bool left, unsigned amount, node_id n) {
     if (amount == 0) return n;
     rational value;
     if (b.bv_numeral(n, value)) {
-        if (left) value = value * rational::power_of_two(amount) + div(value, rational::power_of_two(w - amount));
-        else value = div(value, rational::power_of_two(amount)) + mod2k(value, amount) * rational::power_of_two(w - amount);
+        if (left) value = value * pow2(amount) + div(value, pow2(w - amount));
+        else value = div(value, pow2(amount)) + mod2k(value, amount) * pow2(w - amount);
         return b.bv_number(value, w);
     }
     if (left) return concat({extract(w - amount - 1, 0, n), extract(w - 1, w - amount, n)});
@@ -525,7 +862,7 @@ node_id bv_rewriter::rotate(bool left, unsigned amount, node_id n) {
 
 node_id bv_rewriter::overflow(decl_kind kind, argument_view args) {
     unsigned w = width(args[0]);
-    auto minimum = b.bv_number(-rational::power_of_two(w - 1), w);
+    auto minimum = b.bv_number(-pow2(w - 1), w);
     if (kind == OP_BNEG_OVFL) return b.mk_basic(OP_EQ, {args[0], minimum});
     if (kind == OP_BSDIV_OVFL) {
         auto lhs = b.mk_basic(OP_EQ, {args[0], minimum});
@@ -550,8 +887,8 @@ node_id bv_rewriter::overflow(decl_kind kind, argument_view args) {
         auto no_overflow = b.mk_basic(OP_EQ, {high, b.bv_number(rational(0), w)});
         return kind == OP_BUMUL_NO_OVFL ? no_overflow : b.negate(no_overflow);
     }
-    auto lower = b.bv_number(-rational::power_of_two(w - 1), 2 * w);
-    auto upper = b.bv_number(rational::power_of_two(w - 1) - rational(1), 2 * w);
+    auto lower = b.bv_number(-pow2(w - 1), 2 * w);
+    auto upper = b.bv_number(pow2(w - 1) - rational(1), 2 * w);
     auto above = b.mk_bv(OP_SLEQ, {value, upper});
     auto below = b.mk_bv(OP_SLEQ, {lower, value});
     if (kind == OP_BSMUL_NO_OVFL) return above;
@@ -559,12 +896,12 @@ node_id bv_rewriter::overflow(decl_kind kind, argument_view args) {
     return b.negate(b.mk_basic(OP_AND, {above, below}));
 }
 
-br_status bv_rewriter::reduce_eq(node_id lhs, node_id rhs, node_id& result) {
-    if (b.equal(lhs, rhs)) { result = b.boolean(true); return BR_DONE; }
+std::pair<br_status, symbol> bv_rewriter::reduce_eq(node_id lhs, node_id rhs, node_id& result) {
+    if (b.equal(lhs, rhs)) { result = b.boolean(true); return {BR_DONE, symbol::null}; }
     unsigned w = width(lhs);
     rational x, y;
     bool nx = b.bv_numeral(lhs, x), ny = b.bv_numeral(rhs, y);
-    if (nx && ny) { result = b.boolean(x == y); return BR_DONE; }
+    if (nx && ny) { result = b.boolean(x == y); return {BR_DONE, symbol::null}; }
     if (nx) { std::swap(lhs, rhs); std::swap(nx, ny); std::swap(x, y); }
     if (ny && b.is_bv(lhs, OP_BMUL)) {
         rational coefficient(1), value, inverse;
@@ -573,14 +910,53 @@ br_status bv_rewriter::reduce_eq(node_id lhs, node_id rhs, node_id& result) {
         for (auto factor : b.args_view(lhs)) {
             if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
             if (b.bv_numeral(factor, value))
-                coefficient = mod(coefficient * value, rational::power_of_two(w));
+                coefficient = mod(coefficient * value, pow2(w));
             else if (term == node_id{}) term = factor;
             else { supported = false; break; }
         }
+        // bv.eq.low-zero: c*t = y is false when y has a set bit below c's (and t's) low zero bits.
+        if (supported && term != node_id{} && !coefficient.is_zero() && !y.is_zero()) {
+            unsigned zeros = std::min(w, coefficient.trailing_zeros() + low_zeros(term, 4));
+            if (!y.is_zero() && y.trailing_zeros() < zeros) { result = b.boolean(false); return {BR_DONE, symbol::null}; }
+        }
         if (supported && term != node_id{} && coefficient.is_odd() && coefficient.mult_inverse(w, inverse)) {
-            auto value = b.bv_number(mod(inverse * y, rational::power_of_two(w)), w);
+            auto value = b.bv_number(mod(inverse * y, pow2(w)), w);
             result = b.mk_basic(OP_EQ, {term, value});
-            return BR_REWRITE_FULL;
+            return {BR_REWRITE_FULL, symbol::null};
+        }
+    }
+    // bv.eq.ext: concat(fill, z) = K where fill repeats z's sign bit (elim_sign_ext form, or
+    // sign_extend itself) is false unless K's extension bits copy K's source sign bit.
+    if (ny && (b.is_bv(lhs, OP_SIGN_EXT) || (b.is_bv(lhs, OP_CONCAT) && b.a.num_args(lhs) >= 2))) {
+        node_id z;
+        if (b.is_bv(lhs, OP_SIGN_EXT)) z = b.a.arg(lhs, 0);
+        else {
+            // The fill is any sequence of (repeated) copies of the source's sign bit.
+            unsigned last = b.a.num_args(lhs) - 1;
+            auto source = b.a.arg(lhs, last);
+            unsigned ws = width(source);
+            bool fills = true;
+            for (unsigned i = 0; fills && i < last; ++i) {
+                auto fill = b.a.arg(lhs, i);
+                if (b.is_bv(fill, OP_REPEAT)) fill = b.a.arg(fill, 0);
+                fills = b.is_bv(fill, OP_EXTRACT) && width(fill) == 1 &&
+                    b.a.get_decl(fill)->get_parameter(1).get_int() == static_cast<int>(ws - 1) &&
+                    b.equal(b.a.arg(fill, 0), source);
+            }
+            if (fills) z = source;
+        }
+        if (z != node_id{}) {
+            unsigned wz = width(z);
+            rational top = div(y, pow2(wz - 1));
+            if (!top.is_zero() && top != pow2(w - wz + 1) - rational(1)) {
+                result = b.boolean(false);
+                return {BR_DONE, symbol::null};
+            }
+            // A shared extension stays in the query, so the narrowed equality would add nodes.
+            if (single_use(lhs)) {
+                result = b.mk_basic(OP_EQ, {z, b.bv_number(mod2k(y, wz), wz)});
+                return {BR_REWRITE_FULL, symbol::null};
+            }
         }
     }
     if (ny && b.is_bv(lhs, OP_CONCAT)) {
@@ -594,14 +970,14 @@ br_status bv_rewriter::reduce_eq(node_id lhs, node_id rhs, node_id& result) {
             for (auto child : b.args_view(lhs)) {
                 unsigned size = width(child);
                 offset -= size;
-                auto part = mod2k(div(y, rational::power_of_two(offset)), size);
+                auto part = mod2k(div(y, pow2(offset)), size);
                 if (b.bv_numeral(child, value)) {
-                    if (value != part) { result = b.boolean(false); return BR_DONE; }
+                    if (value != part) { result = b.boolean(false); return {BR_DONE, symbol::null}; }
                 }
                 else {
                     pieces.push_back(child);
                     remaining += size;
-                    expected = expected * rational::power_of_two(size) + part;
+                    expected = expected * pow2(size) + part;
                 }
             }
             if (pieces.empty()) result = b.boolean(true);
@@ -610,15 +986,15 @@ br_status bv_rewriter::reduce_eq(node_id lhs, node_id rhs, node_id& result) {
                 auto target = b.bv_number(expected, remaining);
                 result = b.mk_basic(OP_EQ, {unknown, target});
             }
-            return BR_REWRITE_FULL;
+            return {BR_REWRITE_FULL, symbol::null};
         }
     }
-    if (w == 1 && ny && bv_rewriter_params(*m_params).bit2bool()) {
+    if (w == 1 && ny && bv_params().bit2bool()) {
         auto value = bit(lhs, 0);
         result = y.is_one() ? value : b.negate(value);
-        return BR_REWRITE_FULL;
+        return {BR_REWRITE_FULL, symbol::null};
     }
-    if (bv_rewriter_params(*m_params).split_concat_eq() && (b.is_bv(lhs, OP_CONCAT) || b.is_bv(rhs, OP_CONCAT))) {
+    if (bv_params().split_concat_eq() && (b.is_bv(lhs, OP_CONCAT) || b.is_bv(rhs, OP_CONCAT))) {
         vector<node_id> pieces;
         auto sides = b.args_view(b.is_bv(lhs, OP_CONCAT) ? lhs : rhs);
         auto opposite = b.is_bv(lhs, OP_CONCAT) ? rhs : lhs;
@@ -629,13 +1005,13 @@ br_status bv_rewriter::reduce_eq(node_id lhs, node_id rhs, node_id& result) {
             pieces.push_back(b.mk_basic(OP_EQ, {child, slice}));
         }
         result = b.mk_basic(OP_AND, pieces);
-        return BR_REWRITE_FULL;
+        return {BR_REWRITE_FULL, symbol::null};
     }
     if (b.is_bv(lhs, OP_BNEG) && b.is_bv(rhs, OP_BNEG)) {
         result = b.mk_basic(OP_EQ, {b.a.arg(lhs, 0), b.a.arg(rhs, 0)});
-        return BR_REWRITE_FULL;
+        return {BR_REWRITE_FULL, symbol::null};
     }
-    return normalize_eq(lhs, rhs, result);
+    return {normalize_eq(lhs, rhs, result), symbol::null};
 }
 
 void bv_rewriter::get_candidates(node_id n, candidate_ids& candidates) const {
@@ -651,7 +1027,26 @@ void bv_rewriter::get_candidates(node_id n, candidate_ids& candidates) const {
             if (b.is_bv(child, OP_CONCAT)) { candidates.push_back(1); break; }
     if ((b.is_bv(n, OP_BAND) || b.is_bv(n, OP_BOR) || b.is_bv(n, OP_BXOR)) && b.a.num_args(n) == 2 &&
         b.is_bv(b.a.arg(n, 0), OP_CONCAT) && b.is_bv(b.a.arg(n, 1), OP_CONCAT)) {
-        candidates.push_back(4); candidates.push_back(5);
+        // Splitting at one side's cuts builds the same term as splitting at both (candidate 1)
+        // when the other side's cuts are among them; only distinct targets are worth a trial.
+        auto cuts = [&](node_id child, sbuffer<unsigned, 8>& out) {
+            unsigned offset = width(n);
+            for (auto part : b.args_view(child)) { offset -= width(part); out.push_back(offset); }
+        };
+        sbuffer<unsigned, 8> left, right;
+        cuts(b.a.arg(n, 0), left);
+        cuts(b.a.arg(n, 1), right);
+        auto subset = [](sbuffer<unsigned, 8> const& xs, sbuffer<unsigned, 8> const& ys) {
+            // Both lists are strictly decreasing.
+            unsigned j = 0;
+            for (unsigned x : xs) {
+                while (j < ys.size() && ys[j] > x) ++j;
+                if (j == ys.size() || ys[j] != x) return false;
+            }
+            return true;
+        };
+        if (!subset(right, left)) candidates.push_back(4);
+        if (!subset(left, right)) candidates.push_back(5);
     }
     if (b.is_bv(n, OP_BMUL) && b.a.num_args(n) == 2) {
         rational value;
@@ -749,17 +1144,20 @@ bool bv_rewriter::apply_candidate(node_id n, unsigned id, node_id& result, symbo
     return true;
 }
 
-br_status bv_rewriter::reduce(node_id n, node_id& result) {
-    if (b.a.get_kind(n) != AST_APP || b.a.get_decl(n)->get_family_id() != b.bv.get_family_id()) return BR_FAILED;
+std::pair<br_status, symbol> bv_rewriter::reduce(node_id n, node_id& result) {
+    if (b.a.get_kind(n) != AST_APP || b.a.get_decl(n)->get_family_id() != b.bv.get_family_id()) return {BR_FAILED, symbol::null};
     auto args = b.args_view(n);
     auto* decl = b.a.get_decl(n);
     auto kind = decl->get_decl_kind();
     rational x, y;
     switch (kind) {
-    case OP_BADD: case OP_BSUB: case OP_BMUL: case OP_BNEG: result = polynomial(kind, args, width(n)); break;
+    case OP_BADD: case OP_BSUB: case OP_BMUL: case OP_BNEG:
+        if (kind == OP_BADD && !sum_changes(args)) return {BR_FAILED, symbol::null};
+        result = polynomial(kind, args, width(n));
+        break;
     case OP_BAND: case OP_BOR: case OP_BXOR: result = bitwise(kind, args, width(n)); break;
     case OP_BNAND: case OP_BNOR: case OP_BXNOR: {
-        if (args.empty()) return BR_FAILED;
+        if (args.empty()) return {BR_FAILED, symbol::null};
         auto value = bitwise(kind == OP_BNAND ? OP_BAND : kind == OP_BNOR ? OP_BOR : OP_BXOR, args, width(n));
         // Binary XNOR folds introduce one complement per additional operand.
         result = kind == OP_BXNOR && args.size() > 1 && args.size() % 2 == 1 ?
@@ -769,14 +1167,17 @@ br_status bv_rewriter::reduce(node_id n, node_id& result) {
     case OP_BNOT:
         if (b.bv_numeral(args[0], x)) result = b.bv_number(bitwise_not(width(n), x), width(n));
         else if (b.is_bv(args[0], OP_BNOT)) result = b.a.arg(args[0], 0);
-        else if (bv_rewriter_params(*m_params).bv_not_simpl() && b.is_bv(args[0], OP_CONCAT)) {
+        else if (bv_params().bv_not_simpl() && b.is_bv(args[0], OP_CONCAT)) {
             vector<node_id> pieces;
             for (auto child : b.args_view(args[0])) pieces.push_back(b.mk_bv(OP_BNOT, {child}));
             result = concat(pieces);
         }
-        else return BR_FAILED;
+        else return {BR_FAILED, symbol::null};
         break;
-    case OP_CONCAT: result = concat(args); break;
+    case OP_CONCAT:
+        if (!concat_changes(args)) return {BR_FAILED, symbol::null};
+        result = concat(args);
+        break;
     case OP_EXTRACT: result = extract(decl->get_parameter(0).get_int(), decl->get_parameter(1).get_int(), args[0]); break;
     case OP_ZERO_EXT: case OP_SIGN_EXT: result = extension(kind == OP_SIGN_EXT, decl->get_parameter(0).get_int(), args[0]); break;
     case OP_REPEAT: {
@@ -785,9 +1186,9 @@ br_status bv_rewriter::reduce(node_id n, node_id& result) {
     }
     case OP_BUDIV: case OP_BSDIV: case OP_BUREM: case OP_BSREM: case OP_BSMOD:
     case OP_BUDIV_I: case OP_BSDIV_I: case OP_BUREM_I: case OP_BSREM_I: case OP_BSMOD_I:
-        return divide(kind, args[0], args[1], result);
+        return {divide(kind, args[0], args[1], result), symbol::null};
     case OP_ULEQ: case OP_UGEQ: case OP_ULT: case OP_UGT: case OP_SLEQ: case OP_SGEQ: case OP_SLT: case OP_SGT:
-        return compare(kind, args[0], args[1], result);
+        return {compare(kind, args[0], args[1], result), symbol::null};
     case OP_BSHL: case OP_BLSHR: case OP_BASHR: {
         unsigned w = width(n);
         bool nx = b.bv_numeral(args[0], x), ny = b.bv_numeral(args[1], y);
@@ -799,8 +1200,8 @@ br_status bv_rewriter::reduce(node_id n, node_id& result) {
         }
         else if (nx && ny) {
             unsigned amount = y.get_unsigned();
-            rational value = kind == OP_BSHL ? x * rational::power_of_two(amount) :
-                             div(kind == OP_BASHR ? signed_value(x, w) : x, rational::power_of_two(amount));
+            rational value = kind == OP_BSHL ? x * pow2(amount) :
+                             div(kind == OP_BASHR ? signed_value(x, w) : x, pow2(amount));
             result = b.bv_number(value, w);
         }
         else if (ny && kind == OP_BSHL) result = concat({extract(w - y.get_unsigned() - 1, 0, args[0]), b.bv_number(rational(0), y.get_unsigned())});
@@ -813,14 +1214,17 @@ br_status bv_rewriter::reduce(node_id n, node_id& result) {
             auto upper = extract(w - 1, amount, args[0]);
             result = concat({fill, upper});
         }
-        else return BR_FAILED;
+        else return {BR_FAILED, symbol::null};
         break;
     }
     case OP_ROTATE_LEFT: case OP_ROTATE_RIGHT: result = rotate(kind == OP_ROTATE_LEFT, decl->get_parameter(0).get_int(), args[0]); break;
     case OP_EXT_ROTATE_LEFT: case OP_EXT_ROTATE_RIGHT:
-        if (!b.bv_numeral(args[1], y)) return BR_FAILED;
+        if (!b.bv_numeral(args[1], y)) return {BR_FAILED, symbol::null};
         result = rotate(kind == OP_EXT_ROTATE_LEFT, mod(y, rational(width(n))).get_unsigned(), args[0]); break;
-    case OP_BIT2BOOL: result = bit(args[0], decl->get_parameter(0).get_int()); break;
+    case OP_BIT2BOOL:
+        result = bit(args[0], decl->get_parameter(0).get_int());
+        if (result == n) return {BR_FAILED, symbol::null};
+        break;
     case OP_MKBV: {
         vector<node_id> pieces;
         for (unsigned i = args.size(); i > 0; --i) pieces.push_back(b.mk_basic(OP_ITE, {args[i - 1], b.bv_number(rational(1), 1), b.bv_number(rational(0), 1)}));
@@ -845,14 +1249,14 @@ br_status bv_rewriter::reduce(node_id n, node_id& result) {
             auto op = b.a.get_decl(args[0])->get_decl_kind();
             result = b.mk_bv(op == OP_ADD ? OP_BADD : op == OP_MUL ? OP_BMUL : op == OP_SUB ? OP_BSUB : OP_BNEG, converted);
         }
-        else return BR_FAILED;
+        else return {BR_FAILED, symbol::null};
         break;
     }
     case OP_UBV2INT: case OP_SBV2INT:
         if (b.bv_numeral(args[0], x)) result = b.number(kind == OP_SBV2INT ? signed_value(x, width(args[0])) : x, b.arith.mk_int());
         else if (kind == OP_SBV2INT) {
             auto unsigned_value = b.mk_bv(OP_UBV2INT, args);
-            auto modulus = b.number(rational::power_of_two(width(args[0])), b.arith.mk_int());
+            auto modulus = b.number(pow2(width(args[0])), b.arith.mk_int());
             auto negative = b.mk_arith(OP_SUB, {unsigned_value, modulus});
             result = b.mk_basic(OP_ITE, {bit(args[0], width(args[0]) - 1), negative, unsigned_value});
         }
@@ -860,12 +1264,12 @@ br_status bv_rewriter::reduce(node_id n, node_id& result) {
             unsigned offset = width(args[0]); vector<node_id> summands;
             for (auto child : b.args_view(args[0])) {
                 offset -= width(child); auto value = b.mk_bv(OP_UBV2INT, {child});
-                if (offset) value = b.mk_arith(OP_MUL, {b.number(rational::power_of_two(offset), b.arith.mk_int()), value});
+                if (offset) value = b.mk_arith(OP_MUL, {b.number(pow2(offset), b.arith.mk_int()), value});
                 summands.push_back(value);
             }
             result = summands.size() == 1 ? summands[0] : b.mk_arith(OP_ADD, summands);
         }
-        else return BR_FAILED;
+        else return {BR_FAILED, symbol::null};
         break;
     case OP_CARRY: {
         auto ab = b.mk_basic(OP_AND, {args[0], args[1]}), ac = b.mk_basic(OP_AND, {args[0], args[2]}), bc = b.mk_basic(OP_AND, {args[1], args[2]});
@@ -875,9 +1279,9 @@ br_status bv_rewriter::reduce(node_id n, node_id& result) {
     case OP_BUMUL_NO_OVFL: case OP_BSMUL_NO_OVFL: case OP_BSMUL_NO_UDFL: case OP_BUMUL_OVFL: case OP_BSMUL_OVFL:
     case OP_BSDIV_OVFL: case OP_BNEG_OVFL: case OP_BUADD_OVFL: case OP_BSADD_OVFL: case OP_BUSUB_OVFL: case OP_BSSUB_OVFL:
         result = overflow(kind, args); break;
-    default: return BR_FAILED;
+    default: return {BR_FAILED, symbol::null};
     }
-    return BR_REWRITE_FULL;
+    return {BR_REWRITE_FULL, symbol::null};
 }
 
 }

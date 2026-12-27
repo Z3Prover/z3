@@ -7,6 +7,12 @@ simplify
 arena-simplify
 (goals
 (goal
+  (= (= x #b0) p)
+  :precision precise :depth 1)
+)
+extra: growth guard disabled, arena-simplify
+(goals
+(goal
   (= x (ite p #b0 #b1))
   :precision precise :depth 1)
 )

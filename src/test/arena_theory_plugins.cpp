@@ -12,6 +12,7 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/arena/array_rewriter.h"
 #include "ast/arena/basic_rewriter.h"
 #include "ast/arena/arith_rewriter.h"
+#include "ast/arena/bv_rewriter.h"
 #include "ast/arena/arena_rewriter.h"
 #include "ast/arena/rewrite_arena_bridge.h"
 #include "ast/reg_decl_plugins.h"
@@ -28,6 +29,7 @@ Copyright (c) 2026 Microsoft Corporation
 #include "smt/smt_solver.h"
 #include "solver/solver.h"
 #include <iostream>
+#include <string>
 #include <utility>
 
 namespace {
@@ -80,7 +82,7 @@ void check(ast_manager& m, expr* source, expr* expected, params_ref const& param
     arena::rewrite_arena::statistics stats;
     a.set_statistics(&stats);
     arena::node_id result;
-    auto status = m.is_eq(before) ? plugin.reduce_eq(a.arg(input, 0), a.arg(input, 1), result) : plugin.reduce(input, result);
+    auto status = m.is_eq(before) ? plugin.reduce_eq(a.arg(input, 0), a.arg(input, 1), result).first : plugin.reduce(input, result).first;
     ENSURE(stats.import_visits == 0 && stats.export_visits == 0 && stats.materializations == 0);
     a.set_statistics(nullptr);
     if (!expected) { ENSURE(status == BR_FAILED); ENSURE(a.check_invariant()); return; }
@@ -124,8 +126,7 @@ void arithmetic_equality_isolation(ast_manager& m) {
         params_ref params;
         params.set_bool("arena_arith_eq_isolate", true);
         check<arena::arith_rewriter>(m, source, expected, params);
-        for (bool shared : {false, true}) {
-            params.set_bool("arena_hash_consing", shared);
+        {
             arena::arena_rewriter rewriter(m, params);
             expr_ref after(m), again(m);
             proof_ref proof(m);
@@ -168,9 +169,11 @@ void arithmetic_equality_isolation(ast_manager& m) {
         ENSURE(m.is_and(after));
         params.set_bool("eq2ineq", false);
         params.set_bool("arena_arith_eq_isolate", false);
+        // Without isolation the sides are split by sign, which keeps x = y without -1 multipliers.
         arena::arena_rewriter unchanged(m, params);
         unchanged(source, after);
-        ENSURE(m.is_eq(after) && u.is_numeral(to_app(after)->get_arg(1)));
+        ENSURE(m.is_eq(after) && !u.is_numeral(to_app(after)->get_arg(1)) && !u.is_mul(to_app(after)->get_arg(1)));
+        valid(m, m.mk_eq(source, after), params);
     }
 }
 
@@ -694,6 +697,34 @@ void datatype_rules(ast_manager& m) {
     check<arena::datatype_rewriter>(m, a, nullptr);
 }
 
+// More than eight symbolic operands use the hashed candidate filter in bitwise.
+void wide_bitwise_rules(ast_manager& m) {
+    bv_util bv(m);
+    sort* s = bv.mk_sort(8);
+    expr_ref_vector xs(m);
+    for (unsigned i = 0; i < 10; ++i) xs.push_back(m.mk_const(symbol(("wide_x" + std::to_string(i)).c_str()), s));
+    auto with = [&](expr* extra) {
+        ptr_vector<expr> args(xs.size(), xs.data());
+        args.push_back(extra);
+        return args;
+    };
+    auto without = [&](unsigned skip) {
+        ptr_vector<expr> args;
+        for (unsigned i = 0; i < xs.size(); ++i) if (i != skip) args.push_back(xs.get(i));
+        return args;
+    };
+    auto app = [&](decl_kind k, ptr_vector<expr> const& args) {
+        return expr_ref(m.mk_app(bv.get_fid(), k, args.size(), args.data()), m);
+    };
+    expr_ref not3(bv.mk_bv_not(xs.get(3)), m), not4(bv.mk_bv_not(xs.get(4)), m);
+    check<arena::bv_rewriter>(m, app(OP_BAND, with(not3)), bv.mk_numeral(rational(0), 8));
+    check<arena::bv_rewriter>(m, app(OP_BOR, with(not3)), bv.mk_numeral(rational(255), 8));
+    check<arena::bv_rewriter>(m, app(OP_BOR, with(xs.get(2))), app(OP_BOR, without(10)), params_ref(), false);
+    check<arena::bv_rewriter>(m, app(OP_BXOR, with(xs.get(4))), app(OP_BXOR, without(4)), params_ref(), false);
+    expr_ref complemented(bv.mk_bv_not(app(OP_BXOR, without(4))), m);
+    check<arena::bv_rewriter>(m, app(OP_BXOR, with(not4)), complemented, params_ref(), false);
+}
+
 void distinct_values(ast_manager& m) {
     datatype_util dt(m);
     arith_util ar(m);
@@ -832,33 +863,33 @@ void recfun_rules(ast_manager& m) {
     auto input = bridge.import_expr(call);
     auto mark = a.mark();
     arena::node_id result;
-    ENSURE(native.reduce(input, result) != BR_FAILED);
-    ENSURE(native.reduce(input, result) == BR_FAILED);
+    ENSURE(native.reduce(input, result).first != BR_FAILED);
+    ENSURE(native.reduce(input, result).first == BR_FAILED);
     a.rollback(mark);
     ENSURE(!native.prepare(bridge));
-    ENSURE(native.reduce(input, result) != BR_FAILED);
+    ENSURE(native.reduce(input, result).first != BR_FAILED);
 
     auto late = u.get_plugin().mk_def(symbol("arena_late"), 1, domain, ar.mk_int(), false);
     u.get_plugin().set_definition(replace, late, true, 1, variable, x);
     expr_ref late_call(m.mk_app(late.get_def()->get_decl(), one), m);
     auto late_input = bridge.import_expr(late_call);
-    ENSURE(native.reduce(late_input, result) == BR_FAILED);
+    ENSURE(native.reduce(late_input, result).first == BR_FAILED);
     ENSURE(native.prepare(bridge));
-    ENSURE(native.reduce(late_input, result) != BR_FAILED);
+    ENSURE(native.reduce(late_input, result).first != BR_FAILED);
     ENSURE(bridge.export_expr(result) == one);
     ENSURE(!native.prepare(bridge));
-    ENSURE(native.reduce(late_input, result) != BR_FAILED);
+    ENSURE(native.reduce(late_input, result).first != BR_FAILED);
 
     u.get_plugin().set_definition(replace, missing, true, 1, variable, two);
     auto completed = bridge.import_expr(m.mk_app(missing.get_def()->get_decl(), one));
     ENSURE(native.prepare(bridge));
-    ENSURE(native.reduce(completed, result) != BR_FAILED);
+    ENSURE(native.reduce(completed, result).first != BR_FAILED);
     ENSURE(bridge.export_expr(result) == two);
     ENSURE(!native.prepare(bridge));
 
     u.get_plugin().erase_def(late.get_def()->get_decl());
     ENSURE(native.prepare(bridge));
-    ENSURE(native.reduce(late_input, result) == BR_FAILED);
+    ENSURE(native.reduce(late_input, result).first == BR_FAILED);
     ENSURE(!native.prepare(bridge));
 
     auto quantified = u.get_plugin().mk_def(symbol("arena_quantified"), 1, domain, m.mk_bool_sort(), false);
@@ -868,16 +899,18 @@ void recfun_rules(ast_manager& m) {
     expr_ref quantified_body(m.mk_forall(1, &bool_sort, &bound_name, m.mk_or(bound, m.mk_not(bound))), m);
     u.get_plugin().set_definition(replace, quantified, true, 1, variable, quantified_body);
     check<arena::recfun_rewriter>(m, m.mk_app(quantified.get_def()->get_decl(), one), nullptr);
+    // Definitions are compiled on first reduction; an interrupted compilation is not
+    // cached and is retried without another refresh.
+    ENSURE(native.prepare(bridge));
     bool interrupted = false;
     {
-        scoped_rlimit limit(m.limit(), u.get_rec_funs().size() + 1);
-        try { native.prepare(bridge); }
+        scoped_rlimit limit(m.limit(), 2);
+        try { native.reduce(input, result); }
         catch (rewriter_exception const&) { interrupted = true; }
     }
     ENSURE(interrupted);
+    ENSURE(native.reduce(input, result).first != BR_FAILED);
     u.get_plugin().erase_def(quantified.get_def()->get_decl());
-    // Restore the old definition context after interrupting compilation. Even
-    // though its snapshot matches again, the partial templates require a retry.
     ENSURE(native.prepare(bridge));
     ENSURE(!native.prepare(bridge));
 }
@@ -921,7 +954,7 @@ void tst_arena_theory_plugins() {
         reg_decl_plugins(m);
         fpa_rules(m); dl_rules(m); pb_rules(m); ff_rules(m);
         arithmetic_equality_isolation(m);
-        finite_set_rules(m); datatype_rules(m); distinct_values(m); recfun_rules(m); recfun_cache_context(m);
+        finite_set_rules(m); datatype_rules(m); distinct_values(m); wide_bitwise_rules(m); recfun_rules(m); recfun_cache_context(m);
     }
 }
 

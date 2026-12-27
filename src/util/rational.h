@@ -495,7 +495,9 @@ public:
     }
 
     unsigned get_num_bits() const {
-        return get_num_digits(rational(2));
+        SASSERT(is_int());
+        SASSERT(!is_neg());
+        return is_pos() ? prev_power_of_two() + 1 : 1;
     }
 
     unsigned get_num_decimal() const {

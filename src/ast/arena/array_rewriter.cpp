@@ -27,7 +27,7 @@ node_id array_rewriter::mk_with_array(decl_kind k, argument_view args, node_id a
 }
 
 br_status array_rewriter::select(argument_view args, node_id& result) {
-    array_rewriter_params p(*m_params);
+    auto const& p = array_params();
     auto current = args[0];
     if (b.a.get_kind(current) == AST_QUANTIFIER &&
         is_lambda(b.a.get_quantifier_template(current)) &&
@@ -93,7 +93,7 @@ br_status array_rewriter::store(argument_view args, node_id& result) {
             result = mk_with_array(OP_STORE, args, nested[0]);
             return BR_REWRITE_FULL;
         }
-        if (cmp == l_false && array_rewriter_params(*m_params).sort_store()) {
+        if (cmp == l_false && array_params().sort_store()) {
             int order = 0;
             for (unsigned i = 1; !order && i + 1 < args.size(); ++i) order = b.compare(args[i], nested[i]);
             if (order < 0) {
@@ -118,13 +118,13 @@ br_status array_rewriter::store(argument_view args, node_id& result) {
     return BR_FAILED;
 }
 
-br_status array_rewriter::reduce(node_id n, node_id& result) {
-    if (b.a.get_kind(n) != AST_APP || b.a.get_decl(n)->get_family_id() != get_family_id()) return BR_FAILED;
+std::pair<br_status, symbol> array_rewriter::reduce(node_id n, node_id& result) {
+    if (b.a.get_kind(n) != AST_APP || b.a.get_decl(n)->get_family_id() != get_family_id()) return {BR_FAILED, symbol::null};
     auto args = b.args_view(n);
     auto kind = b.a.get_decl(n)->get_decl_kind();
     if ((kind == OP_SET_UNION || kind == OP_SET_INTERSECT) && args.size() == 1) {
         result = args[0];
-        return BR_DONE;
+        return {BR_DONE, symbol::null};
     }
     auto map = [&](decl_kind op, argument_view operands) {
         ptr_buffer<sort, 3> domain;
@@ -135,46 +135,46 @@ br_status array_rewriter::reduce(node_id n, node_id& result) {
         return b.mk(get_family_id(), OP_ARRAY_MAP, operands, 1, &param);
     };
     switch (kind) {
-    case OP_SELECT: return select(args, result);
-    case OP_STORE: return store(args, result);
+    case OP_SELECT: return {select(args, result), symbol::null};
+    case OP_STORE: return {store(args, result), symbol::null};
     case OP_ARRAY_MAP: {
         vector<node_id> values;
         for (auto arg : args) {
-            if (!is(arg, OP_CONST_ARRAY)) return BR_FAILED;
+            if (!is(arg, OP_CONST_ARRAY)) return {BR_FAILED, symbol::null};
             values.push_back(b.a.arg(arg, 0));
         }
         auto value = b.mk_app(arrays.get_map_func_decl(b.a.get_decl(n)), values);
         parameter s(b.a.get_sort(n));
         result = b.mk(get_family_id(), OP_CONST_ARRAY, {value}, 1, &s);
-        return BR_REWRITE_FULL;
+        return {BR_REWRITE_FULL, symbol::null};
     }
     case OP_SET_UNION:
         result = map(OP_OR, args);
-        return BR_REWRITE_FULL;
+        return {BR_REWRITE_FULL, symbol::null};
     case OP_SET_INTERSECT:
         result = map(OP_AND, args);
-        return BR_REWRITE_FULL;
+        return {BR_REWRITE_FULL, symbol::null};
     case OP_SET_COMPLEMENT:
         result = map(OP_NOT, args);
-        return BR_REWRITE_FULL;
+        return {BR_REWRITE_FULL, symbol::null};
     case OP_SET_DIFFERENCE: {
         auto complement = map(OP_NOT, {args[1]});
         result = map(OP_AND, {args[0], complement});
-        return BR_REWRITE_FULL;
+        return {BR_REWRITE_FULL, symbol::null};
     }
     case OP_SET_SUBSET: {
         auto intersection = map(OP_AND, args);
         result = b.mk_basic(OP_EQ, {intersection, args[0]});
-        return BR_REWRITE_FULL;
+        return {BR_REWRITE_FULL, symbol::null};
     }
-    default: return BR_FAILED;
+    default: return {BR_FAILED, symbol::null};
     }
 }
 
-br_status array_rewriter::reduce_eq(node_id lhs, node_id rhs, node_id& result) {
+std::pair<br_status, symbol> array_rewriter::reduce_eq(node_id lhs, node_id rhs, node_id& result) {
     if (is(lhs, OP_CONST_ARRAY) && is(rhs, OP_CONST_ARRAY)) {
         result = b.mk_basic(OP_EQ, {b.a.arg(lhs, 0), b.a.arg(rhs, 0)});
-        return BR_REWRITE1;
+        return {BR_REWRITE1, symbol::null};
     }
     if (!is(lhs, OP_STORE)) std::swap(lhs, rhs);
     if (is(lhs, OP_STORE) && b.equal(b.a.arg(lhs, 0), rhs)) {
@@ -182,9 +182,9 @@ br_status array_rewriter::reduce_eq(node_id lhs, node_id rhs, node_id& result) {
         auto value = args.back();
         auto selected = mk(OP_SELECT, args.subview(0, args.size() - 1));
         result = b.mk_basic(OP_EQ, {selected, value});
-        return BR_REWRITE_FULL;
+        return {BR_REWRITE_FULL, symbol::null};
     }
-    if (array_rewriter_params(*m_params).expand_store_eq()) {
+    if (array_params().expand_store_eq()) {
         auto left = lhs, right = rhs;
         vector<node_id> stores;
         while (is(left, OP_STORE)) { stores.push_back(left); left = b.a.arg(left, 0); }
@@ -199,10 +199,10 @@ br_status array_rewriter::reduce_eq(node_id lhs, node_id rhs, node_id& result) {
                 equalities.push_back(b.mk_basic(OP_EQ, {l, r}));
             }
             result = equalities.size() == 1 ? equalities[0] : b.mk_basic(OP_AND, equalities);
-            return BR_REWRITE_FULL;
+            return {BR_REWRITE_FULL, symbol::null};
         }
     }
-    return BR_FAILED;
+    return {BR_FAILED, symbol::null};
 }
 
 }

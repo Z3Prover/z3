@@ -13,6 +13,7 @@ public:
         status completion = status::disabled;
         unsigned sums = 0, equalities = 0;
         uint64_t form_entries = 0, gates_before = 0, gates_after = 0, bits = 0;
+        unsigned roots_kept = 0, roots_gated = 0;
     };
     static void get_param_descrs(param_descrs& r);
     static result run(rewrite_builder& b, params_ref const& p,

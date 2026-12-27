@@ -1,0 +1,10 @@
+(goals
+(goal
+  :precision precise :depth 1)
+)
+(goals
+(goal
+  (or (and (or p (= x 1)) (or (not p) (= x 2))) escape)
+  :precision precise :depth 1)
+)
+sat

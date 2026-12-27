@@ -9,3 +9,5 @@
 (apply (with simplify :bit2bool false))
 (echo "extra: bit2bool disabled, arena-simplify")
 (apply (with arena-simplify :bit2bool false))
+(echo "extra: growth guard disabled, arena-simplify")
+(apply (using-params arena-simplify :arena_no_expand false))

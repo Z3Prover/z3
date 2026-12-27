@@ -104,6 +104,10 @@ struct blaster_rewriter_cfg : public default_rewriter_cfg {
     bool                                     m_blast_add;
     bool                                     m_blast_quant;
     bool                                     m_blast_full;
+    // Unsupported operators are rewritten with th_rewriter. A fresh rewriter re-rewrites the
+    // blasted arguments' whole circuits each time; a reused one rewrites each subterm once.
+    bool                                     m_reuse_fallback;
+    scoped_ptr<th_rewriter>                  m_fallback;
     unsigned long long                       m_max_memory;
     unsigned                                 m_max_steps;
 
@@ -137,6 +141,7 @@ struct blaster_rewriter_cfg : public default_rewriter_cfg {
         m_blast_mul      = p.get_bool("blast_mul", true);
         m_blast_full     = p.get_bool("blast_full", false);
         m_blast_quant    = p.get_bool("blast_quant", false);
+        m_reuse_fallback = p.get_bool("blast_reuse_fallback", false);
         m_blaster.set_max_memory(m_max_memory);
     }
 
@@ -581,8 +586,14 @@ END_DISABLE_WARNING;
                 {
                     expr_ref r(m().mk_app(f, num, args), m());
                     result = r;
-                    th_rewriter rw(m());
-                    rw(result);
+                    if (m_reuse_fallback) {
+                        if (!m_fallback) m_fallback = alloc(th_rewriter, m());
+                        (*m_fallback)(result);
+                    }
+                    else {
+                        th_rewriter rw(m());
+                        rw(result);
+                    }
                     if (!is_app(result) || to_app(result)->get_decl() != f)
                         return BR_REWRITE_FULL;                    
                 }

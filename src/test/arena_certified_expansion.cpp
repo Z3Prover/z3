@@ -2,6 +2,7 @@
 Copyright (c) 2026 Microsoft Corporation
 
 --*/
+#include "util/gparams.h"
 #include "ast/arena/arena_rewriter.h"
 #include "ast/arena/certified_basic_rewriter.h"
 #include "ast/arena/certified_arith_rewriter.h"
@@ -22,6 +23,8 @@ Copyright (c) 2026 Microsoft Corporation
 #include <iostream>
 
 void tst_arena_certified_expansion() {
+    struct reset_globals { ~reset_globals() { gparams::reset(); } } reset;
+    gparams::set("rewriter.arena_certified", "true");
     unsigned applications = 0, rejected = 0;
     unsigned arithmetic_applications = 0, arithmetic_fallbacks = 0;
     unsigned bv_applications = 0, bv_fallbacks = 0;
@@ -52,11 +55,9 @@ void tst_arena_certified_expansion() {
             auto materializations = statistics.materializations;
             auto asts = m.get_num_asts();
             arena::node_id result;
-            symbol label;
-            if (equality) label = to_app(before)->get_decl()->get_name();
-            auto status = equality
-                ? plugin.reduce_eq(a.arg(id, 0), a.arg(id, 1), result, label)
-                : plugin.reduce(id, result, label);
+            auto [status, label] = equality
+                ? plugin.reduce_eq(a.arg(id, 0), a.arg(id, 1), result)
+                : plugin.reduce(id, result);
             ENSURE(statistics.import_visits == imports && statistics.export_visits == exports);
             ENSURE(statistics.materializations == materializations && m.get_num_asts() == asts);
             if (!expected) {
@@ -309,11 +310,9 @@ void tst_arena_certified_expansion() {
             expr_ref tree(m.mk_ite(p, int_one, two_three), m);
             boolean_check(m.mk_eq(tree, int_four), f);
             expr_ref one_three(m.mk_ite(q, int_one, int_three), m);
-            expr_ref clause0(m.mk_or(p, q), m), clause1(m.mk_or(not_p, q), m);
-            expr_ref clause2(m.mk_or(p, not_q), m);
-            expr* clauses[] = {clause1, clause2, clause0};
-            expr_ref expanded_equality(m.mk_and(clauses), m);
-            boolean_check(m.mk_eq(one_two, one_three), expanded_equality);
+            // Paired value leaves decide each branch: 1 = ite(q, 1, 3) is q and 2 = ite(q, 1, 3) is false.
+            expr_ref paired_equality(m.mk_and(p, q), m);
+            boolean_check(m.mk_eq(one_two, one_three), paired_equality);
             expr* literals[] = {int_one, int_two, int_three};
             boolean_check(m.mk_distinct(3, literals), t);
             params_ref blast;

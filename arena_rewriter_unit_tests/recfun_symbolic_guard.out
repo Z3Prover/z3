@@ -7,6 +7,6 @@ simplify
 arena-simplify
 (goals
 (goal
-  (= (+ (down x) (* (- 1) y)) 0)
+  (= (down x) y)
   :precision precise :depth 1)
 )

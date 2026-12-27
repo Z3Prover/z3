@@ -85,7 +85,7 @@ br_status certified_basic_rewriter::reduce_choice(node_id n, node_id& result, sy
                               (source.input_kind == 0 && source.arity == 3)))))) return BR_FAILED;
     auto mark = b.a.mark();
     try {
-        auto status = m_native.reduce(n, result);
+        auto status = m_native.reduce(n, result).first;
         bool_rewriter_params params(*m_params);
         if ((status == BR_FAILED || b.equal(n, result)) && source.kind != 0 &&
             params.ite_extra_rules() && params.elim_ite() && !params.elim_and()) {
@@ -94,9 +94,7 @@ br_status certified_basic_rewriter::reduce_choice(node_id n, node_id& result, sy
             auto c = b.a.arg(n, 0), t = b.a.arg(n, 1), e = b.a.arg(n, 2);
             auto single_use = [&](node_id id) {
                 id = b.a.find(id);
-                if (!b.can_flatten(id) || b.a.query_uses(id) > 1) return false;
-                for (unsigned i = 0; i < b.a.num_root_slots(); ++i)
-                    if (b.a.root(i) == id) return false;
+                if (!b.can_flatten(id) || b.a.query_uses(id) > 1 || b.a.is_root(id)) return false;
                 if (b.a.query_uses(id)) return true;
                 unsigned uses = 0;
                 for (auto const& use : b.a.uses(id)) {
@@ -291,18 +289,19 @@ br_status certified_basic_rewriter::reduce_choice(node_id n, node_id& result, sy
     }
 }
 
-br_status certified_basic_rewriter::reduce(node_id n, node_id& result, symbol& rule) {
+std::pair<br_status, symbol> certified_basic_rewriter::reduce(node_id n, node_id& result) {
+    symbol rule;
     auto plan = Z3_Arena_Bool_Rewriter_reduce(m_builder.input(n));
     auto status = m_builder.apply(n, plan, result, rule);
-    if (status != BR_FAILED) return status;
+    if (status != BR_FAILED) return {status, rule};
     status = reduce_choice(n, result, rule);
-    if (status != BR_FAILED) return status;
+    if (status != BR_FAILED) return {status, rule};
     if (b.a.get_kind(n) != AST_APP || b.a.get_decl(n)->get_family_id() != m_family ||
-        !b.is_bool(n) || b.a.get_decl(n)->get_num_parameters()) return BR_FAILED;
+        !b.is_bool(n) || b.a.get_decl(n)->get_num_parameters()) return {BR_FAILED, symbol::null};
     switch (b.a.get_decl(n)->get_decl_kind()) {
     case OP_NOT: case OP_AND: case OP_OR: case OP_XOR:
     case OP_IMPLIES: case OP_EQ: case OP_ITE: case OP_DISTINCT: break;
-    default: return BR_FAILED;
+    default: return {BR_FAILED, symbol::null};
     }
     auto mark = b.a.mark();
     try {
@@ -471,7 +470,7 @@ br_status certified_basic_rewriter::reduce(node_id n, node_id& result, symbol& r
             return out;
         };
         p.source = encode(n, 0);
-        status = valid ? m_native.reduce(n, result) : BR_FAILED;
+        status = valid ? m_native.reduce(n, result).first : BR_FAILED;
         if (valid && (status == BR_FAILED || b.equal(result, n)) && b.is_basic(n, OP_EQ)) {
             b.a.rollback(mark);
             status = BR_FAILED;
@@ -531,7 +530,7 @@ br_status certified_basic_rewriter::reduce(node_id n, node_id& result, symbol& r
                 // Preserve fallback for nested choices containing unresolved values.
                 if (!valid || (nested && symbolic)) {
                     b.a.rollback(mark);
-                    return BR_FAILED;
+                    return {BR_FAILED, symbol::null};
                 }
                 auto choose = [&](node_id condition, node_id yes, node_id no) {
                     if (b.equal(yes, no)) return yes;
@@ -594,11 +593,11 @@ br_status certified_basic_rewriter::reduce(node_id n, node_id& result, symbol& r
             p.target = encode(result, 0);
             if (valid && Z3_Arena_Pb_Rewriter_check(p)) {
                 rule = b.a.get_decl(n)->get_name();
-                return status;
+                return {status, rule};
             }
         }
         b.a.rollback(mark);
-        return BR_FAILED;
+        return {BR_FAILED, symbol::null};
     }
     catch (...) {
         b.a.rollback(mark);

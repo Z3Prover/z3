@@ -1,0 +1,6 @@
+(set-option :model_validate true)
+(declare-const x Int)
+(assert (not (or (not (= x 1)) (<= x 0))))
+(apply solve-eqs)
+(apply solve-context-eqs-arena)
+(check-sat-using (then solve-context-eqs-arena smt))

@@ -4,6 +4,7 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/arena/solve_eqs_plugin.h"
 #include "ast/arena/assertion_bridge.h"
 #include "ast/arena/arena_der_rewriter.h"
+#include "params/arena_params.hpp"
 #include "ast/array_decl_plugin.h"
 #include "ast/datatype_decl_plugin.h"
 #include "ast/ff_decl_plugin.h"
@@ -59,15 +60,55 @@ bool numeral(rewrite_builder& b, node_id n, rational& value) {
     return true;
 }
 
-void infer(rewrite_builder& b, assertion_bridge& assertions, node_id equality, unsigned_vector const& premises) {
-    for (unsigned i = 0; i < assertions.size(); ++i) {
-        if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
-        auto existing = assertions.at(assertions.current(i)).node;
-        if (b.equal(equality, existing) ||
-            (b.is_basic(equality, OP_EQ) && b.is_basic(existing, OP_EQ) &&
-             b.equal(b.a.arg(equality, 0), b.a.arg(existing, 1)) &&
-             b.equal(b.a.arg(equality, 1), b.a.arg(existing, 0)))) return;
+// Assertions bucketed by a structural hash that is symmetric for equalities, so checking
+// whether an inferred equality is already asserted compares it with bucket mates only,
+// not with every assertion. Assertions added since the last check are indexed lazily.
+class inferred_index {
+    rewrite_builder& b;
+    structural_index m_hashes;
+    std::unordered_map<uint64_t, vector<node_id>> m_buckets;
+    unsigned m_indexed = 0;
+    uint64_t equation_key(node_id n) {
+        uint64_t x = m_hashes.hash(b.a.arg(n, 0)), y = m_hashes.hash(b.a.arg(n, 1));
+        if (x > y) std::swap(x, y);
+        return (x * UINT64_C(0x100000001b3)) ^ y ^ UINT64_C(0x5bd1e9955bd1e995);
     }
+    // Structurally equal nodes get the same key, and so do equalities with swapped sides.
+    uint64_t key(node_id n) {
+        n = b.a.find(n);
+        return b.is_basic(n, OP_EQ) ? equation_key(n) : m_hashes.hash(n);
+    }
+public:
+    rewrite_builder& builder;
+    assertion_bridge& assertions;
+    inferred_index(rewrite_builder& b, assertion_bridge& assertions):
+        b(b), m_hashes(b), builder(b), assertions(assertions) {}
+    bool contains(node_id equality) {
+        for (; m_indexed < assertions.size(); ++m_indexed) {
+            auto n = assertions.at(assertions.current(m_indexed)).node;
+            uint64_t k = key(n);
+            m_buckets[k].push_back(n);
+            // The swapped-sides test reads the asserted equality itself, whose
+            // representative may no longer be an equality.
+            if (b.is_basic(n, OP_EQ) && equation_key(n) != k) m_buckets[equation_key(n)].push_back(n);
+        }
+        auto it = m_buckets.find(key(equality));
+        if (it == m_buckets.end()) return false;
+        for (auto existing : it->second) {
+            if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+            if (b.equal(equality, existing) ||
+                (b.is_basic(equality, OP_EQ) && b.is_basic(existing, OP_EQ) &&
+                 b.equal(b.a.arg(equality, 0), b.a.arg(existing, 1)) &&
+                 b.equal(b.a.arg(equality, 1), b.a.arg(existing, 0)))) return true;
+        }
+        return false;
+    }
+};
+
+void infer(inferred_index& seen, node_id equality, unsigned_vector const& premises) {
+    auto& b = seen.builder;
+    auto& assertions = seen.assertions;
+    if (seen.contains(equality)) return;
     expr_dependency_ref dependency(b.m);
     for (unsigned i : premises) dependency = b.m.mk_join(dependency, assertions.read(i).dep());
     rewrite_arena_bridge bridge(b.a);
@@ -96,6 +137,7 @@ public:
                 if (!f.next && path.size() > 1 && variable(b, f.n) && (!quotients || f.quotient)) {
                     candidate c{f.n, {}, priority::theory};
                     c.path = path; c.written = side == 0;
+                    for (auto const& g : todo) c.nodes.push_back(g.n);
                     out.push_back(std::move(c));
                 }
                 if (f.next == b.a.num_args(f.n)) { todo.pop_back(); path.pop_back(); continue; }
@@ -177,8 +219,10 @@ public:
     }
 
     void pre_process(rewrite_builder& b, assertion_bridge& assertions, params_ref const& params) override {
+        inferred_index seen(b, assertions);
         // Context-derived equalities need inference proofs, not unconditional rewrite leaves.
         if (b.m.proofs_enabled() || !params.get_bool("theory_solver", true)) return;
+        unsigned max_quotient_terms = arena_solve_eqs_params(params).max_quotient_terms();
         struct bound { node_id term; rational value; unsigned slot; bool lower, strict; };
         struct fact { node_id term; unsigned slot; };
         vector<bound> bounds;
@@ -226,7 +270,7 @@ public:
             auto equality = b.mk_basic(OP_EQ, {hi.term, value});
             unsigned_vector premises;
             premises.push_back(lo->second); premises.push_back(hi.slot);
-            infer(b, assertions, equality, premises);
+            infer(seen, equality, premises);
         }
         for (unsigned slot = 0; slot < size; ++slot) {
             if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
@@ -234,7 +278,9 @@ public:
             auto equation = b.a.find(v.node);
             if (v.retained || !b.is_basic(equation, OP_EQ) ||
                 !b.arith.is_int_real(b.a.get_sort(b.a.arg(equation, 0)))) continue;
-            if (b.arith.is_int(b.a.get_sort(b.a.arg(equation, 0)))) {
+            auto monomials = [&](node_id side) { return b.is_arith(side, OP_ADD) ? b.a.num_args(side) : 1u; };
+            if (b.arith.is_int(b.a.get_sort(b.a.arg(equation, 0))) &&
+                monomials(b.a.arg(equation, 0)) + monomials(b.a.arg(equation, 1)) <= max_quotient_terms) {
                 vector<candidate> choices;
                 get_candidates_core(b, equation, choices, true);
                 for (auto const& c : choices) {
@@ -246,7 +292,7 @@ public:
                     auto equality = b.mk_basic(OP_EQ, {c.variable, term});
                     unsigned_vector premises; premises.push_back(slot);
                     // This is a consequence, not an equivalence: retain the divisibility constraint.
-                    infer(b, assertions, equality, premises);
+                    infer(seen, equality, premises);
                     m_inferred.insert(key);
                 }
             }
@@ -282,7 +328,7 @@ public:
                         auto denominator = divisor.size() == 1 ? divisor[0] : b.mk_arith(OP_MUL, divisor);
                         auto solved = b.mk_arith(OP_DIV, {rhs, denominator});
                         auto equality = b.mk_basic(OP_EQ, {factors[i], solved});
-                        infer(b, assertions, equality, premises);
+                        infer(seen, equality, premises);
                         m_inferred.insert(key);
                     }
                 }
@@ -294,7 +340,7 @@ public:
                     else continue;
                     auto equality = b.mk_basic(OP_EQ, {b.a.arg(lhs, 0), value});
                     unsigned_vector premises; premises.push_back(slot);
-                    infer(b, assertions, equality, premises);
+                    infer(seen, equality, premises);
                 }
             }
         }
@@ -309,6 +355,7 @@ public:
     node_id solve(rewrite_builder&, node_id, candidate const&, symbol&) override { UNREACHABLE(); return {}; }
 
     void pre_process(rewrite_builder& b, assertion_bridge& assertions, params_ref const&) override {
+        inferred_index seen(b, assertions);
         if (b.m.proofs_enabled()) return;
         array_util arrays(b.m);
         node_set blocked;
@@ -330,8 +377,25 @@ public:
             return result;
         };
         unsigned size = assertions.size();
-        for (unsigned i = 0; i < size; ++i)
-            for (auto n : subterms(b, assertions.at(assertions.current(i)).node)) {
+        // Only universally quantified array definitions are rewritten below.
+        bool quantified = false;
+        for (unsigned i = 0; i < size && !quantified; ++i) {
+            auto const& v = assertions.at(assertions.current(i));
+            quantified = !v.retained && b.a.get_kind(b.a.find(v.node)) == AST_QUANTIFIER;
+        }
+        if (!quantified) return;
+        // Blocking and aliasing are set effects, so shared subterms are visited once.
+        node_set visited;
+        vector<node_id> walk;
+        for (unsigned i = 0; i < size; ++i) {
+            walk.push_back(assertions.at(assertions.current(i)).node);
+            while (!walk.empty()) {
+                if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+                auto n = b.a.find(walk.back());
+                walk.pop_back();
+                if (visited.contains(n)) continue;
+                visited.insert(n);
+                for (auto child : b.args_view(n)) walk.push_back(child);
                 if (b.a.get_kind(n) != AST_APP) continue;
                 bool uninterpreted = b.a.get_decl(n)->get_family_id() == null_family_id;
                 bool equality = b.is_basic(n, OP_EQ) && arrays.is_array(b.a.get_sort(b.a.arg(n, 0)));
@@ -350,6 +414,7 @@ public:
                         aliases[values[j].index].push_back(values[0]);
                     }
             }
+        }
         for (unsigned next = 0; next < pending.size(); ++next)
             for (auto n : aliases[pending[next].index])
                 if (!blocked.contains(n)) { blocked.insert(n); pending.push_back(n); }
@@ -430,7 +495,7 @@ public:
             auto term = b.a.mk_quantifier(lambda, body);
             auto equality = b.mk_basic(OP_EQ, {array, term});
             unsigned_vector premises; premises.push_back(slot);
-            infer(b, assertions, equality, premises);
+            infer(seen, equality, premises);
             m_processed.insert(array);
         }
     }
@@ -446,7 +511,7 @@ public:
             auto lhs = b.a.arg(n, side);
             if (!unary_datatype_inverse(b, lhs) || !variable(b, b.a.arg(lhs, 0))) continue;
             candidate c{b.a.arg(lhs, 0), b.a.arg(n, 1 - side), priority::theory};
-            c.path.push_back(side); c.written = side == 0;
+            c.path.push_back(side); c.nodes.push_back(lhs); c.written = side == 0;
             out.push_back(std::move(c));
         }
     }
@@ -458,6 +523,7 @@ public:
     }
 
     void pre_process(rewrite_builder& b, assertion_bridge& assertions, params_ref const&) override {
+        inferred_index seen(b, assertions);
         if (b.m.proofs_enabled()) return;
         datatype::util dt(b.m);
         unsigned size = assertions.size();
@@ -480,7 +546,7 @@ public:
                     auto equality = b.mk_basic(OP_EQ, {field, value});
                     unsigned_vector premises; premises.push_back(slot);
                     // Keep the constructor equation, including its recognizer and other fields.
-                    infer(b, assertions, equality, premises);
+                    infer(seen, equality, premises);
                     m_inferred.insert(key);
                 }
             }
@@ -496,6 +562,7 @@ public:
     node_id solve(rewrite_builder&, node_id, candidate const&, symbol&) override { UNREACHABLE(); return {}; }
 
     void pre_process(rewrite_builder& b, assertion_bridge& assertions, params_ref const&) override {
+        inferred_index seen(b, assertions);
         if (b.m.proofs_enabled()) return;
         seq_util seq(b.m);
         auto family = seq.get_family_id();
@@ -534,7 +601,7 @@ public:
                     auto equality = b.mk_basic(OP_EQ, {parts[i], value});
                     unsigned_vector premises; premises.push_back(slot);
                     // Extraction alone does not establish the prefix, suffix or minimum length.
-                    infer(b, assertions, equality, premises);
+                    infer(seen, equality, premises);
                     m_inferred.insert(key);
                 }
             }
@@ -585,6 +652,7 @@ public:
                 if (!f.next && path.size() > 1 && variable(b, f.n)) {
                     candidate c{f.n, {}, priority::theory};
                     c.path = path; c.written = side == 0;
+                    for (auto const& g : todo) c.nodes.push_back(g.n);
                     out.push_back(std::move(c));
                 }
                 if (f.next == b.a.num_args(f.n)) { todo.pop_back(); path.pop_back(); continue; }

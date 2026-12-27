@@ -57,8 +57,7 @@ void tst_arena_certified_pb() {
             auto root = bridge.import_expr(before);
             auto nodes = a.num_nodes();
             arena::node_id result;
-            symbol rule;
-            auto status = producer.reduce(root, result, rule);
+            auto [status, rule] = producer.reduce(root, result);
             if (!supported) {
                 ENSURE(status == BR_FAILED && a.num_nodes() == nodes);
                 ++fallbacks;

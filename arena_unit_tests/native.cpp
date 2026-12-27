@@ -2062,13 +2062,12 @@ void tst_arena_unit_tests(char** argv, int argc, int& i) {
                 if (family == arrays.get_family_id() || array_equality) plugin = &arrays;
                 if (!plugin) throw std::runtime_error("no certified producer for fixture family");
                 arena::node_id target;
-                symbol label;
-                if (sequence_equality) label = to_app(source)->get_decl()->get_name();
-                auto status = sequence_equality || finite_set_equality || floating_point_equality || array_equality ?
-                    plugin->reduce_eq(a.arg(id, 0), a.arg(id, 1), target, label) :
-                    plugin->reduce(id, target, label);
-                if (status == BR_FAILED && array_equality)
-                    status = basic.reduce(id, target, label);
+                auto reduction = sequence_equality || finite_set_equality || floating_point_equality || array_equality ?
+                    plugin->reduce_eq(a.arg(id, 0), a.arg(id, 1), target) :
+                    plugin->reduce(id, target);
+                if (reduction.first == BR_FAILED && array_equality)
+                    reduction = basic.reduce(id, target);
+                auto [status, label] = reduction;
                 if (status == BR_FAILED) throw std::runtime_error("certified producer declined fixture");
                 actual = bridge.export_expr(target);
                 a.replace(id, target, label);

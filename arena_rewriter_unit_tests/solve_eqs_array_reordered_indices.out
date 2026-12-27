@@ -8,10 +8,7 @@ simplify
 arena-simplify
 (goals
 (goal
-  (forall ((i Int) (j Bool))
-    (let ((a!1 (= (+ i (* (- 1) (select a j i))) (- 1)))
-          (a!2 (= (+ i (* (- 1) (select a j i))) 0)))
-      (ite j a!1 a!2)))
+  (forall ((i Int) (j Bool)) (= (select a j i) (ite j (+ i 1) i)))
   (>= (select a true 2) 1)
   :precision precise :depth 1)
 )
@@ -25,9 +22,6 @@ extra: solve-eqs
 extra: solve-eqs-arena
 (goals
 (goal
-  (forall ((i Int) (j Bool))
-    (let ((a!1 (+ i (* (- 1) (ite j (+ i 1) i)))))
-      (ite j (= a!1 (- 1)) (= a!1 0))))
   :precision precise :depth 1)
 )
 sat

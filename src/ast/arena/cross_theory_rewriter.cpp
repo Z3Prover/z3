@@ -70,7 +70,7 @@ br_status cross_theory_rewriter::equality(node_id lhs, node_id rhs, node_id& res
     return BR_REWRITE_FULL;
 }
 
-br_status cross_theory_rewriter::conditional(node_id n, node_id& result, params_ref const& params) {
+br_status cross_theory_rewriter::conditional(node_id n, node_id& result, bool push_ite_arith, bool push_ite_bv) {
     auto c = b.a.arg(n, 0), t = b.a.arg(n, 1), e = b.a.arg(n, 2);
     if (b.bv.is_bv_sort(b.a.get_sort(t))) {
         node_id word;
@@ -94,9 +94,8 @@ br_status cross_theory_rewriter::conditional(node_id n, node_id& result, params_
         b.a.get_decl(t) != b.a.get_decl(e) || b.a.num_args(t) != b.a.num_args(e))
         return BR_FAILED;
     auto* f = b.a.get_decl(t);
-    rewriter_params p(params);
-    if (!((f->get_family_id() == b.arith.get_family_id() && p.push_ite_arith()) ||
-          (f->get_family_id() == b.bv.get_family_id() && p.push_ite_bv())))
+    if (!((f->get_family_id() == b.arith.get_family_id() && push_ite_arith) ||
+          (f->get_family_id() == b.bv.get_family_id() && push_ite_bv)))
         return BR_FAILED;
     unsigned different = UINT_MAX;
     for (unsigned i = 0; i < b.a.num_args(t); ++i) {
@@ -112,16 +111,17 @@ br_status cross_theory_rewriter::conditional(node_id n, node_id& result, params_
     return BR_REWRITE_FULL;
 }
 
-br_status cross_theory_rewriter::reduce(node_id n, node_id& result, params_ref const& params) {
+br_status cross_theory_rewriter::reduce(node_id n, node_id& result, bool pull_cheap_ite,
+                                        bool push_ite_arith, bool push_ite_bv) {
     if (b.is_basic(n, OP_EQ)) {
         auto status = equality(b.a.arg(n, 0), b.a.arg(n, 1), result);
         if (status != BR_FAILED) return status;
     }
     if (b.is_basic(n, OP_ITE)) {
-        auto status = conditional(n, result, params);
+        auto status = conditional(n, result, push_ite_arith, push_ite_bv);
         if (status != BR_FAILED) return status;
     }
-    if (!rewriter_params(params).pull_cheap_ite() || !b.is_bool(n) || b.a.num_args(n) != 2)
+    if (!pull_cheap_ite || !b.is_bool(n) || b.a.num_args(n) != 2)
         return BR_FAILED;
     auto lhs = b.a.arg(n, 0), rhs = b.a.arg(n, 1);
     if (b.is_bool(lhs) || !b.is_basic(lhs, OP_ITE) || !b.is_basic(rhs, OP_ITE) ||

@@ -418,6 +418,7 @@ namespace recfun {
             m_defs.reset();
             // m_case_defs does not own its data, no need to deallocate
             m_case_defs.reset();
+            ++m_generation;
             m_util = nullptr; // force deletion
         }
 
@@ -441,6 +442,7 @@ namespace recfun {
             if (m_defs.contains(d->get_decl()))
                 throw default_exception(std::string("recursive function ") + name.str() + " already defined");
             m_defs.insert(d->get_decl(), d);
+            ++m_generation;
             return promise_def(&u(), d);
         }
 
@@ -456,12 +458,14 @@ namespace recfun {
                     m_case_defs.insert(c.get_decl(), &c);                    
             }
             m_has_rec_defs = other->m_has_rec_defs;
+            ++m_generation;
         }
 
         promise_def plugin::ensure_def(symbol const& name, unsigned n, sort *const * params, sort * range, bool is_generated) {
             def* d = u().decl_fun(name, n, params, range, is_generated);
             erase_def(d->get_decl());
             m_defs.insert(d->get_decl(), d);
+            ++m_generation;
             return promise_def(&u(), d);
         }
 
@@ -472,10 +476,12 @@ namespace recfun {
                     m_case_defs.erase(c.get_decl());
                 m_defs.erase(f);
                 dealloc(d);
+                ++m_generation;
             }
         }
         
         void plugin::set_definition(replace& r, promise_def & d, bool is_macro, unsigned n_vars, var * const * vars, expr * rhs) {
+            ++m_generation;
             m_has_rec_defs |= !is_macro;
             u().set_definition(r, d, is_macro, n_vars, vars, rhs);
             for (case_def & c : d.get_def()->get_cases()) 

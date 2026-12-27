@@ -1,0 +1,7 @@
+(set-option :model_validate true)
+(declare-const q Bool)
+(declare-const x Int)
+(assert (=> (= x 1) (or (> x 0) q)))
+(apply solve-eqs)
+(apply solve-context-eqs-arena)
+(check-sat-using (then solve-context-eqs-arena smt))

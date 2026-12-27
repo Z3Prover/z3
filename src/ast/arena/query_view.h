@@ -35,7 +35,7 @@ struct query_view {
     };
     query_cost cost;
     vector<site> sites;
-    u_map<unsigned> positions;
+    node_index_map<unsigned> positions;
     unsigned_vector shape;
     query_view(rewrite_builder& b, unsigned max_nodes, ast_ref_vector& pins,
                unsigned_vector const& frozen = {});

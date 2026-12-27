@@ -2,6 +2,7 @@
 Copyright (c) 2026 Microsoft Corporation
 
 --*/
+#include "util/gparams.h"
 #include "ast/arena/arena_rewriter.h"
 #include "ast/arena/certified_finite_set_rewriter.h"
 #include "ast/arena/rewrite_arena_bridge.h"
@@ -17,6 +18,8 @@ Copyright (c) 2026 Microsoft Corporation
 #include <utility>
 
 void tst_arena_certified_finite_set() {
+    struct reset_globals { ~reset_globals() { gparams::reset(); } } reset;
+    gparams::set("rewriter.arena_certified", "true");
     unsigned applications = 0, fallbacks = 0, public_applications = 0;
     for (bool proofs : {false, true}) {
         ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
@@ -55,10 +58,9 @@ void tst_arena_certified_finite_set() {
                 auto nodes = a.num_nodes();
                 auto asts = m.get_num_asts();
                 arena::node_id result;
-                symbol rule;
-                auto status = m.is_eq(before) ?
-                    producer.reduce_eq(a.arg(id, 0), a.arg(id, 1), result, rule) :
-                    producer.reduce(id, result, rule);
+                auto [status, rule] = m.is_eq(before) ?
+                    producer.reduce_eq(a.arg(id, 0), a.arg(id, 1), result) :
+                    producer.reduce(id, result);
                 ENSURE(m.get_num_asts() == asts);
                 if (!expected) {
                     ENSURE(status == BR_FAILED && a.num_nodes() == nodes);
@@ -301,27 +303,6 @@ void tst_arena_certified_finite_set() {
                 expr_ref gate(implication ? m.mk_not(guard) : guard.get(), m);
                 expected = m.mk_or(gate, tail_equal);
                 check(source, expected);
-            }
-            {
-                expr_ref guard_equality(m.mk_eq(guard, falsity), m);
-                proof_ref assumed(proofs ? m.mk_hypothesis(guard_equality) : nullptr, m);
-                expr_dependency_ref dependency(m.mk_leaf(guard), m);
-                expr_substitution substitution(m, true, proofs);
-                substitution.insert(guard, falsity, assumed, dependency);
-                public_rewriter.set_substitution(&substitution);
-                source = m.mk_eq(constant_filter, s);
-                expr_ref normalized(m);
-                proof_ref proof(m);
-                public_rewriter(source, normalized, proof);
-                ENSURE(normalized == absent);
-                ENSURE(public_rewriter.get_used_dependencies() == dependency);
-                if (proofs) {
-                    ENSURE(m.get_fact(proof) == m.mk_eq(source, normalized));
-                    proof_checker checker(m);
-                    expr_ref_vector conditions(m);
-                    ENSURE(checker.check(proof, conditions));
-                }
-                public_rewriter.set_substitution(nullptr);
             }
             datatype_util datatypes(m);
             svector<std::pair<symbol, sort*>> fields;

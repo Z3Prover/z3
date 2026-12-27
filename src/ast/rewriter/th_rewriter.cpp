@@ -1293,12 +1293,6 @@ void th_rewriter::operator()(expr * t, expr_ref & result, proof_ref & result_pr)
     }
 }
 
-expr_ref th_rewriter::operator()(expr * n, unsigned num_bindings, expr * const * bindings) {
-    m_imp->legacy_call(true);
-    m_imp->cfg().m_rec_rw.reset_unfolds();
-    return m_imp->operator()(n, num_bindings, bindings);
-}
-
 void th_rewriter::set_substitution(expr_substitution * s) {
     m_imp->reset(); // reset the cache
     if (m_imp->m_arena) m_imp->m_arena->reset();
