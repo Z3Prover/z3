@@ -535,6 +535,38 @@ static void test_nested_sequence_field_occurs_check(char const* solver) {
     }
 }
 
+// A datatype that contains itself through seq.contains, seq.prefixof or seq.suffixof has no value.
+static void test_sequence_relation_occurs_check(char const* solver) {
+    struct { char const* assertions; bool is_sat; } const tests[] = {
+        {"(assert (seq.contains (kids x) (seq.unit x)))", false},
+        {"(assert (seq.prefixof (seq.unit x) (kids x)))", false},
+        {"(assert (seq.suffixof (seq.unit x) (kids x)))", false},
+        {"(assert (= s (kids x)))(assert (seq.contains s (seq.unit x)))", false},
+        {"(assert (seq.contains (kids x) (seq.unit y)))(assert (seq.contains (kids y) (seq.unit x)))", false},
+        {"(assert (seq.prefixof (seq.unit y) (kids x)))(assert (seq.suffixof (seq.unit x) (kids y)))", false},
+        {"(assert (seq.contains (kids x) s))(assert (seq.contains s (seq.unit x)))", false},
+        {"(assert (seq.suffixof s (kids x)))(assert (seq.prefixof (seq.unit x) s))", false},
+        {"(assert (seq.contains (kids x) (seq.unit y)))", true},
+        {"(assert (not (seq.contains (kids x) (seq.unit x))))", true},
+        {"(assert (or (seq.contains (kids x) (seq.unit x)) (= x y)))", true},
+        // here x is an element of the larger sequence
+        {"(assert (seq.contains s (kids x)))(assert (seq.contains s (seq.unit x)))", true},
+        {"(assert (seq.prefixof (kids x) s))(assert (seq.suffixof (seq.unit x) s))", true},
+        {"(assert (seq.contains (kids x) (seq.unit y)))(assert (seq.prefixof s (kids y)))(assert (seq.contains (kids x) s))", true}
+    };
+    std::string const prelude =
+        "(declare-datatype T ((leaf (id Int)) (node (kids (Seq T)))))\n"
+        "(declare-const x T)\n(declare-const y T)\n(declare-const s (Seq T))\n"
+        "(assert ((_ is node) x))\n(assert ((_ is node) y))\n";
+    for (auto const& t : tests) {
+        std::string const assertions = std::string(t.assertions) + "\n", expected = t.is_sat ? "sat\n" : "unsat\n";
+        check_datatype_commands((prelude + assertions + "(check-sat)\n").c_str(), expected.c_str(), solver);
+        check_datatype_commands((prelude + assertions + "(push)\n(check-sat)\n").c_str(), expected.c_str(), solver);
+        check_datatype_commands((prelude + "(push)\n" + assertions + "(check-sat)\n(pop)\n(check-sat)\n").c_str(),
+                                (expected + "sat\n").c_str(), solver);
+    }
+}
+
 static void test_mixed_container_occurs_check(char const* solver) {
     for (char const* schema : {"SS", "AA", "FF", "SA", "AS", "SF", "FS", "AF", "FA", "SAFAS"}) {
         std::string field = "Tree", cycle = "t", control = "leaf", declarations, cycles, controls;
@@ -862,6 +894,7 @@ void tst_parametric_datatype() {
     for (char const* solver : {"seq", "nseq"}) {
         test_sequence_field_occurs_check_terminates(solver);
         test_nested_sequence_field_occurs_check(solver);
+        test_sequence_relation_occurs_check(solver);
         test_mixed_container_occurs_check(solver);
     }
     test_nested_container_covariance();

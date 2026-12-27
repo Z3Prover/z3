@@ -843,19 +843,16 @@ namespace smt {
         if (parent != parentc) 
             m_used_eqs.push_back(enode_pair(parent, parentc));
 
-        // collect equalities on all children that may have been used.
-        bool found = false;
+        // collect only what leads to the child. The other elements of a container are no
+        // reason, and each combination of them would be a conflict of its own.
         for (enode * arg : enode::args(parentc)) {
-            for (enode* aarg : get_nested_args(arg, &m_used_eqs, &m_used_lits)) {
-                if (aarg->get_root() == child->get_root()) {
-                    if (aarg != child) {
-                        m_used_eqs.push_back(enode_pair(aarg, child));
-                    }
-                    found = true;
-                }
+            for (enode* aarg : get_nested_args(arg, child)) {
+                if (aarg != child)
+                    m_used_eqs.push_back(enode_pair(aarg, child));
+                return;
             }
         }
-        VERIFY(found);
+        UNREACHABLE();
     }
 
     // explain the cycle root -> ... -> app -> root
@@ -937,38 +934,57 @@ namespace smt {
         return true;
     }
 
-    ptr_vector<enode> const& theory_datatype::get_nested_args(
-        enode* n, enode_pair_vector* used_eqs, literal_vector* used_lits) {
+    // The datatype terms in n and in the containers below it. With child, only the first one that is
+    // equal to child, and the equalities and literals on the way to it are added to the conflict.
+    ptr_vector<enode> const& theory_datatype::get_nested_args(enode* n, enode* child) {
         m_args.reset();
+        // todo[i] is below todo[from], if the equality and the literal hold
+        struct edge { unsigned from; enode_pair eq; literal lit; };
         ptr_vector<enode> todo;
+        svector<edge> edges;
         obj_hashtable<enode> visited;
-        auto add_todo = [&](enode* n) {
+        auto explain = [&](edge e) {
+            while (true) {
+                if (e.eq.first != e.eq.second)
+                    m_used_eqs.push_back(e.eq);
+                if (e.lit != null_literal)
+                    m_used_lits.push_back(e.lit);
+                if (e.from == UINT_MAX)
+                    return;
+                e = edges[e.from];
+            }
+        };
+        auto add_todo = [&](enode* n, unsigned from, enode_pair const& eq, literal lit = null_literal) {
             if (!has_nested_datatype(n->get_sort()))
                 return;
-            if (m_util.is_datatype(n->get_sort()))
+            if (m_util.is_datatype(n->get_sort())) {
+                if (child && (!m_args.empty() || n->get_root() != child->get_root()))
+                    return;
+                if (child)
+                    explain({ from, eq, lit });
                 m_args.push_back(n);
+            }
             else if (!visited.contains(n->get_root())) {
                 visited.insert(n->get_root());
                 todo.push_back(n);
+                edges.push_back({ from, eq, lit });
             }
         };
-        add_todo(n);
+        add_todo(n, UINT_MAX, enode_pair(n, n));
 
         for (unsigned i = 0; i < todo.size(); ++i) {
             enode* n = todo[i];
-            if (!used_eqs && !m.inc())
+            if (child ? !m_args.empty() : !m.inc())
                 break;
             if (m_autil.is_array(n->get_sort())) {
                 app_ref def(m_autil.mk_default(n->get_expr()), m);
                 if (!ctx.e_internalized(def))
                     ctx.internalize(def, false);
-                add_todo(ctx.get_enode(def));
+                add_todo(ctx.get_enode(def), i, enode_pair(n, n));
                 for (enode* p : n->get_root()->get_parents()) {
                     if (!m_autil.is_select(p->get_expr()) || p->get_arg(0)->get_root() != n->get_root())
                         continue;
-                    add_todo(p);
-                    if (used_eqs && n != p->get_arg(0))
-                        used_eqs->push_back(enode_pair(n, p->get_arg(0)));
+                    add_todo(p, i, enode_pair(n, p->get_arg(0)));
                 }
                 continue;
             }
@@ -977,25 +993,30 @@ namespace smt {
                     if (!m_fsutil.is_in(p->get_expr()) || p->get_arg(1)->get_root() != n->get_root() ||
                         ctx.get_assignment(p) != l_true)
                         continue;
-                    add_todo(p->get_arg(0));
-                    if (used_eqs && n != p->get_arg(1))
-                        used_eqs->push_back(enode_pair(n, p->get_arg(1)));
-                    if (used_lits)
-                        used_lits->push_back(literal(ctx.get_bool_var(p)));
+                    add_todo(p->get_arg(0), i, enode_pair(n, p->get_arg(1)), literal(ctx.get_bool_var(p)));
+                }
+            }
+            if (m_sutil.is_seq(n->get_sort())) {
+                // The sequence solver need not write n as a concatenation with a sequence that it contains.
+                for (enode* p : n->get_root()->get_parents()) {
+                    expr* e = p->get_expr();
+                    bool is_contains = m_sutil.str.is_contains(e);
+                    if (!is_contains && !m_sutil.str.is_prefix(e) && !m_sutil.str.is_suffix(e))
+                        continue;
+                    enode* big = p->get_arg(is_contains ? 0 : 1);
+                    if (big->get_root() != n->get_root() || ctx.get_assignment(p) != l_true)
+                        continue;
+                    add_todo(p->get_arg(is_contains ? 1 : 0), i, enode_pair(n, big), literal(ctx.get_bool_var(p)));
                 }
             }
             for (enode* sibling : *n) {
                 expr* e = sibling->get_expr();
                 if (m_sutil.str.is_unit(e) || m_fsutil.is_singleton(e))
-                    add_todo(sibling->get_arg(0));
+                    add_todo(sibling->get_arg(0), i, enode_pair(n, sibling));
                 else if (m_sutil.str.is_concat(e) || m_fsutil.is_union(e)) {
                     for (enode* arg : enode::args(sibling))
-                        add_todo(arg);
+                        add_todo(arg, i, enode_pair(n, sibling));
                 }
-                else
-                    continue;
-                if (used_eqs && n != sibling)
-                    used_eqs->push_back(enode_pair(n, sibling));
             }
         }
         return m_args;
