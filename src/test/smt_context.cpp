@@ -42,6 +42,19 @@ Copyright (c) 2015 Microsoft Corporation
 #include <cstring>
 #include <sstream>
 
+// The context must own the reason for unknown: callers pass text that they free
+// right after, such as ex.what() or the reason found by a worker of smt.threads.
+static void check_reason_unknown_lifetime() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    ref<solver> s = mk_smt_solver(m, params_ref(), symbol::null);
+    std::string expected(64, 'x');
+    std::string reason = expected;
+    s->set_reason_unknown(reason.c_str());
+    reason.assign(64, 'y');
+    ENSURE(s->reason_unknown() == expected);
+}
+
 static void check_sequence_solver_aliases() {
     for (char const* solver : {"nseq", "seq", "auto", "empty"}) {
         for (bool qf_s : {false, true}) {
@@ -3807,6 +3820,7 @@ void tst_smt_context()
     check_nseq_fresh_value_model();
     check_nseq_ambient_literal_proof();
     check_nseq_ambient_bound_dependencies();
+    check_reason_unknown_lifetime();
     check_sequence_solver_aliases();
     check_arithmetic_normalization();
     check_nseq_symbolic_ncontains();
