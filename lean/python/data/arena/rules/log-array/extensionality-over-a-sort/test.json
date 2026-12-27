@@ -1,0 +1,13 @@
+{
+ "rule": "log array",
+ "description": "extensionality over declared sorts: an array with the element it holds written again is the same array",
+ "expect": {
+  "scripts": {
+   "Bool, unit": "PARTIAL"
+  },
+  "verified": {
+   "Bool, binary": "ACCEPT",
+   "Bool, unit": "ACCEPT"
+  }
+ }
+}

@@ -77,7 +77,8 @@ for what the fix adds.
 
 Out of this module's reach, and not asserted: arrays with Real indices or elements, with two
 indices, arrays of arrays (the prototype of the step certified them, state/iter-180); constant
-arrays, extensionality (Z3's `(_ array-ext 0)`), `map` and lambdas; arrays with Bool elements; a
+arrays, `map` and lambdas (extensionality, Z3's `(_ array-ext 0)`, is read since iteration 185:
+test_proof_to_lean_checker_extensionality); arrays with Bool elements; a
 read that Z3's simplifier decides before anything is logged (`(select (store A x 1) x)` as an
 asserted term: the log is `(assume false)`); an index or a value Z3 rewrites (an obligation for
 the input clause).
