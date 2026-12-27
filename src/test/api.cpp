@@ -884,6 +884,16 @@ static void test_zero_frequency_params() {
     }
 }
 
+static void test_bv_bounds2_propagate_eq() {
+    Z3_config cfg = Z3_mk_config();
+    Z3_context ctx = Z3_mk_context(cfg);
+    Z3_del_config(cfg);
+    std::string response = Z3_eval_smtlib2_string(ctx,
+        "(check-sat-using (using-params propagate-bv-bounds2 :propagate_eq true))\n");
+    ENSURE(response == "sat\n");
+    Z3_del_context(ctx);
+}
+
 static void test_eq2bv_recursive_definitions() {
     for (char const* value : {"0", "1", "2147483647", "2147483648", "4294967295"}) {
         for (bool equality : {false, true}) {
@@ -1667,6 +1677,7 @@ void tst_api() {
     test_intblast_final_check_term_lifetime();
     test_intblast_repeated_tactic_checks();
     test_intblast_bit_operators();
+    test_bv_bounds2_propagate_eq();
     test_eq2bv_recursive_definitions();
     test_dt2bv_under_qf_dt();
     test_solver_model_completion();
