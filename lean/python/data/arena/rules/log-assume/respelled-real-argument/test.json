@@ -1,0 +1,14 @@
+{
+ "rule": "log assume",
+ "description": "the input says h(x - y) over the reals and Z3's input clauses say h(x + -1 * y), in a clause of two equalities and in a bound",
+ "expect": {
+  "scripts": {
+   "Real, binary, with applications": "ACCEPT",
+   "Real, unit, with applications": "ACCEPT"
+  },
+  "verified": {
+   "Real, binary, with applications": "ACCEPT",
+   "Real, unit, with applications": "ACCEPT"
+  }
+ }
+}
