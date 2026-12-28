@@ -66,6 +66,7 @@ void memory::run_finalizers() {
 out_of_memory_error::out_of_memory_error():z3_error(ERR_MEMOUT) {
 }
 
+
 static DECLARE_INIT_MUTEX(g_memory_mux);
 static atomic<bool> g_memory_out_of_memory(false);
 static bool       g_memory_initialized       = false;
@@ -170,8 +171,8 @@ void memory::finalize(bool shutdown) {
     if (g_memory_initialized) {
         g_finalizing = true;
         run_finalizers();
-        // we store this mutex in static storage since we need it to be always live since memory may
-        // be reinitialized again, so not deleting this will not result in memory leaks
+        // we leak the mutex since we need it to be always live since memory may
+        // be reinitialized again
         //delete g_memory_mux;
         g_memory_initialized = false;
         g_finalizing = false;
