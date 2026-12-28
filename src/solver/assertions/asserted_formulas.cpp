@@ -150,6 +150,8 @@ void asserted_formulas::set_eliminate_and(bool flag) {
     m_params.set_bool("bv_sort_ac", true);
     m_params.set_bool("coalesce_chars", true);
     m_params.set_bool("som", true);
+    if (m_smt_params.m_bv_solver == 2)
+        theory_bv_params::set_intblast_defaults(m_params);
     if (m_smt_params.m_arith_mode == arith_solver_id::AS_OLD_ARITH)
         m_params.set_bool("flat", true);
     m_rewriter.updt_params(m_params);
@@ -541,6 +543,17 @@ void asserted_formulas::nnf_cnf() {
     expr_ref_vector  push_todo(m);
     proof_ref_vector push_todo_prs(m);
 
+    // The definitions of new names are only in new_fmls until the pass is complete.
+    // If it stops before that, the names are removed again: the next pass has to define them.
+    bool complete = false;
+    m_defined_names.push();
+    on_scope_exit scoped_names([&]() {
+        if (complete)
+            m_defined_names.merge_scope();
+        else
+            m_defined_names.pop(1);
+    });
+
     unsigned i  = m_qhead;
     unsigned sz = m_formulas.size();
     TRACE(nnf_bug, tout << "i: " << i << " sz: " << sz << "\n";);
@@ -577,6 +590,7 @@ void asserted_formulas::nnf_cnf() {
         }
     }
     swap_asserted_formulas(new_fmls);
+    complete = true;
 }
 
 void asserted_formulas::simplify_fmls::operator()() {

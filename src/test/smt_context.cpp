@@ -690,6 +690,29 @@ static void check_sat_core_recfun_user_pop() {
     }
 }
 
+// The default core (theory_recfun) asserts the clauses that tie the case predicate of an enabled
+// guard to its conditions when a round of iterative deepening starts. A guard enabled in a check
+// inside a user scope stayed enabled after the pop, but its clauses were popped: the case predicate
+// was then free, and the next check could pick the body of a case whose conditions do not hold.
+// f(0) = 2, f(1) = 1, f(2) = 1, f(3) = 0, f(4) = 0, f(5) = -1, f(6) = -1.
+static void check_smt_recfun_user_pop_enabled_guards() {
+    char const* def =
+        "(declare-const x Int)\n"
+        "(declare-const y Int)\n"
+        "(define-fun-rec f ((n Int)) Int (ite (<= n 0) 2 (ite (= (mod n 2) 0) (f (- n 1)) (- (f (- n 2)) 1))))\n"
+        "(assert (and (<= 0 x) (<= x 6)))\n"
+        "(assert (= (f x) y))\n";
+    check_recfun_output((std::string(def) +
+        "(push)\n(assert (= (f 5) y))\n(check-sat)\n(pop)\n(assert (= y 7))\n(check-sat)\n").c_str(),
+        "sat\nunsat\n");
+    check_recfun_output((std::string(def) +
+        "(push)\n(assert (<= y (f y)))\n(check-sat)\n(pop)\n(assert (= y 7))\n(check-sat)\n").c_str(),
+        "sat\nunsat\n");
+    check_recfun_output((std::string(def) +
+        "(push)\n(check-sat)\n(pop)\n(push)\n(assert (= y 7))\n(check-sat)\n(pop)\n(assert (= y (- 1)))\n(check-sat)\n").c_str(),
+        "sat\nunsat\nsat\n");
+}
+
 // A recursive function that is popped and then defined again with the same name and
 // signature but another body was still unfolded with the popped body: the rewriter of the
 // context caches unfoldings and a user pop did not reset it (issue #12201).
@@ -3895,6 +3918,26 @@ static void check_unary_concat_rewrite() {
     ENSURE(out.str() == "sat\nc\nunsat\n");
 }
 
+static void check_bv1_blast_single_bits() {
+    // One-bit results of extract, ite and bvxor are bits, not unary concats.
+    ast_manager m;
+    reg_decl_plugins(m);
+    cmd_context cmd(false, &m);
+    std::ostringstream out;
+    cmd.set_regular_stream(out);
+    std::istringstream is(
+        "(declare-const x (_ BitVec 2))\n"
+        "(declare-const c Bool)\n"
+        "(declare-fun f ((_ BitVec 1)) Bool)\n"
+        "(assert (f ((_ extract 0 0) x)))\n"
+        "(assert (f (ite c ((_ extract 1 1) x) #b1)))\n"
+        "(assert (f (bvxor ((_ extract 1 1) x) ((_ extract 0 0) x))))\n"
+        "(apply bv1-blast)\n");
+    ENSURE(parse_smt2_commands(cmd, is));
+    ENSURE(out.str().find("(f k!") != std::string::npos);
+    ENSURE(out.str().find("concat") == std::string::npos);
+}
+
 void tst_smt_context_long() {
     check_ematching_parent_rlimit();
     check_intblast_signed_mod();
@@ -4310,6 +4353,7 @@ void tst_smt_context()
     }
 
     check_sat_core_recfun_user_pop();
+    check_smt_recfun_user_pop_enabled_guards();
     check_recfun_redefined_after_user_pop();
 
     check_sat_smt_model(
@@ -4503,4 +4547,5 @@ void tst_smt_context()
         VERIFY(l_false == qctx.check());
     }
     check_unary_concat_rewrite();
+    check_bv1_blast_single_bits();
 }

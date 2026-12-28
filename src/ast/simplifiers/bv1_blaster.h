@@ -54,6 +54,7 @@ class bv1_blaster_simplifier : public dependent_expr_simplifier {
         typedef ptr_buffer<expr, 128> bit_buffer;
 
         void get_bits(expr* arg, bit_buffer& bits);
+        expr_ref mk_bits(bit_buffer const& bits);
         void mk_const(func_decl* f, expr_ref& result);
         void blast_bv_term(expr* t, expr_ref& result);
         void reduce_eq(expr* arg1, expr* arg2, expr_ref& result);

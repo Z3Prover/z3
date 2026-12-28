@@ -1,5 +1,5 @@
-module B = Z3IndependentFiniteFieldBudget
-module M = Z3IndependentFiniteFieldMonomial
+module B = Z3_FiniteField_Budget
+module M = Z3_FiniteField_Monomial
 
 let zi = Z.of_int
 

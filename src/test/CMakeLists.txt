@@ -89,6 +89,7 @@ add_executable(test-z3
   hwf.cpp
   inc_sat_solver_interrupt.cpp
   inc_sat_solver_pop.cpp
+  inc_sat_solver_push.cpp
   inc_sat_solver_translate.cpp
   inf_rational.cpp
   interval.cpp
@@ -121,6 +122,7 @@ add_executable(test-z3
   nlarith_util.cpp
   nla_intervals.cpp
   nlsat.cpp
+  nnf_interrupt.cpp
   no_overflow.cpp
   object_allocator.cpp
   old_interval.cpp

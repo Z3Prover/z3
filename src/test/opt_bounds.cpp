@@ -2540,6 +2540,48 @@ static void tst_min_max_ite_sums() {
     }
 }
 
+// MaxLex asserts the soft constraints that hold in the model of the last check.
+// The solver drops this model then, so MaxLex must keep it as the result.
+static void tst_maxlex_model() {
+    {
+        // x and y are optimized before n.
+        opt_fixture f;
+        Z3_sort ints = Z3_mk_int_sort(f.ctx);
+        Z3_ast x = Z3_mk_const(f.ctx, f.symbol("x"), ints);
+        Z3_ast y = Z3_mk_const(f.ctx, f.symbol("y"), ints);
+        Z3_ast n = Z3_mk_const(f.ctx, f.symbol("n"), ints);
+        f.add(Z3_mk_ge(f.ctx, x, Z3_mk_int(f.ctx, 50, ints)));
+        f.add(Z3_mk_ge(f.ctx, y, Z3_mk_int(f.ctx, 2, ints)));
+        f.add(Z3_mk_ge(f.ctx, n, Z3_mk_int(f.ctx, 0, ints)));
+        f.add(Z3_mk_le(f.ctx, n, Z3_mk_int(f.ctx, 5, ints)));
+        f.objective(x, false);
+        f.objective(y, false);
+        unsigned h = f.objective(n);
+        Z3_optimize_assert_soft(f.ctx, f.opt, Z3_mk_le(f.ctx, x, Z3_mk_int(f.ctx, 100, ints)), "1", nullptr);
+        ENSURE(f.check() == Z3_L_TRUE);
+        ensure_finite_bounds(f, h, f.num(5), Z3_INT_SORT);
+        ensure_model_value(f, n, f.num(5));
+    }
+    // a and b are not both true. The first group costs 1, and in the second
+    // group a can hold; with refuted, its other constraint cannot.
+    for (bool refuted : {false, true}) {
+        opt_fixture f;
+        Z3_sort bools = Z3_mk_bool_sort(f.ctx);
+        Z3_ast a = Z3_mk_const(f.ctx, f.symbol("a"), bools);
+        Z3_ast b = Z3_mk_const(f.ctx, f.symbol("b"), bools);
+        Z3_ast both[] = {a, b};
+        Z3_ast one_false[] = {Z3_mk_not(f.ctx, a), Z3_mk_not(f.ctx, b)};
+        f.add(Z3_mk_or(f.ctx, 2, one_false));
+        Z3_optimize_assert_soft(f.ctx, f.opt, Z3_mk_and(f.ctx, 2, both), "1", f.symbol("first"));
+        unsigned second = Z3_optimize_assert_soft(f.ctx, f.opt, a, "2", f.symbol("second"));
+        if (refuted)
+            Z3_optimize_assert_soft(f.ctx, f.opt, Z3_mk_and(f.ctx, 2, both), "1", f.symbol("second"));
+        ENSURE(f.check() == Z3_L_TRUE);
+        ensure_finite_bounds(f, second, f.num(refuted), Z3_INT_SORT);
+        ensure_model_value(f, Z3_mk_ite(f.ctx, a, f.num(1), f.num(0)), f.num(1));
+    }
+}
+
 // A cardinality constraint over the soft literals has an integral linear
 // relaxation, so the relaxation bound n - k meets the first rounded
 // assignment. A vertex cover of K4 has relaxation bound 2 and optimum 3, so
@@ -2583,6 +2625,30 @@ static void tst_maxsmt_lp_relaxation() {
             ENSURE(f.check() == Z3_L_TRUE);
             ensure_finite_bounds(f, cost, f.num(3), Z3_INT_SORT);
         }
+    }
+}
+
+// Three constants of a type with two values are not pairwise distinct. Only the
+// soft constraints use the type, so the solver must learn about its theory from them.
+static void tst_soft_equalities() {
+    for (bool record : {false, true}) {
+        opt_fixture f;
+        Z3_symbol names[] = {f.symbol("red"), f.symbol("green")};
+        Z3_func_decl values[2], testers[2], mk, get;
+        Z3_sort bools = Z3_mk_bool_sort(f.ctx);
+        Z3_sort s = record ? Z3_mk_tuple_sort(f.ctx, f.symbol("box"), 1, names, &bools, &mk, &get)
+                           : Z3_mk_enumeration_sort(f.ctx, f.symbol("color"), 2, names, values, testers);
+        Z3_ast a = Z3_mk_const(f.ctx, f.symbol("a"), s);
+        Z3_ast b = Z3_mk_const(f.ctx, f.symbol("b"), s);
+        Z3_ast c = Z3_mk_const(f.ctx, f.symbol("c"), s);
+        Z3_ast x = f.real("x");
+        f.add(Z3_mk_le(f.ctx, x, f.num(3)));
+        f.objective(x);
+        unsigned cost = 0;
+        for (Z3_ast e : {Z3_mk_eq(f.ctx, a, b), Z3_mk_eq(f.ctx, a, c), Z3_mk_eq(f.ctx, b, c)})
+            cost = Z3_optimize_assert_soft(f.ctx, f.opt, Z3_mk_not(f.ctx, e), "1", f.symbol("cost"));
+        ENSURE(f.check() == Z3_L_TRUE);
+        ensure_finite_bounds(f, cost, f.num(1), Z3_INT_SORT);
     }
 }
 
@@ -2758,7 +2824,9 @@ void tst_opt_bounds() {
     tst_bounded_product_curve();
     std::cout << "opt_bounds: linear relaxation bounds for MaxSMT\n";
     tst_maxsmt_lp_relaxation();
+    tst_maxlex_model();
     tst_bounded_integer_ite();
+    tst_soft_equalities();
     tst_maxsmt_mutex_existing_disjunction();
     tst_initial_value();
     tst_min_max_ite_sums();
