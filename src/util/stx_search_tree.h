@@ -1218,6 +1218,11 @@ namespace stx {
             flet<unsigned> _scoped_raw_depth(m_raw_dfs_depth, m_raw_dfs_depth + 1);
 
             dfs_frame frame;
+            // The node keeps its verdict between visits (status is not
+            // trailed), so a later solve() or deepening round reenters the
+            // root with the previous one. Clear it before the proof tracker
+            // reads the node's context.
+            n.clear_status();
             if (m_proof_tracker)
                 m_proof_tracker->begin(n, in_edge ? in_edge->rule_name() : nullptr);
 
@@ -1238,7 +1243,6 @@ namespace stx {
             on_scope_exit dot_pop([&]() { dot_trace_pop(dot_id); });
 
             search_result result;
-            n.clear_status();
             simplify_result sr = propagate_to_fixpoint(n);
 
             bool cache_hit = false;
@@ -1350,6 +1354,7 @@ namespace stx {
 
 
         dep_manager_t& dep_mgr() { return m_dep_mgr; }
+        dep_manager_t const& dep_mgr() const { return m_dep_mgr; }
         void set_proof_tracker(proof_tracker_i* tracker) { m_proof_tracker = tracker; }
         trail_stack& trail() { return m_trail; }
 

@@ -1,0 +1,14 @@
+{
+ "rule": "log farkas",
+ "description": "a case split on opposite Real bounds of an uninterpreted term f(x)",
+ "expect": {
+  "scripts": {
+   "Real, binary, with applications": "ACCEPT",
+   "Real, unit": "ACCEPT"
+  },
+  "verified": {
+   "Real, binary, with applications": "ACCEPT",
+   "Real, unit": "ACCEPT"
+  }
+ }
+}

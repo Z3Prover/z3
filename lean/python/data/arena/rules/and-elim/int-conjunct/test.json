@@ -1,0 +1,9 @@
+{
+ "rule": "and-elim",
+ "description": "a conjunction of two contradictory Int equalities",
+ "expect": {
+  "scripts": {
+   "atom over Int": "ACCEPT"
+  }
+ }
+}

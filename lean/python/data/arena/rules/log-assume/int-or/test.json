@@ -1,0 +1,14 @@
+{
+ "rule": "log assume",
+ "description": "a disjunction of Int bounds refuted by opposite Int bounds",
+ "expect": {
+  "scripts": {
+   "Int, binary": "ACCEPT",
+   "Int, unit": "ACCEPT"
+  },
+  "verified": {
+   "Int, binary": "ACCEPT",
+   "Int, unit": "ACCEPT"
+  }
+ }
+}

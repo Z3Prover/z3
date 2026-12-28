@@ -1,0 +1,9 @@
+{
+ "rule": "rewrite",
+ "description": "a product of integer constants and a variable is normalized",
+ "expect": {
+  "scripts": {
+   "* over Int": "ACCEPT"
+  }
+ }
+}

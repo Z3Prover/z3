@@ -14,7 +14,7 @@ function fixture(t) {
     fs.mkdirSync(path.join(artifactDir, "build"));
     fs.writeFileSync(path.join(artifactDir, "build", "source.json"), JSON.stringify({
         source_sha: "b".repeat(40),
-        source_ref: "feat/fstar-independent-proof-checker",
+        source_ref: "arena",
         ocaml_checker: "independent-definition",
     }));
     for (const backend of ["ocaml", "cherry"]) {
@@ -90,7 +90,7 @@ test("an older nightly cannot publish into a newer release", async t => {
     assert.equal(notices.length, 1);
 });
 
-test("PR checker source may differ from the nightly solver but must identify the independent build", async t => {
+test("arena checker source may differ from the nightly solver but must identify the independent build", async t => {
     const { args, mutations } = fixture(t);
     const summary = [];
     args.core.summary.addRaw = text => { summary.push(text); return args.core.summary; };
@@ -100,6 +100,9 @@ test("PR checker source may differ from the nightly solver but must identify the
     mutations.length = 0;
     for (const metadata of [
         { source_sha: sha }, { source_sha: "bad",
+            source_ref: "arena",
+            ocaml_checker: "independent-definition" },
+        { source_sha: sha,
             source_ref: "feat/fstar-independent-proof-checker",
             ocaml_checker: "independent-definition" },
     ]) {

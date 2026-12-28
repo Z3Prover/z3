@@ -1,0 +1,9 @@
+{
+ "rule": "monotonicity",
+ "description": "Rewriting a double negation in a disjunct.",
+ "expect": {
+  "scripts": {
+   "or": "ACCEPT"
+  }
+ }
+}

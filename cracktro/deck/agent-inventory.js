@@ -31,7 +31,7 @@ window.CracktroDeck.slide({
     @media (prefers-reduced-motion: reduce) { .z3-ai .u, .z3-ai .u rect, .z3-ai .lay { transition: none; } }
   `,
   build: ({ h, head, em, steps, stepped, blob }) => {
-    const { aw, evidence } = window.CracktroDeck;
+    const { aw, evidence, s } = window.CracktroDeck;
     // safe-outputs of every .github/workflows/*.md at commit 477eea1; channel = the first output each declares.
     const WF = [
       ["a3-python", "issue"], ["academic-citation-tracker", "discussion"], ["api-coherence-checker", "discussion"],
@@ -44,11 +44,12 @@ window.CracktroDeck.slide({
     const CH = [["discussion", "discussion"], ["issue", "issue"], ["comment", "PR comment"], ["artifact", "artifact"]];
     const U = 46, P = 56, GAP = 30, X0 = 420;
     const LY = { push: 30, pr: 180, rep: 330 }, LH = 110, uy = k => LY[k] + (LH - U) / 2;
-    let x = X0, cl = "";
+    let x = X0;
+    const cl = [];
     const pos = {};
     for (const [c, label] of CH) {
       const ws = WF.filter(w => w[1] === c);
-      cl += `<text class="cl" x="${x}" y="${LY.rep + LH + 34}"><tspan>${ws.length}</tspan> ${aw.esc(label)}</text>`;
+      cl.push(s("text", { class: "cl", x, y: LY.rep + LH + 34 }, s("tspan", {}, String(ws.length)), ` ${label}`));
       ws.forEach(w => { pos[w[0]] = x; x += P; });
       x += GAP;
     }
@@ -56,29 +57,42 @@ window.CracktroDeck.slide({
     const units = WF.map(([n, c], i) => {
       const x0 = X0 + i * P, y0 = uy("rep");
       const x1 = c === "pr" ? prX1 : pos[n], y1 = uy("rep");
-      return `<g class="u${c === "pr" ? " pr" : ""}" style="--x0:${x0}px;--y0:${y0}px;--x1:${x1}px;--y1:${y1}px;--x2:${X0}px;--y2:${uy("pr")}px;--d:${i * 25}ms">` +
-        `<title>${aw.esc(n)}</title><rect width="${U}" height="${U}" rx="10"/></g>`;
-    }).join("");
-    const lane = (k, title, sub) => `<rect class="lane" x="${X0 - 24}" y="${LY[k]}" width="${1640 - X0 + 24}" height="${LH}" rx="16"/>` +
-      `<text class="ll" x="0" y="${LY[k] + 50}">${title}</text><text class="ls" x="0" y="${LY[k] + 82}">${sub}</text>`;
-    const g =
-      `<g class="lay s0"><text class="intro" x="${X0}" y="${LY.rep - 30}">18 agentic workflows in .github/workflows</text>` +
-      `<text class="q" x="820" y="${LY.pr + 40}">How many may change Z3's code?</text></g>` +
-      `<g class="lay s1">${lane("push", "Push to a branch", "rewrites code")}${lane("pr", "Open a pull request", "proposes code")}${lane("rep", "Report only", "writes about code")}${cl}</g>` +
-      `<g class="lay only1"><text class="cl" x="${prX1 + U / 2}" y="${LY.rep - 14}" text-anchor="middle"><tspan>? 1 left</tspan></text></g>` +
-      units +
-      `<g class="lay s2"><text class="nm" x="${X0 + U + 24}" y="${uy("pr") + 36}">code-simplifier</text>` +
-      `<text class="big" x="1640" y="${uy("pr") + 50}" text-anchor="end">1 of 18</text></g>` +
-      `<g class="lay s3"><rect class="zero" x="${X0}" y="${uy("push")}" width="${U}" height="${U}" rx="10"/>` +
-      `<text class="zn" x="${X0 + U + 24}" y="${uy("push") + 50}">0</text>` +
-      `<text class="zt" x="${X0 + U + 84}" y="${uy("push") + 38}">none may push to an existing branch</text></g>`;
+      return s("g", {
+        class: `u${c === "pr" ? " pr" : ""}`,
+        style: `--x0:${x0}px;--y0:${y0}px;--x1:${x1}px;--y1:${y1}px;--x2:${X0}px;--y2:${uy("pr")}px;--d:${i * 25}ms`,
+      }, s("title", {}, n), s("rect", { width: U, height: U, rx: 10 }));
+    });
+    const lane = (k, title, sub) => [
+      s("rect", { class: "lane", x: X0 - 24, y: LY[k], width: 1640 - X0 + 24, height: LH, rx: 16 }),
+      s("text", { class: "ll", x: 0, y: LY[k] + 50 }, title),
+      s("text", { class: "ls", x: 0, y: LY[k] + 82 }, sub),
+    ];
+    const g = [
+      s("g", { class: "lay s0" },
+        s("text", { class: "intro", x: X0, y: LY.rep - 30 }, "18 agentic workflows in .github/workflows"),
+        s("text", { class: "q", x: 820, y: LY.pr + 40 }, "How many may change Z3's code?")),
+      s("g", { class: "lay s1" },
+        ...lane("push", "Push to a branch", "rewrites code"),
+        ...lane("pr", "Open a pull request", "proposes code"),
+        ...lane("rep", "Report only", "writes about code"), ...cl),
+      s("g", { class: "lay only1" },
+        s("text", { class: "cl", x: prX1 + U / 2, y: LY.rep - 14, "text-anchor": "middle" }, s("tspan", {}, "? 1 left"))),
+      ...units,
+      s("g", { class: "lay s2" },
+        s("text", { class: "nm", x: X0 + U + 24, y: uy("pr") + 36 }, "code-simplifier"),
+        s("text", { class: "big", x: 1640, y: uy("pr") + 50, "text-anchor": "end" }, "1 of 18")),
+      s("g", { class: "lay s3" },
+        s("rect", { class: "zero", x: X0, y: uy("push"), width: U, height: U, rx: 10 }),
+        s("text", { class: "zn", x: X0 + U + 24, y: uy("push") + 50 }, "0"),
+        s("text", { class: "zt", x: X0 + U + 84, y: uy("push") + 38 }, "none may push to an existing branch")),
+    ];
     const labels = [
       "Unit chart, step 1 of 4: 18 identical squares, one per agentic workflow in .github/workflows, ask how many may change Z3's code.",
       "Step 2 of 4: a ladder of write power appears: push to a branch, open a pull request, report only. 17 squares settle on report only: 8 discussions, 5 issues, 3 PR comments, 1 artifact. One square is left over.",
       "Step 3 of 4: the last square rises to open a pull request: code-simplifier, 1 of 18. The other 17 dim.",
       "Step 4 of 4: the push rung stays empty: 0 workflows may push to an existing branch. Code changes reach Z3 only as one agent's pull request; 17 agents only report.",
     ];
-    const svg = aw.svg({ cls: "z3-ai", viewBox: "0 0 1640 520", label: labels[0] }, g);
+    const svg = aw.svg({ cls: "z3-ai", viewBox: "0 0 1640 520", label: labels[0] }, ...g);
     const F = ".github/workflows/code-simplifier.md";
     const ev = evidence({
       kind: "markdown", title: "The only create-pull-request", file: F, first: 23, mark: [25, 29], href: blob(F, 23, 29),

@@ -1,0 +1,14 @@
+{
+ "rule": "log farkas",
+ "description": "a case split on opposite Int bounds of x",
+ "expect": {
+  "scripts": {
+   "Int, binary": "ACCEPT",
+   "Int, unit": "ACCEPT"
+  },
+  "verified": {
+   "Int, binary": "ACCEPT",
+   "Int, unit": "ACCEPT"
+  }
+ }
+}

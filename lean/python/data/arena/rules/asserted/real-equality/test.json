@@ -1,0 +1,9 @@
+{
+ "rule": "asserted",
+ "description": "an equality and its negation over Real",
+ "expect": {
+  "scripts": {
+   "atom over Real": "ACCEPT"
+  }
+ }
+}

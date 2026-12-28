@@ -1,0 +1,9 @@
+{
+ "rule": "def-axiom",
+ "description": "a Boolean equivalence asserted with one side true and the other false",
+ "expect": {
+  "scripts": {
+   "iff gate, negative": "ACCEPT"
+  }
+ }
+}

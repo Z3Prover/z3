@@ -2,11 +2,12 @@ name: Lean proofs
 
 # Nightly and on-demand check of Z3's native proofs in Lean; the nightly build (nightly.yml) calls it.
 # One job builds z3 (Release, clang, Python bindings, ccache) from the selected branch; the others
-# share that build and run scripts/ci_lean_proofs.sh in shards: the gated checks in SHARDS jobs,
+# share that build and run scripts/ci_lean_proofs.sh in shards: the gated checks in SHARDS jobs
+# (the per-rule Lean Arena runs only in shard 1),
 # and two informational boundary probes (z3test's SMT-LIB sample; the F* corpora, z3test's F*
 # regressions and the F* checker SMT-LIB sample) in PROBE_SHARDS jobs each, which run both Lean
 # cells and record how many inputs are certified and why the others are not. A last job merges the
-# shards into one run summary: what was checked, what is trusted, and where certification stops.
+# shards into one run summary led by coverage of Z3's inference rules.
 # Run from the Actions tab or with:
 #   gh workflow run lean-proofs.yml --ref <branch> -f z3test_ref=<ref>
 
@@ -39,6 +40,9 @@ on:
         default: '10'
   # The nightly build (nightly.yml) runs the workflow with the defaults below.
   workflow_call:
+    secrets:
+      Z3_CI_APP_PRIVATE_KEY:
+        required: true
     inputs:
       z3test_repository:
         description: 'z3test repository (owner/name)'
@@ -172,12 +176,13 @@ jobs:
           scripts/ci_lean_proofs.sh --install-lean --z3 build/z3 --z3test z3test --out "$RUNNER_TEMP/out" \
             --timeout "$TIMEOUT" --shard "$SHARD/$SHARDS" --jobs 2
 
-      - name: Upload native and Lean proof artifacts
+      - name: Upload per-rule results and proof artifacts
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: lean-shard-checks-${{ matrix.shard }}
           path: |
+            ${{ runner.temp }}/out/lean-arena.jsonl
             ${{ runner.temp }}/out/lean-proof-artifacts/
             ${{ runner.temp }}/out/lean-proof-matrix.jsonl
             ${{ runner.temp }}/out/lean-proof-summary.md
@@ -299,3 +304,42 @@ jobs:
           fi
           scripts/ci_lean_proofs.sh --z3 build/z3 --z3test z3test --out "$RUNNER_TEMP/out" --timeout "$TIMEOUT" \
             --probe-timeout "$PROBE_TIMEOUT" --probe-lean-timeout "$PROBE_LEAN_TIMEOUT" "${args[@]}"
+
+      - name: Render public Lean Arena page
+        id: arena-page
+        if: ${{ !cancelled() && github.repository == 'Z3Prover/z3' && github.event_name == 'schedule' && github.ref == 'refs/heads/master' }}
+        run: |
+          if [[ ! -s "$RUNNER_TEMP/out/lean-arena.jsonl" ]]; then
+            echo "::warning::No Arena results; keeping the last published page"
+            exit 0
+          fi
+          python3 scripts/lean_arena_page.py "$RUNNER_TEMP/out/lean-arena.jsonl" \
+            --revision "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID" > "$RUNNER_TEMP/lean-arena.html"
+          echo 'ready=true' >> "$GITHUB_OUTPUT"
+
+      - name: Mint CoZ3 Pages token
+        if: ${{ !cancelled() && steps.arena-page.outputs.ready == 'true' }}
+        id: pages-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.Z3_CI_APP_CLIENT_ID }}
+          private-key: ${{ secrets.Z3_CI_APP_PRIVATE_KEY }}
+          owner: Z3Prover
+          repositories: coz3
+          permission-contents: write
+
+      - name: Update the CoZ3 Pages report
+        if: ${{ !cancelled() && steps.pages-token.outcome == 'success' }}
+        env:
+          GH_TOKEN: ${{ steps.pages-token.outputs.token }}
+        run: |
+          sha=$(gh api repos/Z3Prover/coz3/git/trees/main --jq '.tree[] | select(.path == "lean-arena.html") | .sha')
+          args=()
+          if [[ -n "$sha" ]]; then
+            args+=(-f "sha=$sha")
+          fi
+          base64 < "$RUNNER_TEMP/lean-arena.html" | tr -d '\n' > "$RUNNER_TEMP/lean-arena.b64"
+          gh api --method PUT repos/Z3Prover/coz3/contents/lean-arena.html \
+            -f branch=main -f "message=Update Lean Arena from nightly run $GITHUB_RUN_ID" \
+            -F "content=@$RUNNER_TEMP/lean-arena.b64" "${args[@]}" --jq '.commit.sha'
+          printf '\n[Public Lean Arena report](https://z3prover.github.io/coz3/lean-arena.html)\n' >> "$GITHUB_STEP_SUMMARY"

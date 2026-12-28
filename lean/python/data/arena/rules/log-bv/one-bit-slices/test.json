@@ -1,0 +1,5 @@
+{
+ "rule": "log bv",
+ "description": "equal 1-bit slices of two 1-bit vectors that an uninterpreted function separates",
+ "expect": {}
+}

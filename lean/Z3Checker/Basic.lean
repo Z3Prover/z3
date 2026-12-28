@@ -4,7 +4,12 @@ Copyright (c) 2026 Microsoft Corporation. All rights reserved.
 The data of the Z3 proof checker and its meaning: linear forms, literal keys (a canonical form
 of literals over linear atoms and Boolean variables), and the shared term and formula graph of
 a certificate. Variables are graph nodes: an integer variable is valued by `ρ : Nat → Int`, a
-real one by `σ : Nat → Rat`, a Boolean one by `β : Nat → Bool`, all indexed by node id.
+real one by `σ : Nat → Rat`, a Boolean one by `β : Nat → Bool`, all indexed by node id. An
+application of an uninterpreted function is valued by `φ : Funs`, from the function symbol and
+the values of the arguments. Arrays are read through two such functions, a `select` and a `store`:
+that `φ` makes them satisfy the read-over-write axioms is a formula of the graph (`Node.arr`,
+`ReadOverWrite`), which a certificate asserts like any other. A product of terms is a node
+valued by the product of its factors' values (`Node.prod`).
 -/
 
 namespace Z3Checker
@@ -62,6 +67,32 @@ def reduce (l : Lin) : Lin :=
   if g ≤ 1 then l else
     let r : Lin := ⟨l.coefs.map (fun p => (p.1, p.2 / (g : Int))), l.const / (g : Int)⟩
     if r.smul g == l then r else l
+
+/-- For an integer-valued form whose coefficients have a common divisor: their gcd `g ≥ 2` and
+the coefficients divided by it. The quotient is checked (multiplied back), so that nothing has
+to be proved about the gcd. -/
+def intContent (l : Lin) : Option (Int × List (Nat × Int)) :=
+  let g : Int := (l.coefs.foldl (fun g p => Nat.gcd g p.2.natAbs) 0 : Nat)
+  if g ≤ 1 || !l.isInt then none else
+    let q := l.coefs.map (fun p => (p.1, p.2 / g))
+    if scaleC g q == l.coefs then some (g, q) else none
+
+/-- An integer-valued form `g * s + c` as `s + ⌈c / g⌉`: over the integers the two are `≤ 0`
+together (`3x - 3y - 2 ≤ 0` is `x - y ≤ 0`). Any other form is kept. The rounded constant is
+checked against `c`, so that nothing has to be proved about the division. -/
+def tighten (l : Lin) : Lin :=
+  match l.intContent with
+  | none => l
+  | some (g, q) =>
+    let c := -(-l.const / g)
+    if g * (c - 1) < l.const && l.const ≤ g * c then ⟨q, c⟩ else l
+
+/-- An integer-valued form that is zero at no integer point: the gcd of its coefficients does
+not divide its constant (`2x + 6y - 5`). -/
+def noIntRoot (l : Lin) : Bool :=
+  match l.intContent with
+  | none => false
+  | some (g, _) => l.const % g != 0
 
 end Lin
 
@@ -135,9 +166,38 @@ def keyEval (ks : Array KNode) (ν : Nat → Rat) (β : Nat → Bool) (nodeVal :
 
 /-! ## The graph -/
 
-/-- A node of the certificate's graph. Children are node ids smaller than the node's own. -/
+/-- An interpretation of the uninterpreted function symbols: the value of symbol `f` at the
+values of its arguments (a number and a truth value each, as `value` gives them). -/
+abbrev Funs := Nat → List (Rat × Bool) → Rat
+
+/-- The functions `sel` and `sto` of `φ` are the `select` and the `store` of arrays, that is, the
+two read-over-write axioms hold of them: for an array `a`, indices `is` and a value `v` (values
+as `value` gives them), the array `s = store a is v`, which is the integer `φ sto (a :: (is ++
+[v]))` rounded down (an array is an element of a sort of its own, integer-valued like every such
+element), has `select s is = v`, and `select s js = select a js` at every other index list
+`js`. It holds of the arrays of a model: take for the arrays a countable set of functions from
+index lists to numbers that is closed under writing one cell, number them, and let `φ sto`
+write a cell of the array with the given number (of a fixed array when no array has it) and
+`φ sel` read one. -/
+def ReadOverWrite (φ : Funs) (sel sto : Nat) : Prop :=
+  ∀ (a : Rat × Bool) (is : List (Rat × Bool)) (v : Rat × Bool),
+    φ sel ((((φ sto (a :: (is ++ [v]))).floor : Rat), false) :: is) = v.1 ∧
+    ∀ js, js ≠ is →
+      φ sel ((((φ sto (a :: (is ++ [v]))).floor : Rat), false) :: js) = φ sel (a :: js)
+
+/-- A node of the certificate's graph. Children are node ids smaller than the node's own.
+`app f isInt xs` is the application of function symbol `f` to the nodes `xs`, integer-valued
+when `isInt`. `idiv a k` and `imod a k d` are the integer quotient and remainder of node `a` by
+the integer `k` (SMT-LIB's `div` and `mod` by a numeral); `d` is a hint for the checker, the
+node of the quotient, and has no part in the value. `arr sel sto` is the formula that the
+function symbols `sel` and `sto` are the `select` and the `store` of arrays (`ReadOverWrite`);
+it has no children. `prod xs` is the product of the term nodes `xs`. -/
 inductive Node where
   | iv | rv | bv
+  | app (f : Nat) (isInt : Bool) (xs : Array Nat)
+  | prod (xs : Array Nat)
+  | arr (sel sto : Nat)
+  | idiv (a : Nat) (k : Int) | imod (a : Nat) (k : Int) (d : Nat)
   | num (k : Rat)
   | add (xs : Array Nat) | sub (xs : Array Nat) | neg (a : Nat) | mul (k : Rat) (a : Nat)
   | tt | ff
@@ -149,9 +209,19 @@ inductive Node where
 
 /-- The value of a node: a number and a truth value (the one of its sort is meaningful).
 A child that is not below its parent reads as `(0, false)`, so ill-formed graphs still have
-a value. -/
-def value (g : Array Node) (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (n : Nat) : Rat × Bool :=
-  let child := fun (a : Nat) => if a < n then value g ρ σ β a else (0, false)
+a value. An application takes its value from `φ` at its function symbol and the values of its
+arguments, and from nothing else, so two applications of one symbol to equal arguments are
+equal; an integer-valued one is rounded down, so that every `φ` gives it an integer (as `ρ`
+does for a variable), and every integer-valued function is some `φ`. A quotient and a remainder
+are those of Euclidean division (`Int.ediv`, `Int.emod`: `x = k * (x / k) + x % k` and
+`0 ≤ x % k < |k|` for `k ≠ 0`, as SMT-LIB defines `div` and `mod`), of the argument's value
+rounded down. For `k = 0` SMT-LIB leaves them open and Lean has `x / 0 = 0`: the checker uses
+nothing about such a node (`nodeInfo`), and the parser refuses it. The formula `arr sel sto` is
+true when `φ` makes `sel` and `sto` satisfy read-over-write. That is a property of all values of
+two functions, which no program decides, so `value` is not computable (the checker computes no
+value: `value` is what its soundness theorem is about). -/
+noncomputable def value (g : Array Node) (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (φ : Funs) (n : Nat) : Rat × Bool :=
+  let child := fun (a : Nat) => if a < n then value g ρ σ β φ a else (0, false)
   let nums := fun (xs : Array Nat) => xs.toList.map (fun a => (child a).1)
   let bools := fun (xs : Array Nat) => xs.toList.map (fun a => (child a).2)
   match g[n]? with
@@ -159,6 +229,12 @@ def value (g : Array Node) (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → B
   | some .iv => ((ρ n : Rat), false)
   | some .rv => (σ n, false)
   | some .bv => (0, β n)
+  | some (.app f isInt xs) =>
+    let v := φ f (xs.toList.map child)
+    (if isInt then (v.floor : Rat) else v, false)
+  | some (.arr sel sto) => (0, @decide (ReadOverWrite φ sel sto) (Classical.propDecidable _))
+  | some (.idiv a k) => ((Int.ediv (child a).1.floor k : Rat), false)
+  | some (.imod a k _) => ((Int.emod (child a).1.floor k : Rat), false)
   | some (.num k) => (k, false)
   | some (.add xs) => ((nums xs).foldr (· + ·) 0, false)
   | some (.sub xs) => match nums xs with
@@ -166,6 +242,7 @@ def value (g : Array Node) (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → B
     | x :: rest => (rest.foldl (· - ·) x, false)
   | some (.neg a) => (-(child a).1, false)
   | some (.mul k a) => (k * (child a).1, false)
+  | some (.prod xs) => ((nums xs).foldr (· * ·) 1, false)
   | some .tt => (0, true)
   | some .ff => (0, false)
   | some (.not a) => (0, !(child a).2)
@@ -187,22 +264,22 @@ def value (g : Array Node) (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → B
   decreasing_by all_goals assumption
 
 /-- The truth value of a formula node. -/
-def holds (g : Array Node) (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (n : Nat) : Bool :=
-  (value g ρ σ β n).2
+noncomputable def holds (g : Array Node) (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (φ : Funs) (n : Nat) : Bool :=
+  (value g ρ σ β φ n).2
 
 /-- The values of the variables of linear forms: variable `v` is term node `v / 2`, its value
 rounded down when `v` is even (so even variables are integers; for an integer-valued term the
 rounding changes nothing). -/
-def arith (g : Array Node) (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (v : Nat) : Rat :=
-  let x := (value g ρ σ β (v / 2)).1
+noncomputable def arith (g : Array Node) (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (φ : Funs) (v : Nat) : Rat :=
+  let x := (value g ρ σ β φ (v / 2)).1
   if v % 2 = 0 then (x.floor : Rat) else x
 
 /-- A literal: a nonzero integer, node `|l| - 1`, positive or negative. -/
-def litHolds (g : Array Node) (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (l : Int) : Bool :=
-  holds g ρ σ β (l.natAbs - 1) == decide (l > 0)
+noncomputable def litHolds (g : Array Node) (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (φ : Funs) (l : Int) : Bool :=
+  holds g ρ σ β φ (l.natAbs - 1) == decide (l > 0)
 
-def clauseHolds (g : Array Node) (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (c : Array Int) :
+noncomputable def clauseHolds (g : Array Node) (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (φ : Funs) (c : Array Int) :
     Bool :=
-  c.any (litHolds g ρ σ β)
+  c.any (litHolds g ρ σ β φ)
 
 end Z3Checker

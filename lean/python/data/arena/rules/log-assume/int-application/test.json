@@ -1,0 +1,12 @@
+{
+ "rule": "log assume",
+ "description": "contradictory Int bounds on an application f(x)",
+ "expect": {
+  "scripts": {
+   "Int, unit, with applications": "ACCEPT"
+  },
+  "verified": {
+   "Int, unit, with applications": "ACCEPT"
+  }
+ }
+}

@@ -355,6 +355,8 @@ namespace smt {
 
         model_ref mdl;
         get_model(mdl);
+        if (!mdl)
+            return l_undef;
         expr_ref_vector trail(m);
         model_evaluator eval(*mdl.get());
         expr_ref val(m);

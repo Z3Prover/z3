@@ -1,0 +1,12 @@
+{
+ "rule": "log euf",
+ "description": "x = y and y = z contradict x != z over Int",
+ "expect": {
+  "scripts": {
+   "equalities": "ACCEPT"
+  },
+  "verified": {
+   "equalities": "ACCEPT"
+  }
+ }
+}

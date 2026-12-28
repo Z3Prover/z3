@@ -1,0 +1,5 @@
+{
+ "rule": "sk",
+ "description": "A negated universal asserted together with the universal itself.",
+ "expect": {}
+}

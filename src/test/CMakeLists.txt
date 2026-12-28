@@ -17,6 +17,7 @@ add_executable(test-z3
   api_polynomial.cpp
   api_pb.cpp
   api_datalog.cpp
+  api_interrupt.cpp
   api_qbmc_recursive.cpp
   parametric_datatype.cpp
   arith_rewriter.cpp
@@ -37,6 +38,7 @@ add_executable(test-z3
   qfbv_default_params.cpp
   bv_canonical_sums.cpp
   tactic_scope.cpp
+  tactic_cleanup.cpp
   cube_clause.cpp
   datalog_parser.cpp
   ddnf.cpp
@@ -53,6 +55,7 @@ add_executable(test-z3
   dlist.cpp
   egraph.cpp
   elim_uncnstr.cpp
+  intblast.cpp
   escaped.cpp
   euf_assoc_plugin.cpp
   euf_bv_plugin.cpp
@@ -83,7 +86,9 @@ add_executable(test-z3
   horn_subsume_model_converter.cpp
   horner.cpp
   hwf.cpp
+  inc_sat_solver_interrupt.cpp
   inc_sat_solver_pop.cpp
+  inc_sat_solver_translate.cpp
   inf_rational.cpp
   interval.cpp
   karr.cpp
@@ -132,6 +137,7 @@ add_executable(test-z3
   ff_solver.cpp
   ff_euf.cpp
   ff_native_proof.cpp
+  ff_unsat_cores.cpp
   finite_field.cpp
   polynomial.cpp
   polynomial_factorization.cpp
@@ -155,8 +161,10 @@ add_executable(test-z3
   sat_local_search.cpp
   sat_config.cpp
   sat_euf_recfun_assumptions.cpp
+  sat_euf_stale_bool_var.cpp
   sat_lookahead.cpp
   sat_stale_lowest.cpp
+  sat_allocator.cpp
   sat_user_scope.cpp
   sat_smt_proof_reinit.cpp
   sat_smt_proof_scope.cpp
@@ -191,7 +199,9 @@ add_executable(test-z3
   small_object_allocator.cpp
   smt2print_parse.cpp
   smt_context.cpp
+  smt_context_pop.cpp
   solver_pool.cpp
+  solver_translate.cpp
   sorting_network.cpp
   spacer.cpp
   stack.cpp

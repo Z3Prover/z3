@@ -39,56 +39,63 @@ window.CracktroDeck.slide({
     @media (prefers-reduced-motion: reduce) { .slide.active .sm-svg :is(.sm-aw, .sm-stamp, .sm-drop) { animation: none !important; } }
   `,
   build: ({ h, head, em, steps, stepped, blob }) => {
-    const { aw, evidence } = window.CracktroDeck;
+    const { aw, evidence, s } = window.CracktroDeck;
     const F = ".github/workflows/sea-mlir-nfv-audit.md";
     const X = i => 117 + i * 234, CW = 206, TY = 150, BY = 420;
-    const t = (x, y, cls, s, anchor = "middle") => `<text class="${cls}" x="${x}" y="${y}" text-anchor="${anchor}">${aw.esc(s)}</text>`;
+    const t = (x, y, cls, text, anchor = "middle") => s("text", { class: cls, x, y, "text-anchor": anchor }, text);
     const chip = (cx, y, label, sub, cls = "", w = CW) =>
-      `<g class="sm-c ${cls}"><rect x="${cx - w / 2}" y="${y - 48}" width="${w}" height="96" rx="16"/>${t(cx, y - 6, "sm-l", label)}${t(cx, y + 26, "sm-s", sub)}</g>`;
-    const wire = (a, b, y, cls = "sm-w", m = "smA") => `<path class="${cls}" d="M${a + CW / 2 + 4} ${y} H${b - CW / 2 - 6}" marker-end="url(#${m})"/>`;
-    const strike = (x1, x2, y) => `<line class="sm-x" x1="${x1}" y1="${y + 40}" x2="${x2}" y2="${y - 40}"/>`;
-    const stamp = (cx, y, s, w) => `<g class="sm-stamp"><rect x="${cx - w / 2}" y="${y - 22}" width="${w}" height="44" rx="8"/>${t(cx, y + 8, "", s)}</g>`;
+      s("g", { class: `sm-c ${cls}` },
+        s("rect", { x: cx - w / 2, y: y - 48, width: w, height: 96, rx: 16 }),
+        t(cx, y - 6, "sm-l", label), t(cx, y + 26, "sm-s", sub));
+    const wire = (a, b, y, cls = "sm-w", m = "smA") => s("path", { class: cls, d: `M${a + CW / 2 + 4} ${y} H${b - CW / 2 - 6}`, "marker-end": `url(#${m})` });
+    const strike = (x1, x2, y) => s("line", { class: "sm-x", x1, y1: y + 40, x2, y2: y - 40 });
+    const stamp = (cx, y, text, w) => s("g", { class: "sm-stamp" },
+      s("rect", { x: cx - w / 2, y: y - 22, width: w, height: 44, rx: 8 }), t(cx, y + 8, "", text));
+    const arrow = (id, fill) => s("marker", { id, viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto" },
+      s("path", { d: "M0 0L10 5L0 10z", fill }));
     const wide = X(4) + CW / 2 - (X(1) - CW / 2), wideX = (X(1) + X(4)) / 2;
     const AUDIT = [["PR diff", "read as text"], ["Extract", "≤ 3 functions"], ["Clang 18", "fixed command"], ["SeaHorn", "harness + sassert"], ["sea-mlir", "exported model"]];
-    const markup = `<defs>${aw.arrow("smA", "#8b949e")}${aw.arrow("smC", "#56d4dd")}${aw.arrow("smO", "#f0883e")}</defs>
-      <g data-step="0">
-        <g class="sm-short">
-          ${t(1640, 22, "sm-k", "THE SHORTCUT", "end")}
-          <path class="sm-loop" d="M${X(5)} ${TY - 52} C${X(5)} 40, ${X(0)} 40, ${X(0)} ${TY - 54}" marker-end="url(#smO)"/>
-          ${t(702, 22, "sm-lt", "the code under review would grade itself")}
-          ${chip(X(0), TY, "PR head", "src/**/*.cpp")}
-          ${wire(X(0), wideX - wide / 2 + CW / 2, TY)}
-          <g class="sm-build">${chip(wideX, TY, "Build the PR", "its build system · flags · headers · preprocessor", "", wide)}</g>
-          ${wire(wideX + wide / 2 - CW / 2, X(5), TY)}
-          <g class="sm-z3">${chip(X(5), TY, "PR-built Z3", "the code on trial")}</g>
-          ${wire(X(5), X(6), TY)}
-          ${chip(X(6), TY, "Verdict?", "proves nothing")}
-        </g>
-      </g>
-      <g data-step="1">
-        ${strike(wideX - 300, wideX + 300, TY)}${stamp(wideX, TY - 68, "NEVER", 150)}
-        <path class="sm-sw" d="M${wideX} ${TY + 52} V${BY - 92}" marker-end="url(#smC)"/>
-        ${t(wideX + 16, 300, "sm-swt", "replaced by", "start")}
-        ${t(1640, 300, "sm-k ac", "THE AUDIT", "end")}
-        ${AUDIT.map(([l, s], i) => (i ? wire(X(i - 1), X(i), BY, "sm-aw", "smC") : "") + chip(X(i), BY, l, s, "sm-a")).join("")}
-        ${t(wideX, 512, "sm-n", "compiled in the agent container; PR code never runs")}
-      </g>
-      <g data-step="2">
-        ${strike(X(5) - 90, X(5) + 90, TY)}${stamp(X(5), TY - 68, "NEVER", 150)}
-        <path class="sm-sw" d="M${X(5)} ${TY + 52} V${BY - 54}" marker-end="url(#smC)"/>
-        ${t(X(5) + 14, 300, "sm-swt", "swapped for", "start")}
-        ${wire(X(4), X(5), BY, "sm-aw", "smC")}
-        <g class="sm-drop">${chip(X(5), BY, "Release Z3", "pinned v0.9.1", "sm-peak")}</g>
-        <path class="sm-w" d="M${X(5)} ${BY + 50} V${BY + 92}" marker-end="url(#smA)"/>
-        ${chip(X(5), BY + 142, "Bitwuzla", "disagree ⇒ inconclusive", "", 248)}
-      </g>
-      <g data-step="3">
-        ${wire(X(5), X(6), BY, "sm-aw", "smC")}
-        ${chip(X(6), BY, "Verdict", "scope: PARTIAL", "sm-a")}
-        ${["proved", "counterexample", "inconclusive"].map((o, i) => `<g class="sm-o${i === 2 ? " dim" : ""}"><rect x="${X(6) - 103}" y="${BY + 62 + i * 44}" width="206" height="36" rx="18"/>${t(X(6), BY + 87 + i * 44, "", o)}</g>`).join("")}
-      </g>`;
+    const nodes = [
+      s("defs", {}, arrow("smA", "#8b949e"), arrow("smC", "#56d4dd"), arrow("smO", "#f0883e")),
+      s("g", { "data-step": 0 },
+        s("g", { class: "sm-short" },
+          t(1640, 22, "sm-k", "THE SHORTCUT", "end"),
+          s("path", { class: "sm-loop", d: `M${X(5)} ${TY - 52} C${X(5)} 40, ${X(0)} 40, ${X(0)} ${TY - 54}`, "marker-end": "url(#smO)" }),
+          t(702, 22, "sm-lt", "the code under review would grade itself"),
+          chip(X(0), TY, "PR head", "src/**/*.cpp"),
+          wire(X(0), wideX - wide / 2 + CW / 2, TY),
+          s("g", { class: "sm-build" }, chip(wideX, TY, "Build the PR", "its build system · flags · headers · preprocessor", "", wide)),
+          wire(wideX + wide / 2 - CW / 2, X(5), TY),
+          s("g", { class: "sm-z3" }, chip(X(5), TY, "PR-built Z3", "the code on trial")),
+          wire(X(5), X(6), TY),
+          chip(X(6), TY, "Verdict?", "proves nothing"))),
+      s("g", { "data-step": 1 },
+        strike(wideX - 300, wideX + 300, TY), stamp(wideX, TY - 68, "NEVER", 150),
+        s("path", { class: "sm-sw", d: `M${wideX} ${TY + 52} V${BY - 92}`, "marker-end": "url(#smC)" }),
+        t(wideX + 16, 300, "sm-swt", "replaced by", "start"),
+        t(1640, 300, "sm-k ac", "THE AUDIT", "end"),
+        ...AUDIT.flatMap(([l, sub], i) => [
+          ...(i ? [wire(X(i - 1), X(i), BY, "sm-aw", "smC")] : []),
+          chip(X(i), BY, l, sub, "sm-a"),
+        ]),
+        t(wideX, 512, "sm-n", "compiled in the agent container; PR code never runs")),
+      s("g", { "data-step": 2 },
+        strike(X(5) - 90, X(5) + 90, TY), stamp(X(5), TY - 68, "NEVER", 150),
+        s("path", { class: "sm-sw", d: `M${X(5)} ${TY + 52} V${BY - 54}`, "marker-end": "url(#smC)" }),
+        t(X(5) + 14, 300, "sm-swt", "swapped for", "start"),
+        wire(X(4), X(5), BY, "sm-aw", "smC"),
+        s("g", { class: "sm-drop" }, chip(X(5), BY, "Release Z3", "pinned v0.9.1", "sm-peak")),
+        s("path", { class: "sm-w", d: `M${X(5)} ${BY + 50} V${BY + 92}`, "marker-end": "url(#smA)" }),
+        chip(X(5), BY + 142, "Bitwuzla", "disagree ⇒ inconclusive", "", 248)),
+      s("g", { "data-step": 3 },
+        wire(X(5), X(6), BY, "sm-aw", "smC"),
+        chip(X(6), BY, "Verdict", "scope: PARTIAL", "sm-a"),
+        ...["proved", "counterexample", "inconclusive"].map((o, i) => s("g", { class: `sm-o${i === 2 ? " dim" : ""}` },
+          s("rect", { x: X(6) - 103, y: BY + 62 + i * 44, width: 206, height: 36, rx: 18 }),
+          t(X(6), BY + 87 + i * 44, "", o)))),
+    ];
     const label = "Two tracks. The shortcut: PR head, build the PR with its build system, flags, headers and preprocessor, a Z3 built from the PR, and a verdict that proves nothing, because the code under review would grade itself. Building the PR is struck out (never) and replaced by the audit: the PR diff read as text, an extract of at most three functions, Clang 18 with a fixed command, SeaHorn with an assertion harness, and a sea-mlir model. The PR-built Z3 is struck out and swapped for the release Z3 from the pinned v0.9.1 bundle; Bitwuzla re-checks, and disagreement means inconclusive. The verdict is proved, counterexample or inconclusive, and the scope is always PARTIAL.";
-    const svg = aw.svg({ cls: "sm-svg", viewBox: "0 0 1640 610", label }, markup);
+    const svg = aw.svg({ cls: "sm-svg", viewBox: "0 0 1640 610", label }, ...nodes);
     const ev1 = evidence({
       kind: "markdown", title: "Never build the PR", file: F, first: 152, mark: [152, 155], href: blob(F, 152, 155),
       lines: [
