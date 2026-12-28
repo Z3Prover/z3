@@ -20,6 +20,7 @@ add_executable(test-z3
   api_interrupt.cpp
   api_qbmc_recursive.cpp
   parametric_datatype.cpp
+  arith_axioms_rlimit.cpp
   arith_rewriter.cpp
   arith_simplifier_plugin.cpp
   ast.cpp
@@ -98,6 +99,7 @@ add_executable(test-z3
   list.cpp
   main.cpp
   macro_decl_parameter.cpp
+  nseq_model_lengths.cpp
   map.cpp
   matcher.cpp
   memory.cpp
@@ -160,6 +162,8 @@ add_executable(test-z3
   regex_range_collapse.cpp
   sat_local_search.cpp
   sat_config.cpp
+  sat_euf_recfun_assumptions.cpp
+  sat_euf_stale_bool_var.cpp
   sat_lookahead.cpp
   sat_stale_lowest.cpp
   sat_allocator.cpp

@@ -102,6 +102,7 @@ struct smt_params : public preprocessor_params,
     unsigned         m_restart_max;
     unsigned         m_cube_depth = 1;
     unsigned         m_threads = 1;
+    bool             m_has_objective = false; // set by opt_solver, not a user parameter
     unsigned         m_threads_max_conflicts = UINT_MAX;
     unsigned         m_threads_cube_frequency = 2;
     bool             m_simplify_clauses = true;

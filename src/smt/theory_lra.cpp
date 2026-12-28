@@ -2650,6 +2650,9 @@ public:
     void propagate_bounds_with_lp_solver() {
         if (!should_propagate()) 
             return;
+        // A cancelled run can leave infeasible columns in the basis, and they must not be pivoted out of it here.
+        if (lp().get_status() == lp::lp_status::CANCELLED)
+            return;
 
         m_bp.init();
         lp().propagate_bounds_for_touched_rows(m_bp);

@@ -690,6 +690,44 @@ static void check_sat_core_recfun_user_pop() {
     }
 }
 
+// A recursive function that is popped and then defined again with the same name and
+// signature but another body was still unfolded with the popped body: the rewriter of the
+// context caches unfoldings and a user pop did not reset it (issue #12201).
+static void check_recfun_redefined_after_user_pop() {
+    // After the pop f(3) = 6, so the second query is sat.
+    check_recfun_output(
+        "(set-logic ALL)\n"
+        "(declare-fun g (Int) Int)\n"
+        "(push 1)\n"
+        "(define-fun-rec f ((x Int)) Int (ite (<= x 0) 0 (+ 1 (f (- x 1)))))\n"
+        "(assert (forall ((x Int)) (= (g x) (f x))))\n"
+        "(assert (= (g 3) 3))\n"
+        "(check-sat)\n"
+        "(pop 1)\n"
+        "(define-fun-rec f ((x Int)) Int (ite (<= x 0) 0 (+ 2 (f (- x 1)))))\n"
+        "(assert (forall ((x Int)) (= (g x) (f x))))\n"
+        "(assert (= (g 3) 6))\n"
+        "(check-sat)\n",
+        "sat\nsat\n");
+    // Ground variant. After the pop f(3) = 6 and k = 1, so h(k) = 36 and not 9.
+    check_recfun_output(
+        "(set-logic ALL)\n"
+        "(declare-const k Int)\n"
+        "(push 1)\n"
+        "(define-fun-rec f ((x Int)) Int (ite (<= x 0) 0 (+ 1 (f (- x 1)))))\n"
+        "(define-fun-rec h ((x Int)) Int (ite (<= x 0) (* (f 3) (f 3)) (h (- x 1))))\n"
+        "(assert (and (> k 0) (< k 2)))\n"
+        "(assert (= (h k) 9))\n"
+        "(check-sat)\n"
+        "(pop 1)\n"
+        "(define-fun-rec f ((x Int)) Int (ite (<= x 0) 0 (+ 2 (f (- x 1)))))\n"
+        "(define-fun-rec h ((x Int)) Int (ite (<= x 0) (* (f 3) (f 3)) (h (- x 1))))\n"
+        "(assert (and (> k 0) (< k 2)))\n"
+        "(assert (= (h k) 9))\n"
+        "(check-sat)\n",
+        "sat\nunsat\n");
+}
+
 static void check_euf_completion_canonical() {
     for (char const* term : {"(cos 0.0)", "(^ 2.0 0.0)"}) {
         for (char const* prefix : {
@@ -2399,6 +2437,27 @@ static void check_nseq_generic_contains_regex() {
     }
 }
 
+// The first check stops at the limit, and the second one goes on with the state that it leaves behind.
+static void check_nla_propagation_rlimits() {
+    std::string result;
+    for (unsigned limit = 1; result != "sat\nsat\n"; ++limit) {
+        ast_manager m;
+        reg_decl_plugins(m);
+        cmd_context cmd(false, &m);
+        cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+        std::ostringstream out;
+        cmd.set_regular_stream(out);
+        std::istringstream is(
+            "(declare-const x Int) (declare-const y Int) (push 1)\n"
+            "(assert (> (mod y 7) (* x (+ y 1)))) (assert (> x 5)) (assert (> y (- 2)))\n"
+            "(set-option :rlimit " + std::to_string(limit) + ") (check-sat)\n"
+            "(set-option :rlimit 0) (check-sat)\n");
+        VERIFY(parse_smt2_commands(cmd, is));
+        result = out.str();
+        ENSURE(result == "unknown\nsat\n" || result == "sat\nsat\n");
+    }
+}
+
 static void check_nonlinear_to_int() {
     for (char const* input : {
             "(declare-fun N () Int)\n"
@@ -2946,6 +3005,42 @@ static void check_proof_mode_guards() {
         ENSURE(changed);
         t->cleanup();
     }
+}
+
+// ctx-solver-simplify merges the goal into one formula without dependencies,
+// so it has to leave goals that track unsat cores unchanged.
+static void check_ctx_solver_simplify_unsat_core() {
+    {
+        ast_manager m;
+        reg_decl_plugins(m);
+        cmd_context cmd(false, &m);
+        std::ostringstream out;
+        cmd.set_regular_stream(out);
+        std::istringstream input(
+            "(set-option :produce-unsat-cores true)\n"
+            "(declare-const x Int)\n"
+            "(assert (! (> x 5) :named p0))\n"
+            "(assert (! (< x 3) :named p1))\n"
+            "(check-sat-using (then ctx-solver-simplify smt))\n"
+            "(get-unsat-core)\n");
+        ENSURE(parse_smt2_commands(cmd, input));
+        ENSURE(out.str() == "unsat\n(p0 p1)\n" || out.str() == "unsat\n(p1 p0)\n");
+    }
+    // It still simplifies goals without cores.
+    ast_manager m;
+    reg_decl_plugins(m);
+    tactic_manager tactics;
+    install_tactics(tactics);
+    arith_util a(m);
+    expr_ref x(m.mk_const("x", a.mk_int()), m);
+    goal_ref g = alloc(goal, m, false, true, false);
+    g->assert_expr(a.mk_gt(x, a.mk_int(5)));
+    g->assert_expr(a.mk_lt(x, a.mk_int(3)));
+    tactic_ref t = tactics.find_tactic_cmd(symbol("ctx-solver-simplify"))->mk(m);
+    goal_ref_buffer result;
+    (*t)(g, result);
+    ENSURE(result.size() == 1 && result[0]->inconsistent());
+    t->cleanup();
 }
 
 class counting_proof_converter : public proof_converter {
@@ -3810,8 +3905,38 @@ void tst_smt_context_long() {
     check_issue_12066_negated_divisor();
 }
 
+// #12354: Spacer needs a proof of x != x + 1 to rule out a spurious model.
+static void check_spacer_arith_distinct_proof() {
+    cmd_context cmd;
+    std::ostringstream out;
+    cmd.set_regular_stream(out);
+    cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+    std::istringstream is(R"(
+(set-logic HORN)
+(declare-fun P ((Array Int Int) Int Bool Int) Bool)
+
+(assert (forall ((a (Array Int Int)) (x Int) (b Bool) (c Int))
+  (=> (= c 0) (P a x b c))))
+
+(assert (forall ((a (Array Int Int)) (x Int) (b Bool) (c Int))
+  (=> (and (P a x b c)
+           (= x (select a 0))
+           (= b (distinct a (store a 0 (+ x 1)))))
+      (P a x b (+ c 1)))))
+
+(assert (forall ((a (Array Int Int)) (x Int) (b Bool) (c Int))
+  (=> (and (P a x b c) (>= c 1) (or (not b) (= x 0)))
+      false)))
+
+(check-sat)
+)");
+    ENSURE(parse_smt2_commands(cmd, is));
+    ENSURE(out.str() == "unsat\n");
+}
+
 void tst_smt_context()
 {
+    check_spacer_arith_distinct_proof();
     check_nseq_bounded_replace_search();
     check_const_array_store_chain(false);
     check_const_array_store_chain(true);
@@ -3845,6 +3970,7 @@ void tst_smt_context()
 
     check_late_equality_justification();
     check_proof_mode_guards();
+    check_ctx_solver_simplify_unsat_core();
     check_solver2tactic_proof_mode();
     check_horn_proof_mode();
     check_proof_mode_compositions();
@@ -3865,6 +3991,7 @@ void tst_smt_context()
     check_mbqi_division_by_zero();
     check_mbqi_lambda_arrays();
     check_special_relation_logic();
+    check_nla_propagation_rlimits();
     check_nonlinear_to_int();
     check_nonlinear_to_int_nra_model();
     check_qe2_false_answer();
@@ -4183,6 +4310,7 @@ void tst_smt_context()
     }
 
     check_sat_core_recfun_user_pop();
+    check_recfun_redefined_after_user_pop();
 
     check_sat_smt_model(
         "(declare-sort H 0)\n"
