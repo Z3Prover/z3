@@ -22,10 +22,6 @@ on:
         description: 'z3test branch, tag, or commit'
         type: string
         default: 'master'
-      bench_ref:
-        description: 'Z3Prover/bench branch, tag, or commit for the Lean Arena cases'
-        type: string
-        default: 'main'
       timeout:
         description: 'Per-benchmark timeout in seconds for the proof matrices'
         type: string
@@ -56,10 +52,6 @@ on:
         description: 'z3test branch, tag, or commit'
         type: string
         default: 'master'
-      bench_ref:
-        description: 'Z3Prover/bench branch, tag, or commit for the Lean Arena cases'
-        type: string
-        default: 'main'
       timeout:
         description: 'Per-benchmark timeout in seconds for the proof matrices'
         type: string
@@ -162,29 +154,6 @@ jobs:
           ref: ${{ inputs.z3test_ref }}
           path: z3test
 
-      - name: Mint read-only Bench token
-        if: matrix.shard == 1
-        id: bench-token
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
-        with:
-          client-id: ${{ vars.Z3_CI_APP_CLIENT_ID }}
-          private-key: ${{ secrets.Z3_CI_APP_PRIVATE_KEY }}
-          owner: Z3Prover
-          repositories: bench
-          permission-contents: read
-
-      - name: Checkout Lean Arena fixtures
-        if: matrix.shard == 1
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: Z3Prover/bench
-          ref: ${{ inputs.bench_ref }}
-          token: ${{ steps.bench-token.outputs.token }}
-          persist-credentials: false
-          sparse-checkout: /test_inputs/lean-arena/
-          sparse-checkout-cone-mode: false
-          path: bench
-
       - name: Setup Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -203,7 +172,6 @@ jobs:
         env:
           TIMEOUT: ${{ inputs.timeout }}
           SHARD: ${{ matrix.shard }}
-          Z3_LEAN_ARENA_DIR: ${{ github.workspace }}/bench/test_inputs/lean-arena
         run: |
           scripts/ci_lean_proofs.sh --install-lean --z3 build/z3 --z3test z3test --out "$RUNNER_TEMP/out" \
             --timeout "$TIMEOUT" --shard "$SHARD/$SHARDS" --jobs 2

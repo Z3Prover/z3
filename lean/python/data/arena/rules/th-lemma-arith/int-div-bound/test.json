@@ -1,0 +1,9 @@
+{
+ "rule": "th-lemma arith",
+ "description": "An Int division by 2 is at least 1 while its dividend is at most 1.",
+ "expect": {
+  "scripts": {
+   "Int, binary": "ACCEPT"
+  }
+ }
+}

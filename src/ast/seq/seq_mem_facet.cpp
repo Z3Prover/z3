@@ -309,7 +309,7 @@ namespace seq {
     void mem_facet::add(str_mem const& sm, symbol const& rule) {
         str_mem added(sm);
         if (m_dm.proofs_enabled() && !added.m_proof)
-            added.m_proof = m_dm.mk_proof(rule, added.fact(u));
+            added.m_proof = m_dm.mk_proof(rule, added.fact(u), added.m_dep, {});
         m_mems.push_back(added);
         m_trail.push(push_back_trail<str_mem>(m_mems));
         if (is_single_var_plain(added))
@@ -321,7 +321,7 @@ namespace seq {
     void mem_facet::remove(unsigned idx, symbol const& rule) {
         SASSERT(idx < m_mems.size());
         if (m_dm.proofs_enabled() && m_mems[idx].active())
-            m_dm.mk_proof(rule, m.mk_true(), { m_mems[idx].m_proof.get() });
+            m_dm.mk_proof(rule, m.mk_true(), nullptr, { m_mems[idx].m_proof.get() });
         if (m_mems[idx].active())
             m_mems[idx].m_removed_scope = m_trail.get_num_scopes();
         m_trail.push(vector_field_trail<str_mem, bool>(m_mems, idx, &str_mem::m_active));
@@ -336,7 +336,7 @@ namespace seq {
         eq_tree::dep_tracker new_dep = m_dm.mk_join(sm.m_dep, dep);
         str_mem replacement(m, new_str, sm.m_view, new_dep);
         if (m_dm.proofs_enabled())
-            replacement.m_proof = m_dm.mk_proof(rule, replacement.fact(u), { sm.m_proof.get() });
+            replacement.m_proof = m_dm.mk_proof(rule, replacement.fact(u), new_dep, { sm.m_proof.get() });
         remove(idx, rule);
         add(replacement, rule);
     }
@@ -359,7 +359,7 @@ namespace seq {
             eq_tree::dep_tracker dep = m_dm.mk_join(sm.m_dep, subst_dep);
             str_mem replacement(m, new_str, sm.m_view, dep);
             if (m_dm.proofs_enabled())
-                replacement.m_proof = m_dm.mk_proof(symbol("seq-mem-substitute"), replacement.fact(u),
+                replacement.m_proof = m_dm.mk_proof(symbol("seq-mem-substitute"), replacement.fact(u), dep,
                                                    { sm.m_proof.get(), m_dm.substitution_proof() });
             remove(i, symbol("seq-mem-substitute"));
             add(replacement, symbol("seq-mem-substitute"));
@@ -689,7 +689,7 @@ namespace seq {
                 re = u.re.mk_complement(re);
                 str_mem derived(m, *variable, view::membership(re, m), d.m_dep);
                 if (f.dm().proofs_enabled())
-                    derived.m_proof = f.dm().mk_proof(symbol("seq-mem-exclude-literal"), derived.fact(u),
+                    derived.m_proof = f.dm().mk_proof(symbol("seq-mem-exclude-literal"), derived.fact(u), d.m_dep,
                                                     { d.m_proof.get() });
                 f.add(derived, symbol("seq-mem-exclude-literal"));
                 df.remove_disequation_trailed(i);
@@ -1087,7 +1087,7 @@ namespace seq {
         expr_ref condition(a.mk_ge(p.m_n, a.mk_int(1)), m);
         proof_ref choice(m);
         if (mf.dm().proofs_enabled())
-            choice = mf.dm().mk_proof(symbol("seq-mem-power-positive-split"), condition);
+            choice = mf.dm().mk_proof(symbol("seq-mem-power-positive-split"), condition, m_dep, {});
         broadcast_subst(m_n, p.m_e, repl, m_dep, p.m_proof.get(), symbol("seq-mem-power-peel"));
         ac.solver_facet_ref().add_constraint(condition, m_dep, choice.get(), symbol("seq-mem-power-positive-split"));
 
@@ -1116,7 +1116,7 @@ namespace seq {
         expr_ref condition(a.mk_le(p.m_n, a.mk_int(0)), m);
         proof_ref choice(m);
         if (mf.dm().proofs_enabled())
-            choice = mf.dm().mk_proof(symbol("seq-mem-power-empty-split"), condition);
+            choice = mf.dm().mk_proof(symbol("seq-mem-power-empty-split"), condition, dep, {});
         broadcast_subst(n, p.m_e, empty, dep, p.m_proof.get(), symbol("seq-mem-power-empty"));
         ac.solver_facet_ref().add_constraint(condition, dep, choice.get(), symbol("seq-mem-power-empty-split"));
 
@@ -1340,11 +1340,11 @@ namespace seq {
         expr_ref condition(sub(guard, m_ch), m);
         proof_ref choice(m);
         if (mf.dm().proofs_enabled())
-            choice = mf.dm().mk_proof(symbol("seq-mem-char-split"), condition);
+            choice = mf.dm().mk_proof(symbol("seq-mem-char-split"), condition, m_dep, {});
         ac.add_assumption(condition, m_dep, choice.get(), symbol("seq-mem-char-split"));
         str_mem derived(m, m_rest, view(target, m_target, m), m_dep);
         if (mf.dm().proofs_enabled())
-            derived.m_proof = mf.dm().mk_proof(symbol("seq-mem-derivative"), derived.fact(mf.get_seq_util()),
+            derived.m_proof = mf.dm().mk_proof(symbol("seq-mem-derivative"), derived.fact(mf.get_seq_util()), m_dep,
                                              { mf.memberships()[m_idx].m_proof.get() });
         mf.remove(m_idx, symbol("seq-mem-derivative"));
         mf.add(derived, symbol("seq-mem-derivative"));
@@ -2008,7 +2008,7 @@ namespace seq {
 
                 str_mem derived(m, var, view::membership(state, m), dep);
                 if (mf.dm().proofs_enabled())
-                    derived.m_proof = mf.dm().mk_proof(symbol("seq-mem-length-bounds"), derived.fact(u),
+                    derived.m_proof = mf.dm().mk_proof(symbol("seq-mem-length-bounds"), derived.fact(u), dep,
                                                      { sm.m_proof.get() });
                 mf.add(derived, symbol("seq-mem-length-bounds"));
                 // `m_done` is a plugin-local, whole-search cache (variable

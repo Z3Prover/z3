@@ -1,0 +1,14 @@
+{
+ "rule": "log tseitin ite",
+ "description": "the Boolean if-then-else is an argument of P",
+ "expect": {
+  "scripts": {
+   "negative, ternary": "ACCEPT",
+   "positive, ternary": "ACCEPT"
+  },
+  "verified": {
+   "negative, ternary": "ACCEPT",
+   "positive, ternary": "ACCEPT"
+  }
+ }
+}

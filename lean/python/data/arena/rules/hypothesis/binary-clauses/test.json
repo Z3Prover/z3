@@ -1,0 +1,9 @@
+{
+ "rule": "hypothesis",
+ "description": "all four binary clauses over two atoms",
+ "expect": {
+  "scripts": {
+   "1 hypothesis": "ACCEPT"
+  }
+ }
+}

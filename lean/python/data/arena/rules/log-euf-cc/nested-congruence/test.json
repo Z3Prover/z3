@@ -1,0 +1,12 @@
+{
+ "rule": "log euf cc",
+ "description": "x = y gives f(f(x)) = f(f(y)): two congruences in one lemma, the second through the first",
+ "expect": {
+  "scripts": {
+   "with applications": "ACCEPT"
+  },
+  "verified": {
+   "with applications": "ACCEPT"
+  }
+ }
+}

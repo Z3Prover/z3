@@ -1,0 +1,6 @@
+(declare-const x Real)
+(declare-const p Bool)
+(assert (>= x 2))
+(assert (or (<= x 1) p))
+(assert (not p))
+(check-sat)

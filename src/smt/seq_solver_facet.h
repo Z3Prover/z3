@@ -124,8 +124,12 @@ namespace seq {
         void append_proof_facts(expr_ref_vector& facts) const override {
             for (auto const& c : m_own) facts.push_back(c.m_fact);
         }
-        void append_proofs(proof_ref_vector& proofs) const override {
-            for (auto const& c : m_own) if (c.m_proof) proofs.push_back(c.m_proof);
+        void append_proofs(proof_ref_vector& proofs, svector<eq_tree::dep_tracker>& deps) const override {
+            for (auto const& c : m_own)
+                if (c.m_proof) {
+                    proofs.push_back(c.m_proof);
+                    deps.push_back(c.m_dep);
+                }
         }
 
         // Add one branch-local arithmetic constraint. The first add at a

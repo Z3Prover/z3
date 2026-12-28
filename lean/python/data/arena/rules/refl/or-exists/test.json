@@ -1,0 +1,5 @@
+{
+ "rule": "refl",
+ "description": "A disjunction with an existential whose untouched disjunct is kept by refl during NNF.",
+ "expect": {}
+}

@@ -1,0 +1,9 @@
+{
+ "rule": "th-lemma arith triangle-eq",
+ "description": "Equal Int arguments give an uninterpreted function ordered results.",
+ "expect": {
+  "scripts": {
+   "Int, binary": "ACCEPT"
+  }
+ }
+}

@@ -1,0 +1,9 @@
+{
+ "rule": "th-lemma arith bound",
+ "description": "Two Int constants pinned to 1 by bounds are asserted different.",
+ "expect": {
+  "scripts": {
+   "Int, unit": "ACCEPT"
+  }
+ }
+}

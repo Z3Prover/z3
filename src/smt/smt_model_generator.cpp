@@ -518,6 +518,15 @@ namespace smt {
     */
     void model_generator::mk_func_interps() {
         unsigned sz = m_context->get_num_e_internalized();
+        obj_map<func_decl, bool> included;
+        auto include = [&](func_decl * f) {
+            bool r;
+            if (!included.find(f, r)) {
+                r = include_func_interp(f);
+                included.insert(f, r);
+            }
+            return r;
+        };
         for (unsigned i = 0; i < sz; ++i) {
             expr * t  = m_context->get_e_internalized(i);
             if (!m_context->is_relevant(t))
@@ -527,10 +536,10 @@ namespace smt {
                 continue;
             unsigned num_args = n->get_num_args();
             func_decl * f     = n->get_decl();
-            if (num_args == 0 && include_func_interp(f)) {
+            if (num_args == 0 && include(f)) {
                 m_model->register_decl(f, get_value(n));
             }
-            else if (num_args > 0 && n->get_cg() == n && include_func_interp(f)) {
+            else if (num_args > 0 && n->get_cg() == n && include(f)) {
                 ptr_buffer<expr> args;
                 expr * result = get_value(n);
                 SASSERT(result);

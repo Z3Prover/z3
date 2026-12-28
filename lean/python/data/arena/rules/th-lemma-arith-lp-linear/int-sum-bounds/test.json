@@ -1,0 +1,9 @@
+{
+ "rule": "th-lemma arith lp-linear",
+ "description": "A lower bound on an Int sum contradicts upper bounds on its summands.",
+ "expect": {
+  "scripts": {
+   "Bool, empty": "ACCEPT"
+  }
+ }
+}

@@ -1,0 +1,10 @@
+{
+ "rule": "monotonicity",
+ "description": "Rewriting a double negation inside a negated equivalence.",
+ "expect": {
+  "scripts": {
+   "iff": "ACCEPT",
+   "not": "ACCEPT"
+  }
+ }
+}

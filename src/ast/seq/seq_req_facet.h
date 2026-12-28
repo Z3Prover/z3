@@ -83,7 +83,7 @@ namespace seq {
         void add_req(expr* p, expr* q, bool is_eq, eq_tree::dep_tracker dep = nullptr, proof* pr = nullptr, symbol rule = symbol("regex-equality-input")) {
             str_req r(m, p, q, is_eq, dep, pr);
             if (!pr && m_dm.proofs_enabled())
-                r.m_proof = m_dm.mk_proof(rule, r.fact(u));
+                r.m_proof = m_dm.mk_proof(rule, r.fact(u), dep, {});
             m_reqs.push_back(r);
             m_trail.push(push_back_trail<str_req>(m_reqs));
         }

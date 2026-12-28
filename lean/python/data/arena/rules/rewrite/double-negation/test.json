@@ -1,0 +1,9 @@
+{
+ "rule": "rewrite",
+ "description": "a double negation (not (not p)) is rewritten to p",
+ "expect": {
+  "scripts": {
+   "not": "ACCEPT"
+  }
+ }
+}

@@ -1,0 +1,12 @@
+{
+ "rule": "log rup",
+ "description": "all four sign combinations of two Boolean atoms are excluded",
+ "expect": {
+  "scripts": {
+   "Bool, unit": "ACCEPT"
+  },
+  "verified": {
+   "Bool, unit": "ACCEPT"
+  }
+ }
+}

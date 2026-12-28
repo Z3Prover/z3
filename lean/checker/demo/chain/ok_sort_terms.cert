@@ -1,0 +1,17 @@
+z3cert 1
+n 0 iv a U
+n 1 iv b U
+n 2 iv c U
+n 3 fi 0 0 ; f
+n 4 = 3 1
+n 5 = 1 2
+n 6 = 3 2
+n 7 ! 6
+A 4
+A 5
+A 7
+a 0 0 5
+a 1 1 6
+a 2 2 -7
+e 3 -5 -6 7
+r 4 ; 0 1 2 3

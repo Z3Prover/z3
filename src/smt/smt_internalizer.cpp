@@ -1945,6 +1945,8 @@ namespace smt {
         SASSERT(!th->is_attached_to_var(n));
         theory_id th_id = th->get_id();
         theory_var old_v = n->get_th_var(th_id);
+        // the class gets a variable of another theory: its cached sharing state is stale.
+        n->get_root()->set_is_shared(l_undef);
         if (old_v == null_theory_var) {
             enode * r     = n->get_root();
             theory_var v2 = r->get_th_var(th_id);

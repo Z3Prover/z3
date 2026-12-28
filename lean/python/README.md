@@ -1846,6 +1846,28 @@ checker's command for the written files. Public API signatures and
 proof-disabled solving are unchanged by the preprocessing proof support
 described below.
 
+Lean Arena: proof rules one step at a time
+------------------------------------------
+
+lean_arena.py tests the reconstruction rule by rule, over the catalog of Z3's
+inference rules in data/arena/catalog.json. Each unit test is a directory
+data/arena/rules/SLUG/TEST/ holding its input, input.smt2 (a small unsat SMT
+script that makes Z3 use the rule SLUG), and test.json (the rule, what the
+input exercises, and the status each class of the rule's steps must reach per
+route). The steps of the rule are cut out of the input's proof (premises
+assumed, the negation of the conclusion asserted) and checked on their own, in
+Lean and in the verified checker, each with a mutant that must be rejected.
+`python3 lean_arena.py run` records the results in lean/arena/results.json and
+regenerates LeanArena.md at the repository root with its picture in
+doc/lean-arena/; `python3 lean_arena.py record` raises the expectations in
+test.json to what the run reached. lean_arena_tests.py has one test per test
+directory and fails when the input misses its rule, a mutant is accepted, or a
+class falls below its expectation; CI runs it once, by name (see
+[../README.md](../README.md)), and test_proof_to_lean_arena.py runs the same
+tests as part of the reconstruction suite. The data directory is the one
+`Z3_LEAN_ARENA_DIR` names if it is set, else data/arena/ where the checkout has
+it, else `test_inputs/lean-arena` of a Z3Prover/bench checkout next to Z3's.
+
 Audit preprocessing proof evidence
 ---------------------------------
 

@@ -1,0 +1,5 @@
+{
+ "rule": "nnf-pos",
+ "description": "A universal predicate contradicted by one ground instance.",
+ "expect": {}
+}
