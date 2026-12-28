@@ -3,15 +3,29 @@ Copyright (c) 2026 Microsoft Corporation
 --*/
 #include "util/gparams.h"
 #include "ast/arena2/arena2_rewriter.h"
-#include "ast/arena2/arena2_seq_rewriter.h"
-#include "ast/arena2/arena2_char_rewriter.h"
 #include "ast/arena2/rewrite_arena2.h"
 #include "ast/reg_decl_plugins.h"
+#include "ast/seq_decl_plugin.h"
 #include "ast/ast_pp.h"
+#include "smt/smt_solver.h"
+#include "solver/solver.h"
 #include <iostream>
 
 namespace {
 
+void valid(ast_manager& m, expr* formula) {
+    expr_ref negated(m.mk_not(formula), m);
+    solver_ref s = mk_smt_solver(m, params_ref(), symbol::null);
+    s->assert_expr(negated);
+    scoped_rlimit limit(m.limit(), 2000000);
+    auto status = s->check_sat(0, nullptr);
+    if (status != l_false) std::cerr << "arena sequence equivalence: " << mk_pp(formula, m) << '\n';
+    ENSURE(status == l_false);
+}
+
+// arena2 runs sequences and characters through the legacy src/ast/rewriter rules
+// (ARENA2_PLAN.md 19.1 N4). The expected terms were written for arena2's former sequence
+// plugin: an exact match is still accepted, otherwise the result must be equivalent to it.
 void check(ast_manager& m, expr* source, expr* expected, params_ref const& params = params_ref()) {
     expr_ref input(source, m), want(expected, m), output(m), again(m);
     arena2::rewrite_arena a(m);
@@ -20,18 +34,21 @@ void check(ast_manager& m, expr* source, expr* expected, params_ref const& param
     auto imported = bridge.import_expr(input);
     auto count = a.num_nodes();
     rw(input, output);
-    if (output != want)
-        std::cerr << "arena sequence rewrite: " << mk_pp(input, m) << " -> " << mk_pp(output, m)
-                  << ", expected " << mk_pp(want, m) << '\n';
-    ENSURE(output == want);
+    if (output != want) {
+        expr_ref equivalence(m.mk_eq(output, want), m);
+        valid(m, equivalence);
+    }
     rw(output, again);
+    if (again != output)
+        std::cerr << "arena sequence rewrite not idempotent: " << mk_pp(input, m) << " -> " << mk_pp(output, m)
+                  << " -> " << mk_pp(again, m) << '\n';
     ENSURE(again == output);
     ENSURE(a.num_nodes() == count && a.check_invariant());
     ENSURE(bridge.export_expr(imported) == input);
 }
 
 // arena1 proves these rewrites only in its certified plugins (arena_certified), which arena2 does
-// not port (ARENA2_PLAN.md step E): the native plugins must leave the source unchanged.
+// not port (ARENA2_PLAN.md step E); the legacy rules may or may not perform them.
 void check_certified(ast_manager& m, expr* source, expr* /*certified_result*/) {
     check(m, source, source);
 }
@@ -230,69 +247,6 @@ void regular_expressions() {
     check(m, symbolic_range, symbolic_range);
 }
 
-void native_payload_barrier() {
-    ast_manager m;
-    reg_decl_plugins(m);
-    seq_util q(m);
-    arith_util ar(m);
-    expr_ref input(q.str.mk_length(q.str.mk_string(zstring("abc"))), m), expected(ar.mk_int(3), m);
-    arena2::rewrite_arena a(m);
-    arena2::rewrite_arena_bridge bridge(a);
-    arena2::rewrite_builder builder(a);
-    arena2::seq_rewriter seq_rw(builder);
-    arena2::char_rewriter char_rw(builder);
-    auto id = bridge.import_expr(input);
-    auto expected_id = bridge.import_expr(expected);
-    auto asts = m.get_num_asts();
-    arena2::node_id result;
-    ENSURE(seq_rw.reduce(id, result).first == BR_DONE);
-    ENSURE(m.get_num_asts() == asts && builder.equal(result, expected_id));
-    expr_ref char_input(q.mk_char2int(q.mk_char('a')), m), char_expected(ar.mk_int('a'), m);
-    id = bridge.import_expr(char_input);
-    expected_id = bridge.import_expr(char_expected);
-    asts = m.get_num_asts();
-    ENSURE(char_rw.reduce(id, result).first == BR_DONE);
-    ENSURE(m.get_num_asts() == asts && builder.equal(result, expected_id));
-    expr_ref seq_symbol(m.mk_const(symbol("unknown_seq"), q.mk_string_sort()), m);
-    expr_ref nth(q.str.mk_nth(seq_symbol, ar.mk_int(-1)), m);
-    id = bridge.import_expr(nth);
-    auto nodes = a.num_nodes();
-    ENSURE(seq_rw.reduce(id, result).first == BR_FAILED && a.num_nodes() == nodes);
-    params_ref params;
-    params.set_bool("coalesce_chars", false);
-    seq_rw.updt_params(params);
-    expr_ref unit(q.str.mk_unit(q.mk_char('a')), m);
-    id = bridge.import_expr(unit);
-    ENSURE(seq_rw.reduce(id, result).first == BR_FAILED);
-}
-
-void regex_union_budget() {
-    for (auto mode : {PGM_DISABLED, PGM_ENABLED}) {
-        ast_manager m(ast_config{mode});
-        reg_decl_plugins(m);
-        seq_util q(m);
-        sort_ref regex(q.re.mk_re(q.mk_string_sort()), m);
-        expr_ref r(m.mk_const(symbol("budget_r"), regex), m);
-        {
-            params_ref params;
-            arena2::rewrite_arena a(m);
-            arena2::rewrite_arena_bridge bridge(a);
-            arena2::rewrite_builder b(a, params);
-            arena2::seq_rewriter native(b, params);
-            for (unsigned leaves : {2048u, 2049u}) {
-                expr_ref body(q.re.mk_star(r), m);
-                for (unsigned i = 1; i < leaves; ++i) body = q.re.mk_union(body, r);
-                expr_ref input(q.re.mk_star(body), m);
-                auto n = bridge.import_expr(input);
-                arena2::node_id result;
-                auto status = native.reduce(n, result).first;
-                ENSURE(status == (leaves == 2048 ? BR_REWRITE_FULL : BR_FAILED));
-                if (status != BR_FAILED) ENSURE(bridge.export_expr(result));
-            }
-        }
-    }
-}
-
 void benchmark_gap_rules() {
     ast_manager m;
     reg_decl_plugins(m);
@@ -330,27 +284,14 @@ void benchmark_gap_rules() {
     check(m, q.re.mk_in_re(q.str.mk_string(zstring()),
                          q.re.mk_star(q.re.mk_union(q.re.mk_plus(a), b))), m.mk_true());
 
-    arena2::rewrite_arena arena(m);
-    arena2::rewrite_arena_bridge bridge(arena);
-    arena2::rewrite_builder builder(arena);
-    arena2::seq_rewriter native(builder);
-    expr_ref contains(q.str.mk_contains(source, needle), m), yes(m.mk_true(), m);
-    auto input = bridge.import_expr(contains);
-    auto expected = bridge.import_expr(yes);
-    auto asts = m.get_num_asts();
-    arena2::node_id result;
-    ENSURE(native.reduce(input, result).first == BR_DONE);
-    ENSURE(m.get_num_asts() == asts && builder.equal(result, expected));
 }
 
 }
 
 void tst_arena2_seq_rewriter() {
     struct reset_globals { ~reset_globals() { gparams::reset(); } } reset;
-    regex_union_budget();
     strings();
     sequences_and_characters();
     regular_expressions();
-    native_payload_barrier();
     benchmark_gap_rules();
 }

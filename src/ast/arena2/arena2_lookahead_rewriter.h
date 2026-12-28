@@ -20,7 +20,7 @@ public:
 private:
     struct budget {};
     struct cost {
-        uint64_t gates = 0, nodes = 0, edges = 0;
+        uint64_t gates = 0, arith = 0, nodes = 0, edges = 0;
         bool operator<(cost const& other) const;
         bool operator==(cost const&) const = default;
     };

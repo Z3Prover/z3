@@ -29,6 +29,7 @@ class fpa_rewriter {
     fpa_util      m_util;
     mpf_manager & m_fm;
     bool          m_hi_fp_unspecified;
+    bool          m_arena_rules = false;
 
     app * mk_eq_nan(expr * arg);
     app * mk_neq_nan(expr * arg);

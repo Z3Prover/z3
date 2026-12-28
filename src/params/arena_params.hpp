@@ -21,11 +21,17 @@ Abstract:
   UINT_(max_steps, "arena_max_steps", 10000, "maximum committed arena rewrite and substitution steps") \
   UINT_(max_trials, "arena_max_trials", 128, "maximum arena compression candidate trials") \
   BOOL_(no_expand, "arena_no_expand", true, "keep a formula (arena-simplify) or the whole goal (arena-pipeline) unchanged when arena rewriting would enlarge the goal's shared DAG") \
+  UINT_(memory_budget, "arena_memory_budget", 75, "under a memory limit (memory_max_size), percent of it that arena rewriting may allocate; arena-simplify then keeps the goal unchanged instead of running out of memory (0 or 100 disables)") \
   BOOL_(lookahead, "arena_lookahead", false, "try bounded result-local arena BV alternatives") \
   UINT_(lookahead_max_candidates, "arena_lookahead_max_candidates", 4, "maximum alternatives per arena node") \
   UINT_(lookahead_max_steps, "arena_lookahead_max_steps", 64, "maximum normalization visits per lookahead trial") \
   UINT_(lookahead_max_nodes, "arena_lookahead_max_nodes", 256, "maximum additional live arena nodes per trial") \
   UINT_(lookahead_max_depth, "arena_lookahead_max_depth", 16, "maximum new-node nesting and rewrite depth per trial") \
+  BOOL_(lookahead_arith, "arena_lookahead_arith", false, "price arithmetic in arena lookahead (tier between BV gates and nodes: one price per distinct nonlinear product, division or transcendental shape) and offer arithmetic candidates (ARENA2_PLAN.md 17)") \
+  UINT_(lookahead_arith_nl, "arena_lookahead_arith_nl", 64, "arena_lookahead_arith price per extra non-numeral factor of a product (degree - 1), and per extra power of a non-numeral base") \
+  UINT_(lookahead_arith_div, "arena_lookahead_arith_div", 16, "arena_lookahead_arith price of an integer div/mod/rem by a nonzero numeral, to_int and is_int") \
+  UINT_(lookahead_arith_nldiv, "arena_lookahead_arith_nldiv", 256, "arena_lookahead_arith price of a division by a non-numeral or a power with a non-numeral exponent") \
+  UINT_(lookahead_arith_trans, "arena_lookahead_arith_trans", 1024, "arena_lookahead_arith price of a transcendental function or irrational algebraic numeral") \
   BOOL_(query_lookahead, "arena_query_lookahead", false, "enable whole-query result/user chains in arena-pipeline (suppresses local lookahead)") \
   UINT_(query_lookahead_max_trials, "arena_query_lookahead_max_trials", 1024, "maximum whole-query candidate probes per pipeline call") \
   UINT_(query_lookahead_max_depth, "arena_query_lookahead_max_depth", 2, "maximum whole-query candidate chain length (capped at 16)") \
@@ -50,6 +56,7 @@ UINT_(max_rejections, "arena_solve_eqs_max_rejections", 32, "stop costing option
   BOOL_(batch, "arena_solve_eqs_batch", true, "commit acyclic equation plans before normalizing") \
   UINT_(trial_batch, "arena_solve_eqs_trial_batch", 8, "with stacked trials and at least 4x this many equations in a phase, cost up to this many optional equations (one preferred orientation each) in one trial and accept them together if the query cost improves; a rejected batch falls back to per-equation trials (0 or 1: no batching)") \
 UINT_(max_quotient_terms, "arena_solve_eqs_max_quotient_terms", 0, "infer integer quotient solutions (x = t div c, keeping the divisibility equation) only from equations with at most this many monomials; 0 disables them: substituting quotients expanded bit-level circuits") \
+BOOL_(linear, "arena_solve_eqs_linear", true, "offer arithmetic and bit-vector equations solved through their linear form, so a variable on both sides (b + 3 = 2b) becomes b = 3") \
 BOOL_(drop_defs, "arena_solve_eqs_drop_defs", false, "drop definitions and export model reconstruction equalities") \
   BOOL_(keep_others, "arena_solve_eqs_keep_others", false, "keep constants not explicitly assigned an elimination policy")
 

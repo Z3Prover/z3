@@ -25,6 +25,202 @@ public:
     explicit trial(rewrite_arena& a): a(a), mark(a.mark()) {}
     ~trial() { if (open) a.rollback(mark); }
     void commit() { open = false; }
+    // Undoes the changes so far and keeps the trial open.
+    void restart() { a.rollback(mark); mark = a.mark(); }
+};
+
+// The structural classes of the query (equal keys [decl, child classes]) and the number of
+// references each class receives from root slots and from the keys of other classes. The
+// query cost counts each class reachable from a root once; classes form a DAG, so a class is
+// reachable exactly while its count is positive. A sharing trial changes only the replaced
+// lists and their ancestors, so its cost follows from reclassifying those nodes and
+// propagating the count changes, instead of measuring the whole query (ARENA2_PLAN.md N9.1).
+class query_classes {
+    using node_id = rewrite_arena::node_id;
+    using cost = rewrite_session::cost;
+    struct key { unsigned offset, size; };
+    struct key_hash {
+        unsigned_vector const& buffer;
+        size_t operator()(key const& k) const {
+            unsigned h = 0;
+            for (unsigned i = 0; i < k.size; ++i) h = combine_hash(h, hash_u(buffer[k.offset + i]));
+            return h;
+        }
+    };
+    struct key_eq {
+        unsigned_vector const& buffer;
+        bool operator()(key const& x, key const& y) const {
+            if (x.size != y.size) return false;
+            for (unsigned i = 0; i < x.size; ++i)
+                if (buffer[x.offset + i] != buffer[y.offset + i]) return false;
+            return true;
+        }
+    };
+    struct info { unsigned offset, size; uint64_t gates; };
+    rewrite_arena const& a;
+    rewrite_builder& b;
+    unsigned_vector buffer;
+    std::unordered_map<key, unsigned, key_hash, key_eq> canonical;
+    vector<info> classes;
+    unsigned_vector refs;
+    vector<int> delta;
+    unsigned_vector touched;
+    node_index_map<unsigned> base;      // node index -> class
+    node_index_map<unsigned> position;  // node index -> postorder position
+    vector<unsigned_vector> parents;    // by position: positions of the parents
+    unsigned_vector root_classes;       // by slot; UINT_MAX for an empty slot
+    unsigned_vector stamp;              // by position: dirty in the current trial
+    unsigned epoch = 0, base_classes = 0, base_buffer = 0;
+    node_index_map<unsigned> memo;
+    cost total;
+    bool saturated = false;
+
+    static bool add_to(cost& c, info const& i) {
+        auto add = query_cost::add;
+        c.nodes = add(c.nodes, 1);
+        c.edges = add(c.edges, i.size - 1);
+        c.bv_gates = add(c.bv_gates, i.gates);
+        return c.nodes != UINT64_MAX && c.edges != UINT64_MAX && c.bv_gates != UINT64_MAX;
+    }
+    // Interns the key at buffer[offset..]: returns its class, adding a class if it is new.
+    unsigned intern(unsigned offset, func_decl* decl, bool& fresh) {
+        unsigned size = buffer.size() - offset;
+        auto [it, added] = canonical.emplace(key{offset, size}, classes.size());
+        fresh = added;
+        if (!added) { buffer.shrink(offset); return it->second; }
+        classes.push_back({offset, size, query_cost::weight(b, decl, size - 1, true)});
+        refs.push_back(0);
+        delta.push_back(0);
+        return it->second;
+    }
+    bool clean(node_id n, unsigned& c) const {
+        unsigned p;
+        return position.find(n.index, p) && stamp[p] != epoch && base.find(n.index, c);
+    }
+    unsigned classify(node_id x) {
+        unsigned c;
+        if (clean(x, c) || memo.find(x.index, c)) return c;
+        struct frame { node_id n; unsigned next; };
+        vector<frame> todo;
+        todo.push_back({x, 0});
+        while (!todo.empty()) {
+            if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+            node_id n = todo.back().n;
+            if (todo.back().next < a.num_args(n)) {
+                node_id child = a.arg(n, todo.back().next++);
+                if (!clean(child, c) && !memo.contains(child.index)) todo.push_back({child, 0});
+                continue;
+            }
+            todo.pop_back();
+            if (memo.contains(n.index)) continue;
+            unsigned offset = buffer.size();
+            buffer.push_back(a.get_decl(n)->get_id());
+            for (unsigned i = 0; i < a.num_args(n); ++i) {
+                node_id child = a.arg(n, i);
+                buffer.push_back(clean(child, c) ? c : memo.find(child.index));
+            }
+            bool fresh;
+            memo.insert(n.index, intern(offset, a.get_decl(n), fresh));
+        }
+        return memo.find(x.index);
+    }
+    void touch(unsigned c) { if (delta[c] == 0) touched.push_back(c); }
+public:
+    query_classes(rewrite_arena const& a, rewrite_builder& b, vector<node_id> const& nodes):
+        a(a), b(b), canonical(64, key_hash{buffer}, key_eq{buffer}) {
+        parents.resize(nodes.size());
+        stamp.resize(nodes.size(), 0);
+        for (unsigned p = 0; p < nodes.size(); ++p) position.insert(nodes[p].index, p);
+        for (unsigned p = 0; p < nodes.size(); ++p) {
+            node_id n = nodes[p];
+            unsigned offset = buffer.size();
+            buffer.push_back(a.get_decl(n)->get_id());
+            for (unsigned i = 0; i < a.num_args(n); ++i) {
+                node_id child = a.arg(n, i);
+                buffer.push_back(base.find(child.index));
+                parents[position.find(child.index)].push_back(p);
+            }
+            bool fresh;
+            unsigned c = intern(offset, a.get_decl(n), fresh);
+            base.insert(n.index, c);
+            if (!fresh) continue;
+            info const& i = classes[c];
+            for (unsigned k = 1; k < i.size; ++k) ++refs[buffer[i.offset + k]];
+            saturated |= !add_to(total, i);
+        }
+        for (unsigned i = 0; i < a.num_root_slots(); ++i) {
+            node_id r = a.root(i);
+            if (r == node_id{}) { root_classes.push_back(UINT_MAX); continue; }
+            unsigned c = base.find(r.index);
+            ++refs[c];
+            root_classes.push_back(c);
+        }
+        base_classes = classes.size();
+        base_buffer = buffer.size();
+    }
+    cost const& base_cost() const { return total; }
+    // The cost after the current trial replaced the lists in changed (nodes of the base
+    // query); false if a sum saturates, which the caller measures directly.
+    bool trial_cost(vector<node_id> const& changed, cost& result) {
+        if (saturated) return false;
+        ++epoch;
+        unsigned_vector todo;
+        for (node_id n : changed) {
+            unsigned p = position.find(n.index);
+            if (stamp[p] != epoch) { stamp[p] = epoch; todo.push_back(p); }
+        }
+        while (!todo.empty()) {
+            unsigned p = todo.back();
+            todo.pop_back();
+            for (unsigned q : parents[p])
+                if (stamp[q] != epoch) { stamp[q] = epoch; todo.push_back(q); }
+        }
+        memo.reset();
+        unsigned_vector incs, decs;
+        for (unsigned i = 0; i < root_classes.size(); ++i) {
+            if (root_classes[i] == UINT_MAX) continue;
+            unsigned c = classify(a.root(i));
+            if (c != root_classes[i]) { incs.push_back(c); decs.push_back(root_classes[i]); }
+        }
+        cost added, removed;
+        bool ok = true;
+        // Increments first: on a DAG a count that then reaches zero is truly unreachable.
+        while (!incs.empty()) {
+            unsigned c = incs.back();
+            incs.pop_back();
+            touch(c);
+            if (static_cast<int64_t>(refs[c]) + ++delta[c] != 1 || c < base_classes) continue;
+            info const& i = classes[c];
+            ok &= add_to(added, i);
+            for (unsigned k = 1; k < i.size; ++k) incs.push_back(buffer[i.offset + k]);
+        }
+        while (!decs.empty()) {
+            unsigned c = decs.back();
+            decs.pop_back();
+            touch(c);
+            if (static_cast<int64_t>(refs[c]) + --delta[c] != 0) continue;
+            info const& i = classes[c];
+            add_to(removed, i);
+            for (unsigned k = 1; k < i.size; ++k) decs.push_back(buffer[i.offset + k]);
+        }
+        auto add = query_cost::add;
+        result.nodes = add(total.nodes, added.nodes);
+        result.edges = add(total.edges, added.edges);
+        result.bv_gates = add(total.bv_gates, added.bv_gates);
+        ok &= result.nodes != UINT64_MAX && result.edges != UINT64_MAX && result.bv_gates != UINT64_MAX;
+        result.nodes -= removed.nodes;
+        result.edges -= removed.edges;
+        result.bv_gates -= removed.bv_gates;
+        for (unsigned c : touched) delta[c] = 0;
+        touched.reset();
+        for (unsigned c = base_classes; c < classes.size(); ++c)
+            canonical.erase(key{classes[c].offset, classes[c].size});
+        classes.shrink(base_classes);
+        refs.shrink(base_classes);
+        delta.shrink(base_classes);
+        buffer.shrink(base_buffer);
+        return ok;
+    }
 };
 }
 
@@ -190,6 +386,9 @@ rewrite_session::compression_status rewrite_session::compress_bv() {
         cost best_cost = measure(ids);
         pair best{};
         auto nodes = postorder();
+        // Built on the first trial that needs measuring: most trials change no list or are
+        // decided without measuring.
+        scoped_ptr<query_classes> classes;
         // Structural ids of the binary add/mul nodes in the query before any trial. A trial
         // only replaces operand lists, so a node whose cone it changes contains the shared
         // pair and is too large to equal it: the pair is structurally new exactly when its
@@ -215,15 +414,17 @@ rewrite_session::compression_status rewrite_session::compress_bv() {
                                ids.find(m_arena.find(m_arena.arg(n, 1)).index)});
         // Returns the number of rewritten operand lists; fresh reports whether the shared
         // pair is a new row with no structurally equal binary node in the query.
+        vector<node_id> changed_lists;
         auto apply = [&](pair const& p, bool& fresh) {
+            changed_lists.reset();
             size_t before = m_arena.num_nodes();
             auto shared = m_builder.mk_app(p.decl, {p.x, p.y});
             fresh = m_arena.num_nodes() > before &&
                 !binary.contains({p.decl->get_id(), ids.find(m_arena.find(p.x).index), ids.find(m_arena.find(p.y).index)});
             unsigned changed = 0;
-            for (auto n : lists) {
+            for (auto list : lists) {
                 if (!m_builder.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
-                n = m_arena.find(n);
+                auto n = m_arena.find(list);
                 if (m_arena.get_decl(n) != p.decl) continue;
                 if (m_arena.num_args(n) < 3) continue;
                 auto args = m_builder.args_view(n);
@@ -237,6 +438,7 @@ rewrite_session::compression_status rewrite_session::compress_bv() {
                 for (unsigned i = 0; i < args.size(); ++i) if (i != x && i != y) next.push_back(args[i]);
                 auto replacement = m_builder.mk_app(p.decl, next);
                 m_arena.replace(n, replacement, symbol("arena.bv.share"));
+                changed_lists.push_back(list);
                 ++changed;
             }
             return changed;
@@ -259,7 +461,17 @@ rewrite_session::compression_status rewrite_session::compress_bv() {
                     // the cost; skip measuring the whole query.
                     if (changed == 1 && fresh) { ++m_skipped_measures; continue; }
                     if (changed) {
-                        auto c = measure();
+                        cost c;
+                        if (!classes) {
+                            // The classes describe the query before the trial: undo it,
+                            // build them, and apply the pair again (deterministically).
+                            candidate.restart();
+                            classes = alloc(query_classes, m_arena, m_builder, nodes);
+                            SASSERT(classes->base_cost() == best_cost);
+                            VERIFY(apply(p, fresh) == changed);
+                        }
+                        if (!classes->trial_cost(changed_lists, c)) c = measure();
+                        SASSERT(c == measure());
                         if (c < best_cost) { best_cost = c; best = p; }
                     }
                 }

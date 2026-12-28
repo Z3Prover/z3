@@ -76,6 +76,9 @@ public:
     void set_order_eq(bool f);
     unsigned get_cache_size() const;
     unsigned get_num_steps() const;
+    // The allocation limit derived from arena_memory_budget, or SIZE_MAX. Steps and arena
+    // node allocations that find it exceeded throw rewriter_exception(Z3_MAX_MEMORY_MSG).
+    size_t memory_budget() const;
     void collect_statistics(::statistics& st) const;
     void reset_statistics();
     void operator()(expr_ref& term);

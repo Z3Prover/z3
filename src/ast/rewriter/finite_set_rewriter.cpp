@@ -24,6 +24,7 @@ Author:
 #include "ast/rewriter/rewriter_def.h"
 #include "ast/rewriter/th_rewriter.h"
 #include "ast/rewriter/var_subst.h"
+#include "params/seq_rewriter_params.hpp"
 
 namespace {
 struct bounded_filter_cfg : public default_rewriter_cfg {
@@ -555,9 +556,18 @@ br_status finite_set_rewriter::mk_in(expr * elem, expr * set, expr_ref & result)
         return BR_REWRITE2;
     }
     // NB we don't rewrite (set.in x (set.union s t)) to (or (set.in x s) (set.in x t))
-    // because it creates two new sub-expressions. The expression (set.union s t) could
-    // be shared with other expressions so the net effect of this rewrite could be to create
-    // a larger formula for the solver.
+    // by default because it creates two new sub-expressions. The expression (set.union s t)
+    // could be shared with other expressions so the net effect of this rewrite could be to
+    // create a larger formula for the solver. The arena rewriter's rules enable it.
+    expr *s = nullptr, *t = nullptr;
+    if (seq_rewriter_params(m_params).finite_set_arena_rules() &&
+        (u.is_union(set, s, t) || u.is_intersect(set, s, t) || u.is_difference(set, s, t))) {
+        expr_ref in_s(u.mk_in(elem, s), m), in_t(u.mk_in(elem, t), m);
+        if (u.is_difference(set))
+            in_t = m.mk_not(in_t);
+        result = u.is_union(set) ? m.mk_or(in_s, in_t) : m.mk_and(in_s, in_t);
+        return BR_REWRITE_FULL;
+    }
     return BR_FAILED;
 }
 
@@ -703,6 +713,17 @@ std::pair<expr*, expr*> finite_set_rewriter::get_min(expr* a) {
 }
 
 br_status finite_set_rewriter::mk_eq_core(expr *a, expr *b, expr_ref &result) {
+    if (a != b && seq_rewriter_params(m_params).finite_set_arena_rules()) {
+        expr *x = nullptr, *y = nullptr;
+        if (u.is_singleton(a, x) && u.is_singleton(b, y)) {
+            result = m.mk_eq(x, y);
+            return BR_REWRITE1;
+        }
+        if ((u.is_empty(a) && u.is_singleton(b)) || (u.is_singleton(a) && u.is_empty(b))) {
+            result = m.mk_false();
+            return BR_DONE;
+        }
+    }
     if (a != b) {
         br_status st = mk_eq_bounded(a, b, result);
         if (st != BR_FAILED)

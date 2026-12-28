@@ -19,11 +19,17 @@ Author:
 #include "ast/rewriter/char_rewriter.h"
 #include "ast/bv_decl_plugin.h"
 #include "ast/arith_decl_plugin.h"
+#include "params/seq_rewriter_params.hpp"
 
 
 char_rewriter::char_rewriter(ast_manager& m):
     m(m) {
     m_char = static_cast<char_decl_plugin*>(m.get_plugin(m.mk_family_id("char")));
+}
+
+void char_rewriter::updt_params(params_ref const& p) {
+    seq_rewriter_params sp(p);
+    m_arena_rules = sp.char_arena_rules();
 }
 
 family_id char_rewriter::get_fid() {
@@ -64,11 +70,23 @@ br_status char_rewriter::mk_char_is_digit(expr* a, expr_ref& result) {
 }
 
 br_status char_rewriter::mk_char_to_bv(expr* a, expr_ref& result) {
+    // char_arena_rules (ARENA2_PLAN.md 19.4, N6.d): evaluate the code of a character literal.
+    unsigned n = 0;
+    if (m_arena_rules && m_char->is_const_char(a, n)) {
+        bv_util bv(m);
+        result = bv.mk_numeral(rational(n), m_char->num_bits());
+        return BR_DONE;
+    }
     return BR_FAILED;
 }
 
 br_status char_rewriter::mk_char_le(expr* a, expr* b, expr_ref& result) {
     unsigned na = 0, nb = 0;
+    if (m_arena_rules && a == b) {
+        // char_arena_rules (N6.d): <= is reflexive
+        result = m.mk_true();
+        return BR_DONE;
+    }
     if (m_char->is_const_char(a, na)) {
         if (na == 0) {
             result = m.mk_true();
@@ -91,6 +109,11 @@ br_status char_rewriter::mk_char_le(expr* a, expr* b, expr_ref& result) {
 br_status char_rewriter::mk_char_from_bv(expr* e, expr_ref& result) {
     bv_util bv(m);
     rational n;
+    if (m_arena_rules && is_app_of(e, get_fid(), OP_CHAR_TO_BV) && to_app(e)->get_num_args() == 1) {
+        // char_arena_rules (N6.d): from_bv inverts to_bv
+        result = to_app(e)->get_arg(0);
+        return BR_DONE;
+    }
     if (bv.is_numeral(e, n) && n.is_unsigned() && n <= m_char->max_char()) {
         result = m_char->mk_char(n.get_unsigned());
         return BR_DONE;

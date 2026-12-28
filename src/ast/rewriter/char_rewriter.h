@@ -30,6 +30,7 @@ Notes:
 class char_rewriter {
     ast_manager& m;
     char_decl_plugin* m_char;
+    bool m_arena_rules = false;
 
     br_status mk_char_from_bv(expr* e, expr_ref& result);
 
@@ -44,6 +45,10 @@ class char_rewriter {
 public:
 
     char_rewriter(ast_manager& m);
+
+    char_rewriter(ast_manager& m, params_ref const& p): char_rewriter(m) { updt_params(p); }
+
+    void updt_params(params_ref const& p);
 
     family_id get_fid();
 

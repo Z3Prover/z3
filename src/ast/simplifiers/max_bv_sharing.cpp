@@ -20,9 +20,9 @@ Revision History:
 
 --*/
 
-#include "ast/rewriter/maximize_ac_sharing.h"
+#include "ast/arena2/arena2_bv_sharing.h"
 #include "ast/simplifiers/dependent_expr_state.h"
-#include "ast/arena/rewrite_session.h"
+#include "ast/arena2/arena2_session.h"
 #include "ast/ast_util.h"
 
 class max_bv_sharing : public dependent_expr_simplifier {
@@ -34,7 +34,7 @@ class max_bv_sharing : public dependent_expr_simplifier {
     bool                   m_use_arena = false;
 
     void reduce_arena() {
-        arena::rewrite_session session(m, m_params);
+        arena2::rewrite_session session(m, m_params);
         unsigned_vector indices, roots;
         for (unsigned idx : this->indices()) {
             expr* f = m_fmls[idx].fml();
@@ -56,7 +56,7 @@ class max_bv_sharing : public dependent_expr_simplifier {
             if (m_fmls[indices[i]].fml() != results[i].fml()) m_fmls.update(indices[i], results[i]);
         m_num_steps += session.num_steps();
         m_arena_trials += session.num_trials();
-        if (status == arena::rewrite_session::compression_status::complete) ++m_arena_completed;
+        if (status == arena2::rewrite_session::compression_status::complete) ++m_arena_completed;
         else ++m_arena_trial_limit;
     }
         

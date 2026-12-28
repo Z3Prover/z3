@@ -8,10 +8,7 @@ Module Name:
 Abstract:
 
     Standalone driver for the arena2 suites (test-arena2), so they build without the
-    whole test-z3 executable. Arguments select suites; none runs all. The corpus
-    comparison takes its own arguments and runs only when it is the first argument:
-
-        test-arena2 arena2_rewriter_diff [-proofs] [-timeout:MS] [-report:FILE] <path>...
+    whole test-z3 executable. Arguments select suites; none runs all.
 
 --*/
 #include "util/memory_manager.h"
@@ -36,12 +33,21 @@ void tst_arena2_factor_rewriter();
 void tst_arena2_theory_plugins();
 void tst_arena2_rewrite_records();
 void tst_arena2_proofs();
-void tst_arena2_rewriter_diff(std::vector<std::string> const& args);
+void tst_arena2_certified();
+void tst_arena_unit_tests(char** argv, int argc, int& i);
 
 int main(int argc, char** argv) {
     memory::initialize(0);
-    if (argc > 1 && std::strcmp(argv[1], "arena2_rewriter_diff") == 0) {
-        tst_arena2_rewriter_diff(std::vector<std::string>(argv + 2, argv + argc));
+    // Replay extraction (arena_unit_tests/run.py extract --test-z3 test-arena2): same command
+    // line as test-z3, /seq arena_unit_tests <cases.tsv> <output-directory>.
+    if (argc == 5 && std::strcmp(argv[1], "/seq") == 0 && std::strcmp(argv[2], "arena_unit_tests") == 0) {
+        int i = 2;
+        try { tst_arena_unit_tests(argv, argc, i); }
+        catch (std::exception const& e) {
+            std::cout << "FAIL arena_unit_tests: " << e.what() << std::endl;
+            return 1;
+        }
+        memory::finalize();
         return 0;
     }
     struct suite { char const* name; void (*run)(); };
@@ -59,6 +65,7 @@ int main(int argc, char** argv) {
         {"arena2_theory_plugins", tst_arena2_theory_plugins},
         {"arena2_rewrite_records", tst_arena2_rewrite_records},
         {"arena2_proofs", tst_arena2_proofs},
+    {"arena2_certified", tst_arena2_certified},
     };
     for (auto const& s : suites) {
         bool selected = argc == 1;

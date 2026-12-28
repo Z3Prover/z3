@@ -17,16 +17,15 @@ Notes:
 
 --*/
 #include "tactic/core/simplify_tactic.h"
-#include "tactic/core/arena_simplify_tactic.h"
+#include "tactic/core/arena2_simplify_tactic.h"
+#include "params/tactic_params.hpp"
 #include "ast/rewriter/th_rewriter.h"
 #include "ast/ast_pp.h"
-#include "params/tactic_params.hpp"
 
 struct simplify_tactic::imp {
     ast_manager &   m_manager;
     th_rewriter     m_r;
     unsigned        m_num_steps;
-    unsigned        m_num_asts = 0;
 
     imp(ast_manager & m, params_ref const & p):
         m_manager(m),
@@ -43,18 +42,14 @@ struct simplify_tactic::imp {
     }
 
     void collect_statistics(statistics& st) {
-        if (m_num_steps) st.update("rewriter.steps", m_num_steps);
-        if (m_num_asts) st.update("rewriter.asts-created", m_num_asts);
-        m_r.collect_statistics(st);
+        st.update("rewriter.steps", m_num_steps);
     }
 
     void operator()(goal & g) {
         tactic_report report("simplifier", g);
         m_num_steps = 0;
-        m_num_asts = 0;
         if (g.inconsistent())
             return;
-        unsigned num_asts = m().get_num_asts();
         expr_ref   new_curr(m());
         proof_ref  new_pr(m());
         unsigned size = g.size();
@@ -70,8 +65,6 @@ struct simplify_tactic::imp {
             }
             g.update(idx, new_curr, new_pr, g.dep(idx));
         }
-        // The rewriter cache keeps its results alive, so growth approximates the ASTs it created.
-        m_num_asts = m().get_num_asts() > num_asts ? m().get_num_asts() - num_asts : 0;
         TRACE(simplifier, g.display(tout););
         g.elim_redundancies();
         TRACE(after_simplifier_detail, g.display_with_dependencies(tout););
@@ -100,8 +93,6 @@ void simplify_tactic::get_param_descrs(param_descrs & r) {
 
 void simplify_tactic::operator()(goal_ref const & in, 
                                  goal_ref_buffer & result) {
-    m_saved_backend_statistics.reset();
-    m_imp->m_r.reset_statistics();
     try {
         (*m_imp)(*(in.get()));
         in->inc_depth();
@@ -118,8 +109,6 @@ void simplify_tactic::cleanup() {
     if (m_clean)
         return;
     ast_manager & m = m_imp->m();
-    m_saved_backend_statistics.reset();
-    m_imp->collect_statistics(m_saved_backend_statistics);
     params_ref p = std::move(m_params);
     m_imp->~imp();
     new (m_imp) imp(m, p);
@@ -129,12 +118,6 @@ void simplify_tactic::cleanup() {
 void simplify_tactic::collect_statistics(statistics& st) const {
     if (m_imp)
         m_imp->collect_statistics(st);
-    st.copy(m_saved_backend_statistics);
-}
-
-void simplify_tactic::reset_statistics() {
-    m_saved_backend_statistics.reset();
-    m_imp->m_r.reset_statistics();
 }
 
 unsigned simplify_tactic::get_num_steps() const {
@@ -142,8 +125,9 @@ unsigned simplify_tactic::get_num_steps() const {
 }
 
 tactic * mk_simplify_tactic(ast_manager & m, params_ref const & p) {
+    // tactic.arena_simplify selects arena2-simplify (ARENA2_PLAN.md 19.6, N7).
     if (tactic_params().arena_simplify())
-        return mk_arena_simplify_tactic(m, p);
+        return mk_arena2_simplify_tactic(m, p);
     return clean(alloc(simplify_tactic, m, p));
 }
 

@@ -173,7 +173,7 @@ def run_file(args, path, tmp):
     text = read_script(path)
     limit = args.timeout
     for tag, tactic in (('arena', args.arena_tactic), ('arena2', args.arena2_tactic),
-                        ('arena2v', args.arena2v_tactic), ('simplify', args.simplify_tactic)):
+                        ('simplify', args.simplify_tactic)):
         if tag not in args.tools or not tactic:
             continue
         best, status, err, nodes = None, 'ok', '', None
@@ -240,10 +240,7 @@ def main():
     ap.add_argument('--jobs', type=int, default=os.cpu_count())
     ap.add_argument('--reps', type=int, default=2)
     ap.add_argument('--tools', default='arena,simplify',
-                    help='comma-separated: arena, arena2 (the column-store port, ARENA2_PLAN.md), '
-                         'arena2v (arena2 with --arena2v-extra parameters), simplify')
-    ap.add_argument('--arena2v-extra', default=':arena2_theory_rewriters legacy',
-                    help='parameters of the arena2v variant, e.g. ":arena2_theory_rewriters legacy"')
+                    help='comma-separated: arena, arena2 (the column-store port, ARENA2_PLAN.md), simplify')
     ap.add_argument('--sea-policies', default='dag')
     ap.add_argument('--sea-flags', default='')
     ap.add_argument('--files', default='', help='comma-separated basenames to restrict to')
@@ -262,10 +259,6 @@ def main():
     # arena2 runs the same configuration through its own tactics.
     args.arena2_tactic = args.arena_tactic.replace('arena-simplify', 'arena2-simplify').replace(
         'arena-pipeline', 'arena2-pipeline')
-    if args.arena2_tactic.startswith('(using-params '):
-        args.arena2v_tactic = args.arena2_tactic[:-1] + ' ' + args.arena2v_extra + ')'
-    else:
-        args.arena2v_tactic = f'(using-params {args.arena2_tactic} {args.arena2v_extra})'
     args.tools = args.tools.split(',')
     args.sea_policies = [p for p in args.sea_policies.split(',') if p]
     args.sea_flags = args.sea_flags.split()

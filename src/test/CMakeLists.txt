@@ -3,7 +3,7 @@ add_subdirectory(lp)
 ################################################################################
 # z3-test executable
 ################################################################################
-set(z3_test_deps api arena_pipeline fuzzing simplex)
+set(z3_test_deps api arena2_pipeline fuzzing simplex)
 add_executable(test-z3
   EXCLUDE_FROM_ALL
   ackermannize.cpp
@@ -20,23 +20,6 @@ add_executable(test-z3
   api_qbmc_recursive.cpp
   parametric_datatype.cpp
   arith_rewriter.cpp
-  rewrite_arena.cpp
-  arena_rewriter.cpp
-  elim_unconstrained_arena.cpp
-  propagate_values_arena.cpp
-  solve_context_eqs_arena.cpp
-  arena_bv_sharing.cpp
-  arena_seq_rewriter.cpp
-  arena_theory_plugins.cpp
-  arena_certified_expansion.cpp
-  arena_certified_finite_set.cpp
-  arena_certified_array.cpp
-  arena_certified_datatype.cpp
-  arena_certified_ff.cpp
-  arena_certified_fp.cpp
-  arena_certified_pb.cpp
-  arena_certified_complex.cpp
-  ../../arena_unit_tests/native.cpp
   arith_simplifier_plugin.cpp
   ast.cpp
   bdd.cpp
@@ -241,18 +224,16 @@ add_executable(test-z3
 target_link_libraries(test-z3 PRIVATE
   z3_common ${z3_test_deps})
 
-# This link must stay independent of the legacy rewriter and bit-blaster.
-add_executable(test-arena-core EXCLUDE_FROM_ALL arena_core.cpp)
-target_link_libraries(test-arena-core PRIVATE z3_common arena)
-
-# arena2 (ARENA2_PLAN.md): table, rewrite core and a differential test against arena.
+# arena2 (ARENA2_PLAN.md): table, rewrite core, theory plugins, certified adapters and the
+# F* replay extraction (arena_unit_tests/native.cpp built against arena2).
 add_executable(test-arena2 EXCLUDE_FROM_ALL
   arena2_main.cpp
   arena2_table.cpp
   rewrite_arena2.cpp
-  arena2_rewriter_diff.cpp
   arena2_rewriter.cpp
   arena2_bv_sharing.cpp
+  arena2_certified.cpp
+  arena2_unit_tests.cpp
   arena2_seq_rewriter.cpp
   arena2_theory_plugins.cpp
   elim_unconstrained_arena2.cpp

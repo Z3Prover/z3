@@ -23023,3 +23023,46 @@ the102978560-byte evidence archive. ItsSHA256 is
 R42's future publisher/Pages times are not invented here: record them in the
 durable publication/archive receipts and carry the actual values into the
 next required profile update, avoiding a publication-only commit loop.
+
+## arena2 N8.8-N9.1 publication: 2026-12-28 (local commit on top of 5afd8b516)
+
+Source identity: branch `arena`, parent 5afd8b516 (one commit ahead of origin/arena d88db39a9, not yet pushed). Windows ARM64 Release, Ninja, `-j 8`; WSL x86-64 build in `~/sea/z3arena/build`. Timings are wall-clock seconds of the named command, from this session's shells; overlapping work is noted. No F*/Pulse verification ran for these rounds: extraction artifacts are identical to the last replayed set (`fstar_n8_7`, pulse 1,108 ACCEPT / 36 PARTIAL), so the retained replay stands.
+
+| phase | command / receipt | wall s | notes |
+|---|---|---:|---|
+| N8.8 revert build | `ninja shell test-arena2` | 52.8 | warm; 8 objects |
+| N8.8 exact check | t75 vs rebuilt, 1,200 runs | (not timed) | 0 diffs |
+| a2r8 WSL build | `files/wsl_a2r8_build.sh` (ninja) | 147.7 | cold after WSL boot |
+| a2r8 sea comparison | `files/wsl_a2r8.sh` | 1,211.3 | se 436, se_lin 433, se_lin_la 339 |
+| N8.9 build | `ninja shell test-arena2` | 14.1 | one object |
+| N8.9 exact check | `a2n8_9_exact.json` | 515.7 | 4,333 runs, 14 workers |
+| N8.9 recheck | `a2n8_9_exact_recheck.json` | 451 | 58 runs, 4 workers, `-T:30` |
+| N8.9 gate | `gate89.py` | 113.2 | a first invalid run (116.2 s) discarded |
+| N8.9 extraction | `run.py extract` fstar_n8_9 | 12.9 | 1,144 PASS |
+| a2r9 WSL build + comparison | `files/wsl_a2r9.sh` | 1,228.1 | build 5.2 s incremental; se 441, se_lin 434, se_lin_la 336 |
+| N9.1 builds | `ninja shell test-arena2` | 60.8 / 61.4 / 12.1 / 11.8 | VERIFY and SASSERT variants |
+| N9.1 VERIFY validation | 5,709 runs, 14 workers | 199 / 192 | eager and lazy index |
+| N9.1 band timing | 601 files x 3 configs | (not timed) | t83/t81 0.950 |
+| N9.1 exact check | `a2n9_1_exact.json` | 1,051.3 | 5,709 runs, 10 workers, plus recheck |
+| N9.1 gate | `gate91.py` | 114.0 | known diffs |
+| N9.1 extraction | fstar_n9_1 | about 13 | 1,144 PASS |
+
+Timing visualization (end-to-end wall per stage, one `#` per 60 s):
+
+```
+a2r8 sea run      ####################  1211 s
+a2r9 sea run      ####################  1228 s
+N9.1 exact check  #################     1051 s
+N8.9 exact check  ########               516 s
+N8.9 recheck      #######                451 s
+N9.1 validation   ######                 391 s (2 runs)
+N8.9/N9.1 gates   ####                   227 s (2 runs)
+a2r8 WSL build    ##                     148 s
+native builds     ###                    213 s (6 builds)
+```
+
+Hotspots and improvements:
+- Measurement, not builds, dominates: the WSL sea comparisons and exact checks are 85% of the wall time. Native builds were warm and incremental (12-61 s); the WSL rebuild after a source-only change was 5.2 s.
+- N8.9 removed a fixed cost on wide bit-vector files (solve-eqs coefficients modulo 2^w). N9.1 makes sharing trials incremental (band 0.950x, fft 2.5x).
+- Exact checks at 10-14 workers create timeout flips (57-67 per 4-6k runs) that must be rerun alone. Fewer workers, or rerunning only flips at a longer limit (done here), keeps the checks exact without a full rerun.
+- Opportunities: the `apply` scan per sharing trial (about 8% of the band), bruttomesso solve-eqs cost, and an exact-check harness that measures `apply` time instead of process wall time.

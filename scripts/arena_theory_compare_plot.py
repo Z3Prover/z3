@@ -22,19 +22,13 @@ import matplotlib.pyplot as plt  # noqa: E402
 PAIRS = [("simplify", "arena"), ("arena", "arena_se_lin"), ("arena", "arena_se_lin_la"),
          # The column-store port (ARENA2_PLAN.md) against arena1 in each configuration.
          ("simplify", "arena2"), ("arena", "arena2"), ("arena_se_lin", "arena2_se_lin"),
-         ("arena_se_lin_la", "arena2_se_lin_la"),
-         # ARENA2_PLAN.md 14: the src/ast/rewriter rule source against simplify and arena2.
-         ("simplify", "arena2L"), ("arena2", "arena2L"), ("arena2_se_lin", "arena2L_se_lin"),
-         ("arena2_se_lin_la", "arena2L_se_lin_la")]
+         ("arena_se_lin_la", "arena2_se_lin_la")]
 LABELS = {"simplify": "simplify", "arena": "arena-simplify (default)",
           "arena_se_lin": "arena-pipeline: solve-eqs + linear",
           "arena_se_lin_la": "arena-pipeline: solve-eqs + linear + lookahead",
           "arena2": "arena2-simplify",
           "arena2_se_lin": "arena2-pipeline: solve-eqs + linear",
-          "arena2_se_lin_la": "arena2-pipeline: solve-eqs + linear + lookahead",
-          "arena2L": "arena2-simplify, legacy rules",
-          "arena2L_se_lin": "arena2-pipeline, legacy rules: solve-eqs + linear",
-          "arena2L_se_lin_la": "arena2-pipeline, legacy rules: solve-eqs + linear + lookahead"}
+          "arena2_se_lin_la": "arena2-pipeline: solve-eqs + linear + lookahead"}
 GROUPS = ["arith", "strings", "arrays", "bv", "uf/dt", "fp", "quantified"]
 COLORS = dict(zip(GROUPS, ["tab:blue", "tab:green", "tab:orange", "tab:red", "tab:purple", "tab:brown", "tab:gray"]))
 

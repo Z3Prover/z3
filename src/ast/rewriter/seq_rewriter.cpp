@@ -40,6 +40,7 @@ void seq_rewriter::updt_params(params_ref const & p) {
     seq_rewriter_params sp(p);
     m_coalesce_chars = sp.coalesce_chars();
     m_max_power_expansion = sp.max_power_expansion();
+    m_arena_rules = sp.seq_arena_rules();
 }
 
 void seq_rewriter::get_param_descrs(param_descrs & r) {
@@ -3345,7 +3346,8 @@ br_status seq_rewriter::mk_str_stoi(expr* a, expr_ref& result) {
     if (str().is_itos(a, b)) {
         auto a = m_autil.mk_ge(b, zero());
         result = m().mk_ite(a, b, minus_one());
-        return BR_DONE;
+        // The new comparison is not normalized yet.
+        return BR_REWRITE2;
     }
     if (str().is_ubv2s(a, b)) {
         bv_util bv(m());
@@ -4086,10 +4088,159 @@ Enable rewrite when R = R1|R2 and derivative cannot make progress: 's in R' ==> 
 cannot make progress here means that R1 or R2 starts with an uninterpreted symbol
 This will help propagate cases like "abc"X in opt(to_re(X)) to equalities.
 */
+/*
+   seq_arena_rules (ARENA2_PLAN.md 19.4, N6.c), ported from the arena rewriter.
+
+   (re.* (re.union ... X ...)) where X is (re.* Y), (re.+ Y), (re.++ Y (re.* Y)) or
+   (re.++ (re.* Y) Y): under Kleene closure the repetition adds no words, so X is
+   replaced by Y. Nested unions are flattened; returns false when nothing changed.
+*/
+bool seq_rewriter::absorb_star_union(expr* a, expr_ref& result) {
+    ptr_buffer<expr> todo, alternatives;
+    todo.push_back(a);
+    bool changed = false;
+    unsigned budget = 4096;
+    while (!todo.empty()) {
+        if (!budget--)
+            return false;
+        expr* arg = todo.back(), *y = nullptr, *l = nullptr, *r = nullptr, *z = nullptr;
+        todo.pop_back();
+        if (re().is_star(arg, y) || re().is_plus(arg, y)) {
+            todo.push_back(y);
+            changed = true;
+        }
+        else if (re().is_concat(arg, l, r) &&
+                 ((re().is_star(r, z) && z == l) || (re().is_star(l, z) && z == r))) {
+            todo.push_back(z);
+            changed = true;
+        }
+        else if (re().is_union(arg)) {
+            for (expr* child : *to_app(arg))
+                todo.push_back(child);
+        }
+        else
+            alternatives.push_back(arg);
+    }
+    if (!changed)
+        return false;
+    std::reverse(alternatives.begin(), alternatives.end());
+    expr_ref body(alternatives.empty() ? re().mk_empty(a->get_sort()) : alternatives[0], m());
+    for (unsigned i = 1; i < alternatives.size(); ++i)
+        body = re().mk_union(body, alternatives[i]);
+    result = re().mk_star(body);
+    return true;
+}
+
+/*
+   seq_arena_rules: bounded membership of the literal s in re. l_undef for opaque or
+   unsupported regexes and when the work budget is exhausted; never guesses.
+*/
+lbool seq_rewriter::arena_matches(expr* r, zstring const& s, unsigned depth, unsigned& budget) {
+    if (!budget || depth > 128)
+        return l_undef;
+    --budget;
+    if (!m().inc())
+        return l_undef;
+    if (!is_app(r) || to_app(r)->get_family_id() != m_util.get_family_id())
+        return l_undef;
+    app* ap = to_app(r);
+    auto eval = [&](expr* e, zstring const& text) { return arena_matches(e, text, depth + 1, budget); };
+    zstring x, y;
+    expr* e1 = nullptr, *e2 = nullptr;
+    switch (ap->get_decl_kind()) {
+    case OP_RE_EMPTY_SET: return l_false;
+    case OP_RE_FULL_SEQ_SET: return l_true;
+    case OP_RE_FULL_CHAR_SET: return s.length() == 1 ? l_true : l_false;
+    case OP_SEQ_TO_RE:
+        return str().is_string(ap->get_arg(0), x) ? (x == s ? l_true : l_false) : l_undef;
+    case OP_RE_RANGE:
+        if (!str().is_string(ap->get_arg(0), x) || !str().is_string(ap->get_arg(1), y))
+            return l_undef;
+        return x.length() == 1 && y.length() == 1 && s.length() == 1 && x[0] <= s[0] && s[0] <= y[0] ? l_true : l_false;
+    case OP_RE_COMPLEMENT:
+        return ~eval(ap->get_arg(0), s);
+    case OP_RE_DIFF: {
+        lbool l = eval(ap->get_arg(0), s), rr = eval(ap->get_arg(1), s);
+        return l == l_false || rr == l_true ? l_false : l == l_true && rr == l_false ? l_true : l_undef;
+    }
+    case OP_RE_UNION:
+    case OP_RE_INTERSECT: {
+        bool is_union = ap->get_decl_kind() == OP_RE_UNION, unknown = false;
+        for (expr* arg : *ap) {
+            lbool v = eval(arg, s);
+            if (v == (is_union ? l_true : l_false))
+                return v;
+            unknown |= v == l_undef;
+        }
+        return unknown ? l_undef : is_union ? l_false : l_true;
+    }
+    case OP_RE_OPTION:
+        return s.empty() ? l_true : eval(ap->get_arg(0), s);
+    case OP_RE_CONCAT: {
+        if (!re().is_concat(r, e1, e2))
+            return l_undef;
+        bool unknown = false;
+        for (unsigned i = 0; i <= s.length(); ++i) {
+            lbool l = eval(e1, s.extract(0, i));
+            if (l == l_false)
+                continue;
+            lbool rr = eval(e2, s.extract(i, s.length() - i));
+            if (l == l_true && rr == l_true)
+                return l_true;
+            unknown |= rr != l_false;
+            if (!budget)
+                return l_undef;
+        }
+        return unknown ? l_undef : l_false;
+    }
+    case OP_RE_STAR:
+    case OP_RE_PLUS: {
+        expr* body = ap->get_arg(0);
+        if (s.empty())
+            return ap->get_decl_kind() == OP_RE_STAR ? l_true : eval(body, s);
+        if (s.length() > budget)
+            return l_undef;
+        svector<lbool> reachable;
+        reachable.resize(s.length() + 1, l_false);
+        reachable[0] = l_true;
+        for (unsigned i = 0; i < s.length(); ++i) {
+            if (reachable[i] == l_false)
+                continue;
+            for (unsigned j = i + 1; j <= s.length(); ++j) {
+                lbool v = eval(body, s.extract(i, j - i));
+                if (v == l_false)
+                    continue;
+                if (v == l_true && reachable[i] == l_true)
+                    reachable[j] = l_true;
+                else if (reachable[j] == l_false)
+                    reachable[j] = l_undef;
+                if (!budget)
+                    return l_undef;
+            }
+        }
+        return reachable.back();
+    }
+    default:
+        return l_undef;
+    }
+}
+
 br_status seq_rewriter::mk_str_in_regexp(expr* a, expr* b, expr_ref& result) {
 
     STRACE(seq_verbose, tout << "mk_str_in_regexp: " << mk_pp(a, m())
                                << ", " << mk_pp(b, m()) << std::endl;);
+
+    if (m_arena_rules) {
+        zstring s;
+        if (str().is_string(a, s)) {
+            unsigned budget = 4096;
+            lbool answer = arena_matches(b, s, 0, budget);
+            if (answer != l_undef) {
+                result = m().mk_bool_val(answer == l_true);
+                return BR_DONE;
+            }
+        }
+    }
 
     if (!m().is_value(a) && re().is_ground(b)) {
         seq::regex_witness witness(*this);
@@ -5017,6 +5168,8 @@ br_status seq_rewriter::mk_re_power(func_decl* f, expr* a, expr_ref& result) {
 */
 br_status seq_rewriter::mk_re_star(expr* a, expr_ref& result) {
     expr* b, *c, *b1, *c1;
+    if (m_arena_rules && re().is_union(a) && absorb_star_union(a, result))
+        return BR_REWRITE_FULL;
     if (re().is_star(a) || re().is_full_seq(a)) {
         result = a;
         return BR_DONE;

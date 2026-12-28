@@ -118,9 +118,10 @@ void infer(inferred_index& seen, node_id equality, unsigned_vector const& premis
 
 class arith_solve_eqs : public solve_eqs_plugin {
     std::unordered_set<uint64_t> m_inferred;
-    bool m_enabled;
+    bool m_enabled, m_linear;
 public:
-    explicit arith_solve_eqs(params_ref const& p): m_enabled(p.get_bool("theory_solver", true)) {}
+    explicit arith_solve_eqs(params_ref const& p):
+        m_enabled(p.get_bool("theory_solver", true)), m_linear(arena_solve_eqs_params(p).linear()) {}
     void reset() override { m_inferred.clear(); }
     void get_candidates_core(rewrite_builder& b, node_id n, vector<candidate>& out, bool quotients) {
         if (!m_enabled || !b.is_basic(n, OP_EQ) ||
@@ -167,9 +168,12 @@ public:
 
     void get_candidates(rewrite_builder& b, node_id n, vector<candidate>& out) override {
         get_candidates_core(b, n, out, false);
+        if (m_enabled && m_linear && b.is_basic(n, OP_EQ) && b.arith.is_int_real(b.a.get_sort(b.a.arg(n, 0))))
+            linear_candidates(b, n, out);
     }
 
     void term_leaves(rewrite_builder& b, node_id n, candidate const& c, vector<node_id>& out) override {
+        if (c.linear) { linear_leaves(b, n, c.variable, out); return; }
         out.push_back(b.a.arg(n, 1 - c.path[0]));
         auto lhs = b.a.arg(n, c.path[0]);
         for (unsigned k = 1; k < c.path.size(); ++k) {
@@ -181,6 +185,10 @@ public:
     }
 
     node_id solve(rewrite_builder& b, node_id n, candidate const& c, symbol& rule) override {
+        if (c.linear) {
+            rule = symbol("arena.solve-eqs.linear");
+            return linear_solve(b, n, c.variable);
+        }
         auto lhs = b.a.arg(n, c.path[0]), rhs = b.a.arg(n, 1 - c.path[0]);
         for (unsigned k = 1; k < c.path.size(); ++k) {
             if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);

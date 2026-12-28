@@ -24,7 +24,8 @@ uint64_t query_cost::weight(rewrite_builder const& b, func_decl* decl, unsigned 
     return 0;
 }
 
-query_view::query_view(rewrite_builder& b, unsigned max_nodes, ast_ref_vector& pins, unsigned_vector const& frozen) {
+query_view::query_view(rewrite_builder& b, unsigned max_nodes, ast_ref_vector& pins, unsigned_vector const& frozen,
+                       arith_weights const& weights) {
     using signature = std::pair<unsigned, std::vector<unsigned>>;
     struct signature_hash {
         size_t operator()(signature const& s) const {
@@ -43,7 +44,8 @@ query_view::query_view(rewrite_builder& b, unsigned max_nodes, ast_ref_vector& p
         if (++visits > uint64_t(max_nodes) * 4) throw budget{};
     };
     unsigned nodes = 0;
-    auto intern = [&](func_decl* decl, std::vector<unsigned> const& children) {
+    // Frozen versions are priced without the arithmetic tier: they are the same in every view.
+    auto intern = [&](func_decl* decl, std::vector<unsigned> const& children, uint64_t arith = 0) {
         if (++nodes > max_nodes) throw budget{};
         signature key{decl->get_id(), children};
         auto [it, fresh] = canonical.emplace(key, static_cast<unsigned>(canonical.size()));
@@ -55,6 +57,7 @@ query_view::query_view(rewrite_builder& b, unsigned max_nodes, ast_ref_vector& p
             ++cost.nodes;
             cost.edges = query_cost::add(cost.edges, children.size());
             cost.gates = query_cost::add(cost.gates, query_cost::weight(b, decl, static_cast<unsigned>(children.size())));
+            cost.arith = query_cost::add(cost.arith, arith);
         }
         return it->second;
     };
@@ -118,7 +121,7 @@ query_view::query_view(rewrite_builder& b, unsigned max_nodes, ast_ref_vector& p
             auto* decl = a.get_decl(f.node);
             std::vector<unsigned> children;
             for (unsigned i = 0; i < a.num_args(f.node); ++i) children.push_back(ids.find(a.arg(f.node, i).index));
-            unsigned id = intern(decl, children);
+            unsigned id = intern(decl, children, query_cost::arith_weight(b, f.node, weights));
             ids.insert(f.node.index, id);
             unsigned roots = 0;
             root_counts.find(f.node.index, roots);

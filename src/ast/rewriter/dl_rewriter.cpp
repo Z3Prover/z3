@@ -41,7 +41,7 @@ Revision History:
                 return BR_DONE;
             }
             // 0 < x <=> 0 != x
-            if (m_util.is_numeral_ext(args[1], v1) && v1 == 0) {
+            if (m_util.is_numeral_ext(args[0], v1) && v1 == 0) {
                 result = m.mk_not(m.mk_eq(args[0], args[1]));
                 return BR_DONE;
             }

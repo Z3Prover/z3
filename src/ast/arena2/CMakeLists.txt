@@ -1,36 +1,40 @@
 z3_add_component(arena2
   SOURCES
-    arena2_arith_rewriter.cpp
     arena2_array_rewriter.cpp
     arena2_basic_rewriter.cpp
     arena2_builder.cpp
+    arena2_bv_sharing.cpp
+    arena2_certified_arith_rewriter.cpp
+    arena2_certified_array_rewriter.cpp
+    arena2_certified_basic_rewriter.cpp
+    arena2_certified_bv_rewriter.cpp
+    arena2_certified_datatype_rewriter.cpp
+    arena2_certified_ff_rewriter.cpp
+  arena2_certified_finite_set_rewriter.cpp
+    arena2_certified_fpa_rewriter.cpp
+    arena2_certified_pb_rewriter.cpp
+    arena2_certified_rewrite_builder.cpp
+    arena2_certified_seq_rewriter.cpp
     arena2_bv_rewriter.cpp
-    arena2_char_rewriter.cpp
     arena2_cross_theory_rewriter.cpp
-    arena2_datatype_rewriter.cpp
     arena2_der_rewriter.cpp
-    arena2_dl_rewriter.cpp
     arena2_factor_rewriter.cpp
-    arena2_ff_rewriter.cpp
-    arena2_finite_set_rewriter.cpp
-    arena2_fpa_rewriter.cpp
     arena2_legacy_rewriter.cpp
     arena2_lookahead_rewriter.cpp
-    arena2_pb_rewriter.cpp
     arena2_proof.cpp
     arena2_proof_trace.cpp
     arena2_quantifier_rewriter.cpp
     arena2_query_lookahead.cpp
     arena2_query_view.cpp
-    arena2_recfun_rewriter.cpp
     arena2_rewriter.cpp
-    arena2_seq_rewriter.cpp
     arena2_session.cpp
     rewrite_arena2.cpp
   COMPONENT_DEPENDENCIES
     ast
     params
     util
+    # ARENA2_PLAN.md 19.5: generated certified kernels (C, hash-gated, no arena1 C++).
+    arena_certified
     # ARENA2_PLAN.md 14: legacy theory rewriters as a selectable rule source.
     rewriter
 )

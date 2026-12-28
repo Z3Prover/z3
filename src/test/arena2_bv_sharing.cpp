@@ -3,7 +3,7 @@
 #include "ast/ast_smt2_pp.h"
 #include "ast/arith_decl_plugin.h"
 #include "ast/reg_decl_plugins.h"
-#include "ast/rewriter/maximize_ac_sharing.h"
+#include "ast/arena2/arena2_bv_sharing.h"
 #include "ast/rewriter/rewriter_def.h"
 #include "ast/proofs/proof_checker.h"
 #include "ast/scoped_proof.h"

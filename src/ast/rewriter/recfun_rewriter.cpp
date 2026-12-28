@@ -28,6 +28,24 @@ void recfun_rewriter::updt_params(params_ref const &p) {
     rewriter_params rp(p);
     m_recfun_unfold = rp.unfold_recursive_functions();
     m_max_unfolds = rp.max_recfun_unfoldings();
+    m_arena_rules = rp.recfun_arena_rules();
+}
+
+bool recfun_rewriter::is_nonrecursive_body(func_decl* f) {
+    if (!m_rec.has_def(f) || !m_rec.get_def(f).get_rhs())
+        return false;
+    expr* r = m_rec.get_def(f).get_rhs();
+    if (has_quantifiers(r))
+        return false;
+    for (expr* t : subterms::all(expr_ref(r, m))) {
+        if (m_rec.is_defined(t))
+            return false;
+        if (!m_recfun_unfold && is_uninterp(t))
+            return false;
+        if (is_var(t) && to_var(t)->get_idx() >= f->get_arity())
+            return false;
+    }
+    return true;
 }
 
 bool recfun_rewriter::inc_unfold(func_decl* f, unsigned num_args, expr* const* args) {
@@ -49,6 +67,13 @@ bool recfun_rewriter::inc_unfold(func_decl* f, unsigned num_args, expr* const* a
 }
     
 br_status recfun_rewriter::mk_app_core(func_decl * f, unsigned num_args, expr * const * args, expr_ref & result) {
+    if (m_arena_rules && m_rec.is_defined(f) && is_nonrecursive_body(f)) {
+        if (!inc_unfold(f, num_args, args))
+            return BR_FAILED;
+        var_subst sub(m);
+        result = sub(m_rec.get_def(f).get_rhs(), num_args, args);
+        return BR_REWRITE_FULL;
+    }
     if (m_rec.is_defined(f) && num_args > 0) {
         if (!m_rec.has_def(f))
             return BR_FAILED;

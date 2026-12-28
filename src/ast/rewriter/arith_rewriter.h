@@ -62,6 +62,10 @@ class arith_rewriter : public poly_rewriter<arith_rewriter_core> {
     bool m_anum_simp;
     bool m_elim_rem;
     bool m_eq2ineq;
+    bool m_split_sign;
+    bool m_keep_strict;
+    bool m_numeral_right;
+    bool m_arena_rules;
     unsigned m_max_degree;
 
     bool get_range(expr* e, rational& lo, rational& hi);
@@ -73,6 +77,8 @@ class arith_rewriter : public poly_rewriter<arith_rewriter_core> {
     bool is_bound(expr * arg1, expr * arg2, op_kind kind, expr_ref & result);
     br_status is_separated(expr * arg1, expr * arg2, op_kind kind, expr_ref & result);
     bool is_non_negative(expr* e);
+    br_status arena_compare(expr* arg1, expr* arg2, op_kind kind, expr_ref& result);
+    br_status arena_idiv(expr* arg1, rational const& v2, expr_ref& result);
     br_status mk_le_ge_eq_core(expr * arg1, expr * arg2, op_kind kind, expr_ref & result);
     bool is_add_factor(expr* s, expr* t);
     bool is_mul_factor(expr* s, expr* t);
@@ -80,6 +86,9 @@ class arith_rewriter : public poly_rewriter<arith_rewriter_core> {
     void get_nl_muls(expr* t, ptr_buffer<expr>& muls);
     expr_ref remove_factor(expr* s, expr* t);
     br_status factor_le_ge_eq(expr * arg1, expr * arg2, op_kind kind, expr_ref & result);
+    br_status split_sign(expr * arg1, expr * arg2, op_kind kind, expr_ref & result);
+    bool is_unit_linear_comparison(expr * arg1, expr * arg2) const;
+    br_status mk_strict(expr * arg1, expr * arg2, bool is_lt, expr_ref & result);
 
     bool elim_to_real_var(expr * var, expr_ref & new_var);
     bool elim_to_real_mon(expr * monomial, expr_ref & new_monomial);
@@ -211,5 +220,8 @@ public:
 
     br_status mk_sinh_core(expr * arg, expr_ref & result);
     br_status mk_cosh_core(expr * arg, expr_ref & result);
+    br_status mk_acosh_core(expr * arg, expr_ref & result);
+    br_status mk_exp_core(expr * arg, expr_ref & result);
+    br_status mk_log_core(expr * arg, expr_ref & result);
     br_status mk_tanh_core(expr * arg, expr_ref & result);
 };

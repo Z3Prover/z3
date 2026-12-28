@@ -6,6 +6,9 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/arena2/arena2_solve_eqs.h"
 #include "ast/simplifiers/dependent_expr_state.h"
 #include "ast/for_each_expr.h"
+#include "params/arena_params.hpp"
+#include "util/memory_manager.h"
+#include <cstring>
 
 class solve_eqs_arena2_simplifier : public dependent_expr_simplifier {
     params_ref m_params;
@@ -13,7 +16,7 @@ class solve_eqs_arena2_simplifier : public dependent_expr_simplifier {
     bool m_pipeline;
     arena2::rewrite_arena::statistics m_arena_stats;
     unsigned m_imports = 0, m_exports = 0, m_steps = 0, m_sharing_steps = 0, m_sharing_trials = 0;
-    unsigned m_completed = 0, m_trial_limit = 0, m_skipped = 0;
+    unsigned m_completed = 0, m_trial_limit = 0, m_skipped = 0, m_memory_declines = 0;
     arena2::query_lookahead::result m_lookahead;
     unsigned m_lookahead_completed = 0, m_lookahead_limited = 0;
     unsigned m_lookahead_prefix_skipped = 0;
@@ -82,6 +85,7 @@ public:
             st.update("arena-pipeline.lookahead-sweeps", m_lookahead.sweeps);
             st.update("arena-pipeline.lookahead-waiting", m_lookahead.waiting);
             st.update("arena-pipeline.lookahead-fanout", m_lookahead.fanout);
+            st.update("arena-pipeline.memory-declines", m_memory_declines);
             st.update("arena-pipeline.lookahead-completed", m_lookahead_completed);
             st.update("arena-pipeline.lookahead-trial-limit", m_lookahead_limited);
             st.update("arena-pipeline.lookahead-prefix-skipped", m_lookahead_prefix_skipped);
@@ -108,7 +112,7 @@ public:
         m_stats = {};
         m_arena_stats = {};
         m_imports = m_exports = m_steps = m_sharing_steps = m_sharing_trials = 0;
-        m_completed = m_trial_limit = m_skipped = 0;
+        m_completed = m_trial_limit = m_skipped = m_memory_declines = 0;
         m_lookahead = {};
         m_lookahead_completed = m_lookahead_limited = 0;
         m_lookahead_prefix_skipped = 0;
@@ -160,6 +164,24 @@ public:
             }
             else context = first;
         }
+        // ARENA2_PLAN.md N8.2: under a memory limit, keep the formulas unchanged when the arena
+        // would exceed arena_memory_budget percent of it; nothing is published before
+        // reduce succeeds. The import estimate uses arena2-simplify's bytes per node.
+        size_t budget = SIZE_MAX;
+        unsigned percent = arena_params(params).memory_budget();
+        if (size_t limit = memory::get_max_size(); limit && percent > 0 && percent < 100)
+            budget = limit / 100 * percent;
+        if (budget != SIZE_MAX) {
+            expr_ref_vector roots(m);
+            for (unsigned i = 0; i < end; ++i)
+                if (i >= first || i < context) roots.push_back(m_fmls[i].fml());
+            size_t nodes = 0;
+            for (expr* e : subterms::all(roots)) { (void)e; ++nodes; }
+            if (memory::get_allocation_size() + 320 * nodes > budget) {
+                ++m_memory_declines;
+                return;
+            }
+        }
         arena2::solve_eqs_arena solver(m, params);
         // The solver is local and read only after reduce succeeds: it needs no undo journal.
         solver.set_permanent(true);
@@ -178,8 +200,15 @@ public:
             if (is_uninterp_const(e) && !to_app(e)->get_decl()->is_polymorphic() && m_fmls.frozen(e))
                 solver.set_policy(e, arena2::solve_eqs_arena::policy::keep);
         arena2::solve_eqs_arena::pipeline_result pipeline;
-        if (m_pipeline) pipeline = solver.reduce_pipeline(context);
-        else solver.reduce();
+        try {
+            if (m_pipeline) pipeline = solver.reduce_pipeline(context);
+            else solver.reduce();
+        }
+        catch (rewriter_exception& ex) {
+            if (budget == SIZE_MAX || std::strcmp(ex.what(), Z3_MAX_MEMORY_MSG) != 0) throw;
+            ++m_memory_declines;
+            return;
+        }
         vector<dependent_expr> output, definitions;
         for (unsigned i = context; i < solver.num_assertions(); ++i) {
             output.push_back(solver.read(i));

@@ -7,14 +7,12 @@ Module Name:
 
 Abstract:
 
-    arena2::rewrite_arena: ported rewrite_arena cases and a randomized differential
-    test against arena::rewrite_arena (ARENA2_PLAN.md 7.2).
+    arena2::rewrite_arena: ported rewrite_arena cases (ARENA2_PLAN.md 7.2). The randomized
+    differential test against arena1 was removed with arena1 (ARENA2_PLAN.md 19.6, N7).
 
 --*/
 #include "ast/arena2/rewrite_arena2.h"
 #include "ast/arena2/arena2_proof.h"
-#include "ast/arena/rewrite_arena.h"
-#include "ast/arena/rewrite_arena_bridge.h"
 #include "ast/proofs/proof_checker.h"
 #include "ast/reg_decl_plugins.h"
 #include "ast/rewriter/th_rewriter.h"
@@ -611,144 +609,6 @@ static void test_recorded_child_replacement() {
     ENSURE(a.export_term(top) == hfy);
 }
 
-// The same operations on arena::rewrite_arena and arena2::rewrite_arena, in one manager,
-// produce identical exported terms, argument views, parents, query counts and proofs.
-// Constructions are skipped when arena2 already holds the expression, where the two
-// engines differ by design (ARENA2_PLAN.md 4.4).
-// Returns the number of steps compared.
-static unsigned test_differential(proof_gen_mode mode, unsigned seed) {
-    ast_manager m(ast_config{mode});
-    reg_decl_plugins(m);
-    sort_ref s(m.mk_uninterpreted_sort(symbol("S")), m);
-    func_decl_ref f(m.mk_func_decl(symbol("f"), s, s), m), g(m.mk_func_decl(symbol("g"), s, s, s), m);
-    arena::rewrite_arena a1(m);
-    arena::rewrite_arena_bridge b1(a1);
-    rewrite_arena a2(m);
-    struct pair { arena::rewrite_arena::node_id n1; node_id n2; };
-    vector<pair> nodes;
-    unsigned_vector scope_sizes;
-    unsigned next_var = 0;
-    std::mt19937 random(seed);
-    auto pick = [&]() -> pair { return nodes[random() % nodes.size()]; };
-    auto add = [&](arena::rewrite_arena::node_id n1, node_id n2) {
-        nodes.push_back({n1, n2});
-    };
-    // arena1 neither dirties record_rewrite owners when a child is replaced nor charges
-    // their roots consistently; once it violates its own query invariant its exports
-    // can be stale, so the comparison ends there (test_recorded_child_replacement).
-    bool a1_valid = true;
-    auto compare = [&] {
-        ENSURE(a2.check_invariant());
-        if (!a1.check_query_state()) {
-            a1_valid = false;
-            return;
-        }
-        ENSURE(a1.num_root_slots() == a2.num_root_slots() && a1.query_nodes().size() == a2.query_nodes().size());
-        for (auto const& p : nodes) {
-            ENSURE(b1.export_expr(p.n1) == a2.export_term(p.n2));
-            ENSURE(a1.num_args(p.n1) == a2.num_args(p.n2));
-            for (unsigned i = 0; i < a1.num_args(p.n1); ++i)
-                ENSURE(b1.export_expr(a1.arg(p.n1, i)) == a2.export_term(a2.arg(p.n2, i)));
-            ENSURE(a1.parents(p.n1).size() == a2.parents(p.n2).size());
-            ENSURE(a1.query_uses(p.n1) == a2.query_uses(p.n2) && a1.is_root(p.n1) == a2.is_root(p.n2));
-            ENSURE(a1.is_processed(p.n1) == a2.is_processed(p.n2) && a1.is_replaced(p.n1) == a2.is_replaced(p.n2));
-            if (m.proofs_enabled()) {
-                proof_ref p1(m), p2(m);
-                bool ok1 = true, ok2 = true;
-                try { p1 = a1.extract_proof(p.n1); } catch (std::invalid_argument const&) { ok1 = false; }
-                try { p2 = a2.extract_proof(p.n2); } catch (std::invalid_argument const&) { ok2 = false; }
-                ENSURE(ok1 == ok2);
-                if (ok1) {
-                    // arena1 versions a row built over replaced arguments from its current
-                    // children; arena2 starts from the stored expression.
-                    expr* f1 = m.get_fact(p1);
-                    expr* f2 = m.get_fact(p2);
-                    ENSURE(to_app(f1)->get_arg(1) == to_app(f2)->get_arg(1));
-                    ENSURE(to_app(f2)->get_arg(0) == a2.get_expr(p.n2));
-                    proof_checker checker(m);
-                    expr_ref_vector side(m);
-                    ENSURE(checker.check(p2, side));
-                }
-            }
-        }
-    };
-    for (unsigned i = 0; i < 4; ++i, ++next_var) add(a1.mk_var(next_var, s), a2.mk_var(next_var, s));
-    for (unsigned step = 0; step < 160; ++step) {
-        switch (random() % 9) {
-        case 0:
-            add(a1.mk_var(next_var, s), a2.mk_var(next_var, s));
-            ++next_var;
-            break;
-        case 1: case 2: {
-            auto const& x = pick();
-            auto before = a2.num_nodes();
-            auto n2 = a2.mk_app(f, {x.n2});
-            if (a2.num_nodes() == before) break;
-            add(a1.mk_app(f, {x.n1}), n2);
-            break;
-        }
-        case 3: {
-            auto const& x = pick();
-            auto const& y = pick();
-            auto before = a2.num_nodes();
-            auto n2 = a2.mk_app(g, {x.n2, y.n2});
-            if (a2.num_nodes() == before) break;
-            add(a1.mk_app(g, {x.n1, y.n1}), n2);
-            break;
-        }
-        case 4: {
-            auto const& x = pick();
-            auto const& y = pick();
-            auto fx = a2.find(x.n2), fy = a2.find(y.n2);
-            if (fx == fy || a2.reaches(fy, fx)) break;
-            a1.replace(x.n1, y.n1, symbol("diff"));
-            a2.replace(x.n2, y.n2, symbol("diff"));
-            break;
-        }
-        case 5: {
-            auto const& x = pick();
-            auto const& y = pick();
-            if (a2.is_processed(x.n2) || a2.is_replaced(y.n2) || a2.reaches(y.n2, x.n2)) break;
-            ENSURE(a1.record_rewrite(x.n1, {y.n1}) == a2.record_rewrite(x.n2, {y.n2}));
-            break;
-        }
-        case 6: {
-            auto const& x = pick();
-            // arena1 charges a root to find(), across record_rewrite links, while its
-            // query invariant charges the recorded node (see test_recorded_root_removal).
-            if (a2.query_anchor(x.n2) != a2.find(x.n2)) break;
-            ENSURE(a1.add_root(x.n1) == a2.add_root(x.n2));
-            break;
-        }
-        case 7:
-            if (a1.num_root_slots()) {
-                unsigned slot = random() % a1.num_root_slots();
-                auto origin = a2.root_origin(slot);
-                if (origin != node_id{} && a2.query_anchor(origin) != a2.find(origin)) break;
-                a1.remove_root(slot);
-                a2.remove_root(slot);
-            }
-            break;
-        default:
-            if (scope_sizes.size() < 4 && random() % 2) {
-                a1.push();
-                a2.push();
-                scope_sizes.push_back(nodes.size());
-            }
-            else if (!scope_sizes.empty()) {
-                a1.pop();
-                a2.pop();
-                nodes.shrink(scope_sizes.back());
-                scope_sizes.pop_back();
-            }
-            break;
-        }
-        compare();
-        if (!a1_valid) return step;
-    }
-    return 160;
-}
-
 #define RUN(call) do { std::cout << "rewrite_arena2: " #call << std::endl; call; } while (0)
 
 void tst_rewrite_arena2() {
@@ -770,15 +630,4 @@ void tst_rewrite_arena2() {
     RUN(test_admission_export());
     RUN(test_recorded_root_removal());
     RUN(test_recorded_child_replacement());
-    unsigned compared = 0, complete = 0, runs = 0;
-    for (unsigned seed = 1; seed <= 24; ++seed) {
-        for (auto mode : {PGM_DISABLED, PGM_ENABLED}) {
-            unsigned steps = test_differential(mode, seed);
-            compared += steps;
-            complete += steps == 160;
-            ++runs;
-        }
-    }
-    std::cout << "rewrite_arena2: test_differential: " << compared << " steps compared, " << complete << "/" << runs
-              << " runs complete" << std::endl;
 }

@@ -260,13 +260,18 @@ unsigned solve_eqs_arena::structural_hash(node_id root, node_index_map<unsigned>
 vector<solve_eqs_arena::proposal> solve_eqs_arena::candidates() {
     vector<proposal> result;
     u_map<uint64_t> total_uses;
-    u64_map<uint64_t> owner_uses;
     bool indexed = false;
+    // Uses inside the candidate's own assertion are counted for that assertion only, when
+    // first needed, and kept for the last assertion asked (ARENA2_PLAN.md N8.2): maps over
+    // every (node, assertion) and (atom, assertion) pair took 2.4 GB on picorv32 QF_AUFBV,
+    // whose assertions share a large DAG.
+    unsigned atom_local_assertion = UINT_MAX, term_local_assertion = UINT_MAX;
+    u_map<uint64_t> atom_local;
+    node_index_map<uint64_t> term_local;
     // Term candidates: edges into each representative, counted in one pass over the query
     // instead of one walk per candidate (quadratic on queries with many term equations).
     // Structurally equal representatives share a bucket, so each count stays exact.
     node_index_map<uint64_t> term_total;
-    u64_map<uint64_t> term_owner;
     node_index_map<unsigned> term_hash;
     u_map<vector<node_id>> term_buckets;
     bool term_indexed = false;
@@ -402,7 +407,6 @@ vector<solve_eqs_arena::proposal> solve_eqs_arena::candidates() {
                     auto n = todo.back(); todo.pop_back();
                     auto r = m_arena.find(n);
                     ++term_total.insert_if_not_there(r.index, 0);
-                    ++term_owner.insert_if_not_there((uint64_t(r.index) << 32) | i, 0);
                     if (!registered.contains(r)) {
                         registered.insert(r);
                         term_buckets.insert_if_not_there(structural_hash(r), {}).push_back(r);
@@ -414,6 +418,23 @@ vector<solve_eqs_arena::proposal> solve_eqs_arena::candidates() {
             }
             term_indexed = true;
         }
+        if (term_local_assertion != except) {
+            term_local_assertion = except;
+            term_local.reset();
+            auto const& v = m_assertions.at(m_assertions.current(except));
+            if (!v.retained) {
+                vector<node_id> todo{m_arena.find(v.node)};
+                node_set seen;
+                while (!todo.empty()) {
+                    if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+                    auto n = todo.back(); todo.pop_back();
+                    ++term_local.insert_if_not_there(m_arena.find(n).index, 0);
+                    if (seen.contains(n)) continue;
+                    seen.insert(n);
+                    for (auto child : b.args_view(n)) todo.push_back(child);
+                }
+            }
+        }
         uint64_t count = 0;
         auto* bucket = term_buckets.find_core(structural_hash(variable));
         if (bucket)
@@ -421,7 +442,7 @@ vector<solve_eqs_arena::proposal> solve_eqs_arena::candidates() {
                 if (!b.equal(r, variable)) continue;
                 uint64_t total = 0, local = 0;
                 term_total.find(r.index, total);
-                term_owner.find((uint64_t(r.index) << 32) | except, local);
+                term_local.find(r.index, local);
                 count += total - local;
             }
         return static_cast<unsigned>(std::min<uint64_t>(UINT_MAX, count));
@@ -450,10 +471,8 @@ vector<solve_eqs_arena::proposal> solve_eqs_arena::candidates() {
                     if (is_variable(n)) {
                         unsigned symbol = m_arena.get_decl(n)->get_id();
                         auto& total = total_uses.insert_if_not_there(symbol, 0);
-                        auto& local = owner_uses.insert_if_not_there((uint64_t(symbol) << 32) | i, 0);
                         if (total == UINT64_MAX) throw std::overflow_error("arena atom use count overflow");
                         ++total;
-                        ++local;
                         continue;
                     }
                     if (seen.contains(n)) continue;
@@ -466,7 +485,27 @@ vector<solve_eqs_arena::proposal> solve_eqs_arena::candidates() {
         unsigned symbol = m_arena.get_decl(variable)->get_id();
         uint64_t total = 0, local = 0;
         total_uses.find(symbol, total);
-        owner_uses.find((uint64_t(symbol) << 32) | except, local);
+        if (atom_local_assertion != except) {
+            atom_local_assertion = except;
+            atom_local.reset();
+            auto const& v = m_assertions.at(m_assertions.current(except));
+            if (!v.retained) {
+                vector<node_id> todo{m_arena.find(v.node)};
+                node_set seen;
+                while (!todo.empty()) {
+                    if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+                    auto n = todo.back(); todo.pop_back();
+                    if (is_variable(n)) {
+                        ++atom_local.insert_if_not_there(m_arena.get_decl(n)->get_id(), 0);
+                        continue;
+                    }
+                    if (seen.contains(n)) continue;
+                    seen.insert(n);
+                    for (auto child : b.args_view(n)) todo.push_back(child);
+                }
+            }
+        }
+        atom_local.find(symbol, local);
         return static_cast<unsigned>(std::min<uint64_t>(UINT_MAX, total - local));
     };
     // Assertions share subterms; each one is checked for free variables once.

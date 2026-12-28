@@ -7,6 +7,7 @@ Copyright (c) 2026 Microsoft Corporation
 #include "params/bool_rewriter_params.hpp"
 #include "params/arith_rewriter_params.hpp"
 #include "util/params.h"
+#include <unordered_map>
 
 namespace arena2 {
 
@@ -18,7 +19,8 @@ class basic_rewriter : public rewriter_plugin {
     // options reduce() reads per node, refreshed when either list changes (a2t7).
     struct options { bool flat = false, sort_disjunctions = false, elim_and = false, ite_extra_rules = false,
                      blast_distinct = false, distinct_done = true, arith_difference_done = false,
-                     arena2_distinct_single = true, junction_done = true, sort_changed_only = false; };
+                     arena2_distinct_single = true, junction_done = true, sort_changed_only = true,
+                     merge_clauses = true; };
     mutable options m_options;
     mutable unsigned m_options_generation = 0, m_options_global = 0;
     options const& opt() const {
@@ -29,15 +31,15 @@ class basic_rewriter : public rewriter_plugin {
                          m_params->get_bool("arena2_distinct_done", true)};
             m_options.arena2_distinct_single = m_params->get_bool("arena2_distinct_single", true);
             m_options.junction_done = m_params->get_bool("arena2_junction_done", true);
-            m_options.sort_changed_only = m_params->get_bool("arena2_sort_changed_only", false);
-            // With these arithmetic options at their defaults, arith's comparison() returns
-            // (= x y) over two distinct uninterpreted Int/Real atoms unchanged (split form).
+            m_options.sort_changed_only = m_params->get_bool("arena2_sort_changed_only", true);
+            m_options.merge_clauses = m_params->get_bool("arena2_merge_clauses", true);
+            // With these arithmetic options at their defaults, legacy arith_rewriter leaves
+            // (= x y) over two distinct uninterpreted Int/Real atoms unchanged in either order (N3b.6).
             auto const& a = m_arith_params.get(*this);
             m_options.arith_difference_done = m_options.distinct_done &&
                 m_params->get_bool("arena2_arith_distinct_done", true) &&
                 !a.arith_lhs() && !a.eq2ineq() && !m_params->get_bool("sort_eq", false) &&
-                !m_arena_params->arith_eq_isolate() && !m_arena_params->factor() &&
-                m_params->get_sym("arena2_theory_rewriters", symbol("arena")) == symbol("arena");
+                !m_arena_params->arith_eq_isolate() && !m_arena_params->factor();
             m_options_generation = m_params_generation;
             m_options_global = global;
         }
@@ -58,6 +60,14 @@ class basic_rewriter : public rewriter_plugin {
     // maps to itself: no operand was flattened, so the operands are reduced children.
     node_id junction(decl_kind kind, argument_view args, node_id original = node_id{}, bool* final = nullptr);
     node_id equality(node_id x, node_id y, node_id original = node_id{});
+    // N8.4: with sort_changed_only, kept clauses are merged through an order-insensitive key
+    // (hash of the sorted operand ids) instead of being rebuilt sorted. Entries are checked
+    // structurally on use, so rollbacks and recycled ids cannot return a wrong clause.
+    std::unordered_map<uint64_t, vector<node_id>> m_clauses;
+    unsigned m_clause_entries = 0;
+    // Returns an earlier live clause over the same operands, or registers `original` (when given)
+    // and returns it. A null original only looks up.
+    node_id merge_clause(node_id original, sbuffer<node_id, 16> const& operands);
     bool single_use(node_id n) const;
     bool simple_condition(node_id n) const;
     node_id conditional(node_id c, node_id t, node_id e);

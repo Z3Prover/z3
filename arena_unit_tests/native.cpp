@@ -1,6 +1,20 @@
 /*++
 Copyright (c) 2026 Microsoft Corporation
 --*/
+// Z3_ARENA_UNIT_ARENA2 builds this harness against arena2 (ARENA2_PLAN.md 19.4 3b, N6);
+// the emitted DAGs, tags and artifact formats are the same for both engines.
+#ifdef Z3_ARENA_UNIT_ARENA2
+#include "ast/arena2/arena2_rewriter.h"
+#include "ast/arena2/arena2_certified_basic_rewriter.h"
+#include "ast/arena2/arena2_certified_arith_rewriter.h"
+#include "ast/arena2/arena2_certified_bv_rewriter.h"
+#include "ast/arena2/arena2_certified_seq_rewriter.h"
+#include "ast/arena2/arena2_certified_finite_set_rewriter.h"
+#include "ast/arena2/arena2_certified_fpa_rewriter.h"
+#include "ast/arena2/arena2_certified_array_rewriter.h"
+#include "ast/arena2/rewrite_arena2.h"
+namespace arena_engine = arena2;
+#else
 #include "ast/arena/arena_rewriter.h"
 #include "ast/arena/certified_basic_rewriter.h"
 #include "ast/arena/certified_arith_rewriter.h"
@@ -10,6 +24,8 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/arena/certified_fpa_rewriter.h"
 #include "ast/arena/certified_array_rewriter.h"
 #include "ast/arena/rewrite_arena_bridge.h"
+namespace arena_engine = arena;
+#endif
 #include "ast/ast_smt2_pp.h"
 #include "ast/array_decl_plugin.h"
 #include "ast/finite_set_decl_plugin.h"
@@ -1996,10 +2012,10 @@ void tst_arena_unit_tests(char** argv, int argc, int& i) {
                     constructor_operands.push_back(*it);
                 if (constructor_operands.size() < 3)
                     throw std::runtime_error("n-ary construction needs at least three operands");
-                arena::rewrite_arena a(m);
-                arena::rewrite_arena_bridge bridge(a);
-                arena::rewrite_builder builder(a, params);
-                vector<arena::node_id> operands;
+                arena_engine::rewrite_arena a(m);
+                arena_engine::rewrite_arena_bridge bridge(a);
+                arena_engine::rewrite_builder builder(a, params);
+                vector<arena_engine::node_id> operands;
                 for (auto* operand : constructor_operands) operands.push_back(bridge.import_expr(operand));
                 actual = bridge.export_expr(builder.mk_arith(decl->get_decl_kind(), {operands.size(), operands.data()}));
                 if (actual != source) throw std::runtime_error("constructor disagrees with native AST left folding");
@@ -2029,19 +2045,19 @@ void tst_arena_unit_tests(char** argv, int argc, int& i) {
                 normalized_expected = expected;
             }
             else if (fields[1] == "certified") {
-                arena::rewrite_arena a(m);
-                arena::rewrite_arena_bridge bridge(a);
-                arena::rewrite_builder builder(a);
-                arena::certified_basic_rewriter basic(builder, params);
-                arena::certified_arith_rewriter arithmetic(builder, params);
-                arena::certified_bv_rewriter bitvectors(builder, params);
-                arena::certified_seq_rewriter sequences(builder, params);
-                arena::certified_finite_set_rewriter finite_sets(builder, params);
-                arena::certified_fpa_rewriter floating_point(builder, params);
-                arena::certified_array_rewriter arrays(builder, params);
+                arena_engine::rewrite_arena a(m);
+                arena_engine::rewrite_arena_bridge bridge(a);
+                arena_engine::rewrite_builder builder(a);
+                arena_engine::certified_basic_rewriter basic(builder, params);
+                arena_engine::certified_arith_rewriter arithmetic(builder, params);
+                arena_engine::certified_bv_rewriter bitvectors(builder, params);
+                arena_engine::certified_seq_rewriter sequences(builder, params);
+                arena_engine::certified_finite_set_rewriter finite_sets(builder, params);
+                arena_engine::certified_fpa_rewriter floating_point(builder, params);
+                arena_engine::certified_array_rewriter arrays(builder, params);
                 auto id = bridge.import_expr(source);
                 auto family = to_app(source)->get_family_id();
-                arena::certified_rewriter_plugin* plugin = nullptr;
+                arena_engine::certified_rewriter_plugin* plugin = nullptr;
                 if (family == m.get_basic_family_id()) plugin = &basic;
                 if (family == arith_util(m).get_family_id()) plugin = &arithmetic;
                 if (family == bv_util(m).get_family_id()) plugin = &bitvectors;
@@ -2061,7 +2077,7 @@ void tst_arena_unit_tests(char** argv, int argc, int& i) {
                     array_util(m).is_array(to_app(source)->get_arg(0)->get_sort());
                 if (family == arrays.get_family_id() || array_equality) plugin = &arrays;
                 if (!plugin) throw std::runtime_error("no certified producer for fixture family");
-                arena::node_id target;
+                arena_engine::node_id target;
                 auto reduction = sequence_equality || finite_set_equality || floating_point_equality || array_equality ?
                     plugin->reduce_eq(a.arg(id, 0), a.arg(id, 1), target) :
                     plugin->reduce(id, target);
@@ -2075,7 +2091,10 @@ void tst_arena_unit_tests(char** argv, int argc, int& i) {
                 normalized_expected = expected;
             }
             else if (fields[1] == "arena") {
-                arena::arena_rewriter rw(m, params);
+                // The replay matrix covers the arena engine with its certified producers, which
+                // are opt-in for ordinary callers.
+                if (!params.contains("arena_certified")) params.set_bool("arena_certified", true);
+                arena_engine::arena_rewriter rw(m, params);
                 rw.set_order_eq(params.get_bool("sort_eq", false));
                 rw(source, actual, proof);
                 if (exact) normalized_expected = expected; else rw(expected, normalized_expected);

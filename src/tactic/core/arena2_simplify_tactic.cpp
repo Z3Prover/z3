@@ -11,6 +11,7 @@ Copyright (c) 2026 Microsoft Corporation
 #include "tactic/dependent_expr_state_tactic.h"
 #include "params/arena_params.hpp"
 #include <chrono>
+#include <cstring>
 
 namespace {
 
@@ -19,7 +20,10 @@ class arena2_simplify_tactic : public tactic {
     params_ref params;
     scoped_ptr<arena2::arena_rewriter> rewriter;
     statistics saved_statistics;
-    unsigned steps = 0, kept_originals = 0, goal_reverts = 0, skipped_roots = 0;
+    unsigned steps = 0, kept_originals = 0, goal_reverts = 0, skipped_roots = 0, memory_declines = 0;
+    // Bytes per goal node that importing the goal adds (columns, use lists, states); measured
+    // at about 280 on certora QF_UFNIA (ARENA2_PLAN.md N8.2).
+    static constexpr size_t import_bytes_per_node = 320;
     // ARENA2_PLAN.md 16.3 P1: wall-clock seconds per phase of the last call.
     double time_setup = 0, time_rewrite = 0, time_teardown = 0, time_guard = 0;
     // Setup split (a2t16): rewriter allocation, query use counts, batch import of the roots.
@@ -98,6 +102,7 @@ public:
         st.update("arena-simplify.kept-originals", kept_originals);
         st.update("arena-simplify.goal-reverts", goal_reverts);
         st.update("arena2-simplify.skipped-roots", skipped_roots);
+        st.update("arena2-simplify.memory-declines", memory_declines);
         st.update("arena2-simplify.setup-ms", 1000 * (time_alloc + time_roots + time_setup));
         st.update("arena2-simplify.setup.alloc-ms", 1000 * time_alloc);
         st.update("arena2-simplify.setup.roots-ms", 1000 * time_roots);
@@ -109,7 +114,7 @@ public:
         else st.copy(saved_statistics);
     }
     void reset_statistics() override {
-        steps = kept_originals = goal_reverts = skipped_roots = 0;
+        steps = kept_originals = goal_reverts = skipped_roots = memory_declines = 0;
         time_setup = time_rewrite = time_teardown = time_guard = time_alloc = time_roots = 0;
         saved_statistics.reset();
         if (rewriter) rewriter->reset_statistics();
@@ -143,6 +148,20 @@ public:
             unsigned size = input->size();
             expr_ref_vector originals(m);
             for (unsigned i = 0; i < size; ++i) originals.push_back(input->form(i));
+            // Under arena_memory_budget, keep the goal unchanged when the arena would not fit:
+            // the import is estimated, rewriting stops at the budget (N8.2).
+            size_t budget = rewriter->memory_budget();
+            auto decline = [&]() {
+                ++memory_declines;
+                cleanup();
+                input->inc_depth();
+                result.push_back(input.get());
+            };
+            if (budget != SIZE_MAX &&
+                memory::get_allocation_size() + import_bytes_per_node * input->num_exprs() > budget) {
+                decline();
+                return;
+            }
             rewriter->set_query_roots(originals.size(), originals.data());
             lap(time_roots);
             // cleanup_tactical discards the rewriter after this call. Discarding it here
@@ -155,6 +174,10 @@ public:
             // The rewriter is discarded after this call, so kept work needs no undo journal.
             rewriter->begin_batch(false);
             lap(time_setup);
+            if (budget != SIZE_MAX && memory::get_allocation_size() > budget) {
+                decline();
+                return;
+            }
             expr_ref_vector outputs(m);
             proof_ref_vector proofs(m);
             bool decided = false;
@@ -169,7 +192,16 @@ public:
                     proofs.push_back(nullptr);
                     continue;
                 }
-                (*rewriter)(input->form(i), rewritten, proof);
+                try {
+                    (*rewriter)(input->form(i), rewritten, proof);
+                }
+                catch (rewriter_exception& ex) {
+                    if (budget == SIZE_MAX || std::strcmp(ex.what(), Z3_MAX_MEMORY_MSG) != 0) throw;
+                    outputs.reset();
+                    proofs.reset();
+                    decline();
+                    return;
+                }
                 checkpoint(m);
                 steps += rewriter->get_num_steps();
                 if (input->proofs_enabled()) proof = m.mk_modus_ponens(input->pr(i), proof);
@@ -215,6 +247,10 @@ public:
             result.push_back(out.get());
         }
         catch (rewriter_exception& ex) { throw tactic_exception(ex.what()); }
+        // Internal consistency checks of the arena use std exceptions; report them as tactic
+        // failures instead of letting them terminate the process.
+        catch (z3_exception&) { throw; }
+        catch (std::exception& ex) { throw tactic_exception(ex.what()); }
     }
 };
 

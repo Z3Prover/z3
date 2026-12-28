@@ -25,7 +25,6 @@ Notes:
 class expr_substitution;
 
 class expr_solver;
-class statistics;
 
 class th_rewriter {
     struct     imp;
@@ -45,13 +44,11 @@ public:
 
     unsigned get_cache_size() const;
     unsigned get_num_steps() const;
-    void collect_statistics(statistics& st) const;
-    void reset_statistics();
    
     void operator()(expr_ref& term);
     void operator()(expr * t, expr_ref & result);
     void operator()(expr * t, expr_ref & result, proof_ref & result_pr);
-//    expr_ref operator()(expr * n, unsigned num_bindings, expr * const * bindings);
+    expr_ref operator()(expr * n, unsigned num_bindings, expr * const * bindings);
 
     expr_ref mk_app(func_decl* f, unsigned num_args, expr* const* args);
     expr_ref mk_app(func_decl* f, ptr_vector<expr> const& args) { return mk_app(f, args.size(), args.data()); }

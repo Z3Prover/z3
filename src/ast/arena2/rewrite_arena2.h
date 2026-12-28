@@ -61,6 +61,9 @@ class rewrite_arena {
     // Thrown by node construction once num_nodes() reaches the limit (SIZE_MAX: none).
     struct node_limit {};
     size_t exchange_node_limit(size_t limit);
+    // Allocation limit in bytes (SIZE_MAX: none), sampled every 1024 node allocations;
+    // exceeding it throws rewriter_exception(Z3_MAX_MEMORY_MSG) (ARENA2_PLAN.md N8.2).
+    void set_memory_limit(size_t bytes);
 
 public:
     using node_id = arena2::node_id;

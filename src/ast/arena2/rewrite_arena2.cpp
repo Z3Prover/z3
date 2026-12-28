@@ -120,6 +120,7 @@ struct rewrite_arena::imp {
     std::unordered_map<unsigned, uint64_t> admission_births;
     uint64_t next_birth = 1;
     size_t node_limit = SIZE_MAX;
+    size_t memory_limit = SIZE_MAX;
     // Classes moved by replace(); monotone (rollback keeps it), so is_settled stays conservative.
     uint64_t moves = 0;
 
@@ -492,6 +493,8 @@ struct rewrite_arena::imp {
     // Inserts e, whose children are inserted, with its state and definition version.
     node_id allocate(expr* e) {
         if (node_limit != SIZE_MAX && t.size() >= node_limit) throw rewrite_arena::node_limit{};
+        if (memory_limit != SIZE_MAX && (t.size() & 1023) == 0 && memory::get_allocation_size() > memory_limit)
+            throw rewriter_exception(Z3_MAX_MEMORY_MSG);
         node_id id{e->get_id()};
         mutate([&] {
             save(allocation_undo{t.size(), proof_journal.size()});
@@ -1146,6 +1149,7 @@ size_t rewrite_arena::num_history_bytes() const {
 void rewrite_arena::set_statistics(statistics* stats) { m_imp->stats = stats; }
 void rewrite_arena::count(uint64_t statistics::* field) const { m_imp->count(field); }
 size_t rewrite_arena::exchange_node_limit(size_t limit) { return std::exchange(m_imp->node_limit, limit); }
+void rewrite_arena::set_memory_limit(size_t bytes) { m_imp->memory_limit = bytes; }
 
 rewrite_arena::proof_record rewrite_arena::get_proof_record(unsigned index) const {
     if (index >= num_proof_records()) throw std::out_of_range("rewrite arena proof record index");

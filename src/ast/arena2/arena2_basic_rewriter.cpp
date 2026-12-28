@@ -73,8 +73,19 @@ node_id basic_rewriter::junction(decl_kind kind, argument_view args, node_id ori
     // different orders (QG-classification outputs grow up to 9% without it). A disjunction
     // that is built anyway (reduce_args, or after a change) is still sorted.
     bool unchanged = original != node_id{} && !flattened && filtered.size() == args.size();
-    if (!conjunction && opt().sort_disjunctions && !(unchanged && opt().sort_changed_only))
+    bool keep = !conjunction && opt().sort_disjunctions && unchanged && opt().sort_changed_only;
+    if (!conjunction && opt().sort_disjunctions && !keep)
         b.sort_nodes(filtered);
+    bool merge = !conjunction && opt().sort_disjunctions && opt().sort_changed_only && opt().merge_clauses;
+    if (merge) {
+        // A kept clause registers itself; a clause built sorted reuses a kept clause over the
+        // same operands, so kept and rebuilt clauses still merge.
+        auto rep = merge_clause(keep ? original : node_id{}, filtered);
+        if (rep != node_id{} && rep != original) {
+            if (final) *final = false;
+            return rep;
+        }
+    }
     if (conjunction && opt().elim_and) {
         vector<node_id> negated;
         for (auto n : filtered)
@@ -89,7 +100,36 @@ node_id basic_rewriter::junction(decl_kind kind, argument_view args, node_id ori
         for (auto n : filtered)
             if (b.is_basic(n, kind)) { *final = false; break; }
     }
-    return b.mk_like(original, b.m.get_basic_family_id(), kind, filtered);
+    auto built = b.mk_like(original, b.m.get_basic_family_id(), kind, filtered);
+    if (merge && !keep && b.is_basic(built, OP_OR)) merge_clause(built, filtered);
+    return built;
+}
+
+node_id basic_rewriter::merge_clause(node_id original, sbuffer<node_id, 16> const& operands) {
+    sbuffer<unsigned, 16> key;
+    for (auto n : operands) key.push_back(n.index);
+    std::sort(key.begin(), key.end());
+    uint64_t h = 0x9e3779b97f4a7c15ull ^ key.size();
+    for (auto id : key) h = (h ^ id) * 0x100000001b3ull + (h >> 29);
+    auto& bucket = m_clauses[h];
+    for (auto rep : bucket) {
+        if (original != node_id{} && rep == original) return original;
+        if (!b.a.contains(rep) || !b.is_basic(rep, OP_OR) || b.a.num_args(rep) != key.size()) continue;
+        sbuffer<unsigned, 16> other;
+        for (auto child : b.args_view(rep)) other.push_back(child.index);
+        std::sort(other.begin(), other.end());
+        bool same = true;
+        for (unsigned i = 0; same && i < key.size(); ++i) same = other[i] == key[i];
+        if (same) return rep;
+    }
+    // Bound the index on very large goals; dropping it only loses merges.
+    if (++m_clause_entries > (1u << 20)) {
+        m_clauses.clear();
+        m_clause_entries = 1;
+    }
+    if (original == node_id{}) return original;
+    m_clauses[h].push_back(original);
+    return original;
 }
 
 node_id basic_rewriter::equality(node_id x, node_id y, node_id original) {

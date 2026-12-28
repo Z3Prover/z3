@@ -43,6 +43,10 @@ void arith_rewriter::updt_local_params(params_ref const & _p) {
     m_elim_rem        = p.elim_rem();
     m_expand_tan      = p.expand_tan();
     m_eq2ineq         = p.eq2ineq();
+    m_split_sign      = p.arith_split_sign();
+    m_keep_strict     = p.arith_keep_strict();
+    m_numeral_right   = p.arith_numeral_right();
+    m_arena_rules     = p.arith_arena_rules();
     set_sort_sums(p.sort_sums());
 }
 
@@ -94,6 +98,9 @@ br_status arith_rewriter::mk_app_core(func_decl * f, unsigned num_args, expr * c
     case OP_SINH: SASSERT(num_args == 1); st = mk_sinh_core(args[0], result); break;
     case OP_COSH: SASSERT(num_args == 1); st = mk_cosh_core(args[0], result); break;
     case OP_TANH: SASSERT(num_args == 1); st = mk_tanh_core(args[0], result); break;
+    case OP_ACOSH: SASSERT(num_args == 1); st = m_arena_rules ? mk_acosh_core(args[0], result) : BR_FAILED; break;
+    case OP_EXP: SASSERT(num_args == 1); st = m_arena_rules ? mk_exp_core(args[0], result) : BR_FAILED; break;
+    case OP_LOG: SASSERT(num_args == 1); st = m_arena_rules ? mk_log_core(args[0], result) : BR_FAILED; break;
     case OP_ARITH_BAND: SASSERT(num_args == 2);  st = mk_band_core(f->get_parameter(0).get_int(), args[0], args[1], result); break;
     case OP_ARITH_SHL: SASSERT(num_args == 2);  st = mk_shl_core(f->get_parameter(0).get_int(), args[0], args[1], result); break;
     case OP_ARITH_ASHR: SASSERT(num_args == 2);  st = mk_ashr_core(f->get_parameter(0).get_int(), args[0], args[1], result); break;
@@ -403,6 +410,176 @@ bool arith_rewriter::is_non_negative(expr* e) {
         }
     }
     return false;
+}
+
+/**
+   \brief arith_arena_rules (ARENA2_PLAN.md 19.4, N6.a): comparisons of a constant with
+   - (mod (+ k (* c x)) m), m a nonzero numeral: false outside [0, |m|), and for c coprime
+     with |m| the equivalent (= (mod x m) r) with r = c^-1 * (bound - k) mod |m|;
+   - k + t1 + ... + tn with every ti nonnegative (is_non_negative): decided when the bound
+     is below k, and for a bound equal to k (<= or =) every ti is zero, i.e. one of its
+     factors is zero.
+*/
+br_status arith_rewriter::arena_compare(expr* arg1, expr* arg2, op_kind kind, expr_ref& result) {
+    rational bound;
+    if (!m_util.is_numeral(arg2, bound)) {
+        if (!m_util.is_numeral(arg1, bound))
+            return BR_FAILED;
+        std::swap(arg1, arg2);
+        kind = inv(kind);
+    }
+    if (m_util.is_numeral(arg1))
+        return BR_FAILED;
+    auto summands = [&](expr* e, ptr_buffer<expr>& out) {
+        if (m_util.is_add(e))
+            out.append(to_app(e)->get_num_args(), to_app(e)->get_args());
+        else
+            out.push_back(e);
+    };
+    expr* body = nullptr, * divisor = nullptr;
+    rational modulus;
+    if (kind == EQ && m_util.is_mod(arg1, body, divisor) && m_util.is_numeral(divisor, modulus) &&
+        !modulus.is_zero() && m_util.is_int(arg1)) {
+        rational high = abs(modulus) - 1;
+        if (bound.is_neg() || bound > high) {
+            result = m.mk_false();
+            return BR_DONE;
+        }
+        ptr_buffer<expr> terms;
+        summands(body, terms);
+        rational offset(0), coefficient, value;
+        expr* x = nullptr, * y = nullptr, * atom = nullptr;
+        unsigned count = 0;
+        for (expr* t : terms) {
+            if (m_util.is_numeral(t, value)) offset += value;
+            else if (m_util.is_mul(t, x, y) && m_util.is_numeral(x, value)) { atom = y; coefficient = value; ++count; }
+            else { atom = t; coefficient = rational(1); ++count; }
+        }
+        rational a, inverse;
+        if (count == 1 && !coefficient.is_one() && gcd(abs(modulus), coefficient, a, inverse).is_one()) {
+            auto reduced = m_util.mk_mod(atom, divisor);
+            auto residue = m_util.mk_int(mod(inverse * (bound - offset), abs(modulus)));
+            result = m.mk_eq(reduced, residue);
+            return BR_REWRITE2;
+        }
+        return BR_FAILED;
+    }
+    ptr_buffer<expr> terms, nonneg;
+    summands(arg1, terms);
+    rational constant(0), value;
+    for (expr* t : terms) {
+        if (m_util.is_numeral(t, value)) constant += value;
+        else if (is_non_negative(t)) nonneg.push_back(t);
+        else return BR_FAILED;
+    }
+    // N6.p: an equation with a single product is left to the legacy zero-product rules,
+    // whose proof steps the replay checker certifies.
+    if (nonneg.empty() || (nonneg.size() == 1 && kind == EQ))
+        return BR_FAILED;
+    if (kind == GE) {
+        if (constant < bound)
+            return BR_FAILED;
+        result = m.mk_true();
+        return BR_DONE;
+    }
+    if (constant > bound) {
+        result = m.mk_false();
+        return BR_DONE;
+    }
+    if (constant < bound)
+        return BR_FAILED;
+    // every nonnegative term is zero
+    expr_ref_vector conjuncts(m);
+    sort* s = arg1->get_sort();
+    for (expr* t : nonneg) {
+        ptr_buffer<expr> factors;
+        flat_mul(t, factors);
+        expr_ref_vector disjuncts(m);
+        bool never_zero = true;
+        for (expr* f : factors) {
+            rational r;
+            expr* b = nullptr, * p = nullptr;
+            if (m_util.is_numeral(f, r)) {
+                if (r.is_zero()) { never_zero = false; disjuncts.reset(); break; }
+                continue;
+            }
+            if (m_util.is_power(f, b, p) && m_util.is_numeral(b, r) && r.is_pos())
+                continue;
+            if (m_util.is_power(f, b, p) && m_util.is_numeral(p, r) && r.is_int() && r.is_pos())
+                f = b;
+            never_zero = false;
+            expr_ref eq(m.mk_eq(f, m_util.mk_numeral(rational(0), f->get_sort())), m);
+            if (!disjuncts.contains(eq))
+                disjuncts.push_back(eq);
+        }
+        if (never_zero) {
+            result = m.mk_false();
+            return BR_DONE;
+        }
+        // N6.p: emit the final form in one step, without unary or/and nodes.
+        if (disjuncts.size() == 1)
+            conjuncts.push_back(disjuncts.get(0));
+        else if (!disjuncts.empty())
+            conjuncts.push_back(m.mk_or(disjuncts));
+    }
+    (void)s;
+    result = conjuncts.size() == 1 ? expr_ref(conjuncts.get(0), m) : expr_ref(m.mk_and(conjuncts), m);
+    return BR_REWRITE2;
+}
+
+/**
+   \brief arith_arena_rules (N6.a): (div (+ c1*t1 ... cn*tn) y) for a nonzero numeral y.
+   A common factor of y and every ci is cancelled first; otherwise each ci = qi*y + ri with
+   qi != 0 moves qi*ti out of the division: (+ (q1*t1 ...) (div (+ r1*t1 ...) y)).
+*/
+br_status arith_rewriter::arena_idiv(expr* arg1, rational const& y, expr_ref& result) {
+    ptr_buffer<expr> terms, bodies;
+    vector<rational> coefficients;
+    if (m_util.is_add(arg1))
+        terms.append(to_app(arg1)->get_num_args(), to_app(arg1)->get_args());
+    else
+        terms.push_back(arg1);
+    for (expr* t : terms) {
+        rational value;
+        expr* x = nullptr, * b = nullptr;
+        if (m_util.is_numeral(t, value)) { bodies.push_back(nullptr); coefficients.push_back(value); }
+        else if (m_util.is_mul(t, x, b) && m_util.is_numeral(x, value)) { bodies.push_back(b); coefficients.push_back(value); }
+        else { bodies.push_back(t); coefficients.push_back(rational(1)); }
+    }
+    auto render = [&](vector<rational> const& cs) -> expr_ref {
+        expr_ref_vector out(m);
+        for (unsigned i = 0; i < cs.size(); ++i) {
+            if (cs[i].is_zero()) continue;
+            if (!bodies[i]) out.push_back(m_util.mk_int(cs[i]));
+            else if (cs[i].is_one()) out.push_back(bodies[i]);
+            else out.push_back(m_util.mk_mul(m_util.mk_int(cs[i]), bodies[i]));
+        }
+        if (out.empty()) return expr_ref(m_util.mk_int(0), m);
+        if (out.size() == 1) return expr_ref(out.get(0), m);
+        return expr_ref(m_util.mk_add(out.size(), out.data()), m);
+    };
+    rational common = abs(y);
+    for (auto const& c : coefficients) common = gcd(common, abs(c));
+    if (common > 1) {
+        vector<rational> reduced;
+        for (auto const& c : coefficients) reduced.push_back(c / common);
+        result = m_util.mk_idiv(render(reduced), m_util.mk_int(y / common));
+        return BR_REWRITE2;
+    }
+    vector<rational> quotient, remainder;
+    bool changed = false;
+    for (auto const& c : coefficients) {
+        rational q = div(c, y);
+        quotient.push_back(q);
+        remainder.push_back(c - q * y);
+        changed |= !q.is_zero();
+    }
+    if (!changed)
+        return BR_FAILED;
+    expr_ref whole = render(quotient);
+    expr_ref rest = render(remainder);
+    result = m_util.mk_add(whole, m_util.mk_idiv(rest, m_util.mk_int(y)));
+    return BR_REWRITE3;
 }
 
 /**
@@ -765,6 +942,21 @@ br_status arith_rewriter::mk_le_ge_eq_core(expr * arg1, expr * arg2, op_kind kin
     expr_ref new_arg1(m);
     expr_ref new_arg2(m);
     bool arith_lhs = m_arith_lhs || m_arith_ineq_lhs;
+    // N8.5: every rule before split_sign declines on these shapes (see
+    // is_unit_linear_comparison), so they skip straight to split_sign and the factoring tail.
+    if (m_arena_rules && m_split_sign && !arith_lhs && !m_elim_to_real && is_unit_linear_comparison(arg1, arg2)) {
+        if (!(kind == EQ && m_eq2ineq)) {
+            br_status st2 = split_sign(arg1, arg2, kind, result);
+            if (st2 != BR_FAILED)
+                return st2;
+        }
+        return factor_le_ge_eq(arg1, arg2, kind, result);
+    }
+    if (m_arena_rules) {
+        br_status st0 = arena_compare(arg1, arg2, kind, result);
+        if (st0 != BR_FAILED)
+            return st0;
+    }
     if ((is_zero(arg1) && is_reduce_power_target(arg2, kind == EQ)) ||
         (is_zero(arg2) && is_reduce_power_target(arg1, kind == EQ)))
         return reduce_power(arg1, arg2, kind, result);
@@ -780,6 +972,12 @@ br_status arith_rewriter::mk_le_ge_eq_core(expr * arg1, expr * arg2, op_kind kin
         arg1 = new_new_arg1;
         arg2 = new_new_arg2;
         CTRACE(elim_to_real, m_elim_to_real, tout << "after_elim_to_real\n" << mk_ismt2_pp(arg1, m) << "\n" << mk_ismt2_pp(arg2, m) << "\n";);
+        if (st == BR_FAILED)
+            st = BR_DONE;
+    }
+    if (m_numeral_right && kind != EQ && is_numeral(arg1) && !is_numeral(arg2)) {
+        std::swap(arg1, arg2);
+        kind = inv(kind);
         if (st == BR_FAILED)
             st = BR_DONE;
     }
@@ -841,6 +1039,11 @@ br_status arith_rewriter::mk_le_ge_eq_core(expr * arg1, expr * arg2, op_kind kin
             st = BR_DONE;
         }
     }
+    if (m_split_sign && !arith_lhs && !(kind == EQ && m_eq2ineq)) {
+        br_status st2 = split_sign(arg1, arg2, kind, result);
+        if (st2 != BR_FAILED)
+            return st2;
+    }
     expr* c = nullptr, *t = nullptr, *e = nullptr;
     if (m.is_ite(arg1, c, t, e) && is_numeral(t, a1) && is_numeral(arg2, a2)) {
         expr_ref a(m.mk_not(c), m);
@@ -889,7 +1092,11 @@ br_status arith_rewriter::mk_le_ge_eq_core(expr * arg1, expr * arg2, op_kind kin
             return BR_REWRITE1;
         case EQ: 
             result = m_util.mk_ge(t, m_util.mk_numeral(a2, false));
-            result = m.mk_and(m_util.mk_lt(t, m_util.mk_numeral(a2+1, false)), result);
+            // arith_arena_rules (N6.p): lower bound first, the form the replay checker certifies.
+            if (m_arena_rules)
+                result = m.mk_and(result, m_util.mk_lt(t, m_util.mk_numeral(a2+1, false)));
+            else
+                result = m.mk_and(m_util.mk_lt(t, m_util.mk_numeral(a2+1, false)), result);
             return BR_REWRITE3;
         }        
     }
@@ -917,11 +1124,186 @@ br_status arith_rewriter::mk_le_ge_eq_core(expr * arg1, expr * arg2, op_kind kin
 }
 
 
+/**
+   \brief arg1 is an uninterpreted constant x, or a unit difference (+ x (* -1 y)) in either
+   order with y another uninterpreted constant; arg2 is a numeral or an uninterpreted constant
+   different from x and y. For these, arena_compare (no nonnegative term), reduce_power,
+   cancel_monomials (no shared monomial, at most one numeral), is_separated, is_bound (unit
+   coefficients, no mod), gcd rounding (a unit coefficient) and the ite and to_int rules all
+   decline, and elim_to_real and arith_lhs are excluded by the caller.
+*/
+bool arith_rewriter::is_unit_linear_comparison(expr * arg1, expr * arg2) const {
+    auto is_atom = [&](expr* e) { return is_uninterp_const(e) && m_util.is_int_real(e); };
+    expr* x = nullptr, * y = nullptr;
+    if (is_atom(arg1))
+        x = arg1;
+    else if (m_util.is_add(arg1) && to_app(arg1)->get_num_args() == 2) {
+        auto negated = [&](expr* e, expr*& v) {
+            expr* c = nullptr, * d = nullptr;
+            rational r;
+            if (!m_util.is_mul(e, c, d) || !m_util.is_numeral(c, r) || !r.is_minus_one() || !is_atom(d))
+                return false;
+            v = d;
+            return true;
+        };
+        expr* a = to_app(arg1)->get_arg(0), * b = to_app(arg1)->get_arg(1);
+        if (is_atom(a) && negated(b, y))
+            x = a;
+        else if (is_atom(b) && negated(a, y))
+            x = b;
+        else
+            return false;
+        if (x == y)
+            return false;
+    }
+    else
+        return false;
+    if (m_util.is_numeral(arg2))
+        return true;
+    return is_atom(arg2) && arg2 != x && arg2 != y;
+}
+
+/**
+   \brief Write a comparison of at least two nonconstant monomials as
+   sum(positive) op sum(-negative) + constant. Unlike moving every monomial to one side,
+   this adds no -1 multipliers, so x <= y + 3 and x = y + z keep their size. If every
+   monomial has the same sign and the constant is zero, the last monomial with a non-unit
+   coefficient moves to the right-hand side instead of comparing the sum with 0.
+*/
+br_status arith_rewriter::split_sign(expr * arg1, expr * arg2, op_kind kind, expr_ref & result) {
+    set_curr_sort(arg1->get_sort());
+    bool is_int = m_util.is_int(arg1);
+    obj_map<expr, unsigned> pos;
+    ptr_buffer<expr> pps;
+    vector<numeral> coeffs;
+    numeral constant(0), a;
+    auto collect = [&](expr* side, bool negate) {
+        unsigned sz;
+        expr* const* ms = get_monomials(side, sz);
+        for (unsigned i = 0; i < sz; ++i) {
+            if (is_numeral(ms[i], a)) {
+                constant += negate ? -a : a;
+                continue;
+            }
+            expr* pp = get_power_product(ms[i], a);
+            if (negate) a.neg();
+            unsigned j;
+            if (pos.find(pp, j))
+                coeffs[j] += a;
+            else {
+                pos.insert(pp, pps.size());
+                pps.push_back(pp);
+                coeffs.push_back(a);
+            }
+        }
+    };
+    collect(arg1, false);
+    collect(arg2, true);
+    unsigned nonzero = 0;
+    for (auto const& c : coeffs)
+        nonzero += !c.is_zero();
+    if (nonzero < 2)
+        return BR_FAILED;
+    ptr_buffer<expr> left, right;
+    numeral bound = -constant;
+    for (unsigned i = 0; i < pps.size(); ++i) {
+        if (coeffs[i].is_pos())
+            left.push_back(mk_mul_app(coeffs[i], pps[i]));
+        else if (coeffs[i].is_neg())
+            right.push_back(mk_mul_app(-coeffs[i], pps[i]));
+    }
+    if (left.empty()) {
+        std::swap(left, right);
+        bound.neg();
+        kind = kind == LE ? GE : kind == GE ? LE : kind;
+    }
+    if (right.empty() && bound.is_zero() && left.size() > 1) {
+        unsigned k = left.size();
+        for (unsigned i = left.size(); i-- > 0; ) {
+            numeral c;
+            get_power_product(left[i], c);
+            if (!c.is_one()) { k = i; break; }
+        }
+        if (k < left.size()) {
+            numeral c;
+            expr* pp = get_power_product(left[k], c);
+            right.push_back(mk_mul_app(-c, pp));
+            for (unsigned i = k + 1; i < left.size(); ++i)
+                left[i - 1] = left[i];
+            left.pop_back();
+        }
+    }
+    if (!bound.is_zero() || right.empty())
+        right.push_back(m_util.mk_numeral(bound, is_int));
+    // Sides must be in the sum normal form (numeral first), or rewriting the result would
+    // change it again and the comparison below would not detect a fixed point.
+    auto mk_side = [&](ptr_buffer<expr>& ms) {
+        expr_ref r(m);
+        if (ms.size() == 1 || mk_add_core(ms.size(), ms.data(), r) == BR_FAILED)
+            r = mk_add_app(ms.size(), ms.data());
+        return r;
+    };
+    expr_ref lhs = mk_side(left);
+    expr_ref rhs = mk_side(right);
+    if (lhs == arg1 && rhs == arg2)
+        return BR_FAILED;
+    switch (kind) {
+    case LE: result = m_util.mk_le(lhs, rhs); break;
+    case GE: result = m_util.mk_ge(lhs, rhs); break;
+    default: result = m.mk_eq(lhs, rhs); break;
+    }
+    return BR_DONE;
+}
+
 br_status arith_rewriter::mk_le_core(expr * arg1, expr * arg2, expr_ref & result) {
     return mk_le_ge_eq_core(arg1, arg2, LE, result);
 }
 
+/**
+   \brief arg1 < arg2 (is_lt) or arg1 > arg2 under arith_keep_strict. An integer comparison
+   becomes non-strict: arg1 + 1 <= arg2, or arg1 >= arg2 + 1. A real comparison is the negation
+   of arg1 >= arg2 (or arg1 <= arg2), which keeps the sides' orientation: when that normalizes
+   to an atom (op A B), the result is the opposite strict atom over A and B.
+*/
+br_status arith_rewriter::mk_strict(expr * arg1, expr * arg2, bool is_lt, expr_ref & result) {
+    if (m_util.is_int(arg1)) {
+        expr* one = m_util.mk_numeral(rational(1), true);
+        if (is_lt) {
+            expr* args[2] = { one, arg1 };
+            result = m_util.mk_le(m_util.mk_add(2, args), arg2);
+        }
+        else {
+            expr* args[2] = { one, arg2 };
+            result = m_util.mk_ge(arg1, m_util.mk_add(2, args));
+        }
+        return BR_REWRITE2;
+    }
+    expr_ref dual(m);
+    br_status st = is_lt ? mk_ge_core(arg1, arg2, dual) : mk_le_core(arg1, arg2, dual);
+    if (st == BR_FAILED)
+        return BR_FAILED;
+    expr *a = nullptr, *b = nullptr;
+    if (st == BR_DONE) {
+        if (m.is_true(dual) || m.is_false(dual)) {
+            result = m.mk_bool_val(m.is_false(dual));
+            return BR_DONE;
+        }
+        if (m_util.is_le(dual, a, b)) {
+            result = m_util.mk_gt(a, b);
+            return BR_DONE;
+        }
+        if (m_util.is_ge(dual, a, b)) {
+            result = m_util.mk_lt(a, b);
+            return BR_DONE;
+        }
+    }
+    result = m.mk_not(dual);
+    return st == BR_DONE ? BR_REWRITE1 : BR_REWRITE_FULL;
+}
+
 br_status arith_rewriter::mk_lt_core(expr * arg1, expr * arg2, expr_ref & result) {
+    if (m_keep_strict)
+        return mk_strict(arg1, arg2, true, result);
     result = m.mk_not(m_util.mk_le(arg2, arg1));
     return BR_REWRITE2;
 }
@@ -931,6 +1313,8 @@ br_status arith_rewriter::mk_ge_core(expr * arg1, expr * arg2, expr_ref & result
 }
 
 br_status arith_rewriter::mk_gt_core(expr * arg1, expr * arg2, expr_ref & result) {
+    if (m_keep_strict)
+        return mk_strict(arg1, arg2, false, result);
     result = m.mk_not(m_util.mk_le(arg1, arg2));
     return BR_REWRITE2;
 }
@@ -1480,6 +1864,11 @@ br_status arith_rewriter::mk_idiv_core(expr * arg1, expr * arg2, expr_ref & resu
     if (is_num2 && v2.is_zero()) { 
         return BR_FAILED; 
     } 
+    if (m_arena_rules && is_num2 && is_int) {
+        br_status st = arena_idiv(arg1, v2, result);
+        if (st != BR_FAILED)
+            return st;
+    }
     if (arg1 == arg2) {
         expr_ref zero(m_util.mk_int(0), m);
         {
@@ -1670,23 +2059,25 @@ br_status arith_rewriter::mk_mod_core(expr * arg1, expr * arg2, expr_ref & resul
     }
 
     // propagate mod inside only if there is something to reduce.
-    if (is_num2 && is_int && v2.is_pos() && (is_add(arg1) || is_mul(arg1))) {
+    // arith_arena_rules (N6.a): also for a negative modulus, as (mod x -y) = (mod x y).
+    if (is_num2 && is_int && (v2.is_pos() || (m_arena_rules && v2.is_neg())) && (is_add(arg1) || is_mul(arg1))) {
         TRACE(mod_bug, tout << "mk_mod:\n" << mk_ismt2_pp(arg1, m) << "\n" << mk_ismt2_pp(arg2, m) << "\n";);
         expr_ref_buffer args(m);
         bool change = false;
+        rational modulus = abs(v2);
         for (expr* arg : *to_app(arg1)) {
             rational arg_v;
-            if (m_util.is_numeral(arg, arg_v) && mod(arg_v, v2) != arg_v) {
+            if (m_util.is_numeral(arg, arg_v) && mod(arg_v, modulus) != arg_v) {
                 change = true;
-                args.push_back(m_util.mk_numeral(mod(arg_v, v2), true));
+                args.push_back(m_util.mk_numeral(mod(arg_v, modulus), true));
             }
             else if (m_util.is_mod(arg, t1, t2) && t2 == arg2) {
                 change = true;
                 args.push_back(t1);
             }
-            else if (m_util.is_mul(arg, t1, t2) && m_util.is_numeral(t1, arg_v) && symmod(arg_v, v2) != arg_v) {
+            else if (m_util.is_mul(arg, t1, t2) && m_util.is_numeral(t1, arg_v) && symmod(arg_v, modulus) != arg_v) {
                 change = true;
-                args.push_back(m_util.mk_mul(m_util.mk_numeral(symmod(arg_v, v2), true), t2));
+                args.push_back(m_util.mk_mul(m_util.mk_numeral(symmod(arg_v, modulus), true), t2));
             }
             else {
                 args.push_back(arg);
@@ -1799,12 +2190,12 @@ br_status arith_rewriter::mk_rem_core(expr * arg1, expr * arg2, expr_ref & resul
         result = m_util.mk_numeral(m, is_int);
         return BR_DONE;
     }
-    else if (m_util.is_numeral(arg2, v2, is_int) && is_int && v2.is_one()) {
+    else if (m_util.is_numeral(arg2, v2, is_int) && is_int && (v2.is_one() || (m_arena_rules && v2.is_minus_one()))) {
         result = m_util.mk_numeral(numeral(0), true);
         return BR_DONE;
     }
     else if (m_util.is_numeral(arg2, v2, is_int) && is_int && !v2.is_zero()) {
-        if (is_add(arg1) || is_mul(arg1)) {
+        if (!m_arena_rules && (is_add(arg1) || is_mul(arg1))) {
             return BR_FAILED;
         }
         else {
@@ -2853,9 +3244,49 @@ br_status arith_rewriter::mk_sinh_core(expr * arg, expr_ref & result) {
     return BR_FAILED;
 }
 
+// arith_arena_rules (ARENA2_PLAN.md 19.4, N6.b): exact transcendental values at the
+// identity points and log(exp(t)) == t (exp is injective on the reals).
+br_status arith_rewriter::mk_acosh_core(expr * arg, expr_ref & result) {
+    rational k;
+    if (is_numeral(arg, k) && k.is_one()) {
+        result = m_util.mk_real(0);
+        return BR_DONE;
+    }
+    return BR_FAILED;
+}
+
+br_status arith_rewriter::mk_exp_core(expr * arg, expr_ref & result) {
+    rational k;
+    if (is_numeral(arg, k) && k.is_zero()) {
+        result = m_util.mk_real(1);
+        return BR_DONE;
+    }
+    return BR_FAILED;
+}
+
+br_status arith_rewriter::mk_log_core(expr * arg, expr_ref & result) {
+    rational k;
+    expr* t;
+    if (is_numeral(arg, k) && k.is_one()) {
+        result = m_util.mk_real(0);
+        return BR_DONE;
+    }
+    if (m_util.is_exp(arg) && to_app(arg)->get_num_args() == 1) {
+        t = to_app(arg)->get_arg(0);
+        result = t;
+        return BR_DONE;
+    }
+    return BR_FAILED;
+}
+
 br_status arith_rewriter::mk_cosh_core(expr * arg, expr_ref & result) {
     expr* t;
     rational k;
+    if (m_arena_rules && is_numeral(arg, k) && k.is_zero()) {
+        // arith_arena_rules (N6.b): cosh(0) == 1
+        result = m_util.mk_real(1);
+        return BR_DONE;
+    }
     if (m_util.is_acosh(arg, t) && is_numeral(t, k) && k >= rational(1)) {
         // cosh(acosh(t)) == t for t >= 1
         result = t;

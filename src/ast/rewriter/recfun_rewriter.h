@@ -27,6 +27,7 @@ class recfun_rewriter {
     recfun::util  m_rec;
     datatype::util m_dt;
     bool m_recfun_unfold = false;
+    bool m_arena_rules = false;
     unsigned m_max_unfolds;
     unsigned m_num_unfolds = 0;
     obj_hashtable<expr> m_blocked;
@@ -67,6 +68,12 @@ public:
        argument and all non-ground arguments have uninterpreted sorts.
     */
     bool is_recfun_with_ground_recursion_args(app* t);
+
+    /**
+       \brief recfun_arena_rules: the body of f has no recursive-function application and
+       no quantifier, so unfolding f terminates at any arguments.
+    */
+    bool is_nonrecursive_body(func_decl* f);
 
     family_id get_fid() const { return m_rec.get_family_id(); }
 

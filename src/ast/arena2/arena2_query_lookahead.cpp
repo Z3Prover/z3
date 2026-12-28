@@ -106,10 +106,11 @@ query_lookahead::result query_lookahead::run(rewrite_builder& b, arena_params co
         return true;
     };
     try {
-        query_view initial(b, max_query, pins, frozen);
+        arith_weights weights(p);
+        query_view initial(b, max_query, pins, frozen, weights);
         outcome.gates_before = initial.cost.gates;
         while (true) {
-            query_view baseline(b, max_query, pins, frozen);
+            query_view baseline(b, max_query, pins, frozen, weights);
             auto best_cost = baseline.cost;
             unsigned_vector best_shape;
             vector<action> path, winner;
@@ -133,7 +134,7 @@ query_lookahead::result query_lookahead::run(rewrite_builder& b, arena_params co
                     auto charge = [&] { if (++steps > max_steps) throw query_view::budget{}; };
                     try {
                         if (!apply(choice, false, charge)) continue;
-                        query_view after(b, max_query, pins, frozen);
+                        query_view after(b, max_query, pins, frozen, weights);
                         struct restore_path {
                             vector<action>& path; unsigned size;
                             ~restore_path() { path.shrink(size); }
@@ -225,8 +226,10 @@ query_lookahead::result query_lookahead::run_local(rewrite_builder& b, arena_par
     trial call(a);
     bool limited = false;
     struct cost {
-        int64_t gates = 0, nodes = 0, edges = 0;
-        bool operator<(cost const& o) const { return std::tie(gates, nodes, edges) < std::tie(o.gates, o.nodes, o.edges); }
+        int64_t gates = 0, arith = 0, nodes = 0, edges = 0;
+        bool operator<(cost const& o) const {
+            return std::tie(gates, arith, nodes, edges) < std::tie(o.gates, o.arith, o.nodes, o.edges);
+        }
         bool operator==(cost const&) const = default;
     };
     struct choice { node_id node; unsigned id, uses; symbol rule; };
@@ -237,12 +240,22 @@ query_lookahead::result query_lookahead::run_local(rewrite_builder& b, arena_par
         uint64_t w = query_cost::weight(b, to_app(e)->get_decl(), to_app(e)->get_num_args());
         return w > (UINT64_MAX >> 4) ? int64_t(UINT64_MAX >> 4) : int64_t(w);
     };
+    arith_weights weights(p);
+    auto arith = [&](node_id n) -> int64_t {
+        if (!weights.on) return 0;
+        expr* e = a.get_expr(n);
+        if (!is_app(e)) return 0;
+        app* t = to_app(e);
+        uint64_t w = query_cost::arith_weight(b, t->get_decl(), t->get_num_args(),
+            [&](unsigned i, rational& v) { return b.arith.is_numeral(t->get_arg(i), v); }, weights);
+        return w > (UINT64_MAX >> 4) ? int64_t(UINT64_MAX >> 4) : int64_t(w);
+    };
     vector<node_id> born, died;
     auto measure = [&](rewrite_arena::checkpoint const& since) {
         a.query_transitions(since, born, died);
         cost c;
-        for (auto n : born) { c.gates += weight(n); ++c.nodes; c.edges += num_children(a.get_expr(n)); }
-        for (auto n : died) { c.gates -= weight(n); --c.nodes; c.edges -= num_children(a.get_expr(n)); }
+        for (auto n : born) { c.gates += weight(n); c.arith += arith(n); ++c.nodes; c.edges += num_children(a.get_expr(n)); }
+        for (auto n : died) { c.gates -= weight(n); c.arith -= arith(n); --c.nodes; c.edges -= num_children(a.get_expr(n)); }
         return c;
     };
     // sea-mlir's revisits: a rejected candidate waits until a commit touches its node (or a node
@@ -372,7 +385,9 @@ query_lookahead::result query_lookahead::run_local(rewrite_builder& b, arena_par
                             ~restore_path() { path.shrink(size); }
                         } path_scope{path, path.size()};
                         path.push_back(c);
-                        bool commit = delta < cost{} && (!pareto || (delta.gates <= 0 && delta.nodes <= 0));
+                        // An arithmetic gain may add nodes (17.3: a product pushed into an ite).
+                        bool commit = delta < cost{} && (!pareto || (delta.gates <= 0 && delta.arith <= 0 &&
+                                                                     (delta.nodes <= 0 || delta.arith < 0)));
                         if (commit) {
                             gates = uint64_t(int64_t(gates) + delta.gates);
                             outcome.freed += died.size(); outcome.created += born.size();

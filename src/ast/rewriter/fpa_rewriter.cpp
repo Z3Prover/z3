@@ -31,6 +31,7 @@ fpa_rewriter::fpa_rewriter(ast_manager & m, params_ref const & p) :
 void fpa_rewriter::updt_params(params_ref const & _p) {
     fpa_rewriter_params p(_p);
     m_hi_fp_unspecified = p.hi_fp_unspecified();
+    m_arena_rules = p.fpa_arena_rules();
 }
 
 void fpa_rewriter::get_param_descrs(param_descrs & r) {
@@ -284,6 +285,13 @@ br_status fpa_rewriter::mk_add(expr * arg1, expr * arg2, expr * arg3, expr_ref &
 }
 
 br_status fpa_rewriter::mk_sub(expr * arg1, expr * arg2, expr * arg3, expr_ref & result) {
+    // (+oo) - (+oo) and (-oo) - (-oo) are NaN under every rounding mode.
+    scoped_mpf v2(m_fm), v3(m_fm);
+    if (m_util.is_numeral(arg2, v2) && m_util.is_numeral(arg3, v3) &&
+        m_fm.is_inf(v2) && m_fm.is_inf(v3) && m_fm.sgn(v2) == m_fm.sgn(v3)) {
+        result = m_util.mk_nan(arg2->get_sort());
+        return BR_DONE;
+    }
     // a - b = a + (-b)
     result = m_util.mk_add(arg1, arg2, m_util.mk_neg(arg3));
     return BR_REWRITE2;
@@ -367,6 +375,11 @@ br_status fpa_rewriter::mk_rem(expr * arg1, expr * arg2, expr_ref & result) {
 
 br_status fpa_rewriter::mk_abs(expr * arg1, expr_ref & result) {
     if (m_util.is_nan(arg1)) {
+        result = arg1;
+        return BR_DONE;
+    }
+    if (m_arena_rules && is_app_of(arg1, m_util.get_family_id(), OP_FPA_ABS)) {
+        // fpa_arena_rules (ARENA2_PLAN.md 19.4, N6.e): fp.abs is idempotent
         result = arg1;
         return BR_DONE;
     }
@@ -557,6 +570,12 @@ br_status fpa_rewriter::mk_round_to_integral(expr * arg1, expr * arg2, expr_ref 
 br_status fpa_rewriter::mk_float_eq(expr * arg1, expr * arg2, expr_ref & result) {
     scoped_mpf v1(m_fm), v2(m_fm);
 
+    if (m_arena_rules && (m_util.is_nan(arg1) || m_util.is_nan(arg2))) {
+        // fpa_arena_rules (N6.e): NaN is fp.eq to nothing
+        result = m().mk_false();
+        return BR_DONE;
+    }
+
     if (m_util.is_numeral(arg1, v1) && m_util.is_numeral(arg2, v2)) {
         result = (m_fm.eq(v1, v2)) ? m().mk_true() : m().mk_false();
         return BR_DONE;
@@ -577,6 +596,11 @@ app * fpa_rewriter::mk_neq_nan(expr * arg) {
 
 br_status fpa_rewriter::mk_lt(expr * arg1, expr * arg2, expr_ref & result) {
     if (m_util.is_nan(arg1) || m_util.is_nan(arg2)) {
+        result = m().mk_false();
+        return BR_DONE;
+    }
+    if (m_arena_rules && arg1 == arg2) {
+        // fpa_arena_rules (N6.e): x < x is false, also for NaN
         result = m().mk_false();
         return BR_DONE;
     }

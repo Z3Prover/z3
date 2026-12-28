@@ -11,7 +11,7 @@ Copyright (c) 2026 Microsoft Corporation
 namespace arena2 {
 
 bool lookahead_rewriter::cost::operator<(cost const& other) const {
-    return std::tie(gates, nodes, edges) < std::tie(other.gates, other.nodes, other.edges);
+    return std::tie(gates, arith, nodes, edges) < std::tie(other.gates, other.arith, other.nodes, other.edges);
 }
 
 lookahead_rewriter::cost lookahead_rewriter::measure(node_id root, node_set* frontier,
@@ -34,6 +34,7 @@ lookahead_rewriter::cost lookahead_rewriter::measure(node_id root, node_set* fro
     todo.push_back({root, false});
     cost result;
     uint64_t visits = 0, limit = uint64_t(params.lookahead_max_nodes()) * 4;
+    arith_weights weights(params);
     while (!todo.empty()) {
         if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
         if (++visits > limit) throw budget{};
@@ -79,6 +80,7 @@ lookahead_rewriter::cost lookahead_rewriter::measure(node_id root, node_set* fro
         else if (b.is_basic(n, OP_EQ) && count == 2 && b.bv.is_bv_sort(b.a.get_sort(b.a.arg(n, 0))))
             gates = b.bv.get_bv_size(b.a.get_sort(b.a.arg(n, 0)));
         result.gates = add(result.gates, gates);
+        result.arith = add(result.arith, query_cost::arith_weight(b, n, weights));
     }
     return result;
 }

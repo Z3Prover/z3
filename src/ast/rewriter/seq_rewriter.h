@@ -88,6 +88,7 @@ class seq_rewriter {
     expr_ref_vector m_es, m_lhs, m_rhs;
     bool m_coalesce_chars = true;
     unsigned m_max_power_expansion = 2;
+    bool m_arena_rules = false;
     bool           m_in_bisim { false };   
     unsigned       m_re_deriv_depth { 0 };
     static const unsigned m_max_re_deriv_depth = 512;
@@ -203,6 +204,8 @@ class seq_rewriter {
     bool try_collapse_re_union(expr* a, expr* b, expr_ref& result);
     bool try_collapse_re_inter(expr* a, expr* b, expr_ref& result);
     br_status mk_re_star(expr* a, expr_ref& result);
+    bool absorb_star_union(expr* a, expr_ref& result);
+    lbool arena_matches(expr* re, zstring const& s, unsigned depth, unsigned& budget);
     br_status mk_re_diff(expr* a, expr* b, expr_ref& result);
     br_status mk_re_xor(expr* a, expr* b, expr_ref& result);
     br_status mk_re_xor0(expr* a, expr* b, expr_ref& result);

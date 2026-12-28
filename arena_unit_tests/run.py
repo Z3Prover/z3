@@ -3101,7 +3101,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("phase", choices=("extract", "prepare", "pulse", "update", "update-scoped"))
     parser.add_argument("--output", type=Path, default=ROOT / "build" / "arena_unit_tests")
-    parser.add_argument("--test-z3", type=Path, default=ROOT / "build" / "test-z3.exe")
+    parser.add_argument("--test-z3", type=Path, default=ROOT / "build" / "test-arena2.exe")
     parser.add_argument("--rows", type=lambda s: {int(x) for x in s.split(",")})
     parser.add_argument("--fstar", type=Path)
     parser.add_argument("--smt", type=Path)

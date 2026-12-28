@@ -35,9 +35,9 @@ then run the smallest relevant existing selection.
 | Change | Required local validation |
 |---|---|
 | Instructions or prose only | `git diff --check`; check referenced commands/paths. No solver build, F*, bindings or unit tests. |
-| Arena lifecycle, sharing, rollback or construction | Build `test-z3`; select affected `rewrite_arena`, `arena_rewriter`, `arena_bv_sharing`, `arena_seq_rewriter`, `arena_theory_plugins` suites. Shared invariants may require all five. |
+| Arena lifecycle, sharing, rollback or construction | Build `test-arena2` (arena1 and its test-z3 suites were retired in ARENA2_PLAN.md N7); select affected `rewrite_arena2`, `arena2_rewriter`, `arena2_bv_sharing`, `arena2_seq_rewriter`, `arena2_theory_plugins` suites. Shared invariants may require all five. |
 | One theory reducer or tactic | Its native suite plus affected arena integration/proof cases; exercise the actual public path if changed. |
-| Certified producer or F* contract | Changed module/test roots, their complete local proof closure and affected clients; regeneration and native adapter checks when generated inputs change. Include `arena_certified_expansion` when relevant. |
+| Certified producer or F* contract | Changed module/test roots, their complete local proof closure and affected clients; regeneration and native adapter checks when generated inputs change. Include `test-arena2 arena2_certified` when relevant. |
 | Python/API/benchmark harness | Source-rooted relevant unittest class/methods; build the library/bindings only when needed. |
 | Matrix extraction or external proof adapter | Relevant `arena_unit_tests` harness tests and selected row IDs; real checker replay for the changed transport. |
 | Build, packaging or CI | Validate the affected configuration/target or workflow commands. Sanitizers only when memory/lifetime behavior or sanitizer gates are in scope. |
@@ -69,9 +69,9 @@ users/processes; detected cores are a ceiling, not an entitlement on a shared ho
 # New build only, from a configured C++ developer shell:
 cmake -GNinja -S . -B build -DCMAKE_BUILD_TYPE=Release -DZ3_BUILD_TEST_EXECUTABLES=ON
 # Request only the targets used by this change:
-cmake --build build --target test-z3 --parallel $jobs
+cmake --build build --target test-arena2 --parallel $jobs
 # Example for a sharing/rollback change; adjust selectors and worker budget:
-.\build\test-z3.exe /j:4 rewrite_arena arena_rewriter arena_bv_sharing
+.\build\test-arena2.exe rewrite_arena2 arena2_rewriter arena2_bv_sharing
 ```
 
 Build `shell` when using the executable, `libz3` when using the library, and

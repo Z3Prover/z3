@@ -3481,6 +3481,412 @@ Findings:
 - The change is adopted for its simplicity and 4 bytes per id slot, not as a
   measured speedup.
 
+### a2n3 (2026-12-27): round N3, rule source per family (default `mixed`)
+
+**A/B per family.**
+- Binary: `z3-arena2-t31.exe` (= t30, SHA A6307FC3).
+- Arms: `arena2_base` with `:arena2_theory_rewriters |arena|` against
+  `arena2_variant` with `|legacy:<family>|`, both on the same binary under the same
+  load. Each family runs rw on its logics and `se_lin` on one pipeline logic.
+- Two repetitions, compared by per-file minimum time. `--timeout 2 --jobs 16`
+  at about 1.4 busy cores.
+
+| family | arm | logics | files | time legacy/arena2 | > 50 ms | nodes | larger / smaller | timeouts arena2 ? legacy |
+|---|---|---|---:|---:|---|---:|---|---|
+| basic | rw | QF_UF, QF_UFLIA | 1000 | 1.026 | 38 files 0.956 | 1.0012 | 94 / 20 | 0 ? 0 |
+| basic | se_lin | QF_UF | 489 | 1.126 | 69 files **1.440** | 1.0426 | 102 / 41 | 0 ? **11** |
+| array | rw | QF_AX, QF_ALIA | 676 | 1.013 | none | 1.0000 | 0 / 0 | 0 ? 0 |
+| array | se_lin | QF_ALIA | 176 | 1.036 | 13 files **1.219** | 1.0000 | 2 / 0 | 0 ? 0 |
+| datatype | rw | QF_DT, QF_UFDT | 677 | 1.005 | none | 1.0000 | 0 / 0 | 0 ? 0 |
+| datatype | se_lin | QF_UFDT | 177 | 1.031 | 132 files 0.990 | 1.0000 | 0 / 0 | 0 ? 0 |
+| seq | rw | QF_S, QF_SLIA | 1000 | 0.993 | 25 files **0.007** | **0.9257** | 129 / 259 | 0 ? 0 |
+| seq | se_lin | QF_SLIA | 487 | 1.236 | 4 files 1.010 | 0.9349 | 102 / 90 | 12 ? 13 |
+
+**QF_DT `se_lin` confirmation** (same binary, 1,000 runs): legacy datatype rules
+against arena2's are 1.033 overall and 0.985 on 140 files over 50 ms, with
+summed time 48.27 s against 48.02 s.
+
+**Decisions** (19.2 rule, plus user decisions for strings, fpa, pb and dl):
+- **legacy:** datatype; seq/char (user decision); fpa, pb and
+  datalog_relation (user decision, no corpus).
+- **arena2:**
+  - basic (legacy is 1.44x in the pipeline with 11 more timeouts, and outputs
+    grow 4%);
+  - array (legacy is 1.22x in the pipeline on the larger files);
+  - bv (15.1);
+  - arith (decided in N3b, 19.9).
+
+**Why legacy seq rewriting wins:** arena2's sequence plugin takes about 0.25 s on
+the `20250410-matching` sub-find/sub-matching files, against about 1 ms for the
+legacy rules with identical output. Overall, legacy outputs are 7% smaller.
+
+**Known seq pipeline regression:** `QF_SLIA big/18568.corecstrs.readable` times
+out in `se_lin` (arena2 rules: 2 ms).
+- After arena2's solve-eqs substitutes the definition chain, a 375-character
+  constant meets `(str.++ T4_6 "//" T3_6)` under an `ite`.
+- The legacy `seq_rewriter` splits the equation over every length position
+  (`(>= (+ 375 (* -1 (str.len T3_6))) k)` for each k) and re-expands each
+  piece, rebuilding the long literals each time: the work grows with the cube
+  of the constant's length.
+- Legacy `solve-eqs` followed by `simplify` on the same input takes 0.05 s,
+  because it does not substitute into the `ite`.
+
+**Gate** (`z3-arena2-t32.exe`, SHA 245BA9EA, default `mixed`, against t30
+default `arena`; plain configs, one repetition):
+
+| logic | config | time t32/t30 | > 50 ms | nodes | larger / smaller | timeouts |
+|---|---|---:|---|---:|---|---|
+| QF_BV, QF_UF, QF_LIA (controls) | arena2 | 1.02-1.06 | 0.98-1.00 | 1.0000 | 0 / 0 | unchanged |
+| QF_DT | arena2 / se_lin | 1.055 / 1.084 | - / 1.093 (load; see confirmation) | 1.0000 | 0 / 0 | 0 ? 0 |
+| QF_UFDT | arena2 / se_lin | 1.052 / 1.024 | - / 1.043 | 1.0000 | 0 / 0 | 0 ? 0 |
+| QF_S | arena2 | 1.067 | 15 files 0.011 | 0.8868 | 45 / 167 | 0 ? 0 |
+| QF_S | se_lin | 1.861 | 6 files 1.745 | 0.8279 | 185 / 107 | 14 ? 16 |
+| QF_SLIA | arena2 | 0.954 | 10 files 0.012 | 0.9664 | 84 / 92 | 0 ? 0 |
+| QF_SLIA | se_lin | 1.313 | 4 files 1.193 | 0.9349 | 102 / 90 | 11 ? 13 |
+
+- The control logics have identical outputs.
+- The string pipeline is slower on small files and has 2 more timeouts per logic.
+  This is accepted per the user's decision to use the legacy string rules.
+- **Run budget exceeded:** the round used about 27,500 runs (A/B 2 x 8,412,
+  gate 9,708, confirmation 1,000) against the 10,000 target. The A/B was repeated
+  because each repetition took about a minute.
+- test-arena2 13/13. `arena2_seq_rewriter` now pins the `arena` rule source,
+  because it tests arena2's own sequence plugin until N4.
+
+### a2n3b (2026-12-27): round N3b.2, sign split in the legacy `arith_rewriter`
+
+R0 shadow comparison: `arena2_base` = `mixed` against `arena2_variant` =
+`mixed` + `legacy:arith`, rw, `--timeout 2 --jobs 16`.
+
+| run | binary | change | failures (legacy arm) | nodes IDL / LIA / LRA / RDL |
+|---|---|---|---|---|
+| r0 | t33 (31265463) | none | 0 | 1.060 / 1.049 / 1.050 / 1.271 |
+| r1 | t34 (1E57E445) | `arith_split_sign` | 32 crashes, 4 timeouts | 0.996 / 1.008 / 0.964 / 0.987 |
+| r2 | t35 (4379E0D2) | sides in sum normal form | 0 | 0.996 / 1.007 / 0.966 / 0.987 |
+
+r1's crashes (QF_LRA `uart-*`) and timeouts (QF_LIA `wisa*`) came from a
+`BR_DONE` result that was not in sum normal form (the constant was last). It
+reused an already-rewritten arena node, and the arena's
+`std::invalid_argument` terminated the process. Details are in
+`ARENA2_PLAN.md` 19.9 (N3b.2).
+
+r2 rewrite time, legacy against arena2: IDL 1.330, LIA 0.959, LRA 1.030,
+RDL 1.575.
+### a2n3b.3: legacy arith keeps strict comparisons (2026-12-27)
+
+`arith_keep_strict` (default off; on in the arena2 legacy adapter). Binary
+`z3-arena2-t36.exe` (SHA F4A0E060); same command as a2n3b r2 with `--out
+a2n3b_r3.jsonl`; 3,504 runs, 24 s, 0 failures.
+
+| logic | nodes legacy/arena2 (r2 -> r3) | files larger / smaller (r2 -> r3) | time legacy/arena2 |
+|---|---:|---|---:|
+| QF_IDL | 0.9964 -> 0.9959 | 93/243 -> 112/187 | 1.383 |
+| QF_LIA | 1.0066 -> 1.0067 | 95/98 -> 63/54 | 1.047 |
+| QF_LRA | 0.9656 -> 0.9435 | 133/195 -> 78/175 | 0.947 |
+| QF_RDL | 0.9865 -> 0.9775 | 85/59 -> 0/144 | 1.492 |
+
+### a2n3b.4: legacy arith puts numerals on the right (2026-12-27)
+
+`arith_numeral_right` (default off; on in the arena2 legacy adapter). Binary
+`z3-arena2-t37.exe` (SHA 3F921CD3); same command as a2n3b r3 with `--out
+a2n3b_r4.jsonl`; 3,504 runs, 27 s, 0 failures. Identity sample: 50 random
+files per logic (seed 7), printed goals compared as text.
+
+| logic | nodes legacy/arena2 (r3 -> r4) | files larger / smaller (r3 -> r4) | time legacy/arena2 | identical output, 50-file sample (t36 -> t37) |
+|---|---:|---|---:|---|
+| QF_IDL | 0.9959 -> 0.9959 | 112/187 -> 112/187 | 1.372 | 10 -> 10 |
+| QF_LIA | 1.0067 -> 1.0051 | 63/54 -> 59/59 | 1.041 | 16 -> 16 |
+| QF_LRA | 0.9435 -> 0.9435 | 78/175 -> 74/178 | 0.996 | 16 -> 20 |
+| QF_RDL | 0.9775 -> 0.9775 | 0/144 -> 0/144 | 1.534 | 0 -> 0 |
+
+### a2n3b.6: binary distinct final under legacy arith (2026-12-27)
+
+`z3-arena2-t38.exe` (SHA 0008D232); same command as a2n3b r2 with `--out
+a2n3b_r5.jsonl`; 3,504 runs, 25 s, 0 failures. Output identical to t37 on a
+400-run sample (both arms) and on `vlsat3_c77`/`c85`.
+
+| logic | time legacy/arena2 (r4 -> r5) | nodes legacy/arena2 |
+|---|---:|---:|
+| QF_IDL | 1.372 -> 1.269 | 0.9959 |
+| QF_LIA | 1.041 -> 1.027 | 1.0051 |
+| QF_LRA | 0.996 -> 0.978 | 0.9435 |
+| QF_RDL | 1.534 -> 1.492 | 0.9775 |
+
+### a2n3b.7: deferred differences under legacy inequalities (2026-12-27)
+
+`z3-arena2-t39.exe` (SHA FA5BFF72); same command as a2n3b r2 with `--out
+a2n3b_r6.jsonl`; 3,504 runs, 24 s, 0 failures. Output identical to t38 on the
+full four-logic corpus for the legacy-arith arm (1,752 files) and on a 200-file
+sample for the arena2-arith arm.
+
+| logic | time legacy/arena2 (r5 -> r6) | nodes legacy/arena2 |
+|---|---:|---:|
+| QF_IDL | 1.269 -> 1.217 | 0.9959 |
+| QF_LIA | 1.027 -> 1.034 | 1.0051 |
+| QF_LRA | 0.978 -> 0.989 | 0.9435 |
+| QF_RDL | 1.492 -> 1.319 | 0.9775 |
+
+### a2n3b.8: legacy arith results normalized in the adapter (2026-12-27)
+
+`z3-arena2-t40.exe` (SHA 6C291F0B), option `arena2_legacy_final` (default true);
+same command as a2n3b r2 with `--out a2n3b_r7.jsonl`; 3,504 runs, 23 s, 0
+failures. Output identical to t39 on the full legacy-arm corpus (1,752 files) and
+a 200-file arena2-arm sample.
+
+| logic | time legacy/arena2 (r6 -> r7) | nodes legacy/arena2 |
+|---|---:|---:|
+| QF_IDL | 1.217 -> 1.215 | 0.9959 |
+| QF_LIA | 1.034 -> 1.015 | 1.0051 |
+| QF_LRA | 0.989 -> 0.994 | 0.9435 |
+| QF_RDL | 1.319 -> 1.313 | 0.9775 |
+
+### a2n3b.9: legacy arith by default, arena2 arith deleted (2026-12-27)
+
+`z3-arena2-t41.exe` (SHA 84D08303). Identity against t40's legacy-arith arm on
+IDL/LIA/LRA/RDL: 1,752/1,752 identical (3,504 runs). Other arithmetic logics,
+t40 default (arena2 arith) against t41 default, config `arena2`, `--timeout 2
+--jobs 16`, outputs `a2n3b9_t40.jsonl` / `a2n3b9_t41.jsonl` (6,038 runs):
+
+| logic | files | failures t40 / t41 | nodes t41/t40 | files larger / smaller | time t41/t40 |
+|---|---:|---|---:|---|---:|
+| QF_AUFLIA | 500 | 0 / 0 | 0.9983 | 9 / 14 | 0.991 |
+| QF_NIA | 500 | 0 / 0 | 0.9972 | 46 / 131 | 1.282 |
+| QF_NRA | 517 | 0 / 0 | 0.9983 | 116 / 153 | 0.842 |
+| QF_SLIA | 500 | 0 / 0 | 0.9604 | 20 / 31 | 1.045 |
+| QF_UFLIA | 502 | 2 / 2 | 0.9971 | 39 / 135 | 1.110 |
+| QF_UFLRA | 500 | 0 / 0 | 1.0018 | 65 / 126 | 1.083 |
+
+### a2n4: unused arena2 theory plugins removed (2026-12-27)
+
+Binary `z3-arena2-t42.exe` (SHA 0F02FFBD) against t41. seq, char, datatype,
+datalog_relation, fpa and pb (and arith since a2n3b.9) always use the legacy
+rewriters; the custom arena2 plugins are deleted.
+
+| gate | files | runs | identical | time |
+|---|---:|---:|---:|---:|
+| t41 default vs t42 default (QF_S, QF_SLIA, QF_DT, QF_UFDT all; QF_LIA, QF_BV, QF_AUFLIA, QF_NRA 60 each) | 1,917 | 3,834 | 1,917 | 42 s |
+| t41 `legacy:arith,datatype,seq,char,fpa,pb,datalog_relation` vs t42 `arena` (100 per string/DT logic, 60 per other) | 640 | 1,280 | 639 | 33 s |
+
+The single routing difference (`QF_BV/uclid_contrib_smtcomp09/stall_bv_formula.smt2`)
+times out at 20 s on both binaries; its partial output also varies between two
+t42 runs. The `arena2L*` and `arena2v` comparison configurations are removed.
+
+### a2n6g: finite_set through the legacy rewriter (2026-12-27)
+
+Binary `z3-arena2-t62.exe` (SHA 60C4E972) against t61 (N6.p). arena2's own
+`finite_set_rewriter` is deleted; the finite_set family uses the legacy
+`finite_set_rewriter`, with the two rules only arena2 had behind
+`rewriter.finite_set_arena_rules` (default off, on in the arena2 adapter).
+Gate `gate6g.py` over the a2t29-seeded corpus, 12 jobs (CPU load 33% of 20
+logical cores beforehand), receipt `compare\a2n6g_gate_a2t29.json`.
+
+| gate | files | runs | identical | time |
+|---|---:|---:|---:|---:|
+| t61 default vs t62 default; t61 certified vs t62 certified | 1,175 | 4,700 | 1,170 / 1,170 | 139.6 s |
+
+Every default difference is a known timeout/error file (grep0095, the two
+ponylink files, Certora 3106, certora 0048). The certified differences are
+these files minus grep0095 plus the accepted `picorv32_mutBX` certified case,
+which is also the single new error/timeout. Certified/default time ratio 1.089;
+t62/t61 certified 1.005. Replay extraction `fstar_n6g`: 1,144 PASS; only
+r1053/r1076/r1077 artifacts change, by node numbering.
+
+### a2n6h: recfun through the legacy rewriter (2026-12-27)
+
+Binary `z3-arena2-t64.exe` (SHA ABA85223) against t62 (N6.g). arena2's own
+`recfun_rewriter` is deleted; the recfun family uses the legacy
+`recfun_rewriter`, with non-recursive unfolding at any arguments behind
+`rewriter.recfun_arena_rules` (default off, on in the arena2 adapter).
+Gate `gate6h.py` over the a2t29-seeded corpus, 16 jobs (CPU load 5% of 20
+logical cores beforehand), receipt `compare\a2n6h_gate_a2t29.json`.
+
+| gate | files | runs | identical | time |
+|---|---:|---:|---:|---:|
+| t62 default vs t64 default; t62 certified vs t64 certified | 1,175 | 4,700 | 1,170 / 1,168 | 114.6 s |
+
+Every difference is a known timeout/error file (grep0095, the two ponylink
+files, Certora 3106, certora 0048) or one of the accepted certified
+`picorv32_mutAX`/`mutBX` cases, which are the two new errors/timeouts. Time
+ratios were not captured in this run. Replay extraction `fstar_n6h`: 1,144
+PASS; only the recfun rows r1127, r1128, r1129 and r1132 change.
+
+### a2n6i: ff through the legacy rewriter (2026-12-27)
+
+Binary `z3-arena2-t65.exe` (SHA BB6FA004) against t64 (N6.h). arena2's own
+`ff_rewriter` is deleted; the ff family and the certified ff adapter's
+candidate producer use the legacy `ff_rewriter`. Gate `gate6i.py` over the
+a2t29-seeded corpus, 16 jobs (CPU load 5% of 20 logical cores beforehand),
+receipt `compare\a2n6i_gate_a2t29.json`.
+
+| gate | files | runs | identical | time |
+|---|---:|---:|---:|---:|
+| t64 default vs t65 default; t64 certified vs t65 certified | 1,175 | 4,700 | 1,170 / 1,168 | 112.1 s |
+
+Every difference is a known timeout/error file (grep0095, the two ponylink
+files, Certora 3106, certora 0048) or one of the accepted certified
+`picorv32_mutAX`/`mutBX` cases, which are the two new errors/timeouts.
+Certified/default time ratio 1.068; t65/t64 certified 1.003. Replay
+extraction `fstar_n6i`: 1,144 PASS, no artifact changes.
+
+### a2n7: arena1 retired (2026-12-27)
+
+t66 (00A390EA, arena1 no longer built; `maximize_bv_sharing_rw` on arena2) versus t65, 1,175 files / 4,700 runs, jobs 16, 114.7 s, receipt `a2n7_gate_a2t29.json`.
+
+| measure | value |
+|---|---|
+| default identical t65/t66 | 1170 / 1175 |
+| cert t66 == cert t65 | 1168 / 1175 |
+| cert new errors/timeouts | 2 (accepted picorv32 mutAX/mutBX) |
+| time cert/default | 1.081 |
+| time cert t66/t65 | 1.000 |
+| default check-sat, 60 BV files | 0 diffs, time 1.000 |
+
+Diffs are the known timeout files (grep0095, two ponylink, Certora 3106, certora 0048). Replay extraction `fstar_n7`: 1,144 PASS, identical to N6.i.
+
+### a2n8.1: linear solve-eqs (2026-12-27)
+
+t67 (F369ECDE). A/B on the solve-eqs pipeline (`arena2_se_lin_base` / `_variant`, `:arena_solve_eqs_linear false` / `true`, timeout 2 s, jobs 16):
+
+| logic | timeouts off / on | outputs changed | time on/off |
+|---|---|---|---|
+| QF_BV | 5 / 7 | 0 | 1.032 |
+| QF_IDL | 17 / 16 | 0 | 1.007 |
+| QF_LIA | 24 / 24 | 0 | 1.001 |
+| QF_LRA | 16 / 16 | 0 | 0.980 |
+| QF_UFBV | 10 / 10 | 0 | 1.004 |
+| QF_BV, legacy bv rules | 42 / 42 | 0 | 1.041 |
+| QF_UFBV, legacy bv rules | 14 / 14 | 0 | 0.982 |
+
+The timeout flips are files at 1.7-1.95 s; rerun alone, both arms take the same time. Results in `a2n8_1_selin.jsonl` and `a2n8_1_selin_legacybv.jsonl`. Standard gate t66 vs t67: default 1170/1175, cert 1168/1175, cert/default 1.077, t67/t66 cert 0.991 (`a2n8_1_gate_a2t29.json`).
+
+Legacy bv rules give 42 QF_BV pipeline timeouts against 7 with arena2's bv rules; linear solving does not explain that gap.
+
+### a2n8.2: memory-limit crashes (2026-12-27)
+
+`arena_memory_budget` (decline at 75% of the memory limit) and on-demand own-assertion use counts in solve-eqs. A/B under `--memory 1024 --timeout 10`, QF_UFNIA/UFLIA/AUFBV (1,085 files), jobs 8.
+
+| config | t67 crash | t69 crash | crash -> ok | ok both, identical output | time t69/t67 |
+|---|---|---|---|---|---|
+| arena2 | 11 | 0 | 11 | 1,074 / 1,074 | 0.967 |
+| arena2_se_lin | 14 | 0 | 12 (2 -> timeout) | 1,056 / 1,056 | 0.959 |
+
+Peak memory: `lia/0054` arena2-simplify 1,380 MB (simplify 955 MB, budget 768 MB); picorv32 mutBX solve-eqs-arena2 2,483 MB -> 243 MB, 26 s -> 14 s. Standard gate (no limit) t67 vs t69: default 1170/1175, cert 1167/1175 (extra: a timeout near 20 s), cert t69/t67 1.003.
+
+### a2n8.3: arithmetic cost tier for lookahead (2026-12-27)
+
+t70 (4023A708), arena2 se_lin_la (`arena2_se_lin` + `:arena_query_lookahead true`) with `:arena_lookahead_arith` off (base) and on (variant), 5,392 runs, timeout 2 s, jobs 16, 90.8 s.
+
+| logic | files | output changed | time variant/base | not ok base/variant |
+|---|---|---|---|---|
+| QF_NIA | 500 | 0 | 1.006 | 1/1 |
+| QF_NRA | 517 | 0 | 0.992 | 2/2 |
+| QF_UFNIA | 510 | 10 (all smaller) | 1.019 | 62/61 |
+| QF_ANIA | 154 | 0 | 0.984 | 0/0 |
+| QF_AUFNIA | 15 | 0 | 0.995 | 0/0 |
+| QF_LIA (control) | 500 | 0 | 0.988 | 24/25 |
+| QF_LRA (control) | 500 | 0 | 1.015 | 17/17 |
+
+Changed files: distinct nonlinear products 506 -> 438. check-sat (20 s per arm): 2 more solved, one faster (12.7 -> 1.1 s), two slower (5.7 -> 13.5 s, 6.7 -> 8.1 s), no conflicting answers. Standard gate t69 vs t70: default 1170/1175, cert 1167/1175, known diffs; t70/t69 cert 0.993.
+
+### a2n8.4: duplicate-clause merging without reorder rebuilds (2026-12-27)
+
+t72 (B5F381E4). `arena2_merge_clauses` (default true) merges disjunctions through an order-insensitive key when `arena2_sort_changed_only` (a2t28) keeps them unsorted. 2 s timeout, 16 jobs.
+
+| comparison | runs | outputs larger | outputs smaller | nodes | time |
+|---|---:|---:|---:|---:|---:|
+| a2t28: sorted default vs kept, no merge (t28) | 8,508 | 122 | 0 | 1.0007 | 0.982 (QF_UF 0.949) |
+| t71 (kept clauses indexed only): default vs kept + merge | 8,508 | 4 | 0 | 1.00000 | 1.002 |
+| t72: default vs kept + merge | 8,508 | 0 | 0 | 1.00000 | 1.002 (QF_UF 0.911) |
+| t72 QF_UF: kept, no merge vs kept + merge (8 jobs) | 1,000 | 0 | 79 | 0.99756 | 1.045 |
+
+QF_UF families, t72 default vs kept + merge: NEQ 0.756, Rodin 0.712, CLEARSY 0.938, SEQ 0.931, PEQ 0.955, Goel 1.054, QG-classification 1.112 (0.277 to 0.308 s over 89 files).
+Gate t70 vs t72 (option off): default 1171/1175, cert 1168/1175, known diffs, cert t72/t70 1.006.
+
+### a2n8.5: arithmetic comparison fast path (2026-12-28)
+
+t73 (2C124FED) versus t72, `arena2-simplify`, 13 arithmetic logics, 5,464 files, paired runs, jobs 16, receipt `a2n8_5_exact.json`. Outputs are byte-identical on every file.
+
+| logic | files | t72 s | t73 s | t73/t72 |
+|---|---:|---:|---:|---:|
+| QF_IDL | 500 | 13.45 | 12.77 | 0.950 |
+| QF_LRA | 500 | 7.33 | 7.01 | 0.956 |
+| QF_UFIDL | 500 | 6.92 | 6.66 | 0.963 |
+| QF_LIA | 500 | 10.25 | 10.01 | 0.977 |
+| QF_RDL | 252 | 10.59 | 10.38 | 0.980 |
+| QF_UFNIA | 509 | 71.43 | 70.31 | 0.984 |
+| QF_UFLIA | 502 | 17.41 | 17.30 | 0.994 |
+| all 13 | 5,464 | | | 0.980 |
+
+Gap before the change (t72, `a2n8_5_base.jsonl`), rewrite time arena2/simplify: QF_IDL 4.01, QF_LIA 3.14, QF_LRA 4.90, QF_RDL 3.76. Worst files per family, median of 3 runs (ms):
+
+| family | simplify | simplify + arena arith options | arena2 |
+|---|---:|---:|---:|
+| jobshop (QF_IDL) | 115.8 | 147.0 | 310.5 |
+| skdmxa2 (QF_RDL) | 39.3 | 48.9 | 185.7 |
+| pb2010 (QF_LIA) | 23.7 | 30.5 | 104.6 |
+| LassoRanker (QF_LRA) | 23.0 | 37.7 | 125.5 |
+| asp (QF_IDL) | 62.0 | 69.0 | 170.4 |
+| parity (QF_IDL) | 7.8 | 13.2 | 84.0 |
+| scheduling (QF_RDL) | 29.6 | 43.3 | 91.9 |
+
+Gate t72 vs t73: default 1170/1175, cert 1168/1175 (known diffs), cert t73/t72 0.998. Replay extraction `fstar_n8_5`: 1,144 PASS, artifacts identical to N7.
+
+### a2n8.6: per-goal setup (2026-12-28)
+
+Phase cost per goal on the 201 QF_BV files where `simplify` takes under 1 ms (t73, `:arena2_profile`, mean of 40 files): arena2 1.14 ms per file against `simplify` 0.29 ms.
+
+| phase | ms per goal |
+|---|---:|
+| rewriter and plugin registry allocation | 0.054 |
+| query roots | 0.010 |
+| import | 0.102 |
+| rewrite | 0.694 |
+| teardown | 0.046 |
+| no-expand guard | 0.024 |
+
+t74 (EF7FA48C, parameter snapshots) versus t73, 4,008 files in eight logics, paired, jobs 16: 0 output differences in default and certified mode; time 0.979 default, 0.989 certified. Gate t73 vs t74: default 1169/1175, cert 1167/1175 (known diffs plus Certora `63058_..._22`, which timed out on t74 only in the gate; rerun 5 times per binary and mode with the gate's `run()` at `-T:20`: 0/20 timeouts, 14.4-15.9 s on both binaries, identical outputs, a load flip seen 8 times in 7 earlier gates), cert t74/t73 0.995.
+
+### a2n8.7: kept clause order by default (2026-12-28)
+
+t75 (94A48620) with `arena2_sort_changed_only` off versus on (the new default), 9 logics, 8,508 runs, jobs 16, `a2n8_7_ab.jsonl`:
+
+| logic | files | off s | on s | on/off | nodes on/off |
+|---|---:|---:|---:|---:|---:|
+| QF_UF | 500 | 2.30 | 2.11 | 0.919 | 1.00000 |
+| QF_UFIDL | 500 | 5.73 | 5.55 | 0.968 | 1.00000 |
+| QF_BV | 500 | 6.24 | 6.09 | 0.977 | 1.00000 |
+| QF_RDL | 252 | 11.19 | 11.03 | 0.986 | 1.00000 |
+| QF_DT | 500 | 2.26 | 2.24 | 0.991 | 1.00000 |
+| QF_LIA | 500 | 9.47 | 9.49 | 1.002 | 1.00000 |
+| QF_IDL | 500 | 13.34 | 13.71 | 1.028 | 1.00000 |
+| QF_AX | 500 | 0.44 | 0.46 | 1.033 | 1.00000 |
+| QF_UFLIA | 500 | 9.95 | 10.66 | 1.072 | 1.00000 |
+| all | 4,252 ok pairs | | | 1.007 | 1.00000 |
+
+No output grows. Alone, the slowest UFLIA files cost 0.988-1.047 (median of 5). Gate t74 vs t75: default output changes on 212 files and certified on 373 (clause order), none newly erroring or timing out; cert t75/t74 1.001. Replay `fstar_n8_7`: 1,144 PASS, pulse 1,108 ACCEPT / 36 PARTIAL, outcomes and controls identical to N6.p.
+
+### a2n8.8: incremental goal-size measure, not adopted (2026-12-28)
+
+Summed `arena2-simplify.guard-ms` over 945 files (40 per logic, seed 88), each variant against t75 in the same slot (jobs 16):
+
+| binary | variant | variant ms | t75 ms | ratio |
+|---|---|---:|---:|---:|
+| t76 D68CFD1C | hash sets, every node marked | 721 | 436 | 1.65 |
+| t77 8B7FEF9A | sorted vectors, shared nodes marked | 576 | 513 | 1.12 |
+| t78 C1BED463 | + fallback without common formulas | 549 | 476 | 1.15 |
+| t79 F86AECE0 | + majority threshold, cached before size | 605 | 452 | 1.34 |
+| t80 015024EE | + O(k) mark classification (3 reps) | 522 | 439 | 1.19 |
+
+The guard is 3.1% of arena2-simplify time at t75. Per file (t80 vs t75, minimum of 3, jobs 8) the gains total 14.3 ms (Certora UFBV 2068 11.84 -> 5.46 ms) and the losses 82.4 ms over many goals (pb2010 j3025_7 2.3 -> 4.0 ms alone). Reverted to t75's `num_exprs` before and after; the rebuilt binary has 0 output differences against t75 in 1,200 runs. See ARENA2_PLAN.md N8.8.
+
+### a2n8.9: wide bit-vector linear solve-eqs cost (2026-12-28)
+
+Found by SEA_MLIR_COMPARE a2r8: on QF_BV_small files under 5 ms, arena2 was 2.4x slower than in a2r5 (wide-vector files at 15-23 ms instead of 0.4-0.6 ms). The cause was N8.1's modulo-2^w coefficient arithmetic and modular inverse on 30,000-bit widths. t81 keeps residues of least magnitude, which is exact. Gate t75 vs t81: known diffs only, cert time 1.000. Exact check: 4,333 runs, 0 deterministic differences. Extraction identical. See ARENA2_PLAN.md N8.9 and SEA_MLIR_COMPARE a2r9.
+
+### a2n9.1: incremental sharing-trial cost (2026-12-28)
+
+`compress_bv` now prices a trial from the classes it changes instead of measuring the whole query. The result is exact: 0 mismatches against `measure()` in 5,709 VERIFY runs. On the 601 QF_BV_small files of 5-50 ms (Windows, per `apply`), t83/t81 is 0.950 and t83/sea 1.225 (t81 1.290); fft goes from 37 to 15 ms. Gate t81 vs t83: known diffs, cert 0.999. Exact check: no deterministic output difference. Extraction identical. See ARENA2_PLAN.md N9.1.
+
 ### Profiles behind the plan (r1 binary, ARM64 RelWithDebInfo)
 
 Sampled with VSDiagnostics/xperf on files at the median of each

@@ -2379,6 +2379,7 @@ off. "Rejected" means it was measured and then removed. Round ids refer to
 | 13 / D4 | link-only replace with pending marks, settled at pop | not started | Requires G2. |
 | 13, rewriter-local | deferred rebuild of linear subterms: a child handed up unreduced to a parent that collects it | adopted (a2t11, a2t13, a2t26) | `-` under comparisons 0.84x on IDL/RDL; `-` chains 0.52-0.74x on TM; BV add/sub chains: `bench_1297` 9x, QF_UFBV over 50 ms 0.89x. Outputs identical. |
 | 14 / L1 | public `th_rewriter::reduce_app` / `reduce_eq` | not started | L-all was not needed to answer X1-X3. |
+| 19 / N3 | per-family rule source, default `mixed` | adopted (a2n3) | Legacy for datatype (level), seq/char (rw much faster, outputs 7-17% smaller; user decision), fpa/pb/dl (user decision). basic and array stay arena2: legacy is 1.44x and 1.22x in the pipeline. |
 | 14 / L2 | provider interface and L-all | partly done | `:arena2_theory_rewriters` exists; L-all and the provider component do not (arena2 links `rewriter` directly). |
 | 14 / L3 | L-family `legacy_plugin<T>` | done | `arena2_legacy_rewriter.{h,cpp}`. |
 | 14 / L4 | harness configurations `arena2L*` | done | Run in every full round. |
@@ -2394,9 +2395,9 @@ off. "Rejected" means it was measured and then removed. Round ids refer to
 | 16 / F5 | junction fast path when operands are already sorted | rejected (a2t28) | A sorted pre-check in `sort_nodes` gained nothing (58.9 vs 57.5 ms on NEQ015): the cost is building the reordered node, not sorting. Reverted. |
 | 16 / F6 | inline buffers instead of per-call allocation | adopted (a2t10, a2t14) | 0.91x and 0.88x on arithmetic files over 50 ms. |
 | 16 / F7 | difference-logic fast paths | adopted (a2t7, a2t19) | `arena2_sub_atoms`, `arena2_difference_bound`: IDL/RDL 0.91x, jobshop 0.91x. |
-| 16 / F8 | incremental goal-size measure | not started | Not shown as a hotspot in the P1 counters. |
+| 16 / F8 | incremental goal-size measure | measured, not adopted (N8.8) | Not shown as a hotspot in the P1 counters; five exact variants (t76-t80) were all slower than `num_exprs` before and after. |
 | 16 / F9 | drop `link::count` | adopted (N1, a2t30) | `m_parents` is an `unsigned_vector` of list heads; `num_uses` walks the list. Outputs identical; time level (files over 50 ms 0.974x, noise). Saves 4 bytes per id slot and the per-argument count updates. |
-| 17 / L0-L2 | arithmetic cost tier and candidates A0-A6 for lookahead and solve-eqs | not started | Planned. |
+| 17 / L0-L2 | arithmetic cost tier and candidates A0-A6 for lookahead and solve-eqs | L0 + A2 done (N8.3, default off); L2, A0/A1/A3/A5/A6 not started | 10 certora UFNIA files smaller, nonlinear products 506 -> 438, 2 more solved, 1 slower. |
 | a2t2 | single-use associative chains reduced once | adopted | arena2/simplify 2.35 to 2.11. |
 | a2r1 | 32-byte `field_undo` journal records | adopted | Peak undo 31.0 to 15.5 MB on predicate_704. |
 | a2t6 | flatten only the top of a chain (`arena2_flatten_once`) | adopted | Removes quadratic rebuilds; 0.91x. |
@@ -2451,6 +2452,10 @@ arena1 still builds.
 - **Adoption rule:** take legacy for a family only if it is not slower (time
   ratio <= 1.0, outside the 0.976 noise floor counted against legacy), output
   nodes <= 1.01, and pipeline timeouts are not higher.
+- **Done (N3, 2026-12-27): default `mixed`.** Legacy rules for datatype, seq,
+  char, fpa, pb and datalog_relation; arena2 rules for basic, array, bv and
+  arith (arith pending N3b). Measurements are in `ARENA_THEORY_COMPARE.md`
+  a2n3. A known seq pipeline regression on one QF_SLIA file is recorded there.
 - **Expected from 15.1 (a2t3) and later rounds:**
   - basic/UF, array, datatype, seq/char, fpa, pb and dl go to legacy;
   - bv stays `arena2_bv_rewriter` (legacy bv gave about 300 more QF_BV pipeline
@@ -2484,6 +2489,32 @@ arena1 still builds.
   - drop the `arena2L*` configs from `scripts\arena_theory_compare.py`'s defaults
     and from the round instructions. `arena2v` in `sea_mlir_compare` is the
     same comparison, so drop it too.
+- **Done (N4, 2026-12-27).** Deleted `arena2_{seq,char,datatype,dl,fpa,pb}_rewriter`
+  (12 files, CMake and `PORT_MANIFEST.json` entries). The engine registers
+  `mk_legacy_plugin` for these families and for arith, and
+  `is_legacy_only_family` makes every spec (`mixed`, `arena`, `legacy`) route
+  them to legacy; `arena` now differs from `mixed` only for basic/array/bv.
+  - Tests: `arena2_theory_plugins` uses a `legacy<Family>` wrapper (exact or
+    SMT-equivalent results; legacy declines are printed, about 10 fpa/dl
+    fixtures where arena2 folded to `false`). `arena2_seq_rewriter` checks
+    exact-or-equivalent against legacy; the arena2-native payload/budget cases
+    were removed.
+  - Shared code: `seq_rewriter` `str.to_int(str.from_int b)` returned `BR_DONE`
+    on an unnormalized `(>= b 0)` (also non-idempotent in plain `simplify`);
+    it now returns `BR_REWRITE2`. `simplify` output changes for that pattern
+    (`(>= (* -1 n) 0)` becomes `(<= n 0)`).
+  - Scripts: `arena2L*` configs removed from `arena_theory_compare(.py, _plot.py)`;
+    `arena2v` removed from `sea_mlir_compare.py`.
+  - Gates (`z3-arena2-t42.exe`, SHA 0F02FFBD): test-arena2 13/13; test-z3 seq
+    selection 30/31 (`get_consequences` fails in
+    `test_custom_simplifier_proof_contract`, pre-existing: `then_simplifier`
+    skips proof-less simplifiers instead of rejecting them; untouched code).
+    Identity t41 vs t42 default on QF_S/QF_SLIA/QF_DT/QF_UFDT (all files) plus
+    60 sampled each of QF_LIA/QF_BV/QF_AUFLIA/QF_NRA: 1,917/1,917 identical
+    (3,834 runs, 42 s). Routing t42 `arena` vs t41
+    `|legacy:arith,datatype,seq,char,fpa,pb,datalog_relation|`: 639/640
+    identical; the one difference is a QF_BV file that times out at 20 s in
+    both (two t42 runs also differ from each other).
 - Cross-theory glue stays: lookahead candidates, `can_flatten`, DAG guards and
   `factor`.
 
@@ -2512,6 +2543,70 @@ arena1 still builds.
 
 ### 19.4 Objective 3: proof tests
 
+**Status of 3a (N2, 2026-12-27).**
+- **Native suites:** test-arena2 13/13 and the 20 arena1 test-z3 suites pass
+  (`rewrite_arena` ... `arena_proofs`, `arena_certified_*`).
+- **Native replay extraction** (`run.py extract`, all 1,145 rows) first gave 24
+  arena-engine MISMATCH rows: `(bvxor a #xff)` stayed unrewritten, a shadowed
+  store was not dropped, and so on.
+  - Cause: the arena1 certified producers became opt-in (`arena_certified`,
+    default false), while the replay matrix was recorded with them always on.
+  - Fix: `native.cpp` turns `arena_certified` on for arena-engine rows unless a
+    row sets it. Result: 1,145 PASS.
+- **F* replay** has not run: no F* toolchain on this host (Windows ARM64, WSL
+  aarch64). The last campaign, `results.json` of 2026-12-16 (F* 2026.12.06,
+  Linux x86_64, rev 3ebfc12b), recorded 1,115 ACCEPT and 30 PARTIAL, with no
+  REJECT:
+
+  | family | ACCEPT | PARTIAL |
+  |---|---:|---:|
+  | Arithmetic / polynomial | 214 | 8 |
+  | Arrays and array-backed sets | 32 | 1 |
+  | Basic / Boolean | 64 | 0 |
+  | Binders, lambdas, DER | 13 | 0 |
+  | Bit-vector | 262 | 0 |
+  | Datatypes | 11 | 0 |
+  | Finite domains and recursive functions | 3 | 6 |
+  | Finite fields | 14 | 0 |
+  | Finite sets | 34 | 0 |
+  | Floating point and rounding modes | 32 | 12 |
+  | Pseudo-Booleans / cardinality | 21 | 0 |
+  | Strings, sequences, regex, characters | 415 | 3 |
+
+- **Artifact identity against that campaign** (LF-normalized): 1,056 rows have
+  byte-identical artifacts, so their recorded outcomes (1,032 ACCEPT, 24
+  PARTIAL) still describe the current proofs.
+  - 89 rows changed (83 previously ACCEPT, 6 PARTIAL), for example basic
+    r0045/r0061/r0064, whose proofs changed.
+  - Many arithmetic rows differ only in `.fst.inc`.
+  - These 89 rows need a fresh F* replay before any outcome is claimed for
+    them.
+- **Decision (user, 2026-12-27):** do not install F* on this host for now. The
+  replay is deferred. Until then, rounds N5/N6 compare LF-normalized proof
+  artifacts against `results.json` and list the rows that would need replay.
+- **N2b replay (2026-12-27, done): arena1 baseline is 1,112 ACCEPT / 33
+  PARTIAL, all 3,283 controls unchanged.** This supersedes the deferral above
+  (user: install F* after N4).
+  - Toolchain (WSL aarch64, no sudo): F* 0d8280a1 built from source
+    (`files\fstar_build.sh`, `fstar_make2.sh`; opam 2.3.0, OCaml 5.3.0, user-local
+    gmp/pkgconf/m4), its ulib/Pulse checked with a source-built Z3 5.3.0 (the
+    two available 5.5.0 builds failed ulib proofs `FStar.Math.Pow` and
+    `FStar.Seq.Permutation`). Replay SMT: Z3 5.5.0 built from HEAD `5afd8b516`
+    (`git archive`, LF) in `~/tools/z3-head`. C compiler gcc-15.2.
+  - Command: `run.py pulse --output /mnt/c/smtlib-benchmarks/compare/fstar_n2
+    --fstar ~/FStar/out/bin/fstar.exe --smt ~/tools/z3-head/build/z3 --cache
+    ~/arena-cache --jobs 6 --cc gcc-15`; cold cache, 13:58 wall (516 checker
+    dependencies 345.6 s, fixtures 236.4 s, 2,370 s user, 3.4 GB peak RSS).
+  - Against the historical receipt (1,115 / 30): rows 151 (Real-to-Int
+    predicate elimination) and 1076/1077 (finite-set binder-independent
+    extraction) go ACCEPT to PARTIAL with one pending leaf. Their proofs changed
+    since that campaign (950 to 402, 1,622 to 1,529 and 1,598 to 1,505 bytes);
+    they are among the 89 changed rows. Every other row keeps its outcome.
+  - Receipt: `C:\smtlib-benchmarks\compare\fstar_n2\results.json`. N6 compares
+    against this receipt, not the historical one.
+- **Extraction output:** `C:\smtlib-benchmarks\compare\fstar_n2\`
+  (`extracted.json`, `native\`).
+
 **3a (N2): baseline.**
 - Run all 13 test-arena2 suites, including `arena2_proofs` and
   `arena2_rewrite_records`.
@@ -2537,6 +2632,174 @@ arena1 still builds.
   - a row that changes outcome is investigated, not relabelled;
   - arena2 DAGs that differ from arena1's must be authenticated as emitted, not
     assumed to match.
+
+**N6 interim (2026-12-27): arena2 extraction and 1,115-row replay.**
+- Harness: `arena_unit_tests\native.cpp` builds against arena2 under
+  `Z3_ARENA_UNIT_ARENA2` (namespace alias `arena_engine`, arena2 rewriter and
+  certified headers); `src\test\arena2_unit_tests.cpp` compiles it into
+  test-arena2, which accepts `/seq arena_unit_tests <cases.tsv> <dir>`. DAG format,
+  tags and artifacts unchanged. Build 24.2 s.
+- Native extraction of all 1,145 rows (`run.py extract --test-z3
+  build\test-arena2.exe --output compare\fstar_n6`, 17.2 s): 1,115 PASS,
+  29 MISMATCH, 1 NO_REWRITE, all `engine=arena`. These 30 rows use arena1 rules
+  that arena2 replaced with the legacy rewriters (N3b, N4): arith r0135, r0140,
+  r0142, r0144, r0160, r0171, r0177, r0178, r0180, r0183, r0185, r0191;
+  transcendental r0266-r0270; regex r0891, r0892, r0956, r0958, r0959; char r0993,
+  r0995, r0997; fpa r1010, r1013, r1014; finite domain r1126; `sort_sums` r0102.
+  Not relabelled. **User decision B**: add these rules to the shared legacy
+  rewriters, one family per sub-round (N6.a-N6.f), then replay all 1,145 rows.
+- Interim replay of the other 1,115 rows (`--rows` from
+  `compare\fstar_n6_rows.txt`; `run.py pulse --output .../fstar_n6 --jobs 6 --cc
+  gcc-15`, warm cache, about 7 min, fixtures 168.1 s): **1,077 ACCEPT / 38
+  PARTIAL**, all 3,283 controls identical to N2; 908 rows have byte-identical
+  artifacts. Against N2 (same rows) 7 outcomes change, all `engine=arena` with
+  identical final terms and different proofs: r0136, r0143, r0157, r0159, r0179
+  (arith) and r0590 (seq length) go ACCEPT to PARTIAL with 1-3 pending leaves
+  (legacy multi-step proofs, e.g. `x*x <= 0` via `(or (= x 0) (= x 0))`,
+  `div` via `ite (= 0 9)`, `to_int` conjunct order); r0151 goes PARTIAL to
+  ACCEPT (one legacy step instead of arena1's to_int detour). Receipt
+  `compare\fstar_n6\results.json`. The 6 regressions are folded into the
+  N6.a (arith) and N6.c (seq) sub-rounds.
+
+**N6.a DONE (2026-12-27): arena1 arithmetic rules in `arith_rewriter` (user decision B).**
+New class B option `arith_arena_rules` (`arith_rewriter_params.hpp`, default false,
+set by arena2's legacy arith plugin; default `simplify` output unchanged):
+- `arena_compare` (start of `mk_le_ge_eq_core`): `k + t1 + ... + tn op bound` with every
+  ti `is_non_negative` is decided when bound < k (>= true; <=, = false), and for bound
+  = k (<=, =) becomes "every ti is zero" (one factor zero; powers of positive
+  numerals never zero); `(= (mod (+ k (* c x)) m) r)` is false outside [0,|m|) and,
+  for c coprime with |m|, becomes `(= (mod x m) c^-1*(r-k) mod |m|)`.
+- `arena_idiv` (in `mk_idiv_core`, numeral divisor): cancel a common factor of the
+  divisor and every coefficient, else move `q*t` out of each `c = q*y + r` term.
+- `mk_mod_core`: the numeral/nested-mod/coefficient reduction also for a negative
+  modulus (using |y|). `mk_rem_core`: `rem x -1 = 0`; rem of a sum/product by a numeral
+  becomes `mod` / `-mod`.
+Rows r0135 r0140 r0142 r0144 r0160 r0171 r0177 r0178 r0180 r0183 r0185 r0191 now give
+arena1's expected forms; full native extraction with test-arena2 (`compare\fstar_n6a`,
+12.9 s): 1,127 PASS, 17 MISMATCH + 1 NO_REWRITE (the N6.b-f rows), no new non-PASS.
+Build 144.4 s (shell test-arena2 test-z3); test-arena2 14/14 PID 33736 (6.0 s);
+test-z3 arith_rewriter, arith_simplifier_plugin, factor_rewriter, qe_arith,
+arena_rewriter, rewrite_arena, arena_certified_expansion, arena_theory_plugins
+8/8 PID 1288 (4.6 s). Binary t55 80E10766. Gate `%TEMP%\gate6a.py` (shell gate6a,
+a2t29 seed set, 1,175 files, 4,700 runs, 16 jobs, load 10%, 116.8 s): default t55 vs
+t54 1,159/1,175 = 11 real changes (QF_NIA 2 sqrtStep, QF_SLIA 8, QF_UFNIA 1) + 5 known
+timeout files; certified 1,157/1,175 (same 11 + 7 known); new errors only the
+accepted picorv32 pair; time cert t55/t54 1.010. All 11 changed outputs proven
+equivalent to t54's (unsat, -T:180; receipt `compare\a2n6a_equivalence.json`).
+Receipt `compare\a2n6a_gate_a2t29.json`. Next: N6.b transcendental.
+
+**N6.b DONE (2026-12-27): transcendental values under `arith_arena_rules`.**
+Shared `arith_rewriter` (class B, option off by default, on in arena2's legacy
+arith plugin): `cosh 0 -> 1`, `acosh 1 -> 0`, `exp 0 -> 1`, `log 1 -> 0`,
+`log(exp t) -> t` (new `mk_acosh_core`/`mk_exp_core`/`mk_log_core`; dispatched
+only with the option, so default `simplify` is unchanged). Rows r0266-r0270 now
+PASS; full extraction `compare\fstar_n6b` 1,132 PASS / 12 MISMATCH / 1
+NO_REWRITE (left for N6.c-f). Build 148.9 s; test-arena2 14/14 PID 15676
+(6.1 s); test-z3 8 arith/arena suites PID 3048 (4.6 s). t56 SHA 04FCEC39. Gate
+`%TEMP%\gate6b.py` (a2t29 seed set, 4,700 runs, 16 jobs, load 8%, 112.9 s):
+default 1,170/1,175 and certified 1,168/1,175, all diffs known timeout files
+(UFLIA 63058 flipped under load) + accepted picorv32 pair; no real change; time
+cert t56/t55 0.990. Receipt `compare\a2n6b_gate_a2t29.json`. Next: N6.c regex.
+
+**N6.c DONE (2026-12-27): regex rules under `seq_arena_rules`.** New class B
+option `rewriter.seq_arena_rules` in `seq_rewriter_params` (default off; arena2's
+legacy seq plugin turns it on), ported from arena1's seq rewriter: (1)
+`absorb_star_union`: in `(re.* (re.union ...))` an alternative `(re.* Y)`,
+`(re.+ Y)`, `(re.++ Y (re.* Y))` or `(re.++ (re.* Y) Y)` becomes `Y` (nested unions
+flattened, budget 4,096); (2) `arena_matches`: membership of a string literal is
+decided by a bounded evaluation (to_re, range, comp, diff, union, inter, opt,
+binary concat, star/plus; depth 128, budget 4,096) that returns undef on opaque
+regexes and never guesses. Rows r0891, r0892, r0956, r0958, r0959 now PASS; full
+extraction `compare\fstar_n6c` 1,137 PASS / 7 MISMATCH / 1 NO_REWRITE. The
+`simplify` command does not accept seq rewriter options (pre-existing: they are
+not in `th_rewriter::get_param_descrs`), so the rules were checked with
+`(set-option :rewriter.seq_arena_rules true)`; default output unchanged. Build
+130.6 s; test-arena2 14/14 PID 46944 (6.1 s); test-z3 `seq_rewriter`,
+`arena_seq_rewriter`, `arena_rewriter`, `rewrite_arena`,
+`arena_certified_expansion`, `arena_theory_plugins`, `arena_certified_seq` 7/7
+PID 12648 (4.6 s; `sls_seq_plugin` is not a registered test). t57 SHA 2C811AE1.
+Gate `%TEMP%\gate6c.py` (4,700 runs, 16 jobs, load 11%, 116.2 s): one real change
+in default and certified mode, QF_SLIA `regex-024-fuzz-reverse-graft` (154 ->
+76 bytes: `a?a*` absorbed under the star), proven equivalent (unsat, receipt
+`compare\a2n6c_equivalence.json`); otherwise known timeout files and the
+accepted picorv32 pair; time cert t57/t56 1.005. Receipt
+`compare\a2n6c_gate_a2t29.json`. Next: N6.d char.
+
+**N6.d DONE (2026-12-27): character rules under `rewriter.char_arena_rules`.**
+New class B option in `seq_rewriter_params` (module `rewriter`, default off; on in
+arena2's legacy char plugin). Shared `char_rewriter` gains a params constructor
+and `updt_params`; `th_rewriter` now passes its params to `char_rewriter` (its
+constructor previously dropped them) and forwards `updt_params`. Rules:
+`(char.<= x x) -> true`, `char.to_bv` of a character literal evaluates to an
+18-bit numeral, `char.from_bv(char.to_bv x) -> x`. Default `simplify` output is
+unchanged. Rows r0993/r0995/r0997 now PASS; full extraction `compare\fstar_n6d`
+1,140 PASS / 4 MISMATCH (r1010 r1013 r1014 r1126) / 1 NO_REWRITE (r0102).
+Builds 21.2 s + 14.1 s; test-arena2 14/14 PID 59072 (6.0 s); test-z3
+`seq_rewriter arena_seq_rewriter arena_rewriter rewrite_arena
+arena_certified_expansion arena_theory_plugins arith_rewriter` 7/7 PID 21516
+(4.6 s). t58 SHA 2CF736A2. Gate `%TEMP%\gate6d.py` (a2t29 seed set, 4,700 runs,
+16 jobs, load 18%, 112.8 s): default 1,170/1,175 (5 known), certified
+1,167/1,175 (known files + picorv32 pair + UFLIA 63058 timing out under load;
+rerun alone t57 15.4 s / t58 14.8 s, identical 24.2 MB output); no real change;
+time cert t58/t57 1.002. Receipt `compare\a2n6d_gate_a2t29.json`. Next: N6.e fpa.
+
+**N6.e DONE (2026-12-27): floating-point rules under `rewriter.fpa_arena_rules`.**
+New class B option in `fpa_rewriter_params` (default off; on in arena2's legacy
+fpa plugin). Shared `fpa_rewriter`: `fp.abs(fp.abs x) -> fp.abs x`,
+`fp.eq` with a NaN literal on either side `-> false`, `fp.lt x x -> false` (so
+also `fp.gt x x`); `fp.leq x x` is left alone (NaN). Default `simplify` output
+is unchanged. Rows r1010/r1013/r1014 now PASS; full extraction
+`compare\fstar_n6e` 1,143 PASS / 1 MISMATCH (r1126) / 1 NO_REWRITE (r0102).
+Side effect: the certified fpa adapter now accepts three of the four N5.12
+decision-A fallbacks (`abs(abs x)`, `fp.eq NaN x`, `fp.lt x x`); `fpa_adapter()`
+is back to arena1's expectations for them, 48 checks / 22 refusals (arena1
+50/20; only `(= RNE RTZ)` still falls back). Build 32.3 s; test-arena2 14/14 PID
+50796 (6.1 s); test-z3 `arena_certified_fp arena_fpa_rewriter
+arena_certified_expansion arena_rewriter rewrite_arena arena_theory_plugins fpa`
+7/7 PID 59184 (4.7 s). t59 SHA CDBC90D5. Gate `%TEMP%\gate6e.py` (a2t29 seed
+set, 4,700 runs, 16 jobs, load 15%, 119.9 s): default 1,169/1,175 and certified
+1,167/1,175, all known timeout files + picorv32 pair + UFLIA 63058 (load flip,
+identical alone in N6.d); no real change; time cert t59/t58 1.001. Receipt
+`compare\a2n6e_gate_a2t29.json`. Next: N6.f finite-domain + sort_sums.
+
+**N6.f DONE (2026-12-27): finite-domain bug fix; r0102 accepted as NO_REWRITE.**
+- r1126: shared `dl_rewriter` rule `0 < x <=> 0 != x` tested `args[1]` (the
+  preceding `x < 0` case) instead of `args[0]`, so it never fired. Fixed; this
+  is a bug fix, not an option, and changes default output only for literal-zero
+  finite-domain comparisons.
+- r0102: with `sort_sums:true` arena1 gives `(+ x 1)` (numeral last); legacy
+  keeps `(+ 1 x)`. **User decision A** (consistent with N3b.5): keep the legacy
+  sum order; r0102 is an accepted NO_REWRITE and is left out of the final
+  replay (1,144 rows).
+- Full extraction `compare\fstar_n6f`: 1,144 PASS / 1 NO_REWRITE (r0102). Build
+  13.4 s; test-arena2 14/14 PID 60104 (6.2 s); test-z3 `arena_theory_plugins
+  arena_rewriter rewrite_arena arena_certified_expansion dl_query dl_table
+  dl_relation dl_util` 8/8 PID 47252 (4.7 s). t60 SHA B58782AC. Gate
+  `%TEMP%\gate6f.py` (a2t29 seed set, 4,700 runs, 16 jobs, load 2%, 113.9 s):
+  default 1,170/1,175, certified 1,168/1,175, known files + picorv32 pair only;
+  no real change; time cert t60/t59 1.000. Receipt
+  `compare\a2n6f_gate_a2t29.json`.
+- Next: N6 final F* replay of the 1,144 rows extracted from arena2, compared with
+  the N2b receipt.
+
+**N6 final replay (2026-12-27): arena2 1,103 ACCEPT / 41 PARTIAL on 1,144 rows.**
+Extraction from arena2 (t59-era build, all N6.a-f rules): `run.py extract
+--test-z3 build\test-arena2.exe --output compare\fstar_n6final --rows
+<compare\fstar_n6final_rows.txt>` (r0102 excluded as accepted NO_REWRITE),
+1,144 PASS, 9.9 s. WSL pulse, same toolchain/cache/jobs as N2b, 6:37 wall
+(fixtures 162.2 s; retained dependency stamp 345.6 s). Receipt
+`compare\fstar_n6final\results.json`. Against N2b on the same 1,144 rows
+(1,111 / 33): 3,283 controls identical; 911 rows byte-identical artifacts; 10
+rows change outcome, none relabelled:
+- ACCEPT -> PARTIAL (9), one to three pending leaves each, the final term
+  matching arena1's: r0136, r0157, r0590 (legacy multi-step proofs, already in
+  the interim replay); r0143/r0144/r0146 (the sums-of-squares rule emits unary
+  `or`/`and` that a second step removes; that intermediate leaf is pending);
+  r0180 (one combined gcd-cancel-and-split `div` step); r0891/r0892 (legacy
+  expands `re.+ R` to `R.R*` first, and the absorption on that form is pending).
+- PARTIAL -> ACCEPT (1): r0151.
+The interim's r0159/r0179 recovered to ACCEPT with N6.a. Fixing the remaining
+proof shapes (emit final forms in one step) is open; see the decision below.
 
 ### 19.5 Objective 5: certified rewrites linked to arena2
 
@@ -2564,6 +2827,463 @@ arena1 still builds.
 - **Gates:**
   - no regeneration and no edits to the generated files or the Protocol JSON;
   - the default path stays unchanged while `:arena2_certified` is off.
+
+- **N5.1 (2026-12-27, done): build split.** `src\ast\arena\CMakeLists.txt`
+  defines `arena_certified` (the 14 generated `.c` files, `C_STANDARD 11`,
+  depends on `util` only); `arena` depends on it. The directory-level
+  byte-hash gate is unchanged; no generated file or Protocol JSON was touched.
+  Reconfigure + build 18 s; test-z3 `arena_certified_expansion
+  arena_theory_plugins rewrite_arena arena_rewriter arena_bv_sharing
+  arena_seq_rewriter arena_proofs` 7/7 (5.4 s; rerun 4.5 s, PID 52376);
+  test-arena2 13/13 (rerun 5.1 s, PID 51548).
+- **N5.2 (2026-12-27, done): certified rewrite builder on arena2.**
+  `src\ast\arena2\arena2_certified_rewrite_builder.{h,cpp}` is a verbatim port of
+  `certified_rewrite_builder` into namespace `arena2` (only the header comment,
+  include and namespace differ), so the packet encoding and plan decoding match
+  arena1 tag for tag. `arena2` now depends on `arena_certified` and on no arena1
+  C++; `PORT_MANIFEST.json` records both sources.
+  `arena2_certified_rewriter_plugin.h` carries `certified_options`, refreshed in
+  `prepare` and `updt_params`, as arena1's plugin base does.
+  - New test-arena2 suite `arena2_certified`: in both proof modes, the Bool and
+    Arith kernels accept and decode `(not true)`, `(not false)`, `(not (not p))`,
+    `(and p p)`, `(or p false)`, `(and p false)` and `(+ x 0)`; they decline an
+    atom, an Int term and `(and p q)`; `check` gives `not_not`, `add_zero` and
+    `none`. Generated kernel headers each define the Protocol structs, so the
+    test declares the two kernels against `Z3_Arena_Protocol.h`.
+  - Gates: no generated file or Protocol JSON touched; build 19.7 s; test-arena2
+    14/14 (5.3 s, PID 58472); default path unchanged (no engine call yet):
+    `z3-arena2-t43.exe` (SHA 7C0DA755) against t42 on 40 sampled files each of
+    QF_LIA/QF_BV/QF_LRA/QF_UF/QF_S/QF_AX, 240/240 identical (480 runs, 4.9 s).
+- **N5.3 (2026-12-27, done): certified basic adapter on arena2.**
+  `src\ast\arena2\arena2_certified_basic_rewriter.{h,cpp}` ports
+  `certified_basic_rewriter` (only header comment, includes and namespace differ;
+  the native candidate source is arena2's `basic_rewriter`, which N3 keeps).
+  `register_certified_plugins()` now loads it under `:arena_certified` (shared
+  `arena_params` flag) with arena1's `add` rule: families already registered
+  explicitly are kept. CMake and `PORT_MANIFEST.json` record the port.
+  - Tests: `arena2_certified` adds `basic_adapter`, the basic block of
+    `arena_certified_expansion` (lines 28-460) ported to arena2: direct plugin
+    reductions with import/export/materialization/rollback checks, proof
+    extraction and `proof_checker` with SMT-discharged conditions, refusals,
+    option forwarding (`sort_disjunctions`, `elim_and`, `elim_ite`,
+    `blast_distinct`, `sort_eq`, `ite_extra_rules`), finite-set/array/datatype
+    scalar carriers, budgets. The public-path comparison is semantic (arena2's
+    basic normal form may differ from arena1's). Both proof modes: 276 certified
+    applications, 104 fallbacks.
+  - Gates: build 12.7 s; test-arena2 14/14 (5.4 s, PID 55320); no generated file
+    or Protocol JSON touched. `z3-arena2-t44.exe` (SHA 42D3A426).
+  - Benchmark gate, seeded from a2t29: 50 evenly spaced files per logic from the
+    a2t29 `arena2` file list (all 26 logics; QF_AUFNIA 15, QF_LIRA 7, QF_NIRA 3),
+    1,175 files, 3,525 runs (t43 default, t44 default, t44
+    `:arena_certified true`), 16 jobs at 15% load, 83.1 s; script
+    `%TEMP%\gate53b.py`, receipt `compare\a2n53_gate_a2t29.json`.
+    - Default t43 vs t44: 1,170/1,175 identical. All 5 differences time out or
+      error on both binaries (QF_ABV grep0095, two QF_AUFBV ponylink files, a
+      QF_UFLIA Certora file, QF_UFNIA certora 0048).
+    - `:arena_certified true` vs default: 1,024/1,175 identical, no new errors or
+      timeouts, overall time ratio 1.039 (per logic 0.965-1.241; QF_DT 1.24 and
+      QF_UFDT 1.18, both small files). The 151 differing outputs are not checked
+      for equivalence by this gate; the adapter's rewrites are checked for
+      equivalence in the `arena2_certified` unit suite.
+    - Superseded: a first gate sampled 40 files per logic from 8 logics with
+      `random.seed(53)` (960 runs) instead of the a2t29 seed set (default
+      319/320, certified 293/320, no new errors).
+- **N5.4 (2026-12-27, done): certified arith adapter.**
+  `arena2_certified_arith_rewriter.{h,cpp}` ports
+  `arena/certified_arith_rewriter` (namespace and includes only; PORT_MANIFEST
+  records both source hashes). It is registered after basic in
+  `register_certified_plugins`; terms it declines fall through to the legacy
+  arith rewriter (N3b.9), as arena1 falls through to its native one.
+  - Tests (`arena2_certified`): the Int/Real arithmetic block of
+    `arena_certified_expansion` (identities, folding, 32-bit overflow refusals,
+    `power`, `som`/`som_blowup` forwarding) and all of `arena_certified_complex`
+    (direct reductions, proof checking, public arena2 path compared with
+    `th_rewriter`). Counts equal arena1's: arithmetic 94 applications / 70
+    fallbacks, complex 24 / 6 (test-z3 `arena_certified_expansion`,
+    `arena_certified_complex`).
+  - Build 23.9 s; `arena2_certified` 0.3 s (PID 28252); test-arena2 14/14 in
+    5.2 s (PID 43804). No generated C/header or Protocol JSON touched.
+  - Gate seeded from a2t29 (same 1,175 files as N5.3, 4,700 runs: t44/t45
+    default, t44/t45 `:arena_certified true`), 16 jobs, 110.5 s; script
+    `%TEMP%\gate54.py`, receipt `compare\a2n54_gate_a2t29.json`.
+    `z3-arena2-t45.exe` (SHA 9B36ADFC).
+    - Default t44 vs t45: 1,170/1,175 identical; the 5 differences are the N5.3
+      timeout/error files.
+    - Certified t45 vs t44: 1,169/1,175 identical. One real change (QF_NIA
+      AProVE `juHashMapCreate ... p5240`): six `+` terms lose two `0`
+      operands each (certified `add_zero`); deterministic across runs. The other 5
+      are the same timeout/error files.
+    - No new errors or timeouts; time certified t45/t44 1.008, certified
+      t45/default 1.039.
+- **N5.5 (2026-12-27, done; user decision A): certified bv adapter.**
+  `arena2_certified_bv_rewriter.{h,cpp}` ports `arena/certified_bv_rewriter`
+  (namespace and includes only; PORT_MANIFEST records both hashes), registered
+  after arith; declined terms fall back to `arena2_bv_rewriter`.
+  - Tests (`arena2_certified`): the bv block of `arena_certified_expansion`
+    (84 applications / 16 fallbacks, equal to arena1), all of arena_rewriter's
+    `certified_bv_groups` (610 checked applications, 17 fallback controls, equal
+    to arena1; widths 1/4/65/256, exhaustive or boundary-value equivalence,
+    proof checking, option-gated fallbacks, `hi_div0`) and the `elim_sign_ext`
+    forwarding check (with arena1's global `rewriter.elim_sign_ext=false`
+    setup; without it the adapter correctly rewrites under the default `true`).
+  - Build 14.0 s (after one include fix); `arena2_certified` 0.6 s (PID 2828);
+    test-arena2 14/14 in 5.6 s (PID 42632). No generated file touched.
+    `z3-arena2-t46.exe` (SHA BEB89190).
+  - Gate seeded from a2t29 (1,175 files, 4,700 runs: t45/t46 default and
+    certified), 16 jobs, 114.4 s; `%TEMP%\gate55.py`, receipt
+    `compare\a2n55_gate_a2t29.json`.
+    - Default t45 vs t46: 1,170/1,175 identical (the 5 known timeout/error files).
+    - Certified t46 vs t45: 1,136/1,175 identical; 39 differences, all BV logics
+      (QF_BV 8, QF_ABV 11, QF_AUFBV 15, QF_UFBV 3, plus 2 known timeouts).
+    - Two new 20 s timeouts under load, both QF_AUFBV picorv32 (mutAX, mutBX).
+      Alone they take 16.7/19.3 s and print 33.1/38.4 MB instead of 20.7/24.1 MB.
+      arena1's certified mode (`arena-simplify :arena_certified true`) prints
+      byte-identical sizes, so the growth is inherited from the certified BV
+      rules, not introduced by the port. Default mode is unaffected.
+    - Time certified t46/t45 1.048 (QF_BV 1.17, QF_UFBV 1.12, QF_AUFBV 1.11).
+  - Investigation of the two timeouts (one-off runs):
+    - Rewriting is not the bottleneck. `:print false` rewrite time, mutAX
+      0.37 s default, 0.47 s certified t45, 0.60-0.64 s certified t46; mutBX
+      0.40-0.46 / 0.54 / 0.69-0.71 s. The 20 s gate limit is spent printing the
+      goal (mutAX 11.2 s for 20.7 MB default, 16.0 s for 33.1 MB certified;
+      mutBX 12.8 s / 19.4 s).
+    - The certified BV rules enlarge the result DAG: peak arena nodes mutAX
+      154,539 default, 161,677 certified t45, 205,958 certified t46 (mutBX
+      178,685 / 186,927 / 238,042).
+    - `bit2bool` (about 9-10K successful rewrites per file) is not the cause:
+      certified with `:bit2bool false` still prints 32.0 / 37.1 MB (peak 180,812 /
+      209,010).
+    - arena1's certified mode prints byte-identical sizes, so this is the
+      behaviour of the extracted BV kernel, not of the port.
+  - **Decision needed (user):** the gate's no-new-timeouts criterion fails only
+    for opt-in certified mode, on two files whose larger output pushes printing
+    past 20 s. Options: (A) accept as inherited arena1/kernel behaviour and
+    continue with N5.6; (B) find the growing certified BV rule(s) and decline
+    them in the arena2 adapter (output would diverge from arena1's certified
+    mode and from rows N6 replays); (C) stop N5 after N5.5 and revisit the BV
+    kernel later.
+  - **Decision (user, 2026-12-27): A.** The two certified-mode timeouts are
+    accepted as inherited kernel behaviour (identical in arena1). Default mode is
+    unaffected.
+- **N5.6 (2026-12-27, done): certified seq adapter.**
+  `arena2_certified_seq_rewriter.{h,cpp}` ports `arena/certified_seq_rewriter`
+  (namespace and includes only; PORT_MANIFEST records both hashes), registered
+  after bv; declined terms fall back to the legacy seq rewriter (N4).
+  - Tests (`arena2_certified`): the whole seq/regex block of
+    `arena_certified_expansion` (string and Int sequences, regex algebra,
+    membership, `re` emptiness equalities including the public-path checks, now
+    against `arena2::arena_rewriter`). Counts equal arena1: 706 applications /
+    406 fallbacks.
+  - One test adaptation: the Seq kernel orients `re.xor` operands by node id
+    (`left.id > right.id` swaps). arena2 node ids are AST ids, which are
+    recycled (`united` got id 120 < `r`'s 236), while arena1 ids follow
+    allocation order. The test now derives the canonical orientation from the
+    AST ids instead of assuming `r` first. The canonical result can therefore
+    differ from arena1's in operand order only; the rule and its proof are the
+    same.
+  - Build 16.7 s; `arena2_certified` 0.7 s (PID 57532); test-arena2 14/14 in
+    5.6 s (PID 36432); test-z3 `arena_certified_expansion` (arena1) passes with
+    the same seq counts. `z3-arena2-t47.exe` (SHA 22179D3C). No generated file
+    touched.
+  - Gate seeded from a2t29 (1,175 files, 4,700 runs: t46/t47 default and
+    certified), 16 jobs at 1% load, 115.9 s; `%TEMP%\gate56.py`, receipt
+    `compare\a2n56_gate_a2t29.json`.
+    - Default t46 vs t47: 1,170/1,175 identical (the 5 known timeout/error
+      files).
+    - Certified t47 vs t46: 1,168/1,175 identical; all 7 differences time out or
+      error on both binaries (the 5 known files plus picorv32 mutAX/mutBX,
+      accepted in N5.5). The seq adapter changes no output in this sample
+      (QF_S/QF_SLIA certified outputs equal default).
+    - No new errors or timeouts beyond the two N5.5 files; time certified
+      t47/t46 1.007.
+- **N5.7 (2026-12-27, done): certified finite_set adapter.**
+  `arena2_certified_finite_set_rewriter.{h,cpp}` ports
+  `arena/certified_finite_set_rewriter` (namespace and includes only;
+  PORT_MANIFEST records both hashes), registered after seq; declined terms fall
+  back to `arena2_finite_set_rewriter`. Its `reduce_eq_pre` runs before
+  arithmetic/binder normalization of `=`, as in arena1.
+  - Tests (`arena2_certified`): all of `arena_certified_finite_set` (Int, Bool
+    and opaque carriers; union/intersection/difference/subset/membership laws,
+    equality decisions, proof checking, unsupported fallbacks, and the public
+    arena2 path normalizing source and target to the same term): 214
+    applications, 214 public applications, 64 fallbacks, equal to arena1
+    (test-z3 `arena_certified_finite_set`).
+  - Build 32.2 s; `arena2_certified` 0.7 s (PID 7552); test-arena2 14/14 in
+    5.8 s (PID 51836). No generated file touched. `z3-arena2-t48.exe` (SHA
+    110974E1).
+  - Gate seeded from a2t29 (1,175 files, 4,700 runs: t47/t48 default and
+    certified), 16 jobs at 1% load, 114.5 s; `%TEMP%\gate57.py`, receipt
+    `compare\a2n57_gate_a2t29.json`.
+    - Certified t48 vs t47: 1,168/1,175 identical; all 7 differences time out or
+      error on both binaries (the 5 known files plus the two picorv32 files of
+      N5.5). The corpus has no finite-set terms, so no output changes.
+    - Default t47 vs t48: 1,168/1,175; the 7 differences time out on at least one
+      side. Two flipped under load: picorv32 mutBX (timeout on t47 only) and
+      QF_UFLIA Certora `63058` (timeout on t48 only). Run alone, `63058` takes
+      14.1-14.3 s on both binaries (0.7 s rewriting, the rest printing 24.7 MB),
+      byte-identical and deterministic; default code is unchanged.
+    - New certified errors: only the two accepted picorv32 timeouts (decision
+      A). Time certified t48/t47 0.986.
+  Next: N5.8 array adapter, then datatype, ff, pb, fpa, one per sub-round.
+
+
+**N6 remaining order (user decisions 2026-12-27 20:30/20:31).** Before N7: N6.g finite_set -> legacy `finite_set_rewriter` (arena2-only singleton equality and union membership with a literal behind an option), N6.h recfun -> legacy, N6.i ff -> legacy (summand-order option only if rows 1078-1091 need it; delete `arena2_ff_rewriter`). Each sub-round: build, tests, extraction, gate, record. Then a full replay closes N6; N7 follows.
+
+**N6.g finite_set -> legacy (DONE 2026-12-27).** arena2 registers the finite_set family through `mk_legacy_plugin` (`finite_set` added to `is_legacy_only_family`); `arena2_finite_set_rewriter.{h,cpp}` are deleted (CMake, `PORT_MANIFEST.json`), and `arena2_theory_plugins` checks the former fixtures against the legacy adapter (`legacy_finite_set`). The arena2-only rules are a class B option `rewriter.finite_set_arena_rules` (`seq_rewriter_params`, default off; the legacy adapter turns it on) in `finite_set_rewriter`: `{a} = {b}` -> `a = b`, `{} = {b}` -> false, membership in a union/intersection/difference -> or/and/and-not. The certified finite_set adapter is unchanged (it never used arena2's plugin). Build 26.3 s; test-arena2 14 PASS; test-z3 `finite_set_rewriter arena_rewriter rewrite_arena arena_certified_expansion arena_theory_plugins` pass. `finite_set` fails at `tst_finite_set_size_regressions` case 2 (`B` subset of {0,1,2,3}, `size(B ? B) = 4`, expected sat): every staged binary, including the base `z3-d88db39a9`, answers unsat, so it is a pre-existing failure outside this round. Default `simplify` is identical to t61; with the option the three rules fire. Extraction `fstar_n6g`: 1,144 PASS in 12.8 s; vs N6.p only r1053/r1076/r1077 artifacts differ, by node numbering (proof steps identical). t62 60C4E972. Gate (`gate6g.py`, 12 jobs, 139.6 s, t61 vs t62): default 1,170/1,175 identical, cert 1,170/1,175; all differences are the known timeout/error files (grep0095, 2 ponylink, Certora 3106, certora 0048) and the accepted picorv32 mutBX certified case. Receipt `compare\a2n6g_gate_a2t29.json`.
+
+**N6.h recfun -> legacy (DONE 2026-12-27).** arena2 registers the recfun family through `mk_legacy_plugin` (`recfun` added to `is_legacy_only_family`); `arena2_recfun_rewriter.{h,cpp}` are deleted (CMake, `PORT_MANIFEST.json`), and `arena2_theory_plugins` checks the former fixtures against `legacy_recfun`. The legacy `recfun_rewriter` keeps its decreasing-argument check, the cycle guard for unconditional bodies and the unfolding budget.
+- Adapter: `prepare()` resets the unfolding budget per operation (as `th_rewriter` per term); a change of the definition generation resets the rewriter's blocked set and returns true, so the engine cache is reset (as `arena2_recfun_rewriter::refresh_definitions`). `reduce` declines while the generation is stale and checks cancellation.
+- Behaviour differences, accepted (user decision: legacy is safer): a recursive function with an unconditional body (`countdown(1)`) is left to the theory solver; an application that exhausted the budget stays blocked until the definitions change; definitions are no longer compiled (the compile-interruption test is removed).
+- The first extraction returned MISMATCH for r1128 (`inc(x)`, symbolic argument) and r1132 (constant `answer`): the legacy rules unfold only at value/constructor arguments and never a constant. Class B option `rewriter.recfun_arena_rules` (`rewriter_params`, default off; the legacy adapter turns it on): a definition whose body has no recursive-function application and no quantifier (and no uninterpreted symbol unless `unfold_recursive_functions`) is unfolded at any arguments, including constants, within the budget.
+- Build 25.6 s; test-arena2 14 PASS; test-z3 `arena_rewriter arena_theory_plugins rewrite_arena arena_certified_expansion` 4/4. Default `simplify` and a recfun `check-sat` spot file are identical to t62; with the option `(sec y 2)` -> 2.
+- Extraction `fstar_n6h`: 1,144 PASS in 9.5 s; artifacts differ from N6.g only for the recfun rows r1127, r1128, r1129, r1132 (all PARTIAL after N6.p).
+- t64 ABA85223 (t63 AD185797 predates the option and was not gated). Gate (`gate6h.py`, 16 jobs at 5% load of 20 cores, 114.6 s, t62 vs t64): default 1,170/1,175 identical, cert 1,168/1,175. All differences are the known timeout/error files (grep0095, 2 ponylink, Certora 3106, certora 0048) and the accepted picorv32 mutAX/mutBX certified cases (the 2 new certified errors/timeouts). Receipt `compare\a2n6h_gate_a2t29.json`.
+
+**N6.i ff -> legacy (DONE 2026-12-27).** arena2 registers the ff family through `mk_legacy_plugin` (`ff` added to `is_legacy_only_family`; the legacy header-only `ff_rewriter` supplies `mk_app_core` and `mk_eq_core`); `arena2_ff_rewriter.{h,cpp}` are deleted (CMake, `PORT_MANIFEST.json`). The certified ff adapter's candidate producer is now the legacy plugin (as pb, N5.11); its packet encoding and kernel check are unchanged, and an unchanged legacy result returned as final (e.g. `(ff.add x y)`) counts as no rewrite. `arena2_theory_plugins` checks the former ff fixtures against `legacy_ff`.
+- `arena2_certified` fixture changes: the producer creates ASTs (it exports arguments, as fpa N5.12), so that assertion is removed; mod 2 a single step over `(ff.neg (ff.neg x))` stops at `(ff.neg x)` (negation is the identity; the public path reaches `x`); a step result that differs from the fixture only in summand order (legacy keeps argument order, arena2 sorted) is accepted when the public rewriter normalizes it to the expected term. Counts unchanged: 112 direct/public checks, 56 fallbacks, 9 packet controls. No summand-order option was needed: replay rows are unchanged.
+- Builds 27.7 s (failed: missing `ff_decl_plugin.h` include in the test), then 14.1 s. test-arena2 14 PASS. ff `simplify` and `check-sat` spot files identical to t64. No shared code changed, so test-z3 was not rerun.
+- Extraction `fstar_n6i`: 1,144 PASS in 12.8 s; no artifact differs from `fstar_n6h`.
+- t65 BB6FA004. Gate (`gate6i.py`, 16 jobs at 5% load of 20 cores, 112.1 s, t64 vs t65): default 1,170/1,175, cert 1,168/1,175; differences are the known timeout/error files and the accepted picorv32 mutAX/mutBX certified cases (the 2 new certified errors/timeouts). Certified/default time 1.068; t65/t64 certified 1.003. Receipt `compare\a2n6i_gate_a2t29.json`.
+
+**N6 closing replay (DONE 2026-12-27).** After N6.g/h/i: extraction `fstar_n6i` (t65 sources, 1,144 rows, r0102 excluded) 1,144 PASS; WSL pulse (PID 457, jobs 6, gcc-15) 6:29 = **1,108 ACCEPT / 36 PARTIAL**, identical to N6.p (`fstar_n6p2`): no row gained or lost, pending counts unchanged, controls identical. Versus the N2b arena1 baseline on the same rows (1,111/33): r0136, r0590, r0891, r0892 remain PARTIAL; r0151 is ACCEPT (N2b PARTIAL). **N6 is complete**; next N7.
+
+**N6.p proof shapes (DONE 2026-12-27).** User decision B: improve the proof shapes of rows that lost ACCEPT in the N6 final replay.
+- `arith_rewriter` under `arith_arena_rules`:
+  - The nonneg-sum rule declines single-term *equalities* (`(= (* x x x x) 0)` uses the legacy zero-product rules again). Single-term `>=` stays (r0135 `(>= (^ 2.0 r) 0)` needs it; the first attempt returned MISMATCH).
+  - No unary `or`/`and` is emitted.
+  - The to_int equality is emitted lower bound first.
+- arena2 legacy adapter: with proofs enabled, an arith step whose result keeps the source operator (gcd cancellation `div -> div`) is not folded by the N3b.8 normalization. Other folds stay; separating every step lost r0133 (`<` -> `<= +1` intermediate). A missing null check caused an access violation (exit 3221225477); fixed.
+- Replay `fstar_n6p2` (1,144 rows, r0102 excluded): extraction 1,144 PASS; WSL pulse 5:54 = **1,108 ACCEPT / 36 PARTIAL** (N6 final 1,103/41; N2b 1,111/33).
+  - Gained r0143, r0144, r0146, r0157, r0180; lost none; controls identical.
+  - Intermediate run `fstar_n6p`: 1,107/37 (lost r0133).
+- Remaining PARTIAL versus N2b: r0136, r0590, r0891, r0892 (r0151 is ACCEPT, N2b PARTIAL). r0891/r0892 would need a change in when `re.+` is expanded (wide regex normal-form change); not done.
+- Tests: test-arena2 14 PASS; test-z3 arith_rewriter arith_simplifier_plugin factor_rewriter qe_arith arena_rewriter rewrite_arena arena_certified_expansion arena_theory_plugins 8/8. Default `simplify` unchanged (spot file identical to t59).
+- Binary t61 5FFCC713. N6.f's t60 was overwritten during this round (now 5FFCC713 as well), so the gate compares t59 with t61.
+- Gate `a2n6p_gate_a2t29.json`: 1,175 files / 4,700 runs, 109 s. 11 default and 11 certified differences:
+  - the 5 known timeout/error files;
+  - 6 QF_SLIA output changes, all equivalent restatements (5 drop a unary `or`/`and`, 1 reorients `(= 0 (str.len T))`).
+  - New certified errors: only the accepted picorv32 mutAX/mutBX.
+**N5.8 DONE (2026-12-27): certified array adapter.** Ported
+`arena_certified_array` as `arena2_certified_array_rewriter.{h,cpp}` (registered
+after finite_set; CMake + PORT_MANIFEST). Tests: array block of
+`arena_certified_expansion` added to `basic_adapter`; `arena_certified_array`
+ported as `array_adapter()`. Counts equal arena1: expansion array 42/16,
+`arena_certified_array` 634/472. Build 17.3 s; `arena2_certified` PID 59224
+(0.7 s), test-arena2 14/14 PID 47460 (5.8 s). Binary t49 SHA 31FF8144.
+Gate (shell gate58, a2t29 seed set, 1,175 files, 4,700 runs, 16 jobs, 111.1 s):
+default t48 vs t49 1,170/1,175 (5 known timeout/error files); certified
+1,132/1,175 = 36 real changes (QF_AX 11, QF_ANIA 12, QF_AUFLIA 6, QF_ALIA 4,
+QF_ABV 3) + 7 known timeout files; no new certified errors beyond the accepted
+picorv32 pair; time ratio 1.000 (QF_ALIA 0.880). Equivalence of the 36 changed
+outputs (`(assert (not (= A B)))`, t48, -T:180): 30 proven equivalent; 6 large
+files timed out (4 QF_ALIA tree-4, QF_ABV tree-2.i_10, swapmem015ue). For those
+6 a sat/unsat agreement check found no disagreement (swapmem015ue unsat on
+original/old/new; tree-2.i_10 sat/sat; tree-4 i_2/5/9 new sat where old timed
+out; tree-4 i_0 all timeout). Output size 13.69 MB -> 9.09 MB (19 smaller,
+13 larger, 4 equal). Receipts `compare\a2n58_gate_a2t29.json`,
+`compare\a2n58_equivalence.json`. Next: N5.9 datatype adapter.
+
+**N5.9 DONE (2026-12-27): certified datatype adapter.** Ported
+`certified_datatype_rewriter` as `arena2_certified_datatype_rewriter.{h,cpp}`
+(registered after array; CMake + PORT_MANIFEST). Ported `arena_certified_datatype`
+as `datatype_adapter()`; arena2 routes datatypes to the legacy `datatype_rewriter`
+(N4), so its two former native-canonicalization checks are checked through the
+public rewriter only. Counts equal arena1: 56 direct/public, 18 fallbacks,
+2 canonicalizations. Build 28.6 s (incl. CMake regenerate); `arena2_certified`
+PID 37384 (0.76 s), test-arena2 14/14 PID 47860 (5.9 s). Binary t50 SHA FCD0E653.
+Gate (shell gate59, 1,175 files, 4,700 runs, 16 jobs, load 14%, 111.0 s): default
+t49 vs t50 1,170/1,175 and certified t50 vs t49 1,168/1,175, all differences in
+the known timeout/error files (5 + accepted picorv32 pair); no real output change
+(QF_DT/QF_UFDT certified unchanged: legacy datatype rules already give the same
+forms). Time cert t50/t49 1.004. Receipt `compare\a2n59_gate_a2t29.json`.
+Next: N5.10 finite-field adapter.
+  sub-round.
+
+**N5.10 DONE (2026-12-27): certified finite-field adapter.** Ported
+`certified_ff_rewriter` verbatim as `arena2_certified_ff_rewriter.{h,cpp}`
+(wraps arena2's native `ff_rewriter`; registered after datatype; CMake +
+PORT_MANIFEST). Test: all of `arena_certified_ff` as `ff_adapter()` in
+`arena2_certified`: 112 direct/public checks, 56 fallbacks, 9 packet controls,
+equal to arena1 (`test-z3 arena_certified_ff`). Build (shell, test-arena2,
+test-z3) 34.0 s; `arena2_certified` PID 15620 0.74 s; test-arena2 14/14 PID
+47164 5.8 s. Binary t51 SHA 50B260B1. Gate `%TEMP%\gate510.py` (shell gate510,
+a2t29 seed set, 1,175 files, 4,700 runs, 16 jobs, load 7%, 117.0 s): default
+t50 vs t51 1,169/1,175, certified t51 vs t50 1,168/1,175; every difference is a
+known timeout/error file (UFLIA 63058 flipped under load as before); new
+certified errors only the accepted picorv32 pair; time cert t51/t50 1.003. No
+finite-field terms in the corpus, so no output change was expected. Receipt
+`compare\a2n510_gate_a2t29.json`. Next: N5.11 pb adapter.
+
+**N5.11 DONE (2026-12-27): certified pb adapter.** Ported `certified_pb_rewriter`
+as `arena2_certified_pb_rewriter.{h,cpp}` (registered after ff; CMake +
+PORT_MANIFEST). arena2 has no pb rules of its own (N4), so the candidate
+producer is the legacy `pb_rewriter` via `mk_legacy_plugin`; the packet encoding
+and the generated kernel check `Z3_Arena_Pb_Rewriter_check` are unchanged.
+Test: `arena_certified_pb` ported as `pb_adapter()`; 54 direct/public checks and
+8 unsupported fallbacks, equal to arena1 (the legacy producer proposes the same
+certified candidates). Build 31.6 s; `arena2_certified` PID 34460 (0.81 s),
+test-arena2 14/14 PID 56764 (5.97 s). Binary t52 SHA 90AC8FC3. Gate
+`%TEMP%\gate511.py` (shell gate511, a2t29 seed set, 1,175 files, 4,700 runs,
+16 jobs, load 22%, 114.5 s): default t51 vs t52 1,170/1,175 (5 known
+timeout/error files); certified t52 vs t51 1,168/1,175 (the same 5 plus the
+accepted picorv32 mutAX/mutBX pair); no real output change (no pb terms in the
+corpus); new certified errors only the accepted picorv32 pair; time cert t52/t51
+0.996. Receipt `compare\a2n511_gate_a2t29.json`. Next: N5.12 fpa adapter.
+
+**N5.12 DONE (2026-12-27): certified fpa adapter; N5 complete.** Ported
+`certified_fpa_rewriter` as `arena2_certified_fpa_rewriter.{h,cpp}` (registered
+after pb; CMake + PORT_MANIFEST); candidate producer is the legacy
+`fpa_rewriter` via `mk_legacy_plugin` (fpa is legacy-only, N4); request encoding
+and both generated classifiers unchanged. Test `arena_certified_fp` ported as
+`fpa_adapter()`. arena1's "no import/export/new AST" assertions cannot hold with
+a legacy producer and became a `bridged` counter (60). With the legacy producer
+four arena1 schemas get no kernel-accepted candidate: `abs(abs x)`,
+`fp.eq NaN x`, `fp.lt x x`, `(= RNE RTZ)` (reduce_eq). **User decision A**:
+accept the reduced certified coverage; they are expected fallbacks. On user
+request the shared `src/ast/rewriter/fpa_rewriter.cpp` `mk_sub` now folds
+same-sign infinities (`(+oo)-(+oo)`, `(-oo)-(-oo)`) to NaN under any rounding mode,
+instead of only the `a + (-b)` step, so `fp.sub RNE +oo +oo -> NaN` is certified
+in one step as in arena1. Counts: 42 direct/public checks, 28 refusals (arena1
+50/20); test-z3 `arena_certified_fp` (50/20), `arena_fpa_rewriter`,
+`arena_certified_expansion` pass (PID 36432). Builds 19-21 s; `arena2_certified`
+PID 19384, test-arena2 14/14 PID 51368 (6.0 s). Binaries t53 60705F98 (adapter),
+t54 18612A3E (+ mk_sub). Gates (a2t29 seed set, 1,175 files, 4,700 runs, 16
+jobs): `%TEMP%\gate512.py` t53 vs t52 110.4 s and `%TEMP%\gate512b.py` t54 vs
+t53 110.2 s, both default 1,170/1,175 and certified 1,168/1,175, all diffs the
+known timeout files + accepted picorv32 pair; no real change; time ratios
+1.003/1.013. Receipts `compare\a2n512_gate_a2t29.json`,
+`compare\a2n512b_gate_a2t29.json`. Next: N6 F* replay extracting from arena2.
+
+**N7 retire arena1 (DONE 2026-12-27).** arena1 is no longer built; arena2 depends only on `arena_certified` (generated certified kernels plus the source-byte hash gate, kept in `src/ast/arena/CMakeLists.txt`). The arena1 C++ sources stay in the tree (PORT_MANIFEST.json still hashes them) but are not compiled.
+- User decisions: moving the users into arena2 (`include_arena2`) is not linkable (arena2 core depends on `rewriter`, a component cycle); chosen **move_rw**: `maximize_bv_sharing_rw` moved to `src/ast/arena2/arena2_bv_sharing.{h,cpp}` on `arena2::app_rewriter`. Its users include the new header and depend on `arena2`: `max_bv_sharing.cpp` (now `arena2::rewrite_session`), `bit_blaster/bv_shared_circuit.cpp` and `solver/assertions/asserted_formulas.h` (default SMT path).
+- `th_rewriter.{h,cpp}`: arena backend removed (imp restored from 1711fac2d, N6.d char changes kept); `rewriter.arena_backend` parameter, `collect_statistics`/`reset_statistics` and the `rewriter_simplifier` calls to them removed (they only reported arena1 counts).
+- `simplify_tactic` restored from 1711fac2d; `tactic.arena_simplify` now selects arena2-simplify.
+- Removed: components `arena`, `arena_pipeline`; simplifiers `solve_context_eqs_arena`, `propagate_values_arena`, `elim_unconstrained_arena`, `solve_eqs_arena.h`; tactics `solve-context-eqs-arena`, `propagate-values-arena`, `arena_simplify_tactic`; 18 arena1 test files, their test-z3 entries, `test-arena-core`, the arena2 differential tests against arena1 (`arena2_rewriter_diff`, `rewrite_arena2` differential, `arena2_rewriter` `theory_arena_backend`). `arena_unit_tests/run.py --test-z3` defaults to `build/test-arena2.exe`; `.github/copilot-instructions.md` names the arena2 suites.
+- Builds: 29.7 s failed (bv_shared_circuit), 14.1 s failed (rewriter_simplifier statistics), then a full relink pass ok (~5 min, components removed). test-arena2 14 PASS (6.4 s); test-z3 bit_blaster arith_rewriter simplifier seq_rewriter 4/4.
+- Extraction `fstar_n7` 1,144 PASS 12.9 s; rows identical to `fstar_n6i` (native.tsv differs only in timing). t66 00A390EA.
+- Gate `gate7.py` (t65 vs t66, jobs 16, 114.7 s, receipt `a2n7_gate_a2t29.json`): default 1170/1175, cert 1168/1175, known diffs only; cert/default 1.081, t66/t65 cert 1.000. Default check-sat smoke on 60 random BV files: 0 diffs, time ratio 1.000.
+
+**N8.1 linear solve-eqs (DONE 2026-12-27, 19.7 rank 1 = 15.4 / 15.6 R1).** Neutral on the corpus; kept, default on.
+- Process note: the pre-round check (owned shells/agents, processes) was not run before implementation; it was run afterwards (nothing running, no overlap with N7, which had finished), and the correction is in the rounds log.
+- `linear_candidates` / `linear_leaves` / `linear_solve` in `arena2_solve_eqs_plugin.cpp`, used by the bv and arith solve-eqs plugins (`candidate.linear`, rule `arena.solve-eqs.linear`, parameter `rewriter.arena_solve_eqs_linear`, default true).
+  - Linear form of `l - r` over maximal non-linear atoms, merged by representative; 256 visits / 64 atoms budget; bv coefficients modulo 2^w.
+  - Offered: a variable with more than one linear occurrence whose merged coefficient divides out exactly (odd for bv; nonzero for reals; for integers it must divide every other coefficient and the constant). Single occurrences stay with the path candidates.
+  - The candidate stores no structure: `solve` re-linearizes the current equation and returns the variable (declined) if the solution no longer applies. Leaves are the other atoms, so `x + f(x) = 2x + 1` fails the occurs check.
+- Test `arena_linear_equations` (test-arena2 `arena2_rewriter`): pipeline cases with and without proofs, plus the extractor on unnormalized nodes (`x + 1 + 2 = 2x` gives 3; `4b + c = b + 5` gives `(bvadd (bvmul #x55 c) #x57)`; even bv and non-dividing integer coefficients are not offered; real `3r + s = r + 1` gives `-1/2 s + 1/2`). Each solution is checked by substitution.
+- Finding: the 15.4 gap does not occur in the current pipeline. Both rule sources (arena2 bv and `|legacy:bv|`, arith always legacy) normalize `b + 1 + 2 = 2b` before solve-eqs; the motivating example gives `(p #x03)` with the extractor off.
+- Gates (t67 F369ECDE):
+  - se_lin A/B `arena_solve_eqs_linear` false/true, QF_BV/LIA/LRA/IDL/UFBV, 5,004 runs, 88 s: all outputs identical; timeouts 5/7, 24/24, 16/16, 17/16, 10/10; the 5 flips are 1.7-1.95 s files at the 2 s edge, equal when rerun alone; time 0.980-1.032.
+  - Same with `|legacy:bv|`, QF_BV/QF_UFBV, 2,004 runs, 44 s: 0 output changes, 0 flips, timeouts 42/42 and 14/14.
+  - Standard gate t66 vs t67 (`gate8_1.py`, 111.3 s): default 1170/1175, cert 1168/1175, known diffs; cert/default 1.077, t67/t66 cert 0.991.
+- Not done: the legacy `extract_eqs.cpp` port (15.6 R6). Given this result it has no measured yield.
+
+**N8.2 memory-limit crashes (DONE 2026-12-27, 19.7 rank 2).** Both causes fixed; no crash left on the affected logics under 1 GB.
+- Process note: the rounds log START entry claimed the pre-round check ran first, but the recorded actions show source edits and builds first and the first explicit load check before the A/B measurement. The claim is withdrawn; the check was run after the round (nothing running, no overlapping work), and the correction is in the rounds log.
+- Cause 1, arena size (certora QF_UFNIA/UFLIA, e.g. `lia/0054`, 944,886 nodes): arena2-simplify peaks at 1,380 MB (simplify 955 MB; parse keeps 381 MB). Import adds about 280 bytes per node, rewriting about 520 MB retained (300 MB output ASTs) and 200 MB transient; `peak-history-bytes` is 183 MB, since version records are kept without proofs. The pipeline peaks at 1,543 MB.
+- Fix 1, `arena_memory_budget` (default 75; percent of `memory_max_size`, 0/100 off): caps `arena_rewriter`'s `max_memory` and sets `rewrite_arena::set_memory_limit` (sampled every 1,024 node allocations). arena2-simplify and solve-eqs-arena2/arena2-pipeline keep the goal unchanged (statistics `arena2-simplify.memory-declines`, `arena-pipeline.memory-declines`) on an import estimate of 320 bytes per node, after import, or on the max-memory exception. No effect without a memory limit.
+- Cause 2, solve-eqs use counts (picorv32 mutBX/mutCX QF_AUFBV, 100K nodes): solve-eqs-arena2 alone reaches 2,483 MB. Its fallback term-use index (used when the exact bit matrix would exceed 2^22 bits) kept a map entry per (node, assertion) pair: 152M visits.
+- Fix 2: the uses inside the candidate's own assertion are counted on demand for that assertion only, cached for the last assertion asked (also for atoms). Same substitutions (3,086); 2,483 MB / 26 s to 243 MB / 14 s.
+- Test `test_arena_tactics_memory_budget` (test-arena2 `arena2_rewriter`): with a 1% budget both tactics keep the goal and count one decline; 0 and 100 rewrite. test-arena2 14 PASS.
+- Measured (`arena_theory_compare.py --configs arena2 arena2_se_lin --logics QF_UFNIA QF_UFLIA QF_AUFBV --timeout 10 --memory 1024 --jobs 8`, 2,170 runs per binary):
+  - t67 vs t69 88D0A6E5: arena2 11 crash -> ok, 1,074 ok both with identical output, time 0.967; arena2_se_lin 12 crash -> ok, 2 crash -> timeout (picorv32, 14 s), 1 timeout -> ok, 1,056 ok both identical, time 0.959; no crash left.
+  - t68 47199B11 (budget only): the same for arena2; the pipeline kept the 2 picorv32 crashes.
+- Standard gate t67 vs t69 (`gate8_2.py`, jobs 16, 116.1 s, no memory limit): default 1170/1175, cert 1167/1175, cert/default 1.080, t69/t67 cert 1.003. The extra certified diff (Certora `63058_..._22`) is a timeout near the 20 s limit; alone both binaries give identical output in 17-18 s.
+- Not done: lighter version history without proofs (183 MB here); it changes the arena's undo/version model.
+
+**N8.3 arithmetic cost tier for lookahead (DONE 2026-12-27, 19.7 rank 3 = 17 L0 + L1 A2).** Implemented behind `rewriter.arena_lookahead_arith` (default off, as 17.5 specifies); L2 (solve-eqs elimination pricing) and A0/A1/A3/A5/A6 not done.
+- Process note: the rounds log START entry claimed list_powershell/list_agents ran first; only a Windows/WSL process and load check did. The ownership claim is withdrawn; both checks were run after the round (nothing running, no overlapping work), and the correction is in the rounds log.
+- L0: `arith_weights` and `query_cost::arith_weight` (`arena2_query_view.h`): a tier `arith` between `gates` and `nodes` in all three costs (whole-query `query_view`, the journal delta of `run_local`, local `lookahead_rewriter::measure`). Prices per 17.2 with parameters `arena_lookahead_arith_nl/div/nldiv/trans` (64/16/256/1024); unknown factors count fully (no 0/1 effective-degree rule yet). Frozen versions in `query_view` are priced without the tier (equal in every view). Pareto commit: gates and arith may not rise; nodes may rise only when arith falls.
+- L1 A2 in the legacy arith adapter: a product with another non-numeral factor and an ite factor with numeral branches is offered as an ite of products (`arena.lookahead.arith-push-ite`). A4 is already done by arena2's factor plugin (zero-product split), so it was not added.
+- Test `arena_lookahead_arith` (arena2_rewriter): prices for linear, degree 2/3, powers, div/mod, to_int, sin, 0/1 ite factor and tier off; A2 accepted with the tier, no trial without it. test-arena2 14 PASS (PID 56432). t70 4023A708.
+- se_lin_la A/B (t70, tier off vs on, `--timeout 2 --jobs 16`, 5,392 runs, 90.8 s, `compare\a2n8_3_selinla.jsonl`): output changed in 10 files, all QF_UFNIA certora, all smaller; QF_NIA, QF_NRA, QF_ANIA, QF_AUFNIA unchanged. Controls QF_LIA/QF_LRA: no output change, time 0.988/1.015. Time NIA 1.006, NRA 0.992, UFNIA 1.019, ANIA 0.984. 8 status flips (both directions) on files at 1.7-2.0 s.
+- On the 10 changed files: distinct nonlinear products 506 -> 438 (`a2n8_3_monomials.json`); `check-sat-using (then <pipeline> smt)`, 20 s each arm: variant solves 2 more (nia-splits 0005 sat, 0012 unsat), 0000 12.7 -> 1.1 s, 0006 5.7 -> 13.5 s, 0039 6.7 -> 8.1 s, others same; no conflicting answers (`a2n8_3_changed_solve.json`).
+- Standard gate `gate8_3.py` (t69 vs t70, 116.1 s, `a2n8_3_gate_a2t29.json`): default 1170/1175, cert 1167/1175 (known diffs plus Certora 63058, near the time limit as in N8.2); cert/default 1.072, t70/t69 0.993.
+- Not changed: default stays off; turning it on in se_lin_la needs a larger check-sat sample (one file regressed).
+
+**N8.4 duplicate-clause merging (DONE 2026-12-27, 19.7 rank 4).** Recovers a2t28's lost merges; opt-in, as a2t28.
+- Process note: the rounds log START entry claimed list_powershell/list_agents ran as tool calls before any edit; only a log, process and load check did. The ownership claim is withdrawn; both checks were run as tool calls after the round (nothing running, no overlapping work), and the correction is in the rounds log.
+- `basic_rewriter::merge_clause`: an order-insensitive index (hash of the sorted operand ids) over disjunctions. With `arena2_sort_changed_only`, a kept clause is looked up: an earlier live clause over the same operands is returned instead, otherwise the clause registers itself. A clause built anyway (after a change, from `reduce_args`) also reuses an indexed clause, and otherwise is built sorted and registered, so kept and rebuilt clauses merge.
+- Matches are checked structurally on use (`contains`, `or`, arity, sorted operand ids), so rollbacks and recycled ids cannot return a wrong clause. The index persists across assertions (duplicates are mostly separate assertions) and is cleared beyond 1M entries.
+- Option `arena2_merge_clauses` (default true; acts only with `arena2_sort_changed_only`, which stays default false). Test in `arena2_rewriter` (kept, rebuilt and other-operand cases, merge off).
+- A first version (t71 55B1A4F9) indexed only kept clauses: 4 outputs still grew (RTCL up to 5.1%), from kept clauses meeting rebuilt sorted ones. Final t72 B5F381E4.
+- A/B t72, 9 a2t28 logics, 8,508 runs, default vs `:arena2_sort_changed_only true`: **0 outputs larger** (a2t28: 122), nodes 1.00000; QF_UF 0.911 (NEQ 0.756, SEQ 0.931, PEQ 0.955, QG-classification 1.112 = +31 ms over 89 files), all 1.002; 2 near-timeout flips (1.88/1.97 s).
+- QF_UF, no merge vs merge (both kept): merging recovers all 79 outputs (nodes 0.99756) at 1.045 time (NEQ 1.078).
+- Gate t70 vs t72 (option off): default 1171/1175, cert 1168/1175, known diffs; t72/t70 cert 1.006. check-sat with the option on, 40 QF_UF files, also with proofs: 0 mismatches or errors.
+- User decision (2026-12-27): turn `arena2_sort_changed_only` on by default in N8.7 (19.7 rank 7), with re-extraction and a pulse replay of the 1,144 rows, since it changes the clause order of default arena2 outputs and certified replay artifacts.
+
+**N8.5 arithmetic rewrite-time gap (DONE 2026-12-28, 19.7 rank 5).** One exact speedup; the gap is mostly engine cost, not arithmetic rules.
+- Remeasured with t72 (arith through the legacy adapter since N3b.9), rewrite time arena2/simplify: QF_IDL 4.01, QF_LIA 3.14, QF_LRA 4.90, QF_RDL 3.76 (19.7 listed 2.95/2.72/2.94/2.73 before N3b.9). Receipt `a2n8_5_base.jsonl` (3,504 runs, jobs 16, 24.3 s).
+- Decomposition (worst files per family, median of 3): `simplify` with the adapter's four arith options costs 1.1-1.7x plain `simplify`; arena2 is still 2.1-6.4x that. A temporary timer build (reverted) split jobshop56's 162 ms adapter arith time into difference normalization 59 ms, `mk_app_core` 57 ms, import 28 ms and argument export 6 ms; normalization plus the rule is the same legacy work `simplify` performs (sub, mul, add, then the comparison). The rest of the gap is per-node engine time (enter/children/finish/rebuild 57 ms, setup/teardown 27 ms, dispatch and basic/cross plugin calls about 50 ms on jobshop), as in a2t27.
+- Change (shared `arith_rewriter`, arena options only): `is_unit_linear_comparison` recognizes a comparison of an uninterpreted constant, or a unit difference `(+ x (* -1 y))` of two distinct ones, with a numeral or a third distinct constant. Every rule before `split_sign` declines on these (no nonnegative term, no shared monomial, unit coefficients, no mod/ite/to_int), so `mk_le_ge_eq_core` goes straight to `split_sign` and `factor_le_ge_eq`. Guarded by `arith_arena_rules`, `arith_split_sign`, no `arith_lhs`/`arith_ineq_lhs`, no `elim_to_real`; `simplify` and the solvers are unchanged.
+- Exact check t72 vs t73 (2C124FED) on 13 arithmetic logics, 5,464 files: **0 output differences**, 0 status differences (`a2n8_5_exact.json`, 292.6 s, jobs 16). Paired rewrite time t73/t72: QF_IDL 0.950, QF_LRA 0.956, QF_UFIDL 0.963, QF_LIA 0.977, QF_RDL 0.980, QF_UFNIA 0.984, all 0.980.
+- Tests: test-arena2 14 PASS (PID 34256); test-z3 arith_rewriter arith_simplifier_plugin factor_rewriter qe_arith simplifier 5/5. Extraction `fstar_n8_5` 1,144 PASS 12.9 s, all 5,721 artifacts and native row results identical to `fstar_n7`.
+- Gate t72 vs t73 (`gate85.py`, jobs 16, 114.5 s, `a2n8_5_gate_a2t29.json`): default 1170/1175, cert 1168/1175, known diffs only; cert/default 1.072, t73/t72 cert 0.998.
+- Remaining: the gap needs engine per-node cost work (19.7 rank 9, 12 G2 / 13 D1-D4) rather than more arithmetic rules.
+
+**N8.6 F1 per-goal setup (DONE 2026-12-28, 19.7 rank 6).** The premise does not hold; the parameter part of F1 is done, the rest is not worth doing.
+- Measured (t73, `:arena2_profile`) on the 201 QF_BV files where `simplify` takes under 1 ms (a2t29): arena2 1.14 ms per file against simplify 0.29 ms. Per goal (mean of 40): rewriter allocation including the plugin registry 0.054 ms, query roots 0.010, import 0.102, rewrite 0.694, teardown 0.046, guard 0.024. Fixed setup is about 15%; rewriting dominates even on these files, so a registry kept per tactic instance or limited to the goal's families could save at most the 0.05 ms allocation.
+- Import tables are already indexed by expression id and grow geometrically (`arena2_table::ensure`, `m_position`), so sizing them from the goal saves only reallocation copies; not done.
+- Done (exact): the remaining per-node or per-root parameter reads are snapshots refreshed through `options_stale`/`refresh_options` on a parameter change: `arena2_skip_expanding_roots` (read per root in `expanding_root`), the certified arith `som`/`som_blowup` check and the certified basic `ite_extra_rules && elim_ite` check.
+- t74 EF7FA48C. test-arena2 14 PASS (PID 47324). Exact check t73 vs t74 (`exact86.py`, 4,008 files in QF_BV, QF_UF, QF_AX, QF_ABV, QF_DT, QF_UFBV, QF_IDL, QF_LIA, jobs 16): default `a2n8_6_exact.json` 0 output differences, time 0.979 (174.9 s); certified `a2n8_6_exact_cert.json` 0 output differences, time 0.989 (207.2 s). One default status flip (nec-smt prp-20-49, error on t73) was transient: alone both finish in 0.37 s. A first default run was invalid (PowerShell dropped an empty argument, so both binaries reported the same parameter error) and is discarded.
+- Gate t73 vs t74 (`gate86.py`, jobs 16, 119.1 s, `a2n8_6_gate_a2t29.json`, CPU 36% at start): default 1169/1175, cert 1167/1175; the extra diff in both is Certora `63058_..._22`: in the gate t73 finished and t74 hit the 20 s limit in both modes. Single runs alone (16-24 s) did not settle it, so it was resolved with the gate's own `run()` (`-T:20`, four configurations in parallel, 5 repetitions, `a2n8_6_63058_reps.json`, 76.9 s): 20/20 runs finish, 0 timeouts on either binary, t73/t74 times 14.37-15.61 / 14.53-15.60 s default and 14.73-15.72 / 14.59-15.89 s certified (per-repetition difference at most 0.17 s), one output per mode on both binaries. The file also flipped 8 times in 7 earlier gate receipts, in both directions (a2n57, a2n510, a2n6b, a2n6d, a2n6e, a2n8_2, a2n8_3), so the flip is the 16-job gate load, not t74. Gate accepted: known diffs plus this load flip. cert/default 1.075, t74/t73 cert 0.995.
+
+**N8.7 neutral opt-ins removed; `arena2_sort_changed_only` on by default (DONE 2026-12-28, 19.7 rank 7, user decision of 2026-12-27).**
+- a2t21 `arena2_reduce_args_arith` was already gone (removed with the arena2 arithmetic rules in N3b.9). The only remaining opt-in, a2t28 `arena2_sort_changed_only`, now defaults to true; together with `arena2_merge_clauses` (default true since N8.4), an unchanged disjunction keeps its operand order and is merged with an earlier clause over the same operands. `arena2_profile` stays as a diagnostic switch.
+- Tests adjusted to the new default without weakening them: `test_unchanged_reduce_reports_failed` checks the default merge, the sorted rebuild with the option off and the merge sequence on a fresh rewriter; `test_compare_first_child_fast_path` sorts with the option off (it tests comparison); the certified PB check compares the expected form in the fully sorted normal form (only the operand order differed). test-arena2 14 PASS. t75 94A48620.
+- A/B t75 option off vs on (9 a2t28 logics, 8,508 runs, `a2n8_7_ab.jsonl`, 54.4 s): 0 outputs larger, nodes 1.00000; QF_UF 0.919, QF_UFIDL 0.968, QF_BV 0.977, QF_UFLIA 1.072, all 1.007. Run alone, interleaved medians of 5 on the four slowest UFLIA files: 0.988-1.047, a small real cost on Certora files (merge index). One near-limit flip (Certora 38347, 1.99 s).
+- Gate t74 vs t75 (`gate87.py`, 118.3 s, `a2n8_7_gate_a2t29.json`): default identical 956/1175 (212 clause-order changes, no file newly bad; picorv32_mutBX default timeout -> ok), cert 794/1175 (373 order changes, none newly bad); cert/default 1.074, t75/t74 cert 1.001.
+- Replay: row 14 (`(or q p c) => (or p q c)`) tests the reorder-only rule, which the new default skips (first extraction: NO_REWRITE). Its fixture options gain `arena2_sort_changed_only:false` next to the existing `sort_disjunctions:true`; source and expected form are unchanged (no relabeling). Extraction `fstar_n8_7`: 1,144 PASS, 15 artifacts changed in 7 rows (r0042, r0043, r1072 expected form only; r1029, r1030, r1112 one more step). Pulse (WSL PID 456, 6:18): **1,108 ACCEPT / 36 PARTIAL**, every row outcome and all 3,283 controls identical to `fstar_n6p2` and `fstar_n6i`.
+
+**N8.8 F8 incremental goal-size measure (DONE 2026-12-28, 19.7 rank 8): does not pay; reverted to t75.**
+- Baseline (t75, `%TEMP%\guard88.py`, 945 files, 40 per logic, seed 88, jobs 16): the no-expand guard (copy of the goal, update, `elim_redundancies`, `num_exprs` before and after) is 3.1% of arena2-simplify time (469 ms of the summed `arena2-simplify.guard-ms`); highest QF_UFDT 10.6%.
+- Tried `arena2_goal_no_larger(before, now)`: classify the distinct formulas into common/added/removed, mark the DAG of the common formulas once and compare only the nodes the added formulas add beyond it with those the removed ones held, counted as `goal::num_exprs` counts (shared nodes only marked). Exact: a new `test_goal_no_larger` checked 81 goal pairs against `num_exprs` (shared subterms, duplicate formulas, quantifier patterns); test-arena2 14 PASS on every variant. Used in the arena2-simplify guard and in `non_expanding_tactic` (arena2-pipeline).
+- Variants, guard ms summed over the 945 files, each against t75 run in the same slot:
+
+| binary | variant | variant ms | t75 ms |
+|---|---|---:|---:|
+| t76 D68CFD1C | hash sets, every node marked | 721 | 436 |
+| t77 8B7FEF9A | sorted vectors, shared nodes only marked | 576 | 513 |
+| t78 C1BED463 | + `num_exprs` fallback when no formula is common | 549 | 476 |
+| t79 F86AECE0 | + incremental only if `2*common >= common+added`, before size cached | 605 | 452 |
+| t80 015024EE | + mark-based O(k) classification | 513 / 508 / 546 | 431 / 422 / 464 |
+
+- Per file (t80 vs t75, minimum of 3 interleaved runs, jobs 8): 366.3 ms vs 434.4 ms; the files that gain save 14.3 ms in total (Certora UFBV 2068 11.84 -> 5.46 ms, arctic-matrix 2580015 5.45 -> 3.13, certora lia 0035), the files that lose add 82.4 ms, spread over many goals (pb2010 j3025_7 2.61 -> 5.08, certora lia-splits 0047, tropical-matrix, Certora UFLIA, asp HamiltonianPath). pb2010 j3025_7 alone, 15 runs each: t75 2.32-2.35 ms minimum, t80 3.98-4.06 ms. The cause of the per-goal overhead was not isolated further.
+- Finding: in most goals nearly every formula changes, so the incremental count walks about as much as measuring both goals and adds classification and marking work; it wins only where most formulas are unchanged (some Certora UFBV/UFNIA). The guard is a small share of the time (19.7 already rated F8 low), so the measure stays `num_exprs` before and after.
+- Reverted `arena2_simplify_tactic.{h,cpp}` and the test to the t75 code. Rebuilt (52.8 s), test-arena2 14 PASS (PID 61760). The relinked z3.exe (5414B91E) differs in bytes from t75 (94A48620); exact check against t75 on 600 files (25 per logic, seed 881), arena2-simplify and arena2-pipeline, 1,200 runs: 0 output differences (29 runs with a timeout on either side excluded). No new binary is staged and no gate or replay is needed: the source is t75's. t76-t80 stay staged as the measured experiment.
+
+**N8.9 wide bit-vector coefficients in linear solve-eqs (DONE 2026-12-28, found by SEA_MLIR_COMPARE a2r8).** Exact fix of an N8.1 fixed cost.
+- a2r8 (arena2 against sea-mlir, QF_BV_small) showed arena2 2.4x slower than in a2r5 on the files under 5 ms, while sea and the larger files were level or faster. The worst were wide vectors (`pspace_shift1add.*`, 29,940 bits; `log-slicing_bvadd_29740`): 0.4-0.6 ms became 15-23 ms in WSL.
+- Bisect over the staged binaries (Windows, per `apply` of the `se` pipeline on `pspace_shift1add.29940`): t29 0.45 ms, t66 0.30, t67 1.78, t68-t75 1.30-1.72. On t75, `:arena_solve_eqs_linear false` gives 0.45.
+- Cause: `linearize` reduced every bv coefficient modulo 2^w and `linear_inverse` ran `mult_inverse`, an extended gcd against 2^w. A -1 coefficient became 2^w - 1, so a 29,940-bit equation meant 30,000-bit arithmetic for every candidate.
+- Change in `arena2_solve_eqs_plugin.cpp`:
+  - `reduce_symmetric` keeps coefficients and the constant as the residue of least magnitude, building 2^w only for coefficients of at least w-1 bits.
+  - `linear_inverse` returns c for c = +-1 and passes a nonnegative residue to `mult_inverse` otherwise.
+  - Residues are unchanged and every consumer (`linear_leaves` zero test, `linear_solve` scaling modulo 2^w) reduces again, so candidates and solutions are the same.
+- t81 F69AEEF4. Per-apply cost on `pspace_shift1add.29940`, 7 reps: t66 0.23-0.27 ms, t81 0.25. test-arena2 14 PASS (PID 10644).
+- Exact check t75 vs t81 (`a2n8_9_exact.json`, 515.7 s, 14 workers, `-T:5`): QF_BV_small `se` and `se_lin` pipelines plus `arena2-pipeline` on the theory corpus bv logics, 4,333 runs. Result: 1 output diff and 57 timeout flips. All 58 were rerun alone (4 workers, `-T:30`, `a2n8_9_exact_recheck.json`): 44 identical, including the diff; 14 time out on both, apart from minigzip_503, which finished at exactly 30.0 s on t81 only. Summed times 876.9 / 876.6 s.
+- Gate t75 vs t81 (`gate89.py`, 113.2 s, `a2n8_9_gate_a2t29.json`): default 1170/1175, cert 1168/1175, known diffs only; cert81/cert75 1.000. A first run was invalid (the binary numbers were not substituted, so it compared t74 with t75 again) and is discarded.
+- Extraction `fstar_n8_9`: 1,144 PASS, every row artifact identical to `fstar_n8_7` (only `native_ms`, the test binary hash and the timestamp differ), so no pulse replay is needed.
+- SEA_MLIR_COMPARE a2r9 (WSL rebuild of these sources): arena2/sea time 1.078 / 1.077 / 1.080 in se / se_lin / se_lin_la (a2r8: 1.220 / 1.232 / 1.258), over 50 ms 1.036 / 1.020 / 1.020. Files under 5 ms are back to 0.97-1.03x their a2r5 time, and arena2's node counts are identical to a2r8 on every file.
+
+### 19.10 N9: per-goal pipeline cost on 5-50 ms files (from SEA_MLIR_COMPARE a2r9)
+
+a2r9 leaves arena2 at 1.33-1.41x sea on QF_BV_small files of 5-50 ms (0.65x below 5 ms, 1.02-1.04x above 50 ms). On t81 (Windows, `se` pipeline, 601 band files, per `apply`), the band is 1.29x the a2r9 sea times; with `:arena_max_trials 0` (no sharing trials) it is 1.13x. The largest families are bruttomesso (97 files, 2.17x; solve-eqs time) and fft (14 files, 4.0x; sharing trials).
+
+**N9.1 incremental sharing-trial cost (DONE 2026-12-28).** Exact; t83 E17098C0.
+- `compress_bv` measured the whole query (`measure()`, canonical classes over the postorder) for every trial that changed lists: 128 trials on fft, 36 ms per goal against 9 ms without trials.
+- `query_classes` (in `arena2_session.cpp`) is built once per round, lazily: the first trial that needs measuring is undone, the index is built and the pair is applied again.
+  - It holds the structural classes of the query, the references each class receives from root slots and from other class keys, and node parents.
+  - A trial reclassifies only the replaced lists and their ancestors (nodes outside that cone keep their class), compares the root classes, and propagates the count changes. Increments run before decrements; on a DAG a class is reachable exactly while its count is positive.
+  - The cost is the base cost plus added minus removed classes. A saturating sum falls back to `measure()`. The committed best pair is still replayed against a full `measure()`.
+- Validation: a build with VERIFY(incremental == `measure()`) on every trial ran QF_BV_small in `se`, `se_lin` and `se_lin_la` plus `arena2-pipeline` on the corpus bv logics, 5,709 runs: 0 mismatches. This was done for both the eager and the lazy version (192-199 s each). Release builds use SASSERT. test-arena2 14 PASS (PID 60956).
+- A first variant (t82 460E45AF) built the index every round: fft 37 to 15 ms, but the band was unchanged (0.996) because files whose trials change nothing paid for the index. Skipping repeated pairs was also tried and dropped: only 3 of 128 fft trials repeat.
+- Band timing (601 files, per `apply`, best of 3): t81 1.290x sea, t83 1.225x, t83 without trials 1.130x; t83/t81 0.950. fft 37 to 15 ms.
+- Exact check t81 vs t83 (`a2n9_1_exact.json`, 1,051 s, 10 workers, `-T:5`), 5,709 runs: 5 diffs and 67 timeout flips under load. Rerun alone (4 workers, `-T:30`): 51 identical, 18 time out on both, 3 one-sided. Those three, rerun one at a time at `-T:120`:
+  - float_sqrt.c.20 and bst_hdp_3422: identical outputs, 48-49 s and 36-39 s on both.
+  - minigzip_620: over the limit on both.
+- Gate t81 vs t83 (`gate91.py`, 114.0 s, `a2n9_1_gate_a2t29.json`): default 1170/1175, cert 1168/1175, known diffs; cert83/cert81 0.999.
+- Extraction `fstar_n9_1`: 1,144 PASS, artifacts identical to `fstar_n8_9`.
+- Remaining in the band: the trials that remain (`apply` scans every list for each pair, then rolls back): 1.225 to 1.130. Then bruttomesso solve-eqs (25 ms of 27 ms per goal, 640 substitutions).
 
 ### 19.6 Objective 6: retire arena1
 
@@ -2615,7 +3335,7 @@ Ranking from the 18 table, the a2t29 gaps and the risk/size of each change:
 | 5 | arithmetic rw gap (QF_LRA 2.94, QF_IDL 2.95, QF_RDL 2.73, QF_LIA 2.72 against simplify) | medium | open | Continue P1-driven fixes, or take the legacy arith rules if 19.2 says so. |
 | 6 | F1 per-goal plugin registry | low to medium (small files) | small | Sub-millisecond QF_BV files are dominated by setup. |
 | 7 | remove neutral opt-ins (a2t21, a2t28 if 4 succeeds) | cleanup | small | Fewer parameters and less dead code. |
-| 8 | F8 incremental goal-size measure | low | small | Not a hotspot. |
+| 8 | F8 incremental goal-size measure | low | small | Not a hotspot. DONE (N8.8): measured, does not pay (t80 guard about 18% slower than t75); reverted. |
 | 9 | 12 G2, 13 D1-D4 | unknown | large | Only if a profile shows traversal or replace bookkeeping dominating. |
 | - | 14 L1/L2 provider, X4/X5 | subsumed | - | Covered by objective 1. |
 | - | 16 P2 sampling profile | blocked | - | No administrator rights or PDB on this host. |
@@ -2666,6 +3386,340 @@ Every port therefore falls into one of three classes:
 | term index in `collect`, pair factoring in `sum`, inline buffers (a2t14) | hashed merging instead of quadratic scans; no per-call allocation | A | Only where a profile shows legacy `mk_nflat_add_core`, `som` or `cancel_monomials` is quadratic or allocation-bound. Do not port speculatively. |
 | deferred linear rebuild (a2t11, a2t13), `reduce_args` (a2t20, a2t21), `flatten_once` (a2t6), single-use chains (a2t2) | engine scheduling | E | The legacy adapter must handle an unreduced `-` child handed up by `defer_linear`. Legacy `get_monomials` flattens `+` only, so it would treat `(- x y)` as an atom. Either flatten `-` in the adapter or disable deferral for legacy arith. Check this before any measurement. |
 
+**Status**
+
+**N3b.1 (2026-12-27): R0 and the engine hook.**
+
+*Engine hook (step 2).* `defer_linear` and `defer_bv_chain` are now off when
+that family uses the legacy rules (`use_legacy_rewriter(spec, "arith"|"bv")`):
+the legacy rules would see an unreduced `(- x y)` child as an opaque monomial.
+test-arena2 13/13.
+
+*R0.* `z3-arena2-t33.exe` (SHA 31265463), `arena2_base` = `mixed` against
+`arena2_variant` = `mixed` + `legacy:arith`, rw, 3,504 runs:
+
+| logic | files | time legacy/arena2 | nodes legacy/arena2 | larger / smaller |
+|---|---:|---:|---:|---|
+| QF_IDL | 500 | 1.172 | 1.0597 | 304 / 35 |
+| QF_LIA | 500 | 0.899 | 1.0492 | 256 / 78 |
+| QF_LRA | 500 | 0.980 | 1.0502 | 315 / 82 |
+| QF_RDL | 252 | 1.292 | 1.2712 | 252 / 0 |
+
+1,322 files differ. Categories of the legacy-only assertions in a sample of 200
+differing files (files with the category):
+
+| category | files | example legacy output | arena2 output |
+|---|---:|---|---|
+| sign split missing (`minus-one`, and `sub-kept` where the never-enlarge guard keeps the larger legacy form's original) | 83 / 94 | `(>= (+ t2 (* (- 1.0) t1)) 0.0)`; `(>= (- t2 t0) 0.0)` kept | `(>= t2 t1)` |
+| strict comparison lowered | 88 | `(not (<= V 0.0))` | `(> V 0.0)` |
+| numeral on the left kept | 77 | `(<= 0.0 c)` | `(>= c 0.0)` |
+| left-hand-side polynomial with negative coefficients | 20 | `(<= (+ (* (- 4) x0) (* 2 x1)) 0)` | `(<= (* 2 x1) (* 4 x0))` |
+| other (sum order, same-sign sums, equalities) | 87 | `(not (<= skoB (* (- 1.0) skoA)))` | `(not (<= (+ skoB skoA) 0.0))` |
+
+**Port order:**
+- N3b.2: sign split, including same-sign zero bounds and equalities;
+- N3b.3: strict comparisons kept;
+- N3b.4: numeral-right orientation;
+- then a new R0. Class A speed ports follow once the outputs match.
+
+**N3b.2 (2026-12-27): sign split in `arith_rewriter` (done).**
+
+*Change.*
+- New parameter `arith_split_sign`, default false. `arith_rewriter::split_sign`
+  is called in `mk_le_ge_eq_core` after the gcd block.
+  - It writes a comparison of at least two nonconstant monomials as
+    `sum(positive) op sum(-negative) + constant`.
+  - When every monomial has the same sign and the bound is 0, it moves the last
+    monomial with a non-unit coefficient to the right.
+  - It is skipped under `arith_lhs`/`arith_ineq_lhs`, and for equalities under
+    `eq2ineq`.
+- The arena2 legacy adapter sets the parameter for `::arith_rewriter` unless
+  the caller sets it.
+- `simplify` output is unchanged because the parameter defaults to off.
+
+*Crash found by R0 and fixed.* The first R0 (t34, SHA 1E57E445) had 32 crashes
+and 4 timeouts in the legacy-arith arm.
+- Reduced reproducer: `(assert (< a (+ b 1))) (assert (<= c (+ (+ 0 b) 1)))` in
+  QF_LRA.
+- Cause: the sides were built with `mk_add_app`, which keeps the constant last.
+  The sum normal form puts it first: `(+ 1.0 b)`.
+- The `BR_DONE` result `(<= c (+ b 1.0))` hash-consed onto the other
+  assertion's node `(+ b 1)`, which arena2 had already rewritten.
+  `rewrite_arena::record_rewrite` then threw `std::invalid_argument("invalid
+  rewrite arena node")`. Nothing caught it, so the process ended in
+  `std::terminate` (0xC0000409).
+- Fixes:
+  - `split_sign` normalizes both sides with `mk_add_core` before its fixed-point
+    check.
+  - `arena2-simplify` converts escaping `std::exception`s into
+    `tactic_exception` (an error message instead of an abort).
+- **Open engine hazard (work item):** any rule that returns `BR_DONE` with a
+  result reusing an already-replaced node can trigger the same failure. The
+  engine should treat such a result as a revisit, or resolve its replaced
+  children, rather than recording it as final.
+
+*R0 after the fix.* `z3-arena2-t35.exe` (SHA 4379E0D2), 3,504 runs, 26 s:
+
+| logic | files | failures (r1 → r2) | nodes legacy/arena2 (r0 → r2) | time legacy/arena2 |
+|---|---:|---|---:|---:|
+| QF_IDL | 500 | 13 → 0 | 1.0597 → 0.996 | 1.330 |
+| QF_LIA | 500 | 5 → 0 | 1.0492 → 1.007 | 0.959 |
+| QF_LRA | 500 | 18 → 0 | 1.0502 → 0.966 | 1.030 |
+| QF_RDL | 252 | 0 → 0 | 1.2712 → 0.987 | 1.575 |
+
+The node gap from the sign split is closed: legacy is within 1% of arena2, or
+smaller. Files with different output: 336 / 193 / 328 / 144. These are the
+remaining categories (strict comparisons, numeral-left, negative-coefficient
+form, sum order), handled in N3b.3 onward.
+
+Rewrite time is still 1.33x (IDL) and 1.58x (RDL), on files of a few
+milliseconds. That is the class A target.
+
+**N3b.3 (2026-12-27): strict comparisons kept (done).**
+
+*Change.* New parameter `arith_keep_strict`, default false; the arena2 legacy
+adapter enables it (with `arith_split_sign`).
+- Real `x < y` is rewritten as the negation of `x >= y` (and `x > y` of
+  `x <= y`), so the side order is preserved. When that dual normalizes (`BR_DONE`)
+  to an atom `(<= A B)` or `(>= A B)`, the result is `(> A B)` or `(< A B)`;
+  true/false are negated. Otherwise the result is `(not dual)`, as before.
+  If the dual is already normal, `x < y` stays unchanged.
+- Int `x < y` becomes `1 + x <= y` and `x > y` becomes `x >= y + 1` (as arena2
+  tightens Int strict bounds), then normalized.
+- `simplify` output is unchanged (checked on a strict-comparison sample).
+
+*R0* `z3-arena2-t36.exe` (SHA F4A0E060), 3,504 runs, 24 s, 0 failures:
+
+| logic | nodes legacy/arena2 (r2 -> r3) | files larger / smaller (r2 -> r3) | time legacy/arena2 |
+|---|---:|---|---:|
+| QF_IDL | 0.9964 -> 0.9959 | 93/243 -> 112/187 | 1.383 |
+| QF_LIA | 1.0066 -> 1.0067 | 95/98 -> 63/54 | 1.047 |
+| QF_LRA | 0.9656 -> 0.9435 | 133/195 -> 78/175 | 0.947 |
+| QF_RDL | 0.9865 -> 0.9775 | 85/59 -> 0/144 | 1.492 |
+
+Files with a different output size fell from 1,001 to 813. The remaining
+categories are numeral-on-left (`(< 0.0 x)` is kept because `0 >= x` is already
+legacy-normal), sum order (`(+ 1.0 y)` against arena2's `(+ y 1.0)`) and
+negative-coefficient forms: N3b.4.
+
+**N3b.4 (2026-12-27): numeral on the right (done).**
+
+*Change.* New parameter `arith_numeral_right`, default false; the arena2 legacy
+adapter enables it. In `mk_le_ge_eq_core`, an inequality whose left side is a
+numeral and right side is not is swapped (`(<= 0.0 z)` -> `(>= z 0.0)`), then
+normalized as usual. Equalities are not swapped. `simplify` is unchanged.
+
+*R0* `z3-arena2-t37.exe` (SHA 3F921CD3), 3,504 runs, 27 s, 0 failures. Node
+counts barely move because the change only reorients atoms, so a text-identity
+sample was added (50 random files per logic, printed `arena2-simplify` goals,
+legacy arith vs arena2 arith):
+
+| logic | nodes legacy/arena2 (r3 -> r4) | files larger / smaller (r3 -> r4) | time legacy/arena2 | identical output, 50-file sample (t36 -> t37) |
+|---|---:|---|---:|---|
+| QF_IDL | 0.9959 -> 0.9959 | 112/187 -> 112/187 | 1.372 | 10 -> 10 |
+| QF_LIA | 1.0067 -> 1.0051 | 63/54 -> 59/59 | 1.041 | 16 -> 16 |
+| QF_LRA | 0.9435 -> 0.9435 | 78/175 -> 74/178 | 0.996 | 16 -> 20 |
+| QF_RDL | 0.9775 -> 0.9775 | 0/144 -> 0/144 | 1.534 | 0 -> 0 |
+
+*Remaining differences* (t37 sample, differing assertion pairs):
+- sum order, about 40%: legacy puts the numeral first, `(+ 1 x)`; arena2 puts it
+  last, `(+ x 1)`. This is the `poly_rewriter` sum normal form, used by every
+  sum, so a port is a class B option on `poly_rewriter` (N3b.5).
+- arena2 larger, most of the "other" pairs in IDL/RDL: arena2's difference form
+  `(<= (+ x (* (- 1) y)) 0)` where legacy now writes `(<= x y)`. Here legacy is
+  the better form; the gap is arena2's own.
+- ite lifting / `(+ 1 0)` inside ite conditions (LIA), let-sharing differences
+  (LRA): different simplification depth, not orientation.
+
+**N3b.5 (2026-12-27): sum order, legacy order kept (done; user decision A).**
+
+Decision (user, option A): keep the `poly_rewriter` sum normal form (numeral
+first, `(+ 1 x)`) and do not add a class B numeral-last option. The class B
+rule (option default off, on for arena2) calls for the option, so skipping it
+was a scope decision; the user chose to keep the legacy order.
+- The numeral-first position is a structural invariant of the shared
+  rewriters: 11 sites in `poly_rewriter_def.h`, 8 in `bv_rewriter.cpp` and 3 in
+  `arith_rewriter.cpp` (22 in total) test `args[0]` / `get_arg(0)` for the constant, and other
+  code (e.g. `split_sign`'s fixed-point check, N3b.2 crash) depends on the
+  canonical order for hash-consing. An option would need an audit of every site,
+  for both arith and bv.
+- The difference is cosmetic: node counts are identical, and no solver
+  consumer depends on the position.
+- After `arena2_arith_rewriter` is deleted, legacy's order is arena2's order,
+  so the remaining "sum order" differences disappear by definition.
+- Alternative: implement `numeral_last` as a class B option in `poly_rewriter`
+  (default off, on for arena2 arith and bv). That means auditing all 22 sites
+  for the constant position, then R0 plus a text-identity sample, with a
+  `simplify` identity check while the option is off.
+- No build or measurement yet. After the decision: either that port, or class
+  A speed ports gated by `simplify` output identity, then `mixed` switches to
+  legacy arith.
+
+**N3b.6 (2026-12-27): binary `distinct` over arithmetic atoms final under legacy arith (class A, done).**
+
+*Diagnosis.* The worst IDL files (Bouvier `vlsat3_c77`/`c85`, 5x slower with
+legacy arith) assert about 52,000 `(distinct u v)` over Int atoms. Plain
+`simplify` handles the file in about 15 ms per pass; the legacy-arith arena2 arm
+took about 110 ms. Timing synthetic variants (3 passes each, t37) located the
+cost: `distinct` 505 ms with legacy arith against 174 ms with arena2 arith,
+while the same constraints written as `(not (= u v))` were not slower. The
+basic plugin returns `(not (= y x))` from a binary `distinct` over two
+uninterpreted Int/Real atoms as final (`arith_difference_done`, a2t15), but N3
+had disabled that whenever arith used legacy rules. Each atom was then revisited
+through the legacy adapter (export, `mk_eq_core`, import).
+
+*Change.* `arith_difference_done` no longer excludes legacy arith (same option
+guards: no `arith_lhs`, `eq2ineq`, `sort_eq`, `arith_eq_isolate`, `factor`).
+Legacy `arith_rewriter` leaves `(= x y)` over two atoms unchanged in either
+order, for Int and Real, under default `simplify`, the arena2 options
+(`arith_split_sign`, `arith_keep_strict`, `arith_numeral_right`), `som` and
+`sort_sums` (checked). The unused `arena2_legacy_rewriter.h` include in
+`arena2_basic_rewriter.h` (added in N3) was removed.
+
+*Gate.* `z3-arena2-t38.exe` (SHA 0008D232):
+- output identity t37 vs t38: 50 files per logic (seed 7), both arms, 400/400
+  identical; `vlsat3_c77` and `vlsat3_c85` legacy-arith output identical;
+- `distinct` variant of `vlsat3_c77`, 3 passes, median: legacy arith
+  505 -> 184 ms (arena2 arith 174 -> 176 ms);
+- R0 r5, 3,504 runs, 25 s, 0 failures, node ratios unchanged:
+
+| logic | time legacy/arena2 (r4 -> r5) |
+|---|---:|
+| QF_IDL | 1.372 -> 1.269 |
+| QF_LIA | 1.041 -> 1.027 |
+| QF_LRA | 0.996 -> 0.978 |
+| QF_RDL | 1.534 -> 1.492 |
+
+Next class A target: RDL (`scheduling/swv13_*`, `skdmxa2`, `tempo-depth-6`) and
+the jobshop IDL files, which remain 1.5-3x slower in the legacy arm.
+
+**N3b.7 (2026-12-27): deferred differences under legacy inequalities (class A, done).**
+
+*Diagnosis.* `QF_RDL/scheduling/swv13_3104` is about 25,000 `(>= (- x y) c)`
+over Reals. `arena2_profile` (3 passes): arena2 arith reduces only `>=` (21 ms;
+`defer_linear` hands it the unreduced difference). Legacy arith reduced `-` to
+`(+ x (* -1 y))` (27 ms), imported it, revisited the new `+`/`*` nodes (25,051
+revisits, 25K failed calls), then reduced `>=` on the sum (32 ms): engine reduce
+82 ms against 33 ms. N3b.1 had turned `defer_linear` off under legacy arith
+because legacy rules treat an unreduced difference as one opaque monomial.
+
+*Change.*
+- Engine: under legacy arith, `defer_linear` is on again but only for a
+  difference under `<=`/`>=`/`<`/`>` (`defer_inequality_only`): not under `=`
+  (basic orders equality arguments by node id) and not under another difference.
+- Legacy adapter (arith only): before an inequality, a deferred difference
+  argument is normalized in expression form, bottom-up with `mk_app_core` as the
+  engine would, without importing the intermediate sum. The difference's own
+  arguments are normal. A non-arith node or more than 64 steps falls back to one
+  legacy step and a full revisit of the comparison. If the comparison itself
+  then fails, it is returned rebuilt over the normalized argument as `BR_DONE`.
+- First version marked normal nodes with `ast_mark`, a bit vector indexed by
+  node id (about 12 KB zeroed per comparison at 100K ids): `>=` took 148 ms and
+  the arm got slower (508 -> 807 ms). Replaced with a 16-entry inline buffer.
+
+*Gate.* `z3-arena2-t39.exe` (SHA FA5BFF72):
+- output identity t38 vs t39: legacy-arith arm on the full four-logic corpus,
+  1,752/1,752 identical; arena2-arith arm, 200-file sample, 200/200. The first
+  pass reported 2 differences (`prp-20-49`, `tempo-width-5`). Both were
+  truncated multi-megabyte prints under the gate's 6 s `-T` limit (t38 alone
+  gave three different lengths); rerun without a limit, both identical.
+- `swv13_3104`, 3 passes, legacy arm 490 -> 400 ms; engine reduce 82 -> 60 ms.
+- R0 r6, 3,504 runs, 24 s, 0 failures, node ratios unchanged:
+
+| logic | time legacy/arena2 (r5 -> r6) |
+|---|---:|
+| QF_IDL | 1.269 -> 1.217 |
+| QF_LIA | 1.027 -> 1.034 |
+| QF_LRA | 0.978 -> 0.989 |
+| QF_RDL | 1.492 -> 1.319 |
+
+**N3b.8 (2026-12-27): legacy arith results normalized in the adapter (class A, done).**
+
+*Diagnosis.* After N3b.7 the largest remaining legacy-arm gaps are RDL `skdmxa2`
+(1.2 s of the 2.5 s RDL gap in r6) and IDL jobshop (0.73 s of 2.3 s).
+`arena2_profile` on `skdmxa-3x3-20.induction` (legacy arm): 20,507 `-` reductions
+and 20,564 engine revisits (arena2 arm: 2,747 and 60). The differences are
+let-bound `(- x cvclZero)` shared by `=` and `<` parents. They are not deferred
+under `=` (equality argument order is by node id), so legacy `mk_sub` returns
+`(+ x (* -1 y))` with `BR_REWRITE2`, and the engine revisits the new `+` and `*`
+nodes, whose reductions all fail (20.5K each).
+
+*Change* (`arena2_legacy_rewriter.cpp`, option `arena2_legacy_final`, default
+true):
+- a non-final legacy arith result is normalized in the adapter with the N3b.7
+  bottom-up `normalize` (children seeded as normal, 64-step budget, declines on
+  another family) and returned as `BR_DONE`;
+- `finish` downgrades a `BR_DONE` result whose imported root is already replaced
+  to `BR_REWRITE_FULL`, instead of recording it as final. This covers the N3b.2
+  engine hazard for legacy plugins.
+
+*Gate.* `z3-arena2-t40.exe` (SHA 6C291F0B):
+- output identity t39 vs t40 (`-T:15`): legacy arm full corpus 1,752/1,752,
+  arena2 arm sample 200/200, 0 differences;
+- `skdmxa-3x3-20.induction`, 3 passes, median: legacy arm 723 -> 690 ms (arena2
+  arm 565 -> 560); revisits 20,564 -> 60; engine reduce 95 -> 72 ms;
+- R0 r7, 3,504 runs, 23 s, 0 failures; time legacy/arena2 (r6 -> r7): IDL
+  1.217 -> 1.215, LIA 1.034 -> 1.015, LRA 0.989 -> 0.994, RDL 1.319 -> 1.313.
+  The aggregate change is within noise.
+
+The remaining legacy cost on `skdmxa` is in the `-` reduction itself (22 ms,
+now including normalization) and in rebuilding (52 vs 29 ms); arena2's own
+arithmetic avoids building the `(+ x (* -1 y))` form at all by deferring the
+difference into `=` too.
+
+**N3b.9 (2026-12-27): `mixed` uses legacy arith; `arena2_arith_rewriter` deleted (done; user decision A).**
+
+*Change.*
+- `arena2_arith_rewriter.{h,cpp}` deleted (CMake and `PORT_MANIFEST.json` entries
+  removed). The engine registers the legacy adapter (`mk_legacy_plugin`) as the
+  arithmetic plugin; `use_legacy_rewriter(spec, "arith")` is true for every rule
+  source (`mixed`, `arena`, `legacy`, `legacy:...`).
+- Engine paths only arena2 arith used are removed: differences deferred into `=` and
+  into other differences, `reduce_args` for comparisons, and the parameters
+  `arena2_arith_done`, `arena2_sub_atoms`, `arena2_difference_bound`,
+  `arena2_sum_done`, `arena2_coefficient_monomials`, `arena2_same_sign_split`,
+  `arena2_defer_sub_chain`, `arena2_reduce_args_arith`. Differences still defer
+  into inequalities (N3b.7).
+- `arena_factor` is kept: the legacy arith adapter first tries
+  `arena2_factor_rewriter` on comparisons and equalities. Output matches t40 up
+  to equality orientation (`(= 0 x)` instead of `(= x 0)`; `arith_numeral_right`
+  covers inequalities only).
+- `arena_arith_eq_isolate` (default off) is no longer supported by arena2: legacy
+  `arith_rewriter` has no equality isolation.
+- Lost property: arena2 no longer runs arithmetic without exports. The legacy
+  adapter exports the terms it reads, so the solve-eqs fixtures' zero-export
+  assertions were dropped.
+
+*Tests (test-arena2 13/13).*
+- Removed: `arithmetic_equality_isolation` (arena2 arith with `arena_arith_eq_isolate`),
+  the native `som_blowup` block in `arithmetic_rules`, and
+  `test_arith_sum_bucket_collisions` (arena2 arith term index).
+- `shared_proof_trace` uses the legacy arith plugin.
+- `arithmetic_porting_rules` fixtures specified arena2 arith normal forms; they now check
+  equivalence with the target (`check_equivalent`, ref-safe) plus soundness,
+  idempotence, rollback and proofs. `arithmetic_rules` keeps its exact checks
+  (legacy matches them).
+
+*Gates.* `z3-arena2-t41.exe` (SHA 84D08303).
+- A, identity: t41 default against t40 with `legacy:arith,...`, all 1,752
+  IDL/LIA/LRA/RDL files, 3,504 runs, 63 s: 1,752/1,752 identical.
+- B, other arithmetic logics: t40 default (arena2 arith) against t41 default,
+  config `arena2`, 6,038 runs, about 24 s:
+
+| logic | files | failures t40 / t41 | nodes t41/t40 | files larger / smaller | time t41/t40 |
+|---|---:|---|---:|---|---:|
+| QF_AUFLIA | 500 | 0 / 0 | 0.9983 | 9 / 14 | 0.991 |
+| QF_NIA | 500 | 0 / 0 | 0.9972 | 46 / 131 | 1.282 |
+| QF_NRA | 517 | 0 / 0 | 0.9983 | 116 / 153 | 0.842 |
+| QF_SLIA | 500 | 0 / 0 | 0.9604 | 20 / 31 | 1.045 |
+| QF_UFLIA | 502 | 2 / 2 | 0.9971 | 39 / 135 | 1.110 |
+| QF_UFLRA | 500 | 0 / 0 | 1.0018 | 65 / 126 | 1.083 |
+
+NRA got faster (0.84) and NIA slower (1.28; 2.06 to 2.64 s over 500 files). The
+UFLIA failures are the same two files on both binaries (one went from crash to
+timeout). Together with the a2n3b r7 gap (IDL 1.22, RDL 1.31) this is the
+accepted cost of decision A.
+
 **Steps**
 
 1. **R0, shadow comparison** (15.3). Run arena2 with `legacy:arith` and with
@@ -2699,3 +3753,101 @@ Every port therefore falls into one of three classes:
   larger. Turning them on for everyone is a separate decision (19.8).
 - spacer, `asserted_formulas` and other callers set `arith_lhs` /
   `arith_ineq_lhs`. New options must not change behavior when those are set.
+
+### 19.10 Report: `arith_rewriter` changes and the array rewriters (2026-12-28)
+
+#### `arith_rewriter` changes made for arenas
+
+**Committed on `arena`** (5 lines in `arith_rewriter.cpp`):
+- `mk_lshr_core`: an indexed logical right shift by zero now becomes `x mod 2^N`, which is
+  range-normalized. It used to return `x` (969d1704c).
+- The `NFV:` comments point to `fstar/theories/arith/swine/Z3.Arith.Swine.StandardPower.fst`
+  (e2ad4a35b).
+- Also in the commit range: a fix to constant folding of indexed arithmetic right shifts (f809ac7ce).
+
+**Uncommitted N3b/N6/N8.5 work** (about 450 lines): this moves arena2's arithmetic normal form into
+`arith_rewriter`, so `arena2_arith_rewriter` could be deleted (19.9). The work adds four
+parameters, all off by default, declared in `src/params/arith_rewriter_params.hpp`. The legacy
+adapter (`arena2_legacy_rewriter.cpp` L52-55) turns them on unless the caller set them, so default
+`simplify` is unchanged.
+
+| Parameter | Effect when on |
+|---|---|
+| `arith_split_sign` | `split_sign` writes `positive terms op negated negative terms + constant`; no `-1` multipliers are added |
+| `arith_keep_strict` | `mk_strict` keeps `<`/`>`: Int `a < b` becomes `a + 1 <= b`; for Real the result is the opposite strict atom instead of `not (<=)` |
+| `arith_numeral_right` | moves a numeral to the right-hand side of an inequality |
+| `arith_arena_rules` | enables the rules below |
+
+| Rule (`arith_arena_rules`) | What it does |
+|---|---|
+| `arena_compare` | (1) `(mod (+ k (* c x)) m) = r`: false when `r` is outside `[0, abs(m))`; otherwise `(mod x m) = c^-1 (r - k) mod abs(m)` when `c` is coprime with `m`. (2) `k + sum t_i op bound` with every `t_i` provably nonnegative: decided when the bound is below `k`; at bound `k` (`<=`, `=`) every `t_i` is zero, so one of its factors is zero |
+| `arena_idiv` | `(div (sum c_i t_i) y)`: cancels a common gcd, or moves whole quotients out of the division |
+| `mod` | constant reduction inside `mod` (`mk_mod_core`) also applies to a negative numeral modulus `y`: numeral summands of the dividend are reduced modulo `abs(y)`, and inner `mod` terms with the same divisor are dropped; the divisor itself is kept as written |
+| `rem` | `rem x -1 = 0`; `rem` of a sum or product no longer stops early |
+| Simplifications | `acosh 1 = 0`, `exp 0 = 1`, `log 1 = 0`, `log (exp t) = t`, `cosh 0 = 1` |
+| `to_int` equality split | lower bound first, the form the replay checker certifies |
+| Fast path (N8.5) | `is_unit_linear_comparison` sends `x op y` / `x - y op k` straight to `split_sign` and factoring, skipping rules that would all decline |
+
+#### `array_rewriter` against `arena2_array_rewriter`
+
+Compared files: `src/ast/rewriter/array_rewriter.cpp` (1,051 lines) and
+`src/ast/arena2/arena2_array_rewriter.cpp` (208 lines).
+
+| Area | `array_rewriter` (legacy) | `arena2_array_rewriter` |
+|---|---|---|
+| Data | `expr*`, pointer comparison, `m().are_distinct` | node ids; `b.equal` / `b.distinct` see through replacements |
+| `select` through stores | same/different index; expands to `ite` under `blast_select_store`, a constant base array, value indices, or `expand_select_store` when the base array's `get_ref_count()==1` | same walk; expands only under the blast or expand options or a constant base array; blocked by `arena_private_store`, where the session decides from query uses |
+| `select` of const, map, as-array, lambda | yes (lambda via variable shifting) | yes (lambda via `arena_der_rewriter::instantiate`) |
+| `select` over `ite` | under `expand_select_ite`, or when a branch has `ref_count==1` | only under `expand_select_ite` |
+| `store` | overwrite, `sort_store`, `squash_store`, const absorb, `store(a,i,a[i]) = a` | overwrite, `sort_store`, const absorb, `store(a,i,a[i]) = a` |
+| `map` | all-constant arrays become const; stores at the same index; lambdas; `not(not)`; AND/OR flattening, deduplication and complement detection | only all-constant arrays become const |
+| Sets | maps; `subset` as `difference = empty` | maps; `subset` as `intersection = a` (the certified normal form) |
+| Equality | const=const; const=lambda and lambda=lambda become `forall`; store chains over constant arrays split pointwise (index-domain guards); uninterpreted index domains expand to lambdas; `expand_nested_stores`; `expand_store_eq` | const=const; `store(a,I,v) = a` becomes `a[I] = v`; `expand_store_eq` |
+| Other | partial-equality (PEQ) rules; lambda eta (`mk_lambda_core`) | none |
+| Rule names | none | rule symbols; paired certified array plugin (N5.8) |
+
+**Why arena2 keeps its own array plugin:**
+- **Measured cost.** With legacy array rules the pipeline took 1.22x the time (section 18, row
+  `19 / N3`, decision a2n3; see also `ARENA_THEORY_COMPARE.md`). The per-family rule keeps the native plugin.
+- **Reference counts.** Legacy's sharing tests (`get_ref_count()==1` on store bases and `ite`
+  branches) count every holder of the expression, including the arena's own pins. Inside the arena
+  they almost never fire, or fire for the wrong reason. arena2 decides sharing from `query_uses` and
+  `arena_private_store` instead.
+- **No round trip.** The native plugin works on node ids. The legacy adapter exports each node to
+  an expression and re-imports the result.
+- **Certification.** The certified array producer and its fixtures use the native forms.
+
+`arena2_theory_rewriters=legacy` still selects the legacy array rules.
+
+**If we keep `arena2_array_rewriter`, import from legacy, in priority order:**
+1. `squash_store`: normalizes store chains and directly reduces size.
+2. Value-index `select` expansion (legacy's `are_values` test).
+3. `map` rules: stores at the same index, lambdas, `not(not)`, AND/OR flattening and deduplication,
+   complement detection, `a & !(a & b) -> a & !b`.
+4. Equality rules: extensionality for const/lambda; pointwise splitting of store chains over
+   constant arrays, keeping legacy's `domain_is_larger_than`, `has_large_domain` and
+   `has_value_indices` guards; lambda expansion for uninterpreted index domains;
+   `expand_nested_stores`.
+5. Sharing-dependent rules (`expand_select_store`, `select` over `ite`), rewritten with
+   `b.can_flatten(n)` / `query_uses` instead of reference counts and gated by `private_store`.
+6. Lambda eta, in `arena2_quantifier_rewriter` rather than the array plugin.
+7. PEQ rules: low priority, since partial equalities appear only inside spacer/QE.
+
+Do not import legacy's `subset = (difference = empty)` form: the intersection form is arena2's
+certified normal form. Each import needs a rule symbol and, where certified, a certified-producer
+signature.
+
+**If we keep `array_rewriter`, import from arena2** (the N3b route that arith took):
+1. `store(a,I,v) = a -> select(a,I) = v` as an unconditional rule in `mk_eq_core`. Legacy has it
+   only for PEQs or under `expand_store_eq`.
+2. A sharing hook replacing `get_ref_count()`: a caller-supplied "is this term private" predicate,
+   defaulting to the reference-count test, through which arena2 supplies `query_uses`. This is the
+   real blocker to using the legacy rules in arenas.
+3. A `private_store` gate: an option to leave unknown-index `select`/`store` expansion to the
+   session.
+4. Optionally, `subset` as `intersection = a` behind a parameter, so legacy reproduces arena2's
+   certified normal form.
+
+With items 1-3 and a parameter bundle that the legacy adapter turns on (as for arith), legacy would
+reproduce arena2's outputs and the native plugin could be deleted. The 1.22x pipeline cost must be
+re-measured once the reference-count heuristics no longer misfire.

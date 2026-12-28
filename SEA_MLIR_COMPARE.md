@@ -2798,3 +2798,110 @@ The t29 source (default outputs equal t27) was built in WSL.
   earlier rounds.
 - CSVs: `compare\sea\a2r7_se.csv`, `a2r7_se_lin.csv`. No plots were generated for this
   partial round.
+
+## a2r8 (2026-12-28): arena2 against sea-mlir after N7-N8.8
+
+WSL, QF_BV_small (1,376 files), 2 s timeout, best of 2, `--jobs 16`; tools `arena2` and `sea_dag`.
+- arena1 (`arena-pipeline`) was retired in N7, and the working-tree harness has no `arena2v` column, so this round compares arena2 with sea-mlir only.
+- The WSL z3 was rebuilt from the current sources (`files/wsl_a2r8_build.sh`: ninja 2 min 28 s, z3 sha256 `64a0e021692c1657`). These sources equal the Windows t75 binary: N8.1-N8.7 included, N8.8 reverted.
+- Run with `files/wsl_a2r8.sh`. Elapsed time: 436 s, 433 s and 339 s (8,256 runs). The host was quiet: 14% Windows CPU at the start, WSL freshly booted, no other jobs.
+- CSVs: `C:\smtlib-benchmarks\compare\sea\a2r8_{se,se_lin,se_lin_la}.csv`.
+
+| config | arena2 ok / timeout | sea ok / timeout | both | time gm | gm >50 ms | node gm | arena2 smaller / larger | summed nodes arena2 / sea |
+|---|---|---|---:|---:|---:|---:|---|---|
+| se | 1347 / 29 | 1336 / 40 | 1321 | 1.220 | 1.028 | 0.859 | 1159 / 50 | 22.24M / 24.79M |
+| se_lin | 1348 / 28 | 1329 / 47 | 1316 | 1.232 | 1.017 | 0.864 | 1015 / 210 | 22.08M / 24.09M |
+| se_lin_la | 1328 / 48 | 1257 / 119 | 1248 | 1.258 | 1.055 | 0.868 | 953 / 207 | 18.83M / 20.17M |
+
+Time and node ratios are arena2/sea_dag geometric means over the files both tools complete. Summed nodes are over files with both counts; the input sums are 27.81M, 27.64M and 22.38M.
+
+Against the a2r5 baseline (arena2/sea time 1.068 / 1.075 / 1.061, over 50 ms 1.050 / 1.039 / 1.029, nodes 0.859 / 0.865 / 0.866):
+1. **Output size is unchanged.** It is 13-14% smaller than sea's (node gm 0.859-0.868), with the same smaller/larger counts as before.
+2. **Timeouts fell** from 51/53/51 to 29/28/48. sea's own timeouts (40/47/119) show that part of this is a quieter host.
+3. **Files over 50 ms improved** in `se` and `se_lin` (1.028 and 1.017, from 1.050 and 1.039); `se_lin_la` is level at 1.055. Per file against a2r5, arena2 is 0.86-0.95x there while sea moved 0.87-0.98x, so the gain is partly the host.
+4. **The overall geometric mean worsened** (1.22-1.26, from 1.06-1.08). The cause is a fixed cost on tiny files, not rewriting.
+
+Each tool's own time, a2r8 against a2r5 (geometric mean per file), banded by the a2r5 time:
+
+| config | tool | < 5 ms | 5-50 ms | > 50 ms |
+|---|---|---:|---:|---:|
+| se | arena2 | 2.444 (216) | 0.919 (570) | 0.856 (534) |
+| se | sea_dag | 1.018 (214) | 0.878 (604) | 0.871 (508) |
+| se_lin | arena2 | 2.440 (204) | 1.021 (580) | 0.932 (535) |
+| se_lin | sea_dag | 1.007 (215) | 0.947 (607) | 0.978 (493) |
+| se_lin_la | arena2 | 2.432 (200) | 1.029 (512) | 0.949 (601) |
+| se_lin_la | sea_dag | 0.982 (203) | 0.933 (586) | 0.936 (450) |
+
+The regression is real and local to arena2.
+- The worst files are wide bit-vectors: `pspace_shift1add.*` (29,940-bit and similar, 9 input nodes) and `log-slicing_bvadd_29740`. They went from 0.4-0.6 ms to 15-23 ms.
+- Bisecting the staged Windows binaries (per `apply` of the `se` pipeline on `pspace_shift1add.29940`, 40 applies in one session): t29 0.45 ms, t66 0.30, **t67 1.78**, t68-t75 1.30-1.72. The jump is N8.1 (linear solve-eqs). On t75, `:arena_solve_eqs_linear false` restores 0.45 ms.
+- Cause: the linear form reduced every bit-vector coefficient modulo 2^w and computed the modular inverse with an extended gcd against 2^w. A -1 coefficient became 2^w - 1, so a 29,940-bit equation meant arithmetic and gcd on 30,000-bit numbers for every candidate.
+- Fix (N8.9, t81): coefficients are kept as the residue of least magnitude, and 2^w is built only for coefficients that large; the inverse of +-1 is itself. See the a2r9 round below for the effect.
+
+By arena2/sea time band in a2r8 (band from the slower tool's time): under 5 ms arena2 is 0.82-0.89x (faster), 5-50 ms 1.53-1.65x and over 50 ms 1.02-1.06x. The 5-50 ms band is where arena2 still loses most, by fixed per-goal cost (pipeline setup, solve-eqs and the no-expand guard). The wide-vector files above fall in it because of the added 15-20 ms.
+
+**Scatter plots.** sea_dag is on x and arena2 on y. Points above the diagonal are files where sea is faster or reduces more; red points time out on one side only.
+
+| config | time | relative reduction (nodes_out / nodes_in) | nodes after |
+|---|---|---|---|
+| se | ![a2r8 se time](sea_mlir_a2r8_se_sea_arena2_time.png) | ![a2r8 se reduction](sea_mlir_a2r8_se_sea_arena2_reduction.png) | ![a2r8 se nodes](sea_mlir_a2r8_se_sea_arena2_nodes.png) |
+| se_lin | ![a2r8 se_lin time](sea_mlir_a2r8_se_lin_sea_arena2_time.png) | ![a2r8 se_lin reduction](sea_mlir_a2r8_se_lin_sea_arena2_reduction.png) | ![a2r8 se_lin nodes](sea_mlir_a2r8_se_lin_sea_arena2_nodes.png) |
+| se_lin_la | ![a2r8 se_lin_la time](sea_mlir_a2r8_se_lin_la_sea_arena2_time.png) | ![a2r8 se_lin_la reduction](sea_mlir_a2r8_se_lin_la_sea_arena2_reduction.png) | ![a2r8 se_lin_la nodes](sea_mlir_a2r8_se_lin_la_sea_arena2_nodes.png) |
+
+## a2r9 (2026-12-28): arena2 against sea-mlir after the N8.9 fix
+
+Setup as in a2r8: WSL, QF_BV_small (1,376 files), 2 s timeout, best of 2, `--jobs 16`, tools `arena2` and `sea_dag`.
+- The WSL z3 was rebuilt with N8.9 (`files/wsl_a2r9.sh`: incremental, 5.2 s, sha256 `4501643202e81498`); its sources equal the Windows t81 binary.
+- Elapsed time: 441 s, 434 s and 336 s. WSL was freshly booted (load 0.6).
+- CSVs: `C:\smtlib-benchmarks\compare\sea\a2r9_{se,se_lin,se_lin_la}.csv`.
+
+| config | arena2 ok / timeout | sea ok / timeout | both | time gm | gm >50 ms | node gm | arena2 smaller / larger | summed nodes arena2 / sea |
+|---|---|---|---:|---:|---:|---:|---|---|
+| se | 1348 / 28 | 1328 / 48 | 1316 | 1.078 | 1.036 | 0.859 | 1154 / 50 | 22.12M / 24.64M |
+| se_lin | 1353 / 23 | 1326 / 50 | 1321 | 1.077 | 1.020 | 0.864 | 1020 / 210 | 22.33M / 24.34M |
+| se_lin_la | 1333 / 43 | 1277 / 99 | 1271 | 1.080 | 1.020 | 0.862 | 972 / 210 | 20.30M / 21.92M |
+
+The input sums are 27.65M, 27.86M and 24.63M nodes.
+
+Across rounds (arena2/sea_dag geometric means):
+
+| config | measure | a2r5 | a2r7 | a2r8 | a2r9 |
+|---|---|---:|---:|---:|---:|
+| se | time | 1.068 | 1.078 | 1.220 | 1.078 |
+| se | time >50 ms | 1.050 | 1.046 | 1.028 | 1.036 |
+| se | nodes | 0.859 | 0.860 | 0.859 | 0.859 |
+| se_lin | time | 1.075 | 1.199 | 1.232 | 1.077 |
+| se_lin | time >50 ms | 1.039 | 1.055 | 1.017 | 1.020 |
+| se_lin | nodes | 0.865 | 0.864 | 0.864 | 0.864 |
+| se_lin_la | time | 1.061 | - | 1.258 | 1.080 |
+| se_lin_la | time >50 ms | 1.029 | - | 1.055 | 1.020 |
+| se_lin_la | nodes | 0.866 | - | 0.868 | 0.862 |
+
+Each tool's own time, a2r9 against a2r5 (geometric mean per file, banded by the a2r5 time):
+
+| config | tool | < 5 ms | 5-50 ms | > 50 ms |
+|---|---|---:|---:|---:|
+| se | arena2 | 1.031 (216) | 0.895 (570) | 0.884 (535) |
+| se | sea_dag | 0.995 (214) | 0.886 (604) | 0.908 (501) |
+| se_lin | arena2 | 0.966 (204) | 0.943 (580) | 0.921 (538) |
+| se_lin | sea_dag | 0.978 (215) | 0.930 (607) | 0.954 (492) |
+| se_lin_la | arena2 | 1.011 (200) | 0.968 (512) | 0.919 (603) |
+| se_lin_la | sea_dag | 0.992 (203) | 0.914 (586) | 0.923 (462) |
+
+Findings:
+1. **The N8.9 fix removes the a2r8 regression.**
+   - Under 5 ms, arena2 is back to 0.97-1.03x its a2r5 time (a2r8: 2.43-2.44x).
+   - The overall geometric mean returns to 1.077-1.080.
+   - arena2's node counts are identical to a2r8 on every file both rounds complete (1,338, 1,345 and 1,320 files), as the exact check predicted.
+2. **On files over 50 ms, arena2 is 1.02-1.04x sea**, better than a2r5 (1.03-1.05x). Against its own a2r5 times arena2 is 0.88-0.92x while sea moved 0.91-0.95x, so a few percent of this is N3b-N8 work and the rest the host.
+3. **arena2 times out less than sea**: 28/23/43 against 48/50/99. In `se_lin_la`, sea alone times out on 62 files and arena2 alone on 6.
+4. **Output is 13.6-14.1% smaller than sea's** (node gm 0.859-0.864), unchanged since a2r5. arena2 is smaller on 972-1,154 files and larger on 50-210.
+5. **By arena2/sea time band in a2r9** (band from the slower tool's time): under 5 ms arena2 is 0.65x (faster), 5-50 ms 1.33-1.41x, over 50 ms 1.02-1.04x. The remaining gap is the per-goal fixed cost on 5-50 ms files (pipeline setup, solve-eqs passes, no-expand guard), not rewriting of large inputs.
+
+**Scatter plots.** sea_dag is on x and arena2 on y. Points above the diagonal are files where sea is faster or reduces more; red points time out on one side only.
+
+| config | time | relative reduction (nodes_out / nodes_in) | nodes after |
+|---|---|---|---|
+| se | ![a2r9 se time](sea_mlir_a2r9_se_sea_arena2_time.png) | ![a2r9 se reduction](sea_mlir_a2r9_se_sea_arena2_reduction.png) | ![a2r9 se nodes](sea_mlir_a2r9_se_sea_arena2_nodes.png) |
+| se_lin | ![a2r9 se_lin time](sea_mlir_a2r9_se_lin_sea_arena2_time.png) | ![a2r9 se_lin reduction](sea_mlir_a2r9_se_lin_sea_arena2_reduction.png) | ![a2r9 se_lin nodes](sea_mlir_a2r9_se_lin_sea_arena2_nodes.png) |
+| se_lin_la | ![a2r9 se_lin_la time](sea_mlir_a2r9_se_lin_la_sea_arena2_time.png) | ![a2r9 se_lin_la reduction](sea_mlir_a2r9_se_lin_la_sea_arena2_reduction.png) | ![a2r9 se_lin_la nodes](sea_mlir_a2r9_se_lin_la_sea_arena2_nodes.png) |
