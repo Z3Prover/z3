@@ -306,5 +306,313 @@
    "UNSOUND": 0
   },
   "note": "z3check: the congruence step reads Bool arguments (one key, or both true or both false under the premises)"
+ },
+ {
+  "round": "177",
+  "timestamp": "2026-12-21T23:10:59.014470+00:00",
+  "revision": "62867739321192406c60bc53ba2cb10a1c73c896",
+  "counts": {
+   "ACCEPT": 31,
+   "PARTIAL": 8,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 14,
+   "PARTIAL": 2,
+   "FAIL": 1,
+   "UNSUPPORTED": 7,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "z3cert.py reads uninterpreted sorts: a constant of a sort is an integer variable of its own, a function to a sort an integer-valued application"
+ },
+ {
+  "round": "178",
+  "timestamp": "2026-12-22T01:59:30.306604+00:00",
+  "revision": "2d842a8cb5e6b72a63c10eb732779f99332ff723",
+  "counts": {
+   "ACCEPT": 31,
+   "PARTIAL": 8,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 14,
+   "PARTIAL": 2,
+   "FAIL": 1,
+   "UNSUPPORTED": 7,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "z3cert.py: farkas eliminates over equalities (and at most one bound) instead of asking a z3 solver; no change to the checker or the certificate format"
+ },
+ {
+  "round": "179",
+  "timestamp": "2026-12-22T05:30:56.255286+00:00",
+  "revision": "53acdbbd11fc784472f5213d1bcddb1ad2ff5531",
+  "counts": {
+   "ACCEPT": 31,
+   "PARTIAL": 8,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 15,
+   "PARTIAL": 1,
+   "FAIL": 1,
+   "UNSUPPORTED": 7,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "verified route: array variables and select read as a sort of its own and an uninterpreted function (z3cert.py)"
+ },
+ {
+  "round": "180",
+  "timestamp": "2026-12-22T07:48:06.569758+00:00",
+  "revision": "8f96e6af66f5cc9184a67628015c0c7248ff3fbb",
+  "counts": {
+   "ACCEPT": 31,
+   "PARTIAL": 8,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 16,
+   "PARTIAL": 1,
+   "FAIL": 1,
+   "UNSUPPORTED": 6,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "z3check checks the read-over-write axioms of arrays (store read on the verified route)"
+ },
+ {
+  "round": "181",
+  "timestamp": "2026-12-22T13:29:51.595500+00:00",
+  "revision": "a1faf0388a30fbb0e0b5cd80079913576e0bcf67",
+  "counts": {
+   "ACCEPT": 31,
+   "PARTIAL": 8,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 16,
+   "PARTIAL": 1,
+   "FAIL": 1,
+   "UNSUPPORTED": 6,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "the normalizer reads the input by raw z3 handles (from_z3 over z3core); every outcome is that of round 180"
+ },
+ {
+  "round": "182",
+  "timestamp": "2026-12-23T07:04:42.447931+00:00",
+  "revision": "bbf0171ee059ce7ca0adf13a47859a640ef6d4ce",
+  "counts": {
+   "ACCEPT": 32,
+   "PARTIAL": 7,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 17,
+   "PARTIAL": 0,
+   "FAIL": 1,
+   "UNSUPPORTED": 6,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "verified route: an input clause that Z3 simplified with a unit is the clause with the left-out literals put back, resolved against the units; the arena cuts such a clause out with assertions that imply it together and have a model"
+ },
+ {
+  "round": "183",
+  "timestamp": "2026-12-23T10:52:54.022943+00:00",
+  "revision": "205af137c9bcecfbdb795c0a2f33cb40da7734c3",
+  "counts": {
+   "ACCEPT": 32,
+   "PARTIAL": 7,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 18,
+   "PARTIAL": 0,
+   "FAIL": 0,
+   "UNSUPPORTED": 6,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "products of Int terms are nodes of the verified checker (prod), with a step for an equality multiplied by a term (m): log nla / Int, binary"
+ },
+ {
+  "round": "184",
+  "timestamp": "2026-12-23T13:55:37.837268+00:00",
+  "revision": "9321da5ec900a8181c7a30761f0c40606bc04570",
+  "counts": {
+   "ACCEPT": 32,
+   "PARTIAL": 7,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 18,
+   "PARTIAL": 0,
+   "FAIL": 0,
+   "UNSUPPORTED": 6,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "The normalizer finds the assertion of an input clause by marking keys upward from the clause's own instead of walking every candidate assertion (scale: sokoban.3.prop1 normalizer 3.35 -> 0.73 s; no outcome of a step or mutant changed)"
+ },
+ {
+  "round": "185",
+  "timestamp": "2026-12-23T18:30:16.182781+00:00",
+  "revision": "eec8fd6cec992605bac0e974ad68252fa46257b9",
+  "counts": {
+   "ACCEPT": 31,
+   "PARTIAL": 8,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 18,
+   "PARTIAL": 0,
+   "FAIL": 0,
+   "UNSUPPORTED": 6,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "The verified route reads array extensionality: ((_ array-ext I) a b) is a builtin function of the array sort, and the normalizer asserts the instance of the lemma for two array terms of the input (log array: Bool unit and Bool binary are new classes)"
+ },
+ {
+  "round": "186",
+  "timestamp": "2026-12-23T22:53:39.057600+00:00",
+  "revision": "f1e831b88a9fd25caff66b647fc57161d8954d42",
+  "counts": {
+   "ACCEPT": 31,
+   "PARTIAL": 8,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 18,
+   "PARTIAL": 0,
+   "FAIL": 0,
+   "UNSUPPORTED": 6,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "The verified route derives Z3's congruence of two equality atoms, (not (= a b)) or (= (= c a) (= c b)), from two linear lemmas, two tautologies and unit propagation, also when Z3 logged it without a premise that is true at level 0 (log euf cc: three new tests)"
+ },
+ {
+  "round": "187",
+  "timestamp": "2026-12-27T18:18:19.848358+00:00",
+  "revision": "942e6d77bf87c70eb070d2083e4906fad574f0f6",
+  "counts": {
+   "ACCEPT": 31,
+   "PARTIAL": 8,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 18,
+   "PARTIAL": 0,
+   "FAIL": 0,
+   "UNSUPPORTED": 6,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "Lemmas of difference logic are justified by a negative cycle of their bounds, without a z3 solver each (the normalizer of the verified route; no change to z3check)"
+ },
+ {
+  "round": "188",
+  "timestamp": "2026-12-27T22:40:02.587487+00:00",
+  "revision": "cea27935bd08aee81ee9b2897f06a3541b915fd3",
+  "counts": {
+   "ACCEPT": 31,
+   "PARTIAL": 8,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 18,
+   "PARTIAL": 0,
+   "FAIL": 0,
+   "UNSUPPORTED": 6,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "The verified route reads an application that Z3's log spells another way ((f (+ 1 y)) for (f (+ y 1))) as the input's, and makes two spellings of one application in the input equal by a congruence step (log assume, the classes with applications: three new tests)"
+ },
+ {
+  "round": "189",
+  "timestamp": "2026-12-28T01:52:06.307310+00:00",
+  "revision": "a03ef3a65d6fd62f6bdef9d5539dd750e004b510",
+  "counts": {
+   "ACCEPT": 31,
+   "PARTIAL": 8,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 18,
+   "PARTIAL": 0,
+   "FAIL": 0,
+   "UNSUPPORTED": 6,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "Recover logged assumptions simplified by read-over-write with checked array and congruence steps"
+ },
+ {
+  "round": "191",
+  "timestamp": "2026-12-28T06:26:12.132006+00:00",
+  "revision": "5b35967a8897fd3a967858b87e12c561ea68be31",
+  "counts": {
+   "ACCEPT": 31,
+   "PARTIAL": 8,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 18,
+   "PARTIAL": 0,
+   "FAIL": 0,
+   "UNSUPPORTED": 6,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "Verify assumptions with swapped Boolean ite arguments"
  }
 ]

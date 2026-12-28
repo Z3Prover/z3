@@ -28,13 +28,22 @@ namespace smt {
         ctx.push_trail(c);
     }
 
+    static params_ref int_side_rewriter_params() {
+        params_ref p;
+        p.set_bool("bv_int2bv", false);
+        return p;
+    }
+
     theory_intblast::theory_intblast(context& ctx):
         theory(ctx, ctx.get_manager().mk_family_id("bv")),
         m_trail(ctx),
         m_translator(m, m_trail),
+        m_rewriter(m, int_side_rewriter_params()),
         bv(m),
         a(m)
-    {}
+    {
+        m_translator.set_direct_eq(true);
+    }
 
     final_check_status theory_intblast::final_check_eh(unsigned) {
         for (auto e : m_translator.bv2int()) {
@@ -106,7 +115,7 @@ namespace smt {
         for (; m_preds_qhead < preds.size(); ++m_preds_qhead) {
             expr* e = preds[m_preds_qhead];
             expr_ref r(m_translator.translated(e), m);
-            ctx.get_rewriter()(r);
+            m_rewriter(r);
             auto a = mk_literal(e);
             auto b = mk_literal(r);
             ctx.mark_as_relevant(a);
@@ -127,7 +136,7 @@ namespace smt {
             expr_ref r(m_translator.translated(e), m);
             if (r.get() == e)
                 continue;
-            ctx.get_rewriter()(r);
+            m_rewriter(r);
             auto eq = mk_eq(e, r, false);
             ctx.mark_as_relevant(eq);
             ctx.mk_th_axiom(m_id, 1, &eq);

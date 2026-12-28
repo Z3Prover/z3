@@ -26,6 +26,12 @@ namespace intblast {
     void translator_trail::push(push_back_vector<ptr_vector<app>> const& c) { ctx.push(c); }
     void translator_trail::push_idx(set_vector_idx_trail<expr_ref_vector> const& c) { ctx.push(c); }
 
+    static params_ref int_side_rewriter_params() {
+        params_ref p;
+        p.set_bool("bv_int2bv", false);
+        return p;
+    }
+
     solver::solver(euf::solver& ctx) :
         th_euf_solver(ctx, symbol("intblast"), ctx.get_manager().get_family_id("bv")),
         ctx(ctx),
@@ -34,7 +40,8 @@ namespace intblast {
         bv(m),
         a(m),
         trail(ctx),
-        m_translator(m, trail)
+        m_translator(m, trail),
+        m_rewriter(m, int_side_rewriter_params())
     {}
 
     euf::theory_var solver::mk_var(euf::enode* n) {
@@ -123,7 +130,7 @@ namespace intblast {
         for (; m_preds_qhead < preds.size(); ++m_preds_qhead) {
             expr* e = preds[m_preds_qhead];
             expr_ref r(m_translator.translated(e), m);
-            ctx.get_rewriter()(r);
+            m_rewriter(r);
             auto a = expr2literal(e);
             auto b = mk_literal(r);
             ctx.mark_relevant(b);
@@ -143,7 +150,7 @@ namespace intblast {
             expr_ref r(m_translator.translated(e), m);
             if (r.get() == e)
                 continue;
-            ctx.get_rewriter()(r);
+            m_rewriter(r);
             auto lit = ctx.mk_literal(m.mk_eq(e, r));
             ctx.mark_relevant(lit);
             add_unit(lit);
@@ -198,7 +205,7 @@ namespace intblast {
 
             for (unsigned i = 0; i < es.size(); ++i) {
                 expr_ref tmp(es.get(i), m);
-                ctx.get_rewriter()(tmp);
+                m_rewriter(tmp);
                 es[i] = tmp;
             }
 

@@ -4,6 +4,9 @@
  "expect": {
   "scripts": {
    "equalities": "ACCEPT"
+  },
+  "verified": {
+   "equalities": "ACCEPT"
   }
  }
 }
