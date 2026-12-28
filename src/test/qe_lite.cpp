@@ -131,7 +131,9 @@ static void test_multidimensional_array_indices() {
     symbol name("x");
 
     // Agreement on the diagonal does not imply equality of the arrays.
-    expr_ref diag(m.mk_eq(a.mk_select(A, x, x), a.mk_select(B, x, x)), m);
+    expr_ref sel_a(a.mk_select(A, x, x), m);
+    expr_ref sel_b(a.mk_select(B, x, x), m);
+    expr_ref diag(m.mk_eq(sel_a, sel_b), m);
     expr_ref fml(m.mk_forall(1, &s, &name, diag), m);
     expr_ref result = apply_qe_lite(m, fml);
     expr_ref zero(a.mk_const_array(arr, arith.mk_int(0)), m);
@@ -148,7 +150,9 @@ static void test_multidimensional_array_indices() {
     // Independent indices still admit the extensionality rewrite.
     sort* sorts[] = { s, s };
     symbol names[] = { symbol("y"), symbol("x") };
-    expr_ref all(m.mk_eq(a.mk_select(A, y, x), a.mk_select(B, y, x)), m);
+    sel_a = a.mk_select(A, y, x);
+    sel_b = a.mk_select(B, y, x);
+    expr_ref all(m.mk_eq(sel_a, sel_b), m);
     expr_ref all_fml(m.mk_forall(2, sorts, names, all), m);
     result = apply_qe_lite(m, all_fml);
     VERIFY(!has_quantifiers(result));
