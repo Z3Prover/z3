@@ -48,6 +48,9 @@ namespace seq {
         p.set_bool("seq.regular", false);
         // Leave hard arithmetic subproblems unresolved instead of stalling the search.
         p.set_uint("max_conflicts", 100);
+        // smt.threads is for the outer solver: with it, every worker would
+        // start its own threads for each of these small checks.
+        p.set_uint("threads", 1);
         // smt.case_split is set for the outer solver. This backend is
         // configured automatically, where a context replaces relevancy-based
         // case splits by activity-based ones and warns about it. Select the

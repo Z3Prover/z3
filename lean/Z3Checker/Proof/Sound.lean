@@ -11,6 +11,7 @@ import Z3Checker.Proof.Node
 import Z3Checker.Proof.Congr
 import Z3Checker.Proof.Chain
 import Z3Checker.Proof.Store
+import Z3Checker.Proof.Prod
 
 namespace Z3Checker
 
@@ -340,6 +341,16 @@ theorem stepOk_sound {idx : Conjuncts} {c : Cert} {inf : Array Info} {tab : Tab}
         exact (Bool.false_ne_true (hf.symm.trans (List.any_eq_true.mpr ⟨l, hl, this⟩))).elim
       · exact hf
     · simp at hs
+  | prod id lits t ws =>
+    simp only [stepOk, premisesOf, clauseKeys] at hs
+    split at hs
+    · rename_i ps ks hps hks
+      cases hf : lits.toList.any (litTrue (holds c.nodes ρ σ β φ))
+      · have := prodOk_sound hi ρ σ β φ (premisesOf_holds hg hi ρ σ β φ _ ps hps hf) hs
+        rw [(mapM_litKey hg hi lits.toList ks hks).2 ρ σ β φ, hf] at this
+        exact (Bool.false_ne_true this).elim
+      · exact hf
+    · simp at hs
   | obligation id lits => exact (hno id lits rfl).elim
   | unjustified id lits => simp [stepOk] at hs
 
@@ -418,16 +429,23 @@ theorem check_sound (c : Cert) (h : (check c).empty = true) (ρ : Nat → Int) (
     (hA : ∀ a ∈ c.assertions.toList, holds c.nodes ρ σ β φ a = true)
     (hO : ∀ o ∈ (check c).obligations.toList, clauseHolds c.nodes ρ σ β φ o = true) : False := by
   obtain ⟨hg, _, hi⟩ := infos_spec c.nodes
-  have hO' : ∀ o ∈ (check c).obligations.toList, o.toList.any (litTrue (holds c.nodes ρ σ β φ)) = true := by
-    intro o ho
-    have := hO o ho
-    simpa [clauseHolds, litHolds, litTrue, Array.any_eq] using this
-  have := checkGo_sound (conjunctIndex c (infos c.nodes).1 (infos c.nodes).2) hg hi ρ σ β φ hA c.steps.toList #[]
-    { empty := false, checked := 0, failed := 0, obligations := #[] }
-    (fun i c' hc' => by simp at hc') rfl hO'
-  simp only [check] at h
-  rw [this] at h
-  exact Bool.false_ne_true h
+  simp only [check] at h hO
+  split at h
+  · rename_i hp
+    simp only [hp, ↓reduceIte] at hO
+    have hO' : ∀ o ∈ (checkGo (conjunctIndex c (infos c.nodes).1 (infos c.nodes).2) c (infos c.nodes).1
+        (infos c.nodes).2 c.steps.toList #[]
+        { empty := false, checked := 0, failed := 0, obligations := #[] }).obligations.toList,
+        o.toList.any (litTrue (holds c.nodes ρ σ β φ)) = true := by
+      intro o ho
+      have := hO o ho
+      simpa [clauseHolds, litHolds, litTrue, Array.any_eq] using this
+    have := checkGo_sound (conjunctIndex c (infos c.nodes).1 (infos c.nodes).2) hg hi ρ σ β φ hA c.steps.toList #[]
+      { empty := false, checked := 0, failed := 0, obligations := #[] }
+      (fun i c' hc' => by simp at hc') rfl hO'
+    rw [this] at h
+    exact Bool.false_ne_true h
+  · exact Bool.false_ne_true h
 
 /-- Without obligations, the assertions are unsatisfiable. -/
 theorem check_unsat (c : Cert) (h : (check c).empty = true) (hO : (check c).obligations = #[]) :

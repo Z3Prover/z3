@@ -394,6 +394,23 @@ class CheckerBoolArgumentTests(unittest.TestCase):
         self.assertEqual(sorted(certificates), sorted(ONE_VALUE),
                          "inputs with a congruence over Bool arguments of one truth value are not certified")
 
+    def test_ite_guard_swap_requires_the_same_branches_and_a_backward_guard(self):
+        nodes = ["bv p", "bv q", "bv r", "! 0", "bv s", "ite 3 1 2", "ite 0 2 1",
+                 "fi 0 5 ; f", "fi 0 6 ; f", "= 7 8"]
+        certificate = step_certificate(nodes, [], 9)
+        accepted, summary = z3check(certificate)
+        self.assertTrue(accepted, summary)
+        self.assertTrue(reference(certificate))
+        with self.subTest("negation without a branch swap"):
+            mutant = nodes.copy()
+            mutant[6] = "ite 0 1 2"  # p and q true, r false
+            self.refuses(step_certificate(mutant, [], 9), "negation without a branch swap")
+        with self.subTest("negation of a forward reference"):
+            mutant = nodes.copy()
+            mutant[3] = "! 4"  # reads as true, even when s is true
+            mutant[6] = "ite 4 2 1"  # s and q true, r false
+            self.refuses(step_certificate(mutant, [], 9), "negation of a forward reference")
+
     def test_lemmas_that_end_with_a_linear_step(self):
         certificates = self.certified_inputs(WITH_A_LINEAR_STEP, commuted=False)
         self.assertEqual(sorted(certificates), sorted(WITH_A_LINEAR_STEP),
