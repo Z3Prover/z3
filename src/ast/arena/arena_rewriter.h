@@ -5,9 +5,9 @@ Copyright (c) 2026 Microsoft Corporation
 #pragma once
 
 #include "ast/ast.h"
-#include "ast/arena/app_rewriter.h"
+#include "ast/arena/arena_app_rewriter.h"
 #include "ast/arena/rewrite_arena.h"
-#include "ast/arena/query_lookahead.h"
+#include "ast/arena/arena_query_lookahead.h"
 #include "util/params.h"
 #include <functional>
 
@@ -57,6 +57,10 @@ public:
     void updt_params(params_ref const& params);
     // Pin the original query while its assertions are normalized individually.
     void set_query_roots(unsigned count, expr* const* roots);
+    // A root formula whose arena rewrite is known to be a single final step that adds one
+    // node (binary distinct to (not (= y x))). Callers that keep originals whose rewrite grows
+    // the goal may skip rewriting it (a2t16).
+    bool expanding_root(expr* e) const;
     // Within a batch, imported inputs persist across operator() calls, so formulas sharing
     // subterms import them once; end_batch rolls them back. Batches do not nest.
     // Without keep_undo (owned arena only) each formula's kept work becomes permanent,
@@ -72,6 +76,9 @@ public:
     void set_order_eq(bool f);
     unsigned get_cache_size() const;
     unsigned get_num_steps() const;
+    // The allocation limit derived from arena_memory_budget, or SIZE_MAX. Steps and arena
+    // node allocations that find it exceeded throw rewriter_exception(Z3_MAX_MEMORY_MSG).
+    size_t memory_budget() const;
     void collect_statistics(::statistics& st) const;
     void reset_statistics();
     void operator()(expr_ref& term);

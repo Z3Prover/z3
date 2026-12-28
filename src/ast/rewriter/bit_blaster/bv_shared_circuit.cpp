@@ -3,7 +3,7 @@ Copyright (c) 2026 Microsoft Corporation
 --*/
 #include "ast/rewriter/bit_blaster/bv_shared_circuit.h"
 #include "ast/rewriter/bit_blaster/bit_blaster_rewriter.h"
-#include "ast/arena2/arena2_bv_sharing.h"
+#include "ast/arena/arena_bv_sharing.h"
 #include <initializer_list>
 
 namespace bv {

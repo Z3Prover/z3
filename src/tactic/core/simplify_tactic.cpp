@@ -17,7 +17,7 @@ Notes:
 
 --*/
 #include "tactic/core/simplify_tactic.h"
-#include "tactic/core/arena2_simplify_tactic.h"
+#include "tactic/core/arena_simplify_tactic.h"
 #include "params/tactic_params.hpp"
 #include "ast/rewriter/th_rewriter.h"
 #include "ast/ast_pp.h"
@@ -125,9 +125,9 @@ unsigned simplify_tactic::get_num_steps() const {
 }
 
 tactic * mk_simplify_tactic(ast_manager & m, params_ref const & p) {
-    // tactic.arena_simplify selects arena2-simplify (ARENA2_PLAN.md 19.6, N7).
+    // tactic.arena_simplify selects arena-simplify (ARENA2_PLAN.md 19.6, N7).
     if (tactic_params().arena_simplify())
-        return mk_arena2_simplify_tactic(m, p);
+        return mk_arena_simplify_tactic(m, p);
     return clean(alloc(simplify_tactic, m, p));
 }
 

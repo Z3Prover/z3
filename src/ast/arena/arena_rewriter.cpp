@@ -3,35 +3,27 @@ Copyright (c) 2026 Microsoft Corporation
 
 --*/
 #include "ast/arena/arena_rewriter.h"
-#include "ast/arena/basic_rewriter.h"
-#include "ast/arena/cross_theory_rewriter.h"
-#include "ast/arena/arith_rewriter.h"
-#include "ast/arena/array_rewriter.h"
-#include "ast/arena/seq_rewriter.h"
-#include "ast/arena/char_rewriter.h"
-#include "ast/arena/datatype_rewriter.h"
-#include "ast/arena/dl_rewriter.h"
-#include "ast/arena/ff_rewriter.h"
-#include "ast/arena/finite_set_rewriter.h"
-#include "ast/arena/fpa_rewriter.h"
-#include "ast/arena/pb_rewriter.h"
-#include "ast/arena/recfun_rewriter.h"
-#include "ast/arena/quantifier_rewriter.h"
+#include "ast/arena/arena_basic_rewriter.h"
+#include "ast/arena/arena_cross_theory_rewriter.h"
+#include "ast/arena/arena_array_rewriter.h"
+#include "ast/arena/arena_quantifier_rewriter.h"
 #include "ast/arena/arena_der_rewriter.h"
-#include "ast/arena/bv_rewriter.h"
-#include "ast/arena/lookahead_rewriter.h"
-#include "ast/arena/certified_basic_rewriter.h"
-#include "ast/arena/certified_arith_rewriter.h"
-#include "ast/arena/certified_bv_rewriter.h"
-#include "ast/arena/certified_seq_rewriter.h"
-#include "ast/arena/certified_finite_set_rewriter.h"
-#include "ast/arena/certified_array_rewriter.h"
-#include "ast/arena/certified_datatype_rewriter.h"
-#include "ast/arena/certified_ff_rewriter.h"
-#include "ast/arena/certified_pb_rewriter.h"
-#include "ast/arena/certified_fpa_rewriter.h"
-#include "ast/arena/proof_trace.h"
-#include "ast/arena/rewrite_arena_bridge.h"
+#include "ast/arena/arena_bv_rewriter.h"
+#include "ast/arena/arena_legacy_rewriter.h"
+#include "ast/arena/arena_lookahead_rewriter.h"
+#include "ast/arena/arena_certified_rewriter_plugin.h"
+#include "ast/arena/arena_certified_basic_rewriter.h"
+#include "ast/arena/arena_certified_array_rewriter.h"
+#include "ast/arena/arena_certified_datatype_rewriter.h"
+#include "ast/arena/arena_certified_ff_rewriter.h"
+#include "ast/arena/arena_certified_finite_set_rewriter.h"
+#include "ast/arena/arena_certified_pb_rewriter.h"
+#include "ast/arena/arena_certified_fpa_rewriter.h"
+#include "ast/arena/arena_certified_arith_rewriter.h"
+#include "ast/arena/arena_certified_bv_rewriter.h"
+#include "ast/arena/arena_certified_seq_rewriter.h"
+#include "ast/arena/arena_proof_trace.h"
+#include "ast/arena/rewrite_arena.h"
 #include "params/arith_rewriter_params.hpp"
 #include "params/array_rewriter_params.hpp"
 #include "params/bool_rewriter_params.hpp"
@@ -42,11 +34,21 @@ Copyright (c) 2026 Microsoft Corporation
 #include "params/seq_rewriter_params.hpp"
 #include "util/map.h"
 #include "util/scoped_ptr_vector.h"
+#include <chrono>
+#include <map>
 #include <memory>
 #include <optional>
 #include <stdexcept>
+#include <string>
 #include <unordered_map>
+#include "util/uint_set.h"
 #include <unordered_set>
+
+#if defined(_MSC_VER)
+#define ARENA_NOINLINE __declspec(noinline)
+#else
+#define ARENA_NOINLINE __attribute__((noinline))
+#endif
 
 namespace arena {
 
@@ -72,18 +74,57 @@ struct arena_rewriter::imp : lookahead_rewriter::reducer {
     cross_theory_rewriter cross_theory;
     rewrite_arena_bridge bridge;
     scoped_ptr_vector<rewriter_plugin> plugins;
+    // ARENA2_PLAN.md 14: src/ast/rewriter plugins selected by arena_theory_rewriters; they
+    // take precedence over the arena plugin of the same family.
+    scoped_ptr_vector<rewriter_plugin> legacy_plugins;
+    std::string rule_source;
     scoped_ptr_vector<certified_rewriter_plugin> certified_plugins;
     params_ref params;
     rewriter_params m_rewriter_params;
     std::optional<arena_params> m_arena_params;
     rewrite_arena::statistics counters;
+    // ARENA2_PLAN.md 16.3 P1: per-family reduce attribution when arena_profile is set.
+    struct family_profile { uint64_t calls = 0, failed = 0, nanoseconds = 0; };
+    bool profile = false;
+    // ARENA2_PLAN.md 16 (a2t6): chain links of an associative operator are flattened only by
+    // the chain's top; arena_flatten_once=false restores flattening at every link.
+    bool flatten_once = true;
+    std::unordered_map<family_id, family_profile> family_profiles;
+    // Per operator: keyed by (family, decl kind), named "<family>.<decl>"; cross-theory under "cross".
+    std::map<std::pair<family_id, decl_kind>, std::pair<std::string, family_profile>> operator_profiles;
+    // normalize() steps, in nanoseconds: entry/cache lookup, child scan, rebuild/flatten, reduce, finish.
+    enum engine_step { step_enter, step_children, step_rebuild, step_reduce, step_finish, num_engine_steps };
+    uint64_t engine_ns[num_engine_steps] = {};
+    struct step_timer {
+        imp& owner;
+        engine_step step;
+        std::chrono::steady_clock::time_point start;
+        step_timer(imp& o, engine_step s): owner(o), step(s) { if (o.profile) start = std::chrono::steady_clock::now(); }
+        ~step_timer() {
+            if (owner.profile)
+                owner.engine_ns[step] += std::chrono::duration_cast<std::chrono::nanoseconds>(
+                    std::chrono::steady_clock::now() - start).count();
+        }
+    };
+    void profile_add(family_id fid, decl_kind kind, char const* name, bool failed,
+                     std::chrono::steady_clock::time_point start) {
+        auto ns = static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(
+            std::chrono::steady_clock::now() - start).count());
+        auto& [label, p] = operator_profiles[{fid, kind}];
+        if (label.empty())
+            label = (fid == null_family_id ? std::string("cross") : manager.get_family_name(fid).str()) + "." + name;
+        ++p.calls;
+        p.failed += failed;
+        p.nanoseconds += ns;
+    }
     expr_ref_vector query_roots;
     // Occurrences of each query subterm, indexed by AST id; query_roots pins the counted terms.
     unsigned_vector query_uses;
     unsigned query_use_count(expr* e) const { return e->get_id() < query_uses.size() ? query_uses[e->get_id()] : 0; }
     std::optional<rewrite_arena::checkpoint> batch;
     // Query roots registered for the current batch by begin_batch.
-    std::unordered_set<expr*> batch_roots;
+    // By expression ID: goals can have tens of thousands of roots (a2t17).
+    uint_set batch_roots;
     // Marks the arena after begin_batch registered its roots. Formulas rewritten
     // without proofs keep their work (batch_kept) until end_batch; an invalidation
     // makes that work stale, and the next formula discards it first.
@@ -134,20 +175,41 @@ struct arena_rewriter::imp : lookahead_rewriter::reducer {
         refresh_options();
         if (app_reduce) return;
         register_plugin(alloc(basic_rewriter, b, params));
-        register_plugin(alloc(arith_rewriter, b, params));
+        // Arithmetic uses the legacy src/ast/rewriter rules (ARENA2_PLAN.md 19.9 N3b.9).
+        register_plugin(mk_legacy_plugin(b, b.arith.get_family_id(), params));
         register_plugin(alloc(bv_rewriter, b, params));
         register_plugin(alloc(array_rewriter, b, params));
-        register_plugin(alloc(seq_rewriter, b, params));
-        register_plugin(alloc(char_rewriter, b, params));
-        register_plugin(alloc(datatype_rewriter, b, params));
-        register_plugin(alloc(dl_rewriter, b, params));
-        register_plugin(alloc(ff_rewriter, b, params));
-        register_plugin(alloc(finite_set_rewriter, b, params));
-        register_plugin(alloc(fpa_rewriter, b, params));
-        register_plugin(alloc(pb_rewriter, b, params));
-        register_plugin(alloc(recfun_rewriter, b, params));
+        // These families use the legacy src/ast/rewriter rules (ARENA2_PLAN.md 19.2, N4).
+        for (char const* name : {"seq", "char", "datatype", "datalog_relation", "fpa", "pb", "finite_set", "recfun", "ff"})
+            register_legacy(name);
         if (m_arena_params->certified()) register_certified_plugins();
+        select_rule_source();
         update_basic();
+    }
+    // A family whose registered plugin is already the legacy adapter: no override is built.
+    bool always_legacy(family_id f) const {
+        return is_legacy_only_family(manager.get_family_name(f).str());
+    }
+    void register_legacy(char const* name) {
+        family_id f = manager.mk_family_id(name);
+        if (manager.has_plugin(f)) register_plugin(mk_legacy_plugin(b, f, params));
+    }
+    void select_rule_source() {
+        profile = params.get_bool("arena_profile", false);
+        flatten_once = params.get_bool("arena_flatten_once", true);
+        std::string spec = params.get_sym("arena_theory_rewriters", symbol("mixed")).str();
+        if (spec == rule_source) return;
+        rule_source = spec;
+        legacy_plugins.reset();
+        for (unsigned f = 0; !app_reduce && f < plugins.size(); ++f) {
+            if (!plugins.get(f) || always_legacy(static_cast<family_id>(f)) ||
+                !use_legacy_rewriter(manager, spec.c_str(), static_cast<family_id>(f))) continue;
+            auto* p = mk_legacy_plugin(b, static_cast<family_id>(f), params);
+            if (!p) continue;
+            if (legacy_plugins.size() <= f) legacy_plugins.resize(f + 1);
+            legacy_plugins.set(f, p);
+        }
+        reset_cache();
     }
     bool certified_loaded = false;
     // Loads the built-in certified plugins once; families already registered explicitly are kept.
@@ -158,18 +220,23 @@ struct arena_rewriter::imp : lookahead_rewriter::reducer {
             scoped_ptr<certified_rewriter_plugin> owned(p);
             if (!get_certified_plugin(p->get_family_id())) register_certified_plugin(owned.detach());
         };
+        // The adapters are ported one family at a time (ARENA2_PLAN.md 19.5): basic (N5.3), arith (N5.4),
+        // bv (N5.5), seq (N5.6), finite_set (N5.7), array (N5.8), datatype (N5.9), ff (N5.10),
+        // pb (N5.11), fpa (N5.12); pb and fpa use the legacy rewriter as candidate producer.
         add(alloc(certified_basic_rewriter, b, params));
         add(alloc(certified_arith_rewriter, b, params));
         add(alloc(certified_bv_rewriter, b, params));
-        add(alloc(certified_array_rewriter, b, params));
-        add(alloc(certified_datatype_rewriter, b, params));
-        add(alloc(certified_fpa_rewriter, b, params));
-        add(alloc(certified_ff_rewriter, b, params));
-        add(alloc(certified_pb_rewriter, b, params));
         add(alloc(certified_seq_rewriter, b, params));
         add(alloc(certified_finite_set_rewriter, b, params));
+        add(alloc(certified_array_rewriter, b, params));
+        add(alloc(certified_datatype_rewriter, b, params));
+        add(alloc(certified_ff_rewriter, b, params));
+        add(alloc(certified_pb_rewriter, b, params));
+        add(alloc(certified_fpa_rewriter, b, params));
     }
     rewriter_plugin* get_plugin(family_id family) const {
+        if (family >= 0)
+            if (auto* p = legacy_plugins.get(static_cast<unsigned>(family))) return p;
         return family < 0 || static_cast<unsigned>(family) >= plugins.size() ? nullptr : plugins.get(static_cast<unsigned>(family));
     }
     certified_rewriter_plugin* get_certified_plugin(family_id family) const {
@@ -189,20 +256,83 @@ struct arena_rewriter::imp : lookahead_rewriter::reducer {
     // copied here whenever either list changes.
     struct options {
         size_t max_memory = SIZE_MAX;
+        // max_memory comes from arena_memory_budget rather than the rewriter's max_memory.
+        bool memory_budget = false;
         unsigned max_steps = UINT_MAX;
         bool enable_der = true, pull_cheap_ite = false, push_ite_arith = false, push_ite_bv = false;
         bool rewrite_patterns = false;
+        bool reduce_lookahead = false;
+        bool defer_linear = false;
+        bool defer_bv_chain = false;
+        bool reduce_args = false;
+        bool revisit_reads = true;
+        bool skip_expanding_roots = true;
     } m_options;
     unsigned m_rewriter_generation = UINT_MAX;
     void refresh_options() {
         auto const& p = m_rewriter_params;
         m_options.max_memory = megabytes_to_bytes(p.max_memory());
+        m_options.memory_budget = false;
+        // ARENA2_PLAN.md N8.2: the arena's columns and version history need several hundred
+        // bytes per node, so large goals can reach the process limit, which exits. Stop at a
+        // share of it instead, while the exported outputs still fit.
+        unsigned percent = m_arena_params->memory_budget();
+        if (size_t limit = memory::get_max_size(); limit && percent > 0 && percent < 100) {
+            size_t budget = limit / 100 * percent;
+            if (budget < m_options.max_memory) {
+                m_options.max_memory = budget;
+                m_options.memory_budget = true;
+            }
+        }
+        // Equation solving, sharing and imports allocate nodes outside rewrite steps.
+        arena.set_memory_limit(m_options.memory_budget ? m_options.max_memory : SIZE_MAX);
         m_options.max_steps = p.max_steps();
         m_options.enable_der = p.enable_der();
         m_options.pull_cheap_ite = p.pull_cheap_ite();
         m_options.push_ite_arith = p.push_ite_arith();
         m_options.push_ite_bv = p.push_ite_bv();
         m_options.rewrite_patterns = p.rewrite_patterns();
+        m_options.reduce_lookahead = m_arena_params->lookahead() && !m_arena_params->query_lookahead();
+        // Only the plain arith comparison rules may see an unreduced difference: rules that run
+        // before them on the comparison (factoring, certified producers, lookahead, ITE motion,
+        // external reducers) or proof steps could retain it.
+        m_options.defer_linear = params.get_bool("arena_defer_linear", true) && !app_reduce &&
+            !m_arena_params->factor() && !m_arena_params->certified() && !m_options.reduce_lookahead &&
+            !m_options.pull_cheap_ite && !m_options.push_ite_arith && !manager.proofs_enabled();
+        // The legacy arith rules (ARENA2_PLAN.md 19.9) treat an unreduced difference as an
+        // opaque monomial, so the adapter normalizes it before an inequality (N3b.7) and only
+        // inequalities defer.
+        std::string rule_source = params.get_sym("arena_theory_rewriters", symbol("mixed")).str();
+        bool defer = m_options.defer_linear;
+        m_options.defer_bv_chain = defer && !m_options.push_ite_bv &&
+            !use_legacy_rewriter(rule_source.c_str(), "bv") &&
+            params.get_bool("arena_defer_bv_chain", true);
+        // Argument-level reduction skips the congruence node a proof step would name, and must
+        // not bypass certified producers, lookahead or an external reducer (a2t20).
+        m_options.reduce_args = params.get_bool("arena_reduce_args", true) && !app_reduce &&
+            !m_arena_params->certified() && !m_options.reduce_lookahead && !manager.proofs_enabled();
+        m_options.revisit_reads = params.get_bool("arena_revisit_reads", true);
+        m_options.skip_expanding_roots = params.get_bool("arena_skip_expanding_roots", true);
+    }
+    bool reduces_args(node_id n) const {
+        if (!m_options.reduce_args) return false;
+        return b.is_basic(n, OP_OR) || b.is_basic(n, OP_AND);
+    }
+    br_status reduce_args(func_decl* d, argument_view args, node_id& result) {
+        auto fid = d->get_family_id();
+        auto* plugin = get_plugin(fid);
+        if (!plugin || get_certified_plugin(fid)) return BR_FAILED;
+        std::chrono::steady_clock::time_point start;
+        if (profile) start = std::chrono::steady_clock::now();
+        auto mark = arena.mark();
+        auto status = plugin->reduce_args(d, args, result);
+        if (status == BR_FAILED) arena.rollback(mark);
+        else {
+            arena.count(&rewrite_arena::statistics::normalization_visits);
+            arena.count(status == BR_DONE ? &rewrite_arena::statistics::reduce_done : &rewrite_arena::statistics::reduce_rewrite);
+        }
+        if (profile && status != BR_FAILED) profile_add(fid, d->get_decl_kind(), d->get_name().str().c_str(), false, start);
+        return status;
     }
     void prepare_plugins() {
         // Global defaults change only through gparams, which bumps its generation; a module
@@ -239,8 +369,7 @@ struct arena_rewriter::imp : lookahead_rewriter::reducer {
             if (trace && reason) *reason = pr ? trace->given(pr) : trace->rewrite(n, result, rule);
             return BR_DONE;
         }
-        if (m_arena_params->lookahead() && !m_arena_params->query_lookahead() &&
-            arena.get_kind(n) == AST_APP) {
+        if (m_options.reduce_lookahead && arena.get_kind(n) == AST_APP) {
             if (auto* plugin = get_plugin(arena.get_decl(n)->get_family_id())) {
                 unsigned justification = proof_trace::none;
                 if (lookahead.select(n, *plugin, *this, result, rule, trace, justification)) {
@@ -258,16 +387,34 @@ struct arena_rewriter::imp : lookahead_rewriter::reducer {
         if (arena.get_kind(n) == AST_QUANTIFIER && m_options.enable_der)
             return {quantifier_rewriter(b).reduce(n, result), symbol("arena.der.eliminate")};
         if (arena.get_kind(n) != AST_APP) return {BR_FAILED, symbol::null};
+        std::chrono::steady_clock::time_point cross_start;
+        if (profile) cross_start = std::chrono::steady_clock::now();
         auto cross_status = cross_theory.reduce(n, result, m_options.pull_cheap_ite,
                                                 m_options.push_ite_arith, m_options.push_ite_bv);
-        if (cross_status != BR_FAILED) return {cross_status, symbol("arena.cross-theory")};
+        if (profile) profile_add(null_family_id, 0, "reduce", cross_status == BR_FAILED, cross_start);
+        if (cross_status != BR_FAILED) {
+            arena.count(&rewrite_arena::statistics::cross_theory_hits);
+            return {cross_status, symbol("arena.cross-theory")};
+        }
         auto decl = arena.get_decl(n);
         auto rewrite = [&](rewriter_plugin* plugin, bool equality) -> std::pair<br_status, symbol> {
             if (!plugin) return {BR_FAILED, symbol::null};
             auto mark = arena.mark();
+            std::chrono::steady_clock::time_point start;
+            if (profile) start = std::chrono::steady_clock::now();
             auto reduction = equality ? plugin->reduce_eq(arena.arg(n, 0), arena.arg(n, 1), result)
                                       : plugin->reduce(n, result);
             if (reduction.first == BR_FAILED) arena.rollback(mark);
+            if (profile) {
+                auto fid = equality ? arena.get_sort(arena.arg(n, 0))->get_family_id() : decl->get_family_id();
+                auto& p = family_profiles[fid];
+                ++p.calls;
+                if (reduction.first == BR_FAILED) ++p.failed;
+                p.nanoseconds += std::chrono::duration_cast<std::chrono::nanoseconds>(
+                    std::chrono::steady_clock::now() - start).count();
+                profile_add(fid, equality ? OP_EQ : decl->get_decl_kind(),
+                            equality ? "=" : decl->get_name().str().c_str(), reduction.first == BR_FAILED, start);
+            }
             return reduction;
         };
         std::pair<br_status, symbol> reduction = {BR_FAILED, symbol::null};
@@ -282,6 +429,9 @@ struct arena_rewriter::imp : lookahead_rewriter::reducer {
             reduction = rewrite(get_plugin(decl->get_family_id()), false);
         if (reduction.first != BR_FAILED && reduction.second.is_null())
             reduction.second = decl->get_name();
+        arena.count(reduction.first == BR_FAILED ? &rewrite_arena::statistics::reduce_failed :
+                    reduction.first == BR_DONE ? &rewrite_arena::statistics::reduce_done :
+                    &rewrite_arena::statistics::reduce_rewrite);
         return reduction;
     }
     void update_basic() {
@@ -299,9 +449,31 @@ struct arena_rewriter::imp : lookahead_rewriter::reducer {
         m_flat_global = gparams::generation();
         refresh_options();
         if (!app_reduce && m_arena_params->certified()) register_certified_plugins();
+        select_rule_source();
         for (auto* plugin : plugins) if (plugin) plugin->updt_params(params);
+        for (auto* plugin : legacy_plugins) if (plugin) plugin->updt_params(params);
         for (auto* plugin : certified_plugins) if (plugin) plugin->updt_params(params);
         update_basic();
+    }
+    // parent_request is the frame of the parent whose children are being normalized.
+    template<class Frame>
+    bool defer_linear(Frame const& parent, node_id source, node_id rebuilt) const {
+        // a2t26: likewise a bit-vector sum or difference under a sum or difference: bv collect
+        // reads through it, so mixed (bvsub (bvsub (bvadd x y) z) w) chains are collected once.
+        if (m_options.defer_bv_chain && parent.state == Frame::children &&
+            (b.is_bv(source, OP_BADD) || b.is_bv(source, OP_BSUB)) && b.can_flatten(source) &&
+            (b.is_bv(rebuilt, OP_BADD) || b.is_bv(rebuilt, OP_BSUB)) && b.can_flatten(rebuilt) &&
+            (b.is_bv(parent.request, OP_BADD) || b.is_bv(parent.request, OP_BSUB)))
+            return true;
+        if (!m_options.defer_linear || parent.state != Frame::children || !b.is_arith(source, OP_SUB) ||
+            !b.can_flatten(source) || !b.is_arith(rebuilt, OP_SUB) || !b.can_flatten(rebuilt))
+            return false;
+        auto request = parent.request;
+        if (arena.get_kind(request) != AST_APP) return false;
+        auto* d = arena.get_decl(request);
+        if (d->get_family_id() != b.arith.get_family_id()) return false;
+        auto k = d->get_decl_kind();
+        return k == OP_LE || k == OP_GE || k == OP_LT || k == OP_GT;
     }
     bool flat_assoc(func_decl* f) const {
         if (app_reduce) return false;
@@ -470,7 +642,8 @@ struct arena_rewriter::imp::ast_rewriter {
             if (!source) return false;
             if (config.app_reduce) return app_cache && app_cache->contains(request);
             if (cache_all) return true;
-            unsigned pins = 1 + 2 * static_cast<unsigned>(source == input);
+            // The table, the definition version and the bridge each hold one reference.
+            unsigned pins = 3 + 2 * static_cast<unsigned>(source == input);
             return source->get_ref_count() > pins + 1;
         }
         void store_completed(node_id const& request, value const& result) {
@@ -527,7 +700,8 @@ struct arena_rewriter::imp::ast_rewriter {
             return {result, prefix};
         }
         // A child processed to a different result gives a congruence step from source.
-        value finish_application(node_id source, unsigned base, unsigned count, vector<value> const& values) {
+        value finish_application(node_id source, unsigned base, unsigned count, vector<value> const& values,
+                                 bool flatten = true) {
             sbuffer<node_id, 3> args;
             sbuffer<unsigned, 3> reasons;
             bool changed = false;
@@ -541,7 +715,7 @@ struct arena_rewriter::imp::ast_rewriter {
             unsigned prefix = proofs && changed ?
                 trace.add(proof_trace::kind::congruence, source, current, reasons.size(), reasons.data()) :
                 proof_trace::none;
-            if (config.flat_assoc(a.get_decl(current))) {
+            if (flatten && config.flat_assoc(a.get_decl(current))) {
                 sbuffer<node_id, 3> flat, pending;
                 for (unsigned i = args.size(); i-- > 0;) pending.push_back(args[i]);
                 while (!pending.empty()) {
@@ -561,6 +735,44 @@ struct arena_rewriter::imp::ast_rewriter {
                 }
             }
             return {current, prefix};
+        }
+        // Out of line: the extra buffers in normalize()'s loop slowed unrelated files (a2t20).
+        enum junction_outcome { junction_none, junction_final, junction_revisit };
+        ARENA_NOINLINE junction_outcome reduce_junction_args(node_id source, unsigned base, unsigned count,
+                                                              vector<value> const& values, node_id& candidate) {
+            auto* decl = a.get_decl(source);
+            sbuffer<node_id, 8> args;
+            bool changed = false;
+            {
+                imp::step_timer timer(config, imp::step_rebuild);
+                sbuffer<node_id, 8> pending;
+                for (unsigned i = count; i-- > 0;) {
+                    auto child = values[base + i].node;
+                    changed |= child != a.arg(source, i);
+                    pending.push_back(child);
+                }
+                bool flat = config.flat_assoc(decl);
+                while (!pending.empty()) {
+                    if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+                    auto child = pending.back(); pending.pop_back();
+                    if (flat && a.get_kind(child) == AST_APP && a.get_decl(child) == decl && b.can_flatten(child)) {
+                        changed = true;
+                        for (unsigned i = a.num_args(child); i-- > 0;) pending.push_back(a.arg(child, i));
+                    }
+                    else args.push_back(child);
+                }
+            }
+            if (!changed) return junction_none;
+            br_status status;
+            {
+                imp::step_timer timer(config, imp::step_reduce);
+                status = config.reduce_args(decl, argument_view(args), candidate);
+            }
+            if (status == BR_FAILED) return junction_none;
+            bool same = a.get_kind(candidate) == AST_APP && a.get_decl(candidate) == decl &&
+                a.num_args(candidate) == args.size();
+            for (unsigned i = 0; same && i < args.size(); ++i) same = a.arg(candidate, i) == args[i];
+            return same || status == BR_DONE ? junction_final : junction_revisit;
         }
         value normalize(node_id root) {
             struct frame {
@@ -585,6 +797,7 @@ struct arena_rewriter::imp::ast_rewriter {
                 todo.push_back(f);
             };
             auto finish = [&](value result, bool memoize = true, bool normal = true, bool cut = false) {
+                imp::step_timer timer(config, imp::step_finish);
                 auto const& f = todo.back();
                 bool provisional = cut || f.provisional;
                 if (cut) a.count(&rewrite_arena::statistics::normalization_guard_cuts);
@@ -613,7 +826,7 @@ struct arena_rewriter::imp::ast_rewriter {
                 values.push_back(result);
             };
             // The enter path's cache hit, applied to a request without pushing its frame.
-            auto completed = [&](node_id const& request, value& result) {
+            auto completed = [&](node_id const& request, value& result, bool revisit) {
                 if (!find_node_record(request, result)) return false;
                 a.count(&rewrite_arena::statistics::normalization_request_entries);
                 a.count(&rewrite_arena::statistics::normalization_cache_hits);
@@ -621,8 +834,12 @@ struct arena_rewriter::imp::ast_rewriter {
                     a.count(&rewrite_arena::statistics::normalization_fast_hits);
                 result = resolve(result);
                 // A completed read is another parent's use: of a rewritten request, or of a
-                // normal form that already rewrites some request.
-                if (!b.can_flatten(request) || request != result.node || produced.contains(result.node))
+                // normal form that already rewrites some request. A revisit candidate was built
+                // over its requester's results, so rereading a produced result there is the same
+                // use (as in finish()); marking it shared blocked flattening, e.g. a comparison
+                // then kept (+ (* 4 x) (* -5 y)) >= 0 unsplit (a2t22).
+                if (!b.can_flatten(request) || request != result.node ||
+                    (produced.contains(result.node) && !(revisit && config.m_options.revisit_reads)))
                     shared.insert(result.node);
                 return true;
             };
@@ -657,6 +874,8 @@ struct arena_rewriter::imp::ast_rewriter {
                     if (find_node_record(source, result)) { finish(result, false); continue; }
                 }
                 auto kind = a.get_kind(source);
+                std::optional<imp::step_timer> enter_timer;
+                if (f.state == frame::enter) enter_timer.emplace(config, imp::step_enter);
                 if (f.state == frame::enter) {
                     a.count(&rewrite_arena::statistics::normalization_request_entries);
                     value result;
@@ -714,6 +933,7 @@ struct arena_rewriter::imp::ast_rewriter {
                     }
                     f.state = frame::children;
                 }
+                enter_timer.reset();
                 if (f.state == frame::revisit) {
                     auto result = values[f.base];
                     if (proofs) result.reason = trace.transitivity(f.prefix, result.reason);
@@ -722,6 +942,7 @@ struct arena_rewriter::imp::ast_rewriter {
                 }
                 unsigned count = a.num_args(source);
                 bool descended = false;
+                std::optional<imp::step_timer> children_timer(std::in_place, config, imp::step_children);
                 while (f.next < count) {
                     unsigned index = f.next++;
                     a.count(&rewrite_arena::statistics::ast_child_visits);
@@ -734,7 +955,7 @@ struct arena_rewriter::imp::ast_rewriter {
                     }
                     // Like rewriter_tpl, a completed child is read without a frame.
                     value done;
-                    if (completed(child, done)) {
+                    if (completed(child, done, f.candidate)) {
                         values.push_back(done);
                         continue;
                     }
@@ -742,21 +963,67 @@ struct arena_rewriter::imp::ast_rewriter {
                     descended = true;
                     break;
                 }
+                children_timer.reset();
                 if (descended) continue;
                 if (kind == AST_QUANTIFIER) {
                     finish(finish_quantifier(source, f.base, count, values));
                     continue;
                 }
-                auto rebuilt = finish_application(source, f.base, count, values);
+                // Like rewriter_tpl: a flattenable child of the same associative operator is
+                // not reduced; its parent flattens it and reduces the whole chain once
+                // (reducing every level re-sorts and re-merges the chain: quadratic).
+                // Such a chain link is not flattened either: its parent's flattening walks the
+                // whole chain, so flattening every link walked each sub-chain again (a2t6).
+                bool chain_link = false;
+                if (todo.size() > 1 && !f.candidate && b.can_flatten(source) &&
+                    config.flat_assoc(a.get_decl(source))) {
+                    auto const& parent = todo[todo.size() - 2];
+                    chain_link = parent.state == frame::children && a.get_kind(parent.request) == AST_APP &&
+                        a.get_decl(parent.request) == a.get_decl(source);
+                }
+                // a2t20: reduce and/or over their new arguments before building them, like
+                // rewriter_tpl; only an unchanged junction is built.
+                if (!chain_link && config.reduces_args(source)) {
+                    auto mark = a.mark();
+                    node_id candidate;
+                    auto outcome = reduce_junction_args(source, f.base, count, values, candidate);
+                    if (outcome == junction_final) { finish({candidate}); continue; }
+                    if (outcome == junction_revisit) {
+                        if (schedule_revisit(request, candidate, proof_trace::none)) continue;
+                        a.rollback(mark);
+                        finish(finish_application(source, f.base, count, values), true, true, true);
+                        continue;
+                    }
+                }
+                std::optional<imp::step_timer> rebuild_timer(std::in_place, config, imp::step_rebuild);
+                auto rebuilt = finish_application(source, f.base, count, values,
+                                                  !(chain_link && config.flatten_once));
+                rebuild_timer.reset();
+                if (chain_link) {
+                    finish(rebuilt, false, false);
+                    continue;
+                }
+                // ARENA2_PLAN.md 16 (a2t11): a linear difference under an arithmetic comparison is
+                // collected by the comparison itself; reducing it first only built an intermediate
+                // (+ x (* -1 y)) that the comparison splits again. Like a chain link it is handed up
+                // unreduced and not memoized.
+                if (todo.size() > 1 && !f.candidate && config.defer_linear(todo[todo.size() - 2], source, rebuilt.node)) {
+                    finish(rebuilt, false, false);
+                    continue;
+                }
                 node_id current = rebuilt.node;
                 unsigned prefix = rebuilt.reason;
                 auto mark = a.mark();
                 node_id candidate;
                 symbol rule;
                 unsigned justification = proof_trace::none;
-                auto status = config.reduce(current, candidate, rule, proofs ? &trace : nullptr, &justification);
+                br_status status;
+                {
+                    imp::step_timer timer(config, imp::step_reduce);
+                    status = config.reduce(current, candidate, rule, proofs ? &trace : nullptr, &justification);
+                    if (status == BR_FAILED || b.equal(current, candidate)) a.rollback(mark);
+                }
                 if (status == BR_FAILED || b.equal(current, candidate)) {
-                    a.rollback(mark);
                     finish({current, prefix});
                     continue;
                 }
@@ -820,13 +1087,14 @@ struct arena_rewriter::imp::ast_rewriter {
             return;
         }
         if (!persistent) root = config.bridge.import_expr(input);
-        if (!persistent || !config.batch_roots.count(term)) config.arena.add_root(root);
+        if (!persistent || !config.batch_roots.contains(term->get_id())) config.arena.add_root(root);
         node_set app_cache;
         if (config.app_reduce) {
-            // Discount import pins before callback/proof ASTs add references.
+            // Discount import pins before callback/proof ASTs add references: the table,
+            // the definition version and the bridge each hold one.
             for (unsigned i = 0; i < config.bridge.num_imported(); ++i) {
                 auto* source = config.bridge.original(i);
-                unsigned pins = 2 + static_cast<unsigned>(is_quantifier(source));
+                unsigned pins = 3;
                 if (source != input.get() &&
                     (is_quantifier(source) || (is_app(source) && to_app(source)->get_num_args())) &&
                     source->get_ref_count() > pins + 1)
@@ -1125,10 +1393,27 @@ void arena_rewriter::begin_batch(bool keep_undo) {
     m_imp->batch.emplace(m_imp->arena.mark());
     // The query is the whole goal: register every query root once for the batch rather
     // than once per formula, which re-walked shared cones for each formula.
-    m_imp->batch_roots.clear();
+    m_imp->batch_roots.reset();
     try {
-        for (expr* e : m_imp->query_roots) {
-            if (!m_imp->batch_roots.insert(e).second) continue;
+        // A permanent import without undo: journal nothing instead of journaling each root's
+        // allocations and query counts and then forgetting them (a2t17).
+        if (!keep_undo && m_imp->arena.num_scopes() == 0 && m_imp->params.get_bool("arena_unjournaled_import", true)) {
+            m_imp->batch_forgotten = true;
+            struct resume {
+                rewrite_arena& a;
+                ~resume() { a.suspend_undo(false); }
+            } guard{m_imp->arena};
+            m_imp->arena.suspend_undo(true);
+            // The query roots are the goal's formulas, held by query_roots: trusted imports.
+            for (expr* e : m_imp->query_roots) {
+                if (m_imp->batch_roots.contains(e->get_id())) continue;
+                m_imp->batch_roots.insert(e->get_id());
+                m_imp->arena.add_root(m_imp->bridge.import_expr(e, true));
+            }
+        }
+        else for (expr* e : m_imp->query_roots) {
+            if (m_imp->batch_roots.contains(e->get_id())) continue;
+            m_imp->batch_roots.insert(e->get_id());
             m_imp->arena.add_root(m_imp->bridge.import_expr(e));
             // The imported query is permanent too; its journal is as large as the query.
             if (!keep_undo && m_imp->arena.num_scopes() == 0) {
@@ -1153,8 +1438,16 @@ void arena_rewriter::end_batch() {
     m_imp->batch_undo = true;
     m_imp->batch_shared = node_set();
     m_imp->batch_produced = node_set();
-    m_imp->batch_roots.clear();
+    m_imp->batch_roots.reset();
     m_imp->arena.rollback(mark);
+}
+bool arena_rewriter::expanding_root(expr* e) const {
+    auto& i = *m_imp;
+    if (i.app_reduce || !i.certified_plugins.empty() || i.m_options.reduce_lookahead || i.manager.proofs_enabled() ||
+        !i.m_options.skip_expanding_roots)
+        return false;
+    auto* basic = dynamic_cast<basic_rewriter*>(i.get_plugin(i.manager.get_basic_family_id()));
+    return basic && basic->root_difference_final(e);
 }
 void arena_rewriter::set_query_roots(unsigned count, expr* const* roots) {
     m_imp->reset_cache();
@@ -1192,10 +1485,48 @@ void arena_rewriter::get_param_descrs(param_descrs& r) {
     seq_rewriter_params::collect_param_descrs(r);
     rewriter_params::collect_param_descrs(r);
     arena_params::collect_param_descrs(r);
+    r.insert("arena_theory_rewriters", CPK_SYMBOL,
+             "theory rule source for basic, array and bv (ARENA2_PLAN.md 14, 19.2): mixed or arena (arena rules), legacy (src/ast/rewriter mk_app_core/mk_eq_core) or |legacy:<family>,...|; arith, seq, char, datatype, datalog_relation, fpa and pb always use the legacy rules (19.9 N3b.9, N4)",
+             "mixed");
+    r.insert("arena_legacy_final", CPK_BOOL,
+             "legacy arith rules: normalize a non-final result in the adapter and return it as final, instead of an engine revisit (ARENA2_PLAN.md 19.9 N3b.8)", "true");
+    r.insert("arena_profile", CPK_BOOL,
+             "attribute plugin reduce calls and time per theory family (ARENA2_PLAN.md 16.3 P1)", "false");
+    r.insert("arena_distinct_done", CPK_BOOL,
+             "binary distinct over uninterpreted applications of an uninterpreted or datatype sort is final (a2t8)", "true");
+    r.insert("arena_defer_linear", CPK_BOOL,
+             "leave a difference under an arithmetic comparison to the comparison instead of reducing it first (a2t11)", "true");
+    r.insert("arena_unjournaled_import", CPK_BOOL,
+             "batch without undo: import the query roots without journaling (a2t17)", "true");
+    r.insert("arena_skip_expanding_roots", CPK_BOOL,
+             "arena-simplify with arena_no_expand: leave root binary distinct atoms over uninterpreted terms unrewritten (a2t16)", "true");
+    r.insert("arena_reduce_args", CPK_BOOL,
+             "reduce and/or over their new arguments before building them, like rewriter_tpl (a2t20)", "true");
+    r.insert("arena_junction_done", CPK_BOOL,
+             "a rebuilt and/or whose operands were not flattened is final (BR_DONE) instead of reduced again (a2t18)", "true");
+    r.insert("arena_distinct_single", CPK_BOOL,
+             "return the single difference of a binary distinct without building a conjunction (a2t16)", "true");
+    r.insert("arena_arith_distinct_done", CPK_BOOL,
+             "with arena_distinct_done, also return binary distinct over uninterpreted Int/Real atoms as final (a2t15)", "true");
+    r.insert("arena_sort_changed_only", CPK_BOOL,
+             "with sort_disjunctions, an existing disjunction is sorted only when it otherwise changes (a2t28; default since N8.7, with arena_merge_clauses merging differently ordered duplicates)", "true");
+    r.insert("arena_merge_clauses", CPK_BOOL,
+             "with arena_sort_changed_only, merge a kept disjunction with an earlier one over the same operands in any order, without rebuilding it sorted (N8.4)", "true");
+    r.insert("arena_bv_offset_sum", CPK_BOOL,
+             "a bit-vector sum of distinct plain terms and one nonzero numeral is unchanged (a2t27)", "true");
+    r.insert("arena_defer_bv_chain", CPK_BOOL,
+             "with arena_defer_linear, leave a bit-vector sum or difference under a bit-vector sum or difference to the parent (a2t26)", "true");
+    r.insert("arena_revisit_reads", CPK_BOOL,
+             "a revisit candidate rereading a produced result is not another use of it (a2t22)", "true");
+    r.insert("arena_flatten_once", CPK_BOOL,
+             "flatten an associative chain only at its top, not at every link (ARENA2_PLAN.md 16, a2t6)", "true");
 }
 void arena_rewriter::set_flat_and_or(bool f) { m_imp->reset_cache(); m_imp->flat_and_or = f; m_imp->update_basic(); }
 void arena_rewriter::set_order_eq(bool f) { m_imp->reset_cache(); m_imp->order_eq = f; m_imp->update_basic(); }
 unsigned arena_rewriter::get_cache_size() const { return m_imp->ast_backend ? m_imp->ast_backend->get_cache_size() : 0; }
+size_t arena_rewriter::memory_budget() const {
+    return m_imp->m_options.memory_budget ? m_imp->m_options.max_memory : SIZE_MAX;
+}
 unsigned arena_rewriter::get_num_steps() const { return m_imp->ast_backend ? m_imp->ast_backend->get_num_steps() : 0; }
 void arena_rewriter::collect_statistics(::statistics& st) const {
     m_imp->lookahead.collect_statistics(st);
@@ -1213,6 +1544,8 @@ void arena_rewriter::collect_statistics(::statistics& st) const {
     add("arena.child-version-entries", c.child_version_entries);
     add("arena.snapshots", c.snapshots);
     add("arena.comparison-pairs", c.comparison_pairs);
+    add("arena.comparison-descents", c.comparison_descents);
+    add("arena.equality-pairs", c.equality_pairs);
     add("arena.comparison-walks", c.comparison_walks);
     add("arena.normalization-visits", c.normalization_visits);
     add("arena.ast-cache-hits", c.ast_cache_hits);
@@ -1224,8 +1557,36 @@ void arena_rewriter::collect_statistics(::statistics& st) const {
     add("arena.normalization-revisits", c.normalization_revisits);
     add("arena.normalization-revisit-cycles", c.normalization_revisit_cycles);
     add("arena.normalization-guard-cuts", c.normalization_guard_cuts);
+    add("arena.reduce-failed", c.reduce_failed);
+    add("arena.reduce-done", c.reduce_done);
+    add("arena.reduce-rewrite", c.reduce_rewrite);
+    add("arena.cross-theory-hits", c.cross_theory_hits);
+    // statistics keeps key pointers: intern the dynamic names in the symbol table.
+    for (auto const& [fid, p] : m_imp->family_profiles) {
+        std::string prefix = std::string("arena.profile.") + m().get_family_name(fid).str();
+        st.update(symbol((prefix + ".calls").c_str()).bare_str(), static_cast<double>(p.calls));
+        st.update(symbol((prefix + ".failed").c_str()).bare_str(), static_cast<double>(p.failed));
+        st.update(symbol((prefix + ".ms").c_str()).bare_str(), static_cast<double>(p.nanoseconds) / 1e6);
+    }
+    static char const* const step_names[] = {"arena.engine.enter-ms", "arena.engine.children-ms", "arena.engine.rebuild-ms",
+                                             "arena.engine.reduce-ms", "arena.engine.finish-ms"};
+    for (unsigned i = 0; i < imp::num_engine_steps; ++i)
+        st.update(step_names[i], static_cast<double>(m_imp->engine_ns[i]) / 1e6);
+    for (auto const& [key, entry] : m_imp->operator_profiles) {
+        auto const& [label, p] = entry;
+        std::string prefix = "arena.op." + label;
+        st.update(symbol((prefix + ".calls").c_str()).bare_str(), static_cast<double>(p.calls));
+        st.update(symbol((prefix + ".failed").c_str()).bare_str(), static_cast<double>(p.failed));
+        st.update(symbol((prefix + ".ms").c_str()).bare_str(), static_cast<double>(p.nanoseconds) / 1e6);
+    }
 }
-void arena_rewriter::reset_statistics() { m_imp->lookahead.reset_statistics(); m_imp->counters = {}; }
+void arena_rewriter::reset_statistics() {
+    m_imp->lookahead.reset_statistics();
+    m_imp->counters = {};
+    m_imp->family_profiles.clear();
+    m_imp->operator_profiles.clear();
+    for (auto& ns : m_imp->engine_ns) ns = 0;
+}
 void arena_rewriter::operator()(expr_ref& term) { expr_ref result(m()); operator()(term, result); term = result; }
 void arena_rewriter::operator()(expr* term, expr_ref& result) { proof_ref proof(m()); operator()(term, result, proof); }
 void arena_rewriter::operator()(expr* term, expr_ref& result, proof_ref& pr) {

@@ -4,7 +4,7 @@
 usage: plot_sea.py <csv> <png-prefix> <md-fragment> [x tag] [y label] [y tag]
 
 x defaults to sea_dag and y to arena; any two tool tags of the CSV (sea_dag, arena,
-arena2, simplify) can be compared.
+simplify) can be compared.
 """
 import csv
 import math

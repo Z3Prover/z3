@@ -3,7 +3,7 @@ add_subdirectory(lp)
 ################################################################################
 # z3-test executable
 ################################################################################
-set(z3_test_deps api arena2_pipeline fuzzing simplex)
+set(z3_test_deps api arena_pipeline fuzzing simplex)
 add_executable(test-z3
   EXCLUDE_FROM_ALL
   ackermannize.cpp
@@ -224,22 +224,22 @@ add_executable(test-z3
 target_link_libraries(test-z3 PRIVATE
   z3_common ${z3_test_deps})
 
-# arena2 (ARENA2_PLAN.md): table, rewrite core, theory plugins, certified adapters and the
-# F* replay extraction (arena_unit_tests/native.cpp built against arena2).
-add_executable(test-arena2 EXCLUDE_FROM_ALL
-  arena2_main.cpp
-  arena2_table.cpp
-  rewrite_arena2.cpp
-  arena2_rewriter.cpp
-  arena2_bv_sharing.cpp
-  arena2_certified.cpp
-  arena2_unit_tests.cpp
-  arena2_seq_rewriter.cpp
-  arena2_theory_plugins.cpp
-  elim_unconstrained_arena2.cpp
-  propagate_values_arena2.cpp
-  solve_context_eqs_arena2.cpp)
-target_link_libraries(test-arena2 PRIVATE z3_common arena2 ${z3_test_deps})
+# arena (ARENA2_PLAN.md): table, rewrite core, theory plugins, certified adapters and the
+# F* replay extraction (arena_unit_tests/native.cpp built against arena).
+add_executable(test-arena EXCLUDE_FROM_ALL
+  arena_main.cpp
+  arena_table.cpp
+  rewrite_arena.cpp
+  arena_rewriter.cpp
+  arena_bv_sharing.cpp
+  arena_certified.cpp
+  arena_unit_tests.cpp
+  arena_seq_rewriter.cpp
+  arena_theory_plugins.cpp
+  elim_unconstrained_arena.cpp
+  propagate_values_arena.cpp
+  solve_context_eqs_arena.cpp)
+target_link_libraries(test-arena PRIVATE z3_common arena ${z3_test_deps})
 
 # External finite-field regressions live in z3test. The dedicated CI job pins
 # its checkout and supplies this path; ordinary Z3 builds need no test checkout.

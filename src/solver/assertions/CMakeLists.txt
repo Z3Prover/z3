@@ -7,5 +7,5 @@ z3_add_component(solver_assertions
     qe_lite
     solver
     simplifiers
-    arena2
+    arena
 )

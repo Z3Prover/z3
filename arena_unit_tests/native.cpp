@@ -1,31 +1,16 @@
 /*++
 Copyright (c) 2026 Microsoft Corporation
 --*/
-// Z3_ARENA_UNIT_ARENA2 builds this harness against arena2 (ARENA2_PLAN.md 19.4 3b, N6);
-// the emitted DAGs, tags and artifact formats are the same for both engines.
-#ifdef Z3_ARENA_UNIT_ARENA2
-#include "ast/arena2/arena2_rewriter.h"
-#include "ast/arena2/arena2_certified_basic_rewriter.h"
-#include "ast/arena2/arena2_certified_arith_rewriter.h"
-#include "ast/arena2/arena2_certified_bv_rewriter.h"
-#include "ast/arena2/arena2_certified_seq_rewriter.h"
-#include "ast/arena2/arena2_certified_finite_set_rewriter.h"
-#include "ast/arena2/arena2_certified_fpa_rewriter.h"
-#include "ast/arena2/arena2_certified_array_rewriter.h"
-#include "ast/arena2/rewrite_arena2.h"
-namespace arena_engine = arena2;
-#else
 #include "ast/arena/arena_rewriter.h"
-#include "ast/arena/certified_basic_rewriter.h"
-#include "ast/arena/certified_arith_rewriter.h"
-#include "ast/arena/certified_bv_rewriter.h"
-#include "ast/arena/certified_seq_rewriter.h"
-#include "ast/arena/certified_finite_set_rewriter.h"
-#include "ast/arena/certified_fpa_rewriter.h"
-#include "ast/arena/certified_array_rewriter.h"
-#include "ast/arena/rewrite_arena_bridge.h"
+#include "ast/arena/arena_certified_basic_rewriter.h"
+#include "ast/arena/arena_certified_arith_rewriter.h"
+#include "ast/arena/arena_certified_bv_rewriter.h"
+#include "ast/arena/arena_certified_seq_rewriter.h"
+#include "ast/arena/arena_certified_finite_set_rewriter.h"
+#include "ast/arena/arena_certified_fpa_rewriter.h"
+#include "ast/arena/arena_certified_array_rewriter.h"
+#include "ast/arena/rewrite_arena.h"
 namespace arena_engine = arena;
-#endif
 #include "ast/ast_smt2_pp.h"
 #include "ast/array_decl_plugin.h"
 #include "ast/finite_set_decl_plugin.h"

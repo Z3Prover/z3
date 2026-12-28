@@ -3358,6 +3358,14 @@ Order from section 19.10 ("If we keep `arena2_array_rewriter`, import from legac
 
 N10 summary: imports 1-5 landed with rule symbols; three of them changed no corpus output (the corpus has few maps, lambdas or value-indexed compound stores). `squash_store` and the progress-gated select-over-ite shrink pipeline outputs (N10.1: 24 files, total 0.982; N10.5: 3 files). Open: a cost model for legacy's select-over-shared-ite, which shrinks the bmc/fifo families by up to 8x but grows most other changed files.
 
+### 19.12 arena2 becomes arena (2026-12-28)
+
+The retired arena1 C++ sources (`src/ast/arena`, kept for reference since N7) are deleted, together with the port tooling (`scripts/arena2_port.py`, `PORT_MANIFEST.json`). The column store moved from `src/ast/arena2` to `src/ast/arena`, which also holds the certified kernels (`generated/`, unchanged path, provenance and hash gate) and the `arena_certified` component.
+- Every `arena2` name became `arena`: files (`arena2_*` to `arena_*`, `rewrite_arena2` to `rewrite_arena`, `*_arena2` simplifiers and tests), the namespace, CMake components (`arena`, `arena_pipeline`), the `test-arena` executable, and the user-facing names: tactics and simplifiers `arena-simplify`, `arena-pipeline`, `solve-eqs-arena`, `elim-unconstrained-arena`, `propagate-values-arena`, `solve-context-eqs-arena`, parameters (`arena2_sort_changed_only` to `arena_sort_changed_only`, and so on) and statistics keys. No aliases are kept.
+- Comparison scripts lost their separate `arena2` configurations: `arena` now runs the column store. Results recorded before this point keep their `arena2` labels; this plan and its receipts keep their historical names.
+- Validation: `test-arena` 14 PASS; replay extraction 1,144 PASS with byte-identical native artifacts (the one changed `cases.tsv` row carries the renamed `arena_sort_changed_only` option); exact pipeline check of the renamed binary (t97 F69D1DB0, `arena-pipeline`) against t96 (`arena2-pipeline`).
+- Binaries staged before the rename (up to t96) still need `arena2-*` tactic names in comparison scripts.
+
 ### 19.6 Objective 6: retire arena1
 
 Keep every file under `src\ast\arena`. Remove only build and test wiring.

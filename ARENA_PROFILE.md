@@ -23130,3 +23130,23 @@ extraction    #                       12 s
 Observed hotspot (bruttomesso lfsr_008_143_128, one phase, 1,024 substitutions, temporary timers): definition loop 17.9 ms with 1.89M query-count visits (retain-then-replace dropped each solved term to zero uses and restored it, walking every earlier definition); occurrence-index build 10.5 ms in per-edge hash maps; initial normalization 12.7 ms; occurs filter 0.6 ms.
 
 Implemented improvements: a temporary root pins the solved term across retain/replace (1.89M to 42k visits, loop 2.1 ms); dense ids with array totals and CSR edge lists replace the hash maps. Remaining: initial normalization and BV sharing trials.
+
+## arena2 becomes arena (rename): 2026-12-28 (on top of 6f316e36e)
+
+Source identity: branch `arena`, parent 6f316e36e. Mechanical rename (ARENA2_PLAN.md 19.12): arena1 C++ deleted, `src/ast/arena2` moved to `src/ast/arena`, all `arena2` names (files, namespace, components, tactics, parameters, `test-arena`) renamed. Certified `generated/` keeps its path, bytes and provenance. Windows ARM64 Release, Ninja, `-j 8`; staged t97 F69D1DB0.
+
+| phase | command / receipt | wall s | notes |
+|---|---|---:|---|
+| build after rename | `ninja shell test-arena` | 153.3 | reconfigure + 155 steps (every renamed object) |
+| native tests | `test-arena` | (not timed) | 14 PASS |
+| extraction | `run.py extract` fstar_ren | (not timed) | 1,144 PASS; native artifacts identical; one cases.tsv row carries the renamed option |
+| exact check | `exact_ren.py` t96 (`arena2-pipeline`) vs t97 (`arena-pipeline`), 8 logics, `a2ren_exact_pipe.json` | 392.0 | 3,596 files, 12 workers; 0 output/status diffs; aggregate 1.003 |
+
+Timing visualization (one `#` per 30 s):
+
+```
+exact check   #############   392 s
+build         #####           153 s
+```
+
+Observed: the rename recompiles every arena object (155 steps) but changes no output. No improvement is claimed; timings are a cold-rename baseline for the next incremental build.

@@ -172,8 +172,7 @@ def run_file(args, path, tmp):
     row['nodes_in'] = '' if n is None else n
     text = read_script(path)
     limit = args.timeout
-    for tag, tactic in (('arena', args.arena_tactic), ('arena2', args.arena2_tactic),
-                        ('simplify', args.simplify_tactic)):
+    for tag, tactic in (('arena', args.arena_tactic), ('simplify', args.simplify_tactic)):
         if tag not in args.tools or not tactic:
             continue
         best, status, err, nodes = None, 'ok', '', None
@@ -240,7 +239,7 @@ def main():
     ap.add_argument('--jobs', type=int, default=os.cpu_count())
     ap.add_argument('--reps', type=int, default=2)
     ap.add_argument('--tools', default='arena,simplify',
-                    help='comma-separated: arena, arena2 (the column-store port, ARENA2_PLAN.md), simplify')
+                    help='comma-separated: arena, simplify')
     ap.add_argument('--sea-policies', default='dag')
     ap.add_argument('--sea-flags', default='')
     ap.add_argument('--files', default='', help='comma-separated basenames to restrict to')
@@ -256,9 +255,6 @@ def main():
     else:
         args.arena_tactic, args.simplify_tactic = 'arena-simplify', 'simplify'
         args.sea_features = ['--solve-eqs=false', '--rewrite-lin-eqs=false', NOLA]
-    # arena2 runs the same configuration through its own tactics.
-    args.arena2_tactic = args.arena_tactic.replace('arena-simplify', 'arena2-simplify').replace(
-        'arena-pipeline', 'arena2-pipeline')
     args.tools = args.tools.split(',')
     args.sea_policies = [p for p in args.sea_policies.split(',') if p]
     args.sea_flags = args.sea_flags.split()

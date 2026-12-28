@@ -4,7 +4,7 @@ Copyright (c) 2026 Microsoft Corporation
 --*/
 #pragma once
 
-#include "ast/arena/rewrite_builder.h"
+#include "ast/arena/arena_builder.h"
 
 namespace arena {
 

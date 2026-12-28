@@ -104,9 +104,9 @@ block(55, """
 case(63, "(distinct A B)", "true", prelude="(declare-sort U 0)(declare-const A U)(declare-const B U)")
 case(64, "(distinct x y z)", "(and (not (= x y)) (not (= x z)) (not (= y z)))", options="blast_distinct:true")
 for row in (14,):
-    # The row tests reordering an otherwise unchanged disjunction, which arena2 skips by
-    # default since N8.7 (arena2_sort_changed_only).
-    CASES[row]["options"] = "sort_disjunctions:true arena2_sort_changed_only:false"
+    # The row tests reordering an otherwise unchanged disjunction, which arena skips by
+    # default since N8.7 (arena_sort_changed_only).
+    CASES[row]["options"] = "sort_disjunctions:true arena_sort_changed_only:false"
 for row in (15, 16):
     CASES[row]["options"] = "elim_and:true"
 CASES[19]["options"] = "local_ctx:true"

@@ -24,7 +24,7 @@ Revision History:
 #include "ast/expr_substitution.h"
 #include "ast/rewriter/th_rewriter.h"
 #include "ast/rewriter/bit2int.h"
-#include "ast/arena2/arena2_bv_sharing.h"
+#include "ast/arena/arena_bv_sharing.h"
 #include "ast/rewriter/distribute_forall.h"
 #include "ast/rewriter/push_app_ite.h"
 #include "ast/rewriter/inj_axiom.h"

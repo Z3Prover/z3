@@ -15,7 +15,7 @@ z3_add_component(simplifiers
     dominator_simplifier.cpp
     distribute_forall.cpp
     elim_unconstrained.cpp
-    elim_unconstrained_arena2.cpp
+    elim_unconstrained_arena.cpp
     eliminate_predicates.cpp
     euf_completion.cpp
     extract_eqs.cpp
@@ -29,17 +29,17 @@ z3_add_component(simplifiers
     max_bv_sharing.cpp
     model_reconstruction_trail.cpp
     propagate_values.cpp
-    propagate_values_arena2.cpp
+    propagate_values_arena.cpp
     randomizer.cpp
     recfun_finder.cpp
     reduce_args_simplifier.cpp
     seq_regular_simplifier.cpp
     solve_context_eqs.cpp
-    solve_context_eqs_arena2.cpp
+    solve_context_eqs_arena.cpp
     solve_eqs.cpp
   REGISTRATION_HEADERS
-    elim_unconstrained_arena2.h
-    propagate_values_arena2.h
+    elim_unconstrained_arena.h
+    propagate_values_arena.h
     bit2int.h
     bit_blaster.h
     bv1_blaster.h
@@ -56,10 +56,10 @@ z3_add_component(simplifiers
     refine_inj_axiom.h
     rewriter_simplifier.h
     seq_regular_simplifier.h
-    solve_context_eqs_arena2.h
-    solve_eqs_arena2.h
+    solve_context_eqs_arena.h
+    solve_eqs_arena.h
   COMPONENT_DEPENDENCIES
-    arena2_pipeline
+    arena_pipeline
     bit_blaster
     euf
     interval

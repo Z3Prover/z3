@@ -33,19 +33,15 @@ CONFIGS = {
     "arena_se_lin": PIPE.format(" :arena_linear true"),
     "arena_se_lin_la": PIPE.format(" :arena_linear true :arena_query_lookahead true"),
 }
-# The column-store port (ARENA2_PLAN.md) runs each arena configuration through its own tactics.
-CONFIGS.update({"arena2" + name[len("arena"):]: tactic.replace("arena-simplify", "arena2-simplify")
-                .replace("arena-pipeline", "arena2-pipeline")
-                for name, tactic in list(CONFIGS.items()) if name.startswith("arena")})
-# A/B rounds: "arena2_base" reruns arena2 under the same load as "arena2_variant", which adds the
-# settings given by --variant (for example ':arena2_flatten_once false'). Give the base arm the
+# A/B rounds: "arena_base" reruns arena under the same load as "arena_variant", which adds the
+# settings given by --variant (for example ':arena_flatten_once false'). Give the base arm the
 # opposite setting with --base: generated parameter getters scan the local parameter list, so an
 # arm with extra settings is slower even where they are irrelevant (a2t11: 0.88x on a QF_BV control).
-CONFIGS["arena2_base"] = "(using-params arena2-simplify{})"
-CONFIGS["arena2_variant"] = "(using-params arena2-simplify{})"
+CONFIGS["arena_base"] = "(using-params arena-simplify{})"
+CONFIGS["arena_variant"] = "(using-params arena-simplify{})"
 # The same A/B arms for the solve-eqs pipeline (ARENA2_PLAN.md 19.2 gates pipeline timeouts too).
-CONFIGS["arena2_se_lin_base"] = CONFIGS["arena2_se_lin"][:-1] + "{})"
-CONFIGS["arena2_se_lin_variant"] = CONFIGS["arena2_se_lin"][:-1] + "{})"
+CONFIGS["arena_se_lin_base"] = CONFIGS["arena_se_lin"][:-1] + "{})"
+CONFIGS["arena_se_lin_variant"] = CONFIGS["arena_se_lin"][:-1] + "{})"
 STRIP = re.compile(rb"\(\s*(check-sat|check-sat-assuming[^)]*\)|exit|get-model|get-value[^)]*\)|get-info[^)]*|"
                    rb"get-unsat-core|get-proof|get-assignment)\s*\)")
 PARSE_LIMIT = 120.0
@@ -147,10 +143,10 @@ def main():
     ap.add_argument("--timeout", type=float, default=2.0)
     ap.add_argument("--memory", type=int, default=1024, help="MB per z3 process")
     ap.add_argument("--jobs", type=int, default=8)
-    ap.add_argument("--variant", default="", help="settings appended to arena2-simplify for config arena2_variant")
-    ap.add_argument("--base", default="", help="settings appended to arena2-simplify for config arena2_base")
+    ap.add_argument("--variant", default="", help="settings appended to arena-simplify for config arena_variant")
+    ap.add_argument("--base", default="", help="settings appended to arena-simplify for config arena_base")
     args = ap.parse_args()
-    for name in ("arena2", "arena2_se_lin"):
+    for name in ("arena", "arena_se_lin"):
         CONFIGS[name + "_variant"] = CONFIGS[name + "_variant"].format(" " + args.variant if args.variant else "")
         CONFIGS[name + "_base"] = CONFIGS[name + "_base"].format(" " + args.base if args.base else "")
     files = json.loads(args.manifest.read_text(encoding="utf-8"))["files"]

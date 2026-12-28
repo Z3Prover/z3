@@ -1,5 +1,5 @@
-# Certified reducers extracted from F*: plain C with no arena C++, shared by the
-# arena and arena2 adapters. The byte-hash gate below covers these files.
+# Certified reducers extracted from F*: plain C with no arena C++, used by the certified
+# adapters. The byte-hash gate below covers these files.
 z3_add_component(arena_certified
   SOURCES
     generated/Z3_Arena_Bool_Rewriter.c
@@ -19,9 +19,6 @@ z3_add_component(arena_certified
   COMPONENT_DEPENDENCIES
     util
 )
-
-# The arena1 C++ components (arena, arena_pipeline) are retired (ARENA2_PLAN.md 19.6, N7);
-# their sources stay in this directory for reference.
 
 set_target_properties(arena_certified PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
 
@@ -43,3 +40,59 @@ foreach(i RANGE 0 ${last})
     message(FATAL_ERROR "Arena certified reducer ${path} differs; regenerate with fstar/tools/build_arena_pilot.py")
   endif()
 endforeach()
+
+z3_add_component(arena
+  SOURCES
+    arena_array_rewriter.cpp
+    arena_basic_rewriter.cpp
+    arena_builder.cpp
+    arena_bv_sharing.cpp
+    arena_certified_arith_rewriter.cpp
+    arena_certified_array_rewriter.cpp
+    arena_certified_basic_rewriter.cpp
+    arena_certified_bv_rewriter.cpp
+    arena_certified_datatype_rewriter.cpp
+    arena_certified_ff_rewriter.cpp
+  arena_certified_finite_set_rewriter.cpp
+    arena_certified_fpa_rewriter.cpp
+    arena_certified_pb_rewriter.cpp
+    arena_certified_rewrite_builder.cpp
+    arena_certified_seq_rewriter.cpp
+    arena_bv_rewriter.cpp
+    arena_cross_theory_rewriter.cpp
+    arena_der_rewriter.cpp
+    arena_factor_rewriter.cpp
+    arena_legacy_rewriter.cpp
+    arena_lookahead_rewriter.cpp
+    arena_proof.cpp
+    arena_proof_trace.cpp
+    arena_quantifier_rewriter.cpp
+    arena_query_lookahead.cpp
+    arena_query_view.cpp
+    arena_rewriter.cpp
+    arena_session.cpp
+    rewrite_arena.cpp
+  COMPONENT_DEPENDENCIES
+    ast
+    params
+    util
+    # ARENA2_PLAN.md 19.5: generated certified kernels (C, hash-gated).
+    arena_certified
+    # ARENA2_PLAN.md 14: legacy theory rewriters as a selectable rule source.
+    rewriter
+)
+
+# Equation solving and assertion orchestration need the bit-blaster; arena core must not.
+z3_add_component(arena_pipeline
+  SOURCES
+    arena_assertion_bridge.cpp
+    arena_context_solver.cpp
+    arena_linear_bv.cpp
+    arena_solve_eqs.cpp
+    arena_solve_eqs_plugin.cpp
+    arena_solve_eqs_theory_plugins.cpp
+    arena_value_propagator.cpp
+  COMPONENT_DEPENDENCIES
+    arena
+    bit_blaster
+)

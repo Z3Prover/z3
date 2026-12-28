@@ -6,5 +6,5 @@ z3_add_component(bit_blaster
   COMPONENT_DEPENDENCIES
     rewriter
     params
-    arena2
+    arena
 )

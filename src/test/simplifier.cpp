@@ -19,7 +19,7 @@ Copyright (c) 2015 Microsoft Corporation
 #include "ast/for_each_expr.h"
 #include "ast/proofs/proof_checker.h"
 #include "ast/rewriter/th_rewriter.h"
-#include "ast/arena2/arena2_bv_sharing.h"
+#include "ast/arena/arena_bv_sharing.h"
 #include "ast/rewriter/rewriter_def.h"
 #include "ast/rewriter/macro_replacer.h"
 #include "ast/rewriter/var_subst.h"
