@@ -24,6 +24,8 @@ import threading
 import unittest
 from unittest import mock
 
+import z3
+
 import lean_arena
 import lean_arena_tests
 
@@ -73,6 +75,58 @@ class BuildZ3checkTests(unittest.TestCase):
             self.assertFalse((lean_dir / "overlap").exists(),
                              "builds overlapped: %s" % ((lean_dir / "overlap").read_text()
                                                          if (lean_dir / "overlap").exists() else ""))
+
+
+class InputClauseCutOutTests(unittest.TestCase):
+    """`isolate_log` on an input clause that no single assertion implies (Z3 left out the
+    literals its units refute): the assertions stated with it have a model."""
+
+    DECLARATIONS = "(declare-const p Bool) (declare-const q Bool) (declare-const r Bool)\n" \
+                   "(declare-const s Bool) (declare-const t Bool) (declare-const x Int)\n"
+    # each with a contradiction among the assertions that has nothing to do with the clause
+    CASES = {
+        "a contradiction after the clause": ["p", "(or (not p) q r)", "s", "(not s)"],
+        "a contradiction before the unit": ["s", "(not s)", "p", "(or (not p) q r)"],
+        "a second refutation": ["p", "(or (not p) q r)", "(not q)", "(not r)", "s", "(or (not s) t)", "(not t)"],
+        "an arithmetic contradiction": ["p", "(or (not p) q r)", "(> x 0)", "(< x 0)"],
+        "a contradiction before a unit stated first": ["s", "(not s)", "(not p)", "(or p (and q r))", "(not q)"],
+        # the assertions that stay satisfiable in input order do not imply (assume r): the reverse order
+        "a unit after the clause, a contradiction last": ["(not q)", "(or p (and q r))", "(not p)", "s", "(not s)"],
+    }
+
+    @classmethod
+    def setUpClass(cls):
+        lean_arena.build_z3check()
+
+    def test_the_assertions_stated_for_an_input_clause_have_a_model(self):
+        """A set of assertions that refutes itself implies every clause: stated for an input
+        clause, the step would be about another refutation of the case (the verified route
+        rejected it) and its mutant would follow too and be skipped. For each cut-out input
+        clause the stated assertions are satisfiable without the claims, the mutant does not
+        follow from them, and the verified route accepts the step and rejects the mutant."""
+        for name, assertions in self.CASES.items():
+            with self.subTest(case=name):
+                source = self.DECLARATIONS + "".join("(assert %s)\n" % a for a in assertions) + "(check-sat)\n"
+                entries, definitions = lean_arena._clause_log(source)[1:]
+                several = 0
+                for index, entry in enumerate(entries):
+                    if entry[0] != "assume" or len(entry) == 1:
+                        continue
+                    unit, log, _ = lean_arena.isolate_log(source, entries, definitions, index)
+                    stated = [line for line in unit.splitlines() if line.startswith("(assert ")]
+                    given = stated[:len(stated) - (len(entry) - 1)]
+                    several += len(given) > 1
+                    solver = z3.Solver(ctx=z3.Context())
+                    solver.from_string(self.DECLARATIONS + "\n".join(given))
+                    self.assertEqual(str(solver.check()), "sat",
+                                     "%s is cut out with assertions that refute themselves: %s" % (entry, given))
+                    self.assertEqual(lean_arena.check(("log-verified", unit, log, False))["outcome"], "ACCEPTED",
+                                     "%s with %s" % (entry, given))
+                    mutant, log, _ = lean_arena.isolate_log(source, entries, definitions, index, True)
+                    self.assertFalse(lean_arena._follows(mutant), "the mutant of %s follows from %s" % (entry, given))
+                    self.assertEqual(lean_arena.check(("log-verified", mutant, log, True))["outcome"], "REJECTED",
+                                     "the mutant of %s with %s" % (entry, given))
+                self.assertTrue(several, "no input clause of the log needs more than one assertion")
 
 
 class TestLeanArena(lean_arena_tests.TestLeanArena):

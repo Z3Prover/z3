@@ -1,0 +1,6 @@
+(declare-const x Int)
+(declare-const y Int)
+(declare-fun f (Int) Int)
+(assert (= x (+ y 1)))
+(assert (not (= (f x) (f (+ y 1)))))
+(check-sat)

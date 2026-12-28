@@ -23,6 +23,7 @@ Author:
 #include "model/model.h"
 #include "model/numeral_factory.h"
 #include "ast/rewriter/bv2int_translator.h"
+#include "ast/rewriter/th_rewriter.h"
 
 
 namespace smt {
@@ -40,6 +41,9 @@ namespace smt {
 
         translator_trail m_trail;
         bv2int_translator m_translator;
+        // Rewriter for the integer side of the bindings; it must not move
+        // integer atoms back into bit-vector vocabulary.
+        th_rewriter       m_rewriter;
         bv_util           bv;
         arith_util        a;
         unsigned m_vars_qhead = 0, m_preds_qhead = 0, m_bv2int_qhead = 0;
