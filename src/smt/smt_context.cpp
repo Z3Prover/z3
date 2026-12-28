@@ -3349,6 +3349,9 @@ namespace smt {
             // The exception is not passed on. This includes the memory limit; the next check reports it.
         }
         pop_scope(num_scopes);
+        // The rewriter caches unfoldings of recursive functions. A function defined in a popped
+        // scope can be defined again with the same name and signature but another body.
+        m_rewriter.reset();
     }
 
     /**

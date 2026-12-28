@@ -690,6 +690,44 @@ static void check_sat_core_recfun_user_pop() {
     }
 }
 
+// A recursive function that is popped and then defined again with the same name and
+// signature but another body was still unfolded with the popped body: the rewriter of the
+// context caches unfoldings and a user pop did not reset it (issue #12201).
+static void check_recfun_redefined_after_user_pop() {
+    // After the pop f(3) = 6, so the second query is sat.
+    check_recfun_output(
+        "(set-logic ALL)\n"
+        "(declare-fun g (Int) Int)\n"
+        "(push 1)\n"
+        "(define-fun-rec f ((x Int)) Int (ite (<= x 0) 0 (+ 1 (f (- x 1)))))\n"
+        "(assert (forall ((x Int)) (= (g x) (f x))))\n"
+        "(assert (= (g 3) 3))\n"
+        "(check-sat)\n"
+        "(pop 1)\n"
+        "(define-fun-rec f ((x Int)) Int (ite (<= x 0) 0 (+ 2 (f (- x 1)))))\n"
+        "(assert (forall ((x Int)) (= (g x) (f x))))\n"
+        "(assert (= (g 3) 6))\n"
+        "(check-sat)\n",
+        "sat\nsat\n");
+    // Ground variant. After the pop f(3) = 6 and k = 1, so h(k) = 36 and not 9.
+    check_recfun_output(
+        "(set-logic ALL)\n"
+        "(declare-const k Int)\n"
+        "(push 1)\n"
+        "(define-fun-rec f ((x Int)) Int (ite (<= x 0) 0 (+ 1 (f (- x 1)))))\n"
+        "(define-fun-rec h ((x Int)) Int (ite (<= x 0) (* (f 3) (f 3)) (h (- x 1))))\n"
+        "(assert (and (> k 0) (< k 2)))\n"
+        "(assert (= (h k) 9))\n"
+        "(check-sat)\n"
+        "(pop 1)\n"
+        "(define-fun-rec f ((x Int)) Int (ite (<= x 0) 0 (+ 2 (f (- x 1)))))\n"
+        "(define-fun-rec h ((x Int)) Int (ite (<= x 0) (* (f 3) (f 3)) (h (- x 1))))\n"
+        "(assert (and (> k 0) (< k 2)))\n"
+        "(assert (= (h k) 9))\n"
+        "(check-sat)\n",
+        "sat\nunsat\n");
+}
+
 static void check_euf_completion_canonical() {
     for (char const* term : {"(cos 0.0)", "(^ 2.0 0.0)"}) {
         for (char const* prefix : {
@@ -4183,6 +4221,7 @@ void tst_smt_context()
     }
 
     check_sat_core_recfun_user_pop();
+    check_recfun_redefined_after_user_pop();
 
     check_sat_smt_model(
         "(declare-sort H 0)\n"
