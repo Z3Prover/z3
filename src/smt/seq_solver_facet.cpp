@@ -231,7 +231,7 @@ namespace seq {
     }
 
     bool solver_facet::value(expr* e, rational& v) const {
-        if (a.is_numeral(e, v))
+        if (a.is_numeral(e, v) || m_set_lengths.find(e, v))
             return true;
         expr_ref direct(m);
         if (!m_model && m_solver.get_value(e, direct) && a.is_numeral(direct, v))
@@ -364,6 +364,18 @@ namespace seq {
     stx::facet_i* solver_facet::clone(trail_stack& trail) const {
         solver_facet* f = alloc(solver_facet, trail, m, u, m_solver);
         m_solver.get_model(f->m_model); // the leaf's arithmetic model, for exponent values
+        expr_ref_vector facts(m);
+        append_proof_facts(facts);
+        expr* s = nullptr;
+        expr_ref val(m);
+        rational len;
+        for (expr* t : subterms::ground(facts)) {
+            val = nullptr; // release the numeral first, so that no other term gets another id
+            if (u.str.is_length(t, s) && !is_uninterp_const(s) && m_solver.get_value(t, val) && a.is_numeral(val, len)) {
+                f->m_lengths.insert(t, len);
+                f->m_length_terms.push_back(t);
+            }
+        }
         // Snapshot clones do not own any new backend assertions.
         return f;
     }
