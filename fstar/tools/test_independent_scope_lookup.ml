@@ -1,5 +1,5 @@
-module A = Z3AstTheory
-module D = Z3ExprScope
+module A = Z3_Ast_Syntax
+module D = Z3_Ast_Scope
 
 let original scope n s =
   Z.lt n (FStar_List_Tot_Base.length scope) &&
@@ -9,7 +9,7 @@ let outcome action =
   try `Value (action ()) with error -> `Error (Printexc.to_string error)
 
 let () =
-  let b = A.bool_sort and i = Z3LinearArithmeticAst.int_s in
+  let b = A.bool_sort and i = Z3_Arith_Linear_Syntax.int_s in
   let check scope n s =
     if outcome (fun () -> D.scoped scope (A.Var (n, s))) <>
        outcome (fun () -> original scope n s) then
