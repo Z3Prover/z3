@@ -2473,40 +2473,66 @@ def propagate(clauses, lits, pool, occurrences, values=None):
         value[-l] = True
         value[l] = False
     reason, order = {}, []
-    candidates = list(pool) if pool is not None else None
-    queue = [-l for l in lits]
+    watches = {} if pool is not None else None
+    queue = [] if pool is not None else [-l for l in lits]
     conflict = None
+
+    def assign(l, cid):
+        value[l], value[-l] = True, False
+        reason[l] = cid
+        order.append(cid)
+        queue.append(l)
 
     def visit(cid):
         nonlocal conflict
         open_lit = None
-        for l in clauses[cid]:
+        clause = clauses[cid]
+        remaining = iter(clause) if watches is not None else clause
+        for l in remaining:
             v = value.get(l)
             if v is True:
                 return False
             if v is None:
                 if open_lit is not None and open_lit != l:
+                    if watches is not None:
+                        watch = [open_lit, l, remaining, cid]
+                        watches.setdefault(open_lit, []).append(watch)
+                        watches.setdefault(l, []).append(watch)
                     return False
                 open_lit = l
         if open_lit is None:
             conflict = cid
             return True
-        value[open_lit], value[-open_lit] = True, False
-        reason[open_lit] = cid
-        order.append(cid)
-        queue.append(open_lit)
+        assign(open_lit, cid)
         return False
 
-    if candidates is not None:
-        changed = True
-        while changed and conflict is None:
-            changed = False
-            for cid in candidates:
-                if cid in clauses and all(value.get(l) is not True for l in clauses[cid]):
-                    before = len(order)
-                    if visit(cid):
+    if watches is not None:
+        # Seed in pool order. After that only a falsified watch can make a clause unit.
+        for cid in dict.fromkeys(pool):
+            if cid in clauses and visit(cid):
+                break
+        while conflict is None and queue:
+            false_lit = -queue.pop()
+            for watch in watches.pop(false_lit, ()):
+                a, b, remaining, cid = watch
+                other = b if a == false_lit else a
+                v = value.get(other)
+                if v is True:
+                    continue
+                # Earlier literals are false or are the other watch: resume the scan.
+                for l in remaining:
+                    w = value.get(l)
+                    if l != other and w is not False:
+                        watch[0], watch[1] = other, l
+                        # A true literal needs no wakeup, but still blocks the other watch.
+                        if w is None:
+                            watches.setdefault(l, []).append(watch)
                         break
-                    changed = changed or len(order) > before
+                else:
+                    if v is False:
+                        conflict = cid
+                        break
+                    assign(other, cid)
     else:
         for cid, c in clauses.items():
             if len(c) <= 1 and visit(cid):

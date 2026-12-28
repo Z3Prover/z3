@@ -6936,6 +6936,15 @@ of 20 lemmas), five arena tests (`log-cut/sum-of-equalities`,
 `sum-of-strict-bounds`, `even-term-equals-odd-application`,
 `equality-and-loose-bounds`, `log-euf/equality-without-integer-root`).
 
+### The normalizer watches restricted RUP antecedents (2026-12-27)
+
+After an initial pass over the logged dependency pool, `z3cert.py` visits a
+clause only when one of its two watched literals becomes false. Replacement
+search resumes after the last inspected literal, so propagation does not
+rescan the whole pool or start over on wide clauses. Conflict dependencies
+are still emitted in propagation order and replayed by the unchanged
+verified checker.
+
 ### The verified route recovers reads of stores simplified before logging (2026-12-27)
 
 For `log assume`, `z3cert.py` can now recover a read-over-write rewrite from
