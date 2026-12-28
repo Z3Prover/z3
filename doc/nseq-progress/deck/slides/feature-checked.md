@@ -1,14 +1,49 @@
-### Checked steps, proved walk {#feature-checked}
+### One obligation per proof step: none invalid in an audit, and the hypothesis of Lean's walk proof {#feature-checked}
 
 #### Summary
 
-Features (d) and (e) merged, proof steps as obligations and the walk proved in Lean.
+With proofs on, every step of nseq's search records its rule, the proofs of its premises and the one fact it concludes, and Z3's proof checker turns the step into one obligation: the premises imply the fact. The checker reads the rule name only to spot a closure, whose assumptions must contradict each other on their own. A certificate audit reported with PR #12199 handed those obligations, from the same sample of proofs after each of three commits, to an older Z3 release with its old string solver: none was invalid, and a few stayed undecided at the check's time limit. In the Lean model of the search, the same obligation is the hypothesis under which a derived fact keeps the walk invariant, so a refuted walk yields a valid conflict clause, under stated assumptions. The audit is a sample, the model names only a minority of the rule labels, and no checker outside Z3 reads nseq proofs yet.
 
 #### Keywords
 
-proof steps, side conditions, Lean, walk invariant
+proofs, proof step, rule, premises, fact, side condition, obligation, proof checker, closure, tokenized, seq-eq-tokenize, keystone, arch, certificate audit, same 86 proofs, core closures, invalid, unknown, unit dots, time limit, z3-solver 5.4.1, Lean, hypothesis, hrule, walk invariant, assignment, WalkInv.derive, Refuted.sound, solve_valid, conflict clause, valid, show evidence
 
 #### Captions
 
 - Can anyone check those refutations?
-- With proofs on, each step names its rule, premises and fact and becomes a side condition an independent solver can judge; in Lean the same obligation keeps the walk invariant, so a refuted walk gives a valid conflict clause.
+- Only if the search writes its reasoning down. With proofs on, every step records the rule it applied, the proofs of the premises it read, and the one fact it concluded.
+- Does a checker then have to understand every rule?
+- No. The checker asks the rule name one thing, closure or not, and keeps one side condition: the premises imply the fact. A closure's assumptions must contradict each other on their own.
+- And has anyone actually judged those side conditions?
+- An audit reported with a recent pull request did: the same 86 proofs after each of three commits, every step handed to an older Z3 release with its old string solver. None was invalid; a few stayed undecided at the check's time limit.
+- A sample is reassuring. What about the whole walk?
+- That is Lean's job. Its walk invariant: under any assignment that makes a chosen set of literals true, every fact resting only on them holds, and deriving a fact keeps it when the premises imply the fact: the same obligation, taken as the proof's hypothesis.
+- So does an unsat answer come with a guarantee?
+- Under stated assumptions, yes. Take the literals in the root's dependency: an assignment that made them all true would keep the invariant down one branch to a conflict, whose facts cannot all hold. So no assignment does, and the clause negating them is valid. The Lean model covers only some rules. Next: where nseq comes from.
+
+#### Steps
+
+- The C++ proof checker turns the step into one side condition with m.mk_implies(antecedent, fact): premises ⇒ fact. The rule tab dims: the checker reads a rule's name only to spot a closure, whose fact, "ba"·X = X·"ab" ∧ X ∈ a* ⇒ false, must hold alone. An arrow sets that obligation as the keystone of the dashed arch: PREMISES ⇒ FACT.
+- A yard of tested keystones: the audit reported with PR #12199 checked the same 86 proofs after commits 4, 6 and 7. Stacks drawn to scale hold 2,858, 2,906 and 1,817 obligations checked, each stamped 0 invalid; beside them lie 2, 8 and 5 grey, unstamped dots, one per obligation unknown at the check's time limit, as the key says: 1 dot = 1 obligation, towers to scale. Commit 7's core closures shrink the proofs. Measured on a sample, judged by Z3 5.4.1 with its old string solver.
+- The arch of Lean's walk proof rises around the keystone: the proof takes the obligation as its hypothesis hrule, (∀ p ∈ ps, p.cstr.Holds T V) → c.Holds T V, shown on a plate that hangs from the keystone.
+- An inscription settles on the keystone in two lines: refuted walk ⇒ valid conflict clause, under stated assumptions. A smaller line adds that the model names a minority of the rule labels. Next: where nseq comes from.
+
+#### Reading
+
+[
+  {"type": "text", "text": "One proof step at the top left, an audit yard below it and an arch on the right. The step comes from Z3's proof of the opening formula, X·\"ab\" = \"ba\"·X ∧ X ∈ a*: a tab with its rule, seq-length-equality; its premise b·a·X = X·a·b, tagged as tokenized from \"ba\"·X = X·\"ab\" (the solver's swapped form of the equation); and the fact it concludes, 1 + 1 + |X| = |X| + 1 + 1, drawn without the proof's zeros. Below it, the C++ proof checker's call m.mk_implies(antecedent, fact) turns the step into one obligation, premises ⇒ fact; the rule name is read only to spot a closure, such as \"ba\"·X = X·\"ab\" ∧ X ∈ a* ⇒ false, which must hold alone. An arrow leads from the checker's code to the keystone at the crown of the arch, labelled PREMISES ⇒ FACT. The yard holds three stacks of tested keystones, one for each commit of PR #12199 after which the audit ran, with heights to scale, each stamped 0 invalid, and beside each a pile of grey, unstamped dots, one per obligation left unknown at the check's time limit; a key reads 1 dot = 1 obligation · towers to scale. The arch of Lean's walk proof rises around the keystone: a plate hanging from the keystone quotes the proof's hypothesis hrule, and the inscription on top reads, in two full-size lines, refuted walk ⇒ valid conflict clause, under stated assumptions."},
+  {"type": "table", "caption": "What each step shows", "columns": ["Step", "Left", "Right"], "rows": [["0", "One proof step: rule name, premise (tokenized from the equation) and fact; a dashed yard asks: each step checked?", "The dashed outline of an arch asks: the whole walk proved?"], ["1", "The checker's m.mk_implies(antecedent, fact); ⇒ replaces concludes; the rule name dims, since the checker reads it only to spot a closure; the closure appears, which must hold alone", "The keystone PREMISES ⇒ FACT drops into the crown, reached by an arrow from the checker's code"], ["2", "The audit yard: after commits 4, 6 and 7, stacks drawn to scale hold 2,858, 2,906 and 1,817 obligations checked, each stamped 0 invalid, beside 2, 8 and 5 grey dots unknown at the check's time limit, keyed 1 dot = 1 obligation · towers to scale; the MEASURED strip names the sample, the judge and the snapshot", "unchanged"], ["3", "unchanged", "The arch of Lean's walk proof rises around the keystone; a plate quotes its hypothesis hrule, (∀ p ∈ ps, p.cstr.Holds T V) → c.Holds T V"], ["4", "unchanged", "The inscription, two full-size lines: refuted walk ⇒ valid conflict clause, under stated assumptions; a small line: the model names a minority of the rule labels; next: where nseq comes from"]]},
+  {"type": "table", "caption": "Measured: certificate audit reported in PR #12199 (merged 2026-12-21), the same 86 proofs after each commit, snapshot 2026-12-22", "columns": ["PR #12199 · after commit", "Obligations checked", "Invalid", "Unknown at the check's time limit"], "rows": [["4", "2,858", "0", "2"], ["6", "2,906", "0", "8"], ["7", "1,817", "0", "5"]]},
+  {"type": "code", "text": "// C++ proof checker, a step that is not a closure\nexpr_ref antecedent(mk_and(premises), m);\nside_conditions.push_back(m.mk_implies(antecedent, fact));\n\n-- Lean, the hypothesis of WalkInv.derive\n(hrule : (∀ p ∈ ps, p.cstr.Holds T V) → c.Holds T V)"},
+  {"type": "text", "text": "Each proof step owes one obligation, the premises imply the fact, and the same obligation, read in Lean, is the hypothesis under which a derived fact keeps the walk invariant: under an assignment that makes a set of literals true, every fact resting only on them holds. An assignment that made every literal in the root's dependency true would keep that invariant down one branch of the refuted walk to a conflict, whose facts cannot all hold; so no assignment does, and the conflict clause that negates those literals is valid. The audit checked the same sample after each commit. Commit 7's core closures close a refuted node over the leaves of its conflict dependency instead of its full state, so its proofs are smaller (6,137 seq proof steps instead of 15,412) and fewer obligations are left to check. Unknown means undecided at the check's time limit, not a failure, and the PR does not publish that limit. Limits: the audit is a sample (every fourth of the 341 proofs that the PR's commit 4 changes), reported with the PR and not re-run here, and judged by another Z3; the PR leaves split exhaustiveness, rule parameters and skolem definitions out of the proof terms, and no checker outside Z3 reads nseq proofs yet. The Lean theorem assumes an empty cache at the start, a root whose facts and log entries are entailed, a well-ordered skolem table and dependency literals that read no skolem, and the model names only a minority of the rule labels. The next slide, the-setting, asks where nseq comes from and where it stands."}
+]
+
+#### Visualization
+
+slide-type: diagram
+analytical-intent: flow, comparison
+narrative-pattern: reveal, transformation
+techniques: custom:keystone, illustration, bar-chart, unit-chart, big-number
+composition: juxtaposed
+animation: staged-transition
+devices: direct-labels, predict-reveal, highlight, evidence-drill

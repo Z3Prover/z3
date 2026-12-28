@@ -1,6 +1,6 @@
 ---
 name: cracktro-refresh-nseq-z3s-sequence-solver
-description: Recompute the measured data on the cracktro "nseq: Z3's sequence solver" slide and update deck.js.
+description: Recompute the measured data on the cracktro "nseq: Z3's sequence solver" slide and update deck/title.js.
 ---
 
 # Refresh plan: nseq: Z3's sequence solver (`#title`)
