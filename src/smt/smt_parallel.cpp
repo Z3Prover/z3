@@ -810,6 +810,8 @@ namespace smt {
                     b.set_unknown(reason);
                     return;
                 }
+                if (!b.can_retry_cube())
+                    return;
                 update_max_thread_conflicts();
                 if (m_config.m_max_cube_depth <= cube.size())
                     goto check_cube_start;
@@ -1805,7 +1807,14 @@ namespace smt {
             return;  // a definitive sat/unsat verdict or exception already won.
         m_state = state::is_unknown;
         m_reason_unknown = reason;
-        cancel_background_threads();
+        // Let other CDCL workers finish their current check. They can still
+        // find a model or a global conflict, but won't start another cube.
+        cancel_auxiliary_workers();
+    }
+
+    bool parallel::batch_manager::can_retry_cube() {
+        std::scoped_lock lock(mux);
+        return m_state == state::is_running;
     }
 
     void parallel::batch_manager::set_exception(unsigned error_code) {
@@ -1907,6 +1916,7 @@ namespace smt {
         parallel_params pp(p.ctx.m_params);
         m_ablate_backtracking = pp.ablate_backtracking();
         m_canceled = false;
+        m_auxiliary_canceled = false;
     }
 
     void parallel::batch_manager::collect_statistics(::statistics &st) const {
