@@ -80,6 +80,38 @@ step, and a premise the hint names that is no unit leaves the logged clause unde
 read: atoms over formulas (an equivalence of two equivalences) and an equivalence with a
 negated side.
 
+Z3 rewrites the terms of the input before its sat.smt core sees them, and the log has the
+rewritten terms: `(f (+ y 1))` of the input is `(f (+ 1 y))` in the log, `(- x y)` is `(+ x (*
+(- 1) y))`. A linear term is its linear form to the checker, but an application is a node, a
+term of its own for each spelling of its arguments, so the log's clause over `(f (+ 1 y))` has
+another key than the assertion. `z3cert.py` reads an application of the log as the first
+application of that function whose arguments have the same linear forms (constants included,
+over the applications inside read the same way; a formula argument by its key), which is the
+input's when the input has one (`Normalizer.representative`): the clause is then the assertion
+by its key, an `a` step. The assertions themselves are read as they are spelled, so an input
+that spells one application in two ways, `(f (- x y))` in one assertion and `(f (+ (- y) x))`
+in another, has two nodes, and the log's clause over the first does not follow from the
+assertion over the second by keys. There the normalizer writes a `c` step for the equality of
+the two, which needs no premise when the arguments have one linear form (for arguments that
+have one form only over applications spelled two ways, the equality of the arguments is a
+linear step from the equalities of those, and the premise), and derives the clause from the
+assertion and these equalities by its case search with linear lemmas
+(`Normalizer.respelled_assumption`). Nothing of this is believed: the reading only chooses
+which nodes the steps are written over, and the checker checks each step over the nodes it
+names. The reading is not right for every log. Z3 keeps some spellings apart, a sum of
+variables in another order (`(f (+ x y))` and `(f (+ y x))`) and `(mod x 3)` against `(+ x (*
+(- 3) (div x 3)))`: its log has both applications and relates them by lemmas of its own (`comm`
+and `cc` hints, the definition of `mod`), from which the normalizer writes congruence steps.
+With both read as one node such a lemma is `(= A A)`, and a later congruence, array or
+input-clause step over the input's other spelling is not justified. If neither run with
+respelling is justified and either used it, `z3cert.certificate` retries with both the log
+reading and `respelled_assumption` disabled. It takes the first justified result. This can
+cost up to four runs, including retries without `unit_resolved_assumption`. The fallback
+does not combine respelling for one application with Z3's own lemma for another.
+Not covered either: Bool arguments spelled in another order (`(k (or p q))` against `(k (or q
+p))`: two keys), arguments that differ by an `ite` with a flipped condition, and stores that Z3
+rebuilds.
+
 Equality chains are a step of their own too (`e`, `chainLit` in `Check.lean`): a clause with the
 positive literal of an equality `x = y` whose sides are linked by a path `x = t1`, `t1 = t2`,
 ..., `tk = y`, each link a pair that `argsEq` would accept as one pair of arguments (one node

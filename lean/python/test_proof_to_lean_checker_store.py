@@ -80,8 +80,8 @@ indices, arrays of arrays (the prototype of the step certified them, state/iter-
 arrays, `map` and lambdas (extensionality, Z3's `(_ array-ext 0)`, is read since iteration 185:
 test_proof_to_lean_checker_extensionality); arrays with Bool elements; a
 read that Z3's simplifier decides before anything is logged (`(select (store A x 1) x)` as an
-asserted term: the log is `(assume false)`); an index or a value Z3 rewrites (an obligation for
-the input clause).
+asserted term: the log is `(assume false)`). (An index or a value Z3 rewrites is read as the
+input's since iteration 188: test_proof_to_lean_checker_respelled_arguments.)
 """
 
 import re
