@@ -3848,8 +3848,38 @@ void tst_smt_context_long() {
     check_issue_12066_negated_divisor();
 }
 
+// #12354: Spacer needs a proof of x != x + 1 to rule out a spurious model.
+static void check_spacer_arith_distinct_proof() {
+    cmd_context cmd;
+    std::ostringstream out;
+    cmd.set_regular_stream(out);
+    cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+    std::istringstream is(R"(
+(set-logic HORN)
+(declare-fun P ((Array Int Int) Int Bool Int) Bool)
+
+(assert (forall ((a (Array Int Int)) (x Int) (b Bool) (c Int))
+  (=> (= c 0) (P a x b c))))
+
+(assert (forall ((a (Array Int Int)) (x Int) (b Bool) (c Int))
+  (=> (and (P a x b c)
+           (= x (select a 0))
+           (= b (distinct a (store a 0 (+ x 1)))))
+      (P a x b (+ c 1)))))
+
+(assert (forall ((a (Array Int Int)) (x Int) (b Bool) (c Int))
+  (=> (and (P a x b c) (>= c 1) (or (not b) (= x 0)))
+      false)))
+
+(check-sat)
+)");
+    ENSURE(parse_smt2_commands(cmd, is));
+    ENSURE(out.str() == "unsat\n");
+}
+
 void tst_smt_context()
 {
+    check_spacer_arith_distinct_proof();
     check_nseq_bounded_replace_search();
     check_const_array_store_chain(false);
     check_const_array_store_chain(true);
