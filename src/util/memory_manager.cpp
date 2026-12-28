@@ -33,6 +33,18 @@ Copyright (c) 2015 Microsoft Corporation
 
 #define SIZE_T_ALIGN 2
 
+#ifdef SINGLE_THREAD
+#define DECLARE_INIT_MUTEX(name) mutex *name = nullptr
+#else
+#include <new>
+// The mutex lives in static storage and is never destroyed, so it stays usable
+// during shutdown without showing up as a heap leak.
+#define DECLARE_INIT_MUTEX(name) mutex *name = [] { \
+        alignas(mutex) static unsigned char storage[sizeof(mutex)]; \
+        return new (storage) mutex; \
+    }()
+#endif
+
 memory::initializer_registration * memory::g_initializer_registrations = nullptr;
 memory::finalizer_registration * memory::g_finalizer_registrations = nullptr;
 
