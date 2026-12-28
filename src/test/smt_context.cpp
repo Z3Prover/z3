@@ -3797,8 +3797,27 @@ void tst_smt_context_long() {
     check_issue_12066_negated_divisor();
 }
 
+// #12349: instantiation can rewrite subset into a quantified ITE condition.
+static void check_lra_quantified_ite() {
+    cmd_context cmd;
+    cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+    std::ostringstream out;
+    cmd.set_regular_stream(out);
+    std::istringstream is(R"(
+(assert (forall ((x0 (Set Int)) (x1 (Set Int)))
+  (not (and
+    (select (store x1 (- (ite (select x1 1) 1 2)
+                         (ite (subset x1 x0) 3 4)) true) 0)
+    (select x0 2)))))
+(check-sat)
+)");
+    ENSURE(parse_smt2_commands(cmd, is));
+    ENSURE(out.str() == "unsat\n");
+}
+
 void tst_smt_context()
 {
+    check_lra_quantified_ite();
     check_nseq_bounded_replace_search();
     check_const_array_store_chain(false);
     check_const_array_store_chain(true);
