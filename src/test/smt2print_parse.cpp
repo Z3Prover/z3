@@ -372,7 +372,8 @@ void test_binary_concat_printing() {
 
 void test_quoted_symbol_printing() {
     // Names that are not simple symbols have to be quoted to be read back.
-    for (char const* name : { "a b", "a'", "'a", "1a", "a.b?!" }) {
+    for (char const* name : { "a b", "a'", "'a", "1a", "a.b?!", "forall", "_", "as", "check-sat",
+                              "a|b", "|a|b|", "a\\b", "|a\\b|", "|a", "a|" }) {
         Z3_context ctx = Z3_mk_context(nullptr);
         Z3_set_error_handler(ctx, setError);
         is_error = false;
@@ -405,6 +406,32 @@ void test_quoted_symbol_printing() {
     ENSURE(rn.get_symbol(symbol("x"), false) == symbol("x"));
     ENSURE(rn.get_symbol(symbol("x"), true) == symbol("x!1"));
     ENSURE(rn.get_symbol(symbol("x!1"), false) == symbol("x!1!1"));
+
+    // abc and |abc| denote the same SMT-LIB symbol and are named apart.
+    ENSURE(rn.get_symbol(symbol("abc"), false) == symbol("abc"));
+    ENSURE(rn.get_symbol(symbol("|abc|"), false) == symbol("|abc!1|"));
+    // Reserved words are quoted; '|' and '\' cannot occur in any symbol.
+    ENSURE(rn.get_symbol(symbol("forall"), false) == symbol("|forall|"));
+    ENSURE(rn.get_symbol(symbol("a|b"), false) == symbol("|a_b|"));
+    ENSURE(rn.get_symbol(symbol("a\\b"), false) == symbol("|a_b!1|"));
+
+    {
+        Z3_context ctx = Z3_mk_context(nullptr);
+        Z3_set_error_handler(ctx, setError);
+        is_error = false;
+        Z3_ast a = Z3_mk_const(ctx, Z3_mk_string_symbol(ctx, "abc"), Z3_mk_bool_sort(ctx));
+        Z3_ast b = Z3_mk_const(ctx, Z3_mk_string_symbol(ctx, "|abc|"), Z3_mk_bool_sort(ctx));
+        Z3_ast f = Z3_mk_xor(ctx, a, b);
+        std::string str = Z3_benchmark_to_smtlib_string(ctx, "", nullptr, nullptr, nullptr, 0, nullptr, f);
+        Z3_ast_vector parsed = Z3_parse_smtlib2_string(ctx, str.c_str(), 0, nullptr, nullptr, 0, nullptr, nullptr);
+        ENSURE(!is_error && Z3_ast_vector_size(ctx, parsed) == 1);
+        Z3_solver solver = Z3_mk_simple_solver(ctx);
+        Z3_solver_inc_ref(ctx, solver);
+        Z3_solver_assert(ctx, solver, Z3_ast_vector_get(ctx, parsed, 0));
+        ENSURE(Z3_solver_check(ctx, solver) == Z3_L_TRUE);
+        Z3_solver_dec_ref(ctx, solver);
+        Z3_del_context(ctx);
+    }
 }
 
 void test_duplicate_declaration_option() {

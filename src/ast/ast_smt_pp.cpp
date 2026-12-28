@@ -42,10 +42,23 @@ Revision History:
 // ---------------------------------------
 // smt_renaming
 
+// Names of built-in operators, printed as themselves. Reserved words such as forall
+// are not listed: the printer emits them directly and user symbols with these names
+// have to be quoted.
 static const char m_predef_names[][8] = {
     "=", ">=", "<=", "+", "-", "*", ">", "<", "!=", "or", "and", "implies", "not", "iff", "xor",
-    "true", "false", "forall", "exists", "let", "flet"
+    "true", "false"
 };
+
+// The SMT-LIB symbol a printed name stands for: |abc| and abc are the same symbol.
+static symbol smt2_denotation(symbol const& s) {
+    if (s.is_numerical() || !s.bare_str())
+        return s;
+    std::string name = s.str();
+    if (name.size() >= 2 && name.front() == '|' && name.back() == '|')
+        return symbol(name.substr(1, name.size() - 2));
+    return s;
+}
 
 symbol smt_renaming::fix_symbol(symbol s, int k) {
     if (s.is_numerical()) {
@@ -81,6 +94,7 @@ smt_renaming::smt_renaming() {
 }
 
 // Ensure that symbols that are used both with skolems and non-skolems are named apart.
+// Printed names are kept apart by the symbol they denote, so abc and |abc| clash.
 symbol smt_renaming::get_symbol(symbol s0, bool is_skolem) {
     sym_b sb;
     bool found = m_translate.find(s0, sb);
@@ -94,13 +108,13 @@ symbol smt_renaming::get_symbol(symbol s0, bool is_skolem) {
     do {
         s = fix_symbol(s0, k++);
     }
-    while (m_rev_translate.contains(s));
+    while (m_rev_translate.contains(smt2_denotation(s)));
     if (found)
         sb.name_aux = s;
     else
         sb = sym_b(s, is_skolem);
     m_translate.insert(s0, sb);
-    m_rev_translate.insert(s, s0);
+    m_rev_translate.insert(smt2_denotation(s), s0);
     return s;
 }
 
