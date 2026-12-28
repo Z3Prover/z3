@@ -1,0 +1,12 @@
+{
+ "rule": "log cut",
+ "description": "x = 4y and 1 <= x + 4z <= 3 leave 1 <= 4(y + z) <= 3: the cut rounds bounds that are not tight, through an equality with integer roots",
+ "expect": {
+  "scripts": {
+   "Int, wide": "ACCEPT"
+  },
+  "verified": {
+   "Int, wide": "ACCEPT"
+  }
+ }
+}

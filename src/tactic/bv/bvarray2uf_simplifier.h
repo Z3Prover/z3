@@ -55,12 +55,15 @@ public:
         for (expr* a : m_rw.m_cfg.extra_assertions)
             m_fmls.add(dependent_expr(m, a, nullptr, nullptr));
 
-        // Register model converter entries for array-to-UF model reconstruction
-        for (auto const& entry : m_fmc->entries()) {
+        // Register model converter entries for array-to-UF model reconstruction.
+        // Fresh functions are hidden first since model reconstruction proceeds in
+        // reverse order of the trail: every array definition must be evaluated
+        // while all f_t are still in the model, as one f_t may refer to another.
+        for (auto const& entry : m_fmc->entries())
             if (entry.m_instruction == generic_model_converter::instruction::HIDE)
                 m_fmls.model_trail().hide(entry.m_f);
-            else if (entry.m_instruction == generic_model_converter::instruction::ADD)
+        for (auto const& entry : m_fmc->entries())
+            if (entry.m_instruction == generic_model_converter::instruction::ADD)
                 m_fmls.model_trail().push(entry.m_f, entry.m_def, nullptr, {});
-        }
     }
 };

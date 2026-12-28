@@ -1,0 +1,5 @@
+(declare-const x Int)
+(declare-fun P (Int) Bool)
+(assert (P (* 1 (+ x 0))))
+(assert (not (P x)))
+(check-sat)

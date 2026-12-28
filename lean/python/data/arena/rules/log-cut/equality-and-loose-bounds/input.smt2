@@ -1,0 +1,7 @@
+(declare-const x Int)
+(declare-const y Int)
+(declare-const z Int)
+(assert (= x (* 4 y)))
+(assert (<= 1 (+ x (* 4 z))))
+(assert (<= (+ x (* 4 z)) 3))
+(check-sat)

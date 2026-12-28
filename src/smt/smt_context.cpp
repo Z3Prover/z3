@@ -3378,7 +3378,9 @@ namespace smt {
     }
 
     void context::assert_expr_core(expr * e, proof * pr) {
-        if (get_cancel_flag()) return;
+        // The caller keeps track of e. It must not be lost here when the resource limit is
+        // reached or when an interrupt arrived after the last check.
+        scoped_suspend_rlimit _suspend_cancel(m.limit());
         SASSERT(is_well_sorted(m, e));
         TRACE(begin_assert_expr, tout << mk_pp(e, m) << " " << mk_pp(pr, m) << "\n";);
         TRACE(begin_assert_expr_ll, tout << mk_ll_pp(e, m) << "\n";);

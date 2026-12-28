@@ -1,0 +1,9 @@
+{
+ "rule": "rewrite",
+ "description": "integer negation (- x) is rewritten to (* (- 1) x)",
+ "expect": {
+  "scripts": {
+   "- over Int": "ACCEPT"
+  }
+ }
+}

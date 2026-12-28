@@ -352,7 +352,11 @@ spends about half a second starting Lean, so the tests check each
 certificate once, with its `#print axioms` report in the same run; build
 the project once per process (`Z3_LEAN_SKIP_BUILD=1` makes the helper skip
 `lake build`); and check the documented inputs of a test in a few
-concatenated files (`prefetch`). Five stress tests, whose inputs exercise
+concatenated files (`prefetch`). The verified checker `z3check` is not among
+the project's default targets: `lean_arena.build_z3check` builds it in each
+test class that runs it, one process at a time under a lock on
+`lean/.lake/z3check.lock`, because two lake builds in one project directory
+overwrite each other's outputs. Five stress tests, whose inputs exercise
 the size and memory limits of the reconstruction (QF_LIA
 cut_lemma_02_002, QF_UF NEQ004_size4, the 13,000-node BubbleSort circuit,
 and two wide random division instances), run only with
@@ -6812,6 +6816,1155 @@ resource count; the cut's tree spends 6.5 million), and z3 over the integers
 looks for a point of the bounds first (`_integer_solution`): bounds with one
 have no tree, and on dense random bounds over twenty atoms the search spent
 48 to 70 s before giving up, where z3 finds such a point within 0.3 s.
+
+### The verified checker divides an integer atom by the gcd of its coefficients (2026-12-17)
+
+Breadth of the verified route (`lean/Z3Checker`, `z3check`): the `cut`
+lemmas of the clause log. Over the integers `3x - 3y <= 2` is `x - y <= 0`,
+`4x > 5` is `x >= 2`, and `2x + 6y = 5` is false. Z3 relies on it in two
+places: a lemma `(cut 1 (<= 1 (+ (* 3 x) (* (- 3) y))) 1 (<= (+ (* 3 x)
+(* (- 3) y)) 2))` whose premises contradict each other only after the
+rounding, and the atoms themselves, which it divides before it logs an
+input clause (`(> (* 4 x) 5)` is logged as `(not (<= x 1))`). The checker's
+keys divided a linear form by the gcd of its coefficients and its constant
+only, so the atoms of each pair were unrelated: every `log cut` unit test
+of the Lean Arena was rejected ("cut lemma not justified"), and a divided
+input clause was not implied by its assertion. Now `normLe`, and `normLt`
+on an integer-valued form, divide by the gcd `g` of the coefficients alone
+and round the constant up (`Lin.tighten`: `g * s + c <= 0` is
+`s + ceil(c / g) <= 0`), and `normEq` of an integer-valued form whose `g`
+does not divide the constant is the constant false (`Lin.noIntRoot`). A
+form with a Real variable or a Real-valued application keeps its key. The
+divided coefficients are multiplied back and the rounded constant is
+checked against the bounds `g * (q - 1) < c <= g * q`, so the proof needs
+nothing about gcd or division: `tighten_le` and `noIntRoot_ne` in
+`Proof/Lin.lean` are for a valuation whose even variables are integers
+(`IVal`), which `normLe_eval` and `normEq_eval` now take as `normLt_eval`
+did. `check_sound` and `check_unsat` keep their statements and axioms. No
+step kind was added and the normalizer does not treat `cut` specially: with
+equal keys the lemma of two complementary atoms is a tautology step, a
+wider one a Farkas step with coefficients 1. `lean/checker/refcheck.py` has
+the same keys; `z3cert.py` now writes an input clause that is true by its
+keys alone (`2x != 2y + 1`, a pair of a `distinct`) as a tautology step,
+since no assertion implies the constant true. Not reached: a cut that
+rounds a sum of several premises (`x + y = 3`, `x - y = 2` give `2x = 5`),
+which no key of the clause carries; it needs a step of its own. The same
+rounding of a sum is behind the one class of inputs the change loses: a
+lemma that concludes an equality without an integer root (`euf`,
+`implied-eq`: `3y = 12x` and `3 = 3y` give `3 = 12x`, refuted later against
+`x = 2`). Its conclusion was an ordinary atom and the lemma a split step;
+now the conclusion is the constant false and what is left, that `y = 4x`
+and `y = 1` have no integer solution, has only a rational refutation of the
+kind the checker has no step for. The route rejects such an input (it does
+not accept anything wrongly). Measured by the review on 5,800 random
+unsatisfiable inputs over these atoms: 530 certified before, 5,010 now, 3
+of the 530 lost this way; none of 30 sample files that certified before is
+lost. The arena test `log-euf/equality-without-integer-root` shows the
+class in each round (verified route: one of its two `euf` steps). Arena round
+170: `log cut` on the verified route goes from FAIL to PARTIAL (classes
+`Int, binary` and `Int, ternary` ACCEPT, 4 of 5 unit tests; `Int, wide`,
+the sum, FAIL); nothing else changes, no mutant is accepted. Of seven small
+QF_LIA files of the SMT-LIB sample, tightrhombus-283-245-1 now certifies
+(steps f 27, a 4, r 10; before 3 lemmas unjustified), five certified
+before and do now, cut_lemma_03_012 keeps 2 cuts over sums. Cost: one more
+pass over the coefficients of every atom; z3check's check on QF_IDL parity
+10.700.graph (230,000 atom keys) 335 -> 365 ms. Tests:
+`test_proof_to_lean_checker_cut.py` (whole inputs with and without a cut
+lemma, the sample file, certificates changed into certificates of
+satisfiable problems, refcheck's keys against their atoms on a box of
+points), four tests of `log-cut` in `test_proof_to_lean_arena.py`.
+
+### The normalizer splits on an atom where a lemma rounds a sum of its premises (2026-12-17)
+
+Breadth of the verified route, the follow-up of the note above, with no
+change to the checker or its proof. `x + y = 3` and `x - y = 2` have the
+rational solution x = 5/2, y = 1/2 and no integer one; each premise alone
+has integer points, so the divided keys say nothing and no Farkas sum of
+the premises is a contradiction. Z3 logs such lemmas as `cut` (its hint has
+coefficients 1 only and names no sum) and as `euf` or `implied-eq` lemmas
+that conclude an equality without an integer root; the normalizer left
+them unjustified. Now `Normalizer.rounded` (`lean/checker/z3cert.py`), tried
+after the rational attempts and not for `tseitin` hints, refutes the
+premises over the integers by a tree (`split_tree`). A node is a Farkas sum
+(an `f` step) or an atom `d.x <= k` with a subtree for the premises and the
+atom and one for the premises and its complement, joined by a unit
+propagation (an `r` step). The atom is a node of the graph that no
+assertion need mention, and the rounding happens where it is proved: the
+key of the complement is `d.x >= k + 1`. The atom is found in three ways.
+First, a sum to round: the equalities of the premises, with the bounds that
+hold with equality in every rational solution (`implicit_equalities`, one
+LP per round: `2 < x + y < 4` is `x + y = 3` after the keys' rounding), are
+reduced by integer elimination with the multipliers kept (`rounded_sum`),
+which ends in a row `g * (d.x) + c = 0` with `g` not dividing `c` exactly
+when they have no common integer root; `k` is the integer below `-c / g`
+and both subtrees are Farkas sums. The elimination is exact, so it answers
+at once on a lemma it cannot help, where the prototype's mixed integer
+query to z3 ran to its 20 s limit. Second (added after the review, which
+found the case in a sample file), a bound that those equalities round:
+`x = 4y` has integer roots and `1 <= x + 4z <= 3` is not tight, yet no
+integer root has `x + 4z = 3`. The same elimination on the equalities and
+one bound taken as an equality gives the atom, here `y + z <= 0`; the bound
+refutes one side of it by a Farkas sum, and on the other side the atom is
+the bound moved to the next integer point. Failing both, branch and bound:
+`x <= k` for the first variable with a fractional value in a rational
+solution of the premises. A Gomory cut is refuted this way. The rational
+solution is asked of a solver in a z3 context of its own, so a lemma's tree
+does not depend on what the process did with z3 before. The search stops at
+256 atoms for a lemma, 32 on a branch (rational solutions without end where
+only a sum of bounds is rounded: 0.2 s), or at a rational solution that is
+an integer one (the lemma does not hold: mutants); the lemma is then an `x`
+step as before and the route rejects the input. A run that has an `x` step
+already stops searching once 256 atoms went into lemmas it did not refute,
+so an input that stays rejected pays for a bounded number of failed
+searches. Arena round 171, verified route: `log cut` PARTIAL -> ACCEPT
+(class `Int, wide`, and the new class `Int, wide, with applications`),
+`log euf / equalities` on `equality-without-integer-root` PARTIAL ->
+ACCEPT; no other unit test changes, no mutant is accepted, and the verified
+route's time over the arena's unit steps and mutants is unchanged (1.4 s).
+QF_LIA cut_lemma_03_012 now certifies: its two Gomory cuts (26 bounds over
+15 variables each) take 3 and 45 atoms, 50 Farkas leaves together, at most
+15 atoms deep; normalizer 3.4 -> 7.7 s, certificate 120 -> 142 kB, z3check
+0.02 s. So does QF_LIA ring_2exp4_5vars_3ite_unsat (arithmetic modulo 16):
+its 16 cut lemmas, 3 bounds and 3 to 5 equalities each, round a bound
+through the equalities and take one to three atoms; normalizer 0.5 s,
+certificate 9 -> 15 kB, 121 steps. Inputs that certified before have the
+same certificates: the search runs only where an `x` step was written.
+Tests: `test_proof_to_lean_checker_rounded_sum.py` (36 whole inputs, the
+benchmark, certificates changed into certificates of satisfiable problems,
+`rounded_sum` against Z3 on 300 random systems, the limits, a rejected run
+of 20 lemmas), five arena tests (`log-cut/sum-of-equalities`,
+`sum-of-strict-bounds`, `even-term-equals-odd-application`,
+`equality-and-loose-bounds`, `log-euf/equality-without-integer-root`).
+
+### The normalizer watches restricted RUP antecedents (2026-12-27)
+
+After an initial pass over the logged dependency pool, `z3cert.py` visits a
+clause only when one of its two watched literals becomes false. Replacement
+search resumes after the last inspected literal, so propagation does not
+rescan the whole pool or start over on wide clauses. Conflict dependencies
+are still emitted in propagation order and replayed by the unchanged
+verified checker.
+
+### The verified route recovers reads of stores simplified before logging (2026-12-27)
+
+For `log assume`, `z3cert.py` can now recover a read-over-write rewrite from
+the source assertion even when the log contains no array lemma. For indices
+that are equal or provably distinct without premises, it emits an existing
+`w` step and uses checked congruence and linear reasoning to recover the
+logged clause. The original assertions and the Lean checker are unchanged.
+
+### The verified route reads an application the log spells another way as the input's (2026-12-27)
+
+Coverage of the verified route, in the normalizer only (`lean/checker/z3cert.py`,
+not trusted): no change to the checker, its proof, `refcheck.py`, the
+certificate format or a limit, and nothing asserted. Z3 rewrites the terms of
+the input before its sat.smt core sees them (`(f (+ y 1))` is `(f (+ 1 y))` in
+the log, `(- x y)` is `(+ x (* (- 1) y))`). For the checker a linear term is
+its linear form, but an application is a node, a term of its own for each
+spelling of its arguments: the log's clause had another key than the
+assertion, no search related the two applications, and the clause stayed an
+obligation (`input clause not structurally implied`). Ten QF_UFLIA files of
+the SMT-LIB sample (wisas `xs_*`, mathsat/Wisa `xs-*`) stopped at one such
+obligation and at nothing else; the scripts route accepts these steps.
+
+Now (1) an application of the log is read as the first application of the
+same function whose arguments have the same linear forms, constants included,
+over the applications inside them read the same way; a formula argument by
+its key (`Normalizer.representative`, as `quotient_argument` reads the
+argument of a quotient). The input's nodes come first, so the log's clause is
+over the input's application and is the assertion by its key. (2) The
+assertions are read as they are spelled (`from_z3` is untouched: the reading
+of the input is what a certificate's `A` lines state), so an input that
+spells one application in two ways in two assertions has two nodes, and the
+log's clause over the first does not follow by keys from the assertion over
+the second. Where such a clause would become an obligation
+(`Normalizer.respelled_assumption`), a `c` step gives the equality of the
+two, with no premise when the arguments have one linear form; for arguments
+that have one form only over applications spelled two ways, the equality of
+the arguments is a linear step from those applications' equalities. With
+these clauses the case search with linear lemmas that `run` already had
+(unchanged limits) derives the clause from the assertion; what a candidate
+assertion that does not give the clause emitted is taken back. Every step is
+checked by `z3check` over the nodes it names: a wrong reading is a failed
+step or an obligation, not an accepted certificate.
+
+Measured 2026-12-27 (`state/iter-188/impl/sweep.py`, one process a file):
+the ten `xs` files certify, with the same steps and one `a` step in place of
+the obligation (xs-11-18-3-3-4-1: 2,484 steps checked, certificate 229,946 ->
+229,878 B, normalizer 0.30 -> 0.13 s since the searches that failed are not
+run). Over the 182 sample files with a saved trimmed log: certified 125 ->
+135, none lost, 172 certificates of the same size, normalizer 95.6 -> 94.7 s
+in total. Not covered: Bool arguments in another order (`(k (or p q))`
+against `(k (or q p))`), arguments that differ by an `ite` with a flipped
+condition (QF_UFLIA hard5/16/17/20), stores that Z3 rebuilds.
+
+The reading by itself loses inputs (found in review; the sample has none, so
+"none lost" above held only there). Z3 keeps some spellings apart: a sum of
+variables in another order, `(f (+ x y))` and `(f (+ y x))`, and `(mod x 3)`
+against `(+ x (* (- 3) (div x 3)))`. Its log has both applications and
+relates them by lemmas of its own (`comm` and `cc` hints, the definition of
+`mod`), from which the normalizer wrote `c` steps before. With both read as
+one node the lemma is `(= A A)`, and a later congruence, array or
+input-clause step over the input's other spelling is not justified: `(= x w)
+(>= z (+ 1 (h x (f (+ x y))))) (<= z (h w (f (+ y x))))` certified with 8
+steps and then ended with `euf lemma not justified`. On random inputs over
+such spellings 22 of 594 that certified were lost (10 of 957 over all
+spellings). If neither run with respelling is justified and either used it,
+`z3cert.certificate` retries with both the log reading and
+`respelled_assumption` disabled. Each mode can retry without
+`unit_resolved_assumption`, so there are at most four runs. The first
+justified result is taken. The initial review fix recovered the lost random
+inputs with unchanged gains (765 and 1,914), and on the 182 sample files the
+125 shared successes had byte-identical certificates. The fallback does not
+combine respelling for one application with Z3's own lemma for another.
+
+`respelled_assumption` gives its search the equalities of the applications
+under the conjuncts that the search assumes (`assertion_parts`), not of the
+whole candidate assertion: with two conjunctions of 1,600 conjuncts each,
+spelled two ways, 26.5 -> 17.5 s (the base, which leaves 3,200 obligations,
+9.8 s; what remains quadratic is the table copy of each failed search before
+it, as on the base).
+
+Tests: `lean/python/test_proof_to_lean_checker_respelled_arguments.py`
+(inputs whose log respells an application, inputs that spell one application
+in two ways, three `xs` files, satisfiable inputs with the log of an
+unsatisfiable sibling, the input read as spelled; seven inputs whose
+spellings the log keeps apart, which runs `certificate` makes, the clauses
+given to the search of a wide conjunction), three arena tests of `log
+assume` (`respelled-argument`, `argument-spelled-two-ways`,
+`respelled-real-argument`).
+
+2026-12-27: The verified route now reconnects logged assumptions over
+`k(ite p r q)` to input assertions over `k(ite (not p) q r)`. The guard-swap
+spelling keeps the original branch nodes, and the proved congruence check
+compares full values, not just truth keys. The scripts route is unchanged.
+
+### The normalizer reads a lemma of difference logic off a negative cycle (2026-12-27)
+
+Scale of the verified route, in the normalizer only (`lean/checker/z3cert.py`,
+not trusted): no change to the checker, its proof, `refcheck.py` or the
+certificate format, and no limit touched. Since 2026-12-21 `farkas` answers
+a query of equalities and at most one bound by elimination; a query with two
+bounds or more was still an LP in a z3 solver of its own, about 0.5 ms
+whatever its size. A lemma of difference logic is such a query and no
+linear program: each premise is `x - y + c <= 0` (or `< 0`, `= 0`; one
+variable in place of two), an edge of a graph over the variables, and the
+premises have no solution exactly when a cycle has negative weight (zero,
+with a strict bound on it). The multipliers are 1 on the bounds of the cycle.
+
+Now `farkas` answers a query whose premises are all of that form (true
+constants passed over) by `negative_cycle`, and every other query goes to
+the LP as before (also one with a disequality among the premises). The
+equalities are eliminated from each bound by `Equalities`, which keeps a
+difference bound one; a bound left with no variable is a contradiction by
+itself or holds. The other bounds are edges over the variables and one node
+for zero, with weights that are pairs (the constant, minus one for a strict
+bound). Nodes with no edge in or out are left out until none is left;
+nodes with one edge in and one out are passed through, so that a lemma,
+which is one cycle, is summed directly; over what is left Bellman-Ford
+lowers distances from the nodes the last round lowered, and stops at the
+first cycle among the links that last lowered a node. That cycle is looked
+for once the rounds since the last look have passed as many links as there
+are nodes left (those not passed through), and after every round from the
+round with that number on: a distance lowered in such a round means the
+cycle is there, which is why the search ends on a negative cycle whose
+rounds pass one link each. A look walks the nodes left only, so the looks
+cost no more than the rounds between them.
+The step emitted and its check by `z3check` are unchanged: a wrong cycle
+would be a failed step, not an accepted one.
+
+Measured 2026-12-27 on the saved trimmed logs, base 60f2c79a5 against the
+change, in process (`state/iter-187/impl/bench.py`): QF_IDL
+DTP_k2_n35_c245_s9 normalizer 3.75 -> 0.95 s, solver checks 5,064 -> 0;
+planning/plan-21.cvc 2.82 -> 1.55 s, 1,421 -> 2; the certificates are the
+same bytes and are accepted. Over the 182 sample files with a saved log
+(one process a file): 125 certified before and after, none lost, solver
+checks 20,657 -> 10,118, 41 files with fewer and one with more
+(QF_LRA mode_cntrl.base 622 -> 787, 1.11 -> 1.44 s: its later LPs return
+other solutions once the earlier solvers are not made). One `farkas` call
+on generated queries of 100 to 6,400 bounds (15 shapes: cycles with bounds
+across, ladders, grids, random sparse and dense graphs, start times with a
+horizon, trees of equalities) is 5 to 330 times faster than the LP it
+replaces and gives the same answer (on 6,400 random sparse bounds the LP did
+not end in 120 s; the search took 0.008 s). Two shapes are quadratic for
+the search as for the LP, both with every node on several cycles: two long
+cycles joined at every node (0.35 s against 1.9 s at 6,400 bounds), and a
+chain with a bound from every node back to the first (0.70 s against 1.4 s
+at 6,398 bounds).
+
+Tests: `lean/python/test_proof_to_lean_checker_difference_lemma_cost.py`
+(solver checks on generated cells over Int and Real and on the two
+benchmarks; `farkas` on 20 hand-written queries; 600 random queries against
+Z3; executed lines at 100 against 800 bounds on eight shapes, four of them
+with crossing cycles, each failing with one device of the search removed;
+and 3,781 bounds passed through between 200 nodes that need 200 rounds are
+paid once, which fails when a look for the cycle walks every node).
+
+### The verified route derives Z3's congruence of two equality atoms (2026-12-23)
+
+Coverage of the verified route, in the normalizer only (`lean/checker/z3cert.py`):
+no change to the checker, its proof, `refcheck.py`, the certificate format or a
+limit, and nothing asserted. To Z3's congruence closure an equality atom is an
+application of `=`; a congruence of two atoms that a refutation used ten times
+is stated as a clause (dynamic Ackermannization, `euf_ackerman.cpp`): `(not (=
+a b))` or `(= (= c a) (= c b))` with the hint `(euf (= a b) (not I) (cc I))`,
+`I` the conclusion, used afterwards through the gate clauses of `I`. The
+normalizer's congruence step is about uninterpreted functions and the
+conclusion is no atom of a linear lemma, so the step ended as `euf lemma not
+justified`: 13 files of the sample (8 QF_UF qg5, 4 QF_AUFLIA swap, 1 QF_AX
+swap) rejected for 2 to 11 such steps each. `Normalizer.equality_atoms` now
+derives the lemma with the steps the checker has: for the other literals `P`
+and the atoms `E`, `F`, the linear lemmas `P or (not E) or F` and `P or E or
+(not F)` (transitivity with one disequality, `s` steps), the tautologies `I or
+E or F` and `I or (not E) or (not F)` (`t` steps, by the key of the
+equivalence), and two unit propagations, the first for the case that `E` is
+false. Six steps a lemma, no search, tried after the linear lemma and the
+tautology and only for a clause with a literal of that shape, so an `euf`
+lemma that is not justified costs what it did. The derivation reads one clause
+and believes no hint, so a clause that is no congruence stays a failed step.
+Z3 logs the lemma without a premise that is true at level 0
+(`sat::solver::mk_clause_core` drops the false literal unless it runs in trim
+mode; the hint keeps it; 3 of 207 such lemmas in the untrimmed logs of 33
+sample files): for those the clause the hint lists is derived the same way,
+last, after everything else failed, and the logged clause follows from it by
+unit propagation (found in review; without it the Lean Arena's cut-outs of
+such steps stayed `euf lemma not justified`). On the trimmed logs saved by the
+last sweep of the sample (182
+files with a log, same limits): 112 -> 125 certified, the 13 files, none lost;
+134 certificates are the same bytes, the normalizer takes 103.9 s before and
+101.4 s after over all files, and no `euf lemma not justified` is left on
+them. Not read: atoms over formulas (an equivalence of two equivalences; one
+in the untrimmed log of gensys_brn023, none in a trimmed log) and an
+equivalence with a negated side. Tests:
+`test_proof_to_lean_checker_equality_atoms.py` (10 lemmas in the shapes of the
+sample logs with either atom true, each assertion left out, 8 clauses that are
+no congruence with and without the `cc` term, every such lemma of Z3's log of
+two small inputs with its mutant, two sample files, the lemma read from its
+clause alone, the lemma logged without a premise by hand and by Z3), three
+arena tests under `log-euf-cc`.
+
+### The verified route reads array extensionality (2026-12-23)
+
+Coverage of the verified route, in the normalizer only (`lean/checker/z3cert.py`):
+no change to the checker, its proof, `refcheck.py` or a limit. Z3 decides that
+two arrays are equal by naming an index where they would differ, `((_ array-ext
+0) a b)`, and logs `a = b` or `(select a k) != (select b k)` with the hint
+`array`; the normalizer stopped at the term (`unsupported log operator: _
+array-ext 0`, or `unsupported operator: Ext` where an input states it), so no
+refutation that proves two arrays equal was looked at: all 25 QF_AX files of
+the sample and 3 QF_AUFLIA files. Now the term is the application of a
+function of the array sort and the place (builtin, as `select` and `store`),
+and for two array terms of the input the graph makes the instance `(or (= a
+b) (not (= (select a k..) (select b k..))))` itself (`Graph.extensionality`),
+the certificate asserts it after the input's assertions and the `arr` nodes,
+and the lemma is an `a` step naming that assertion, which z3check tests as it
+tests an input clause (`Normalizer.extensionality`; the hint only says which
+two arrays to take). What is trusted is the reading, as for `arr SEL STO`:
+that the instance holds in a model of the input, argued in the README of
+`lean/Z3Checker`. Two restrictions carry that argument. Instances only, no
+axiom over all arrays of a sort: `ReadOverWrite` holds at index lists of every
+length, and an extensionality axiom at the sort's index tuples has no model
+beside it. And terms of the input only: the clause log is not trusted and its
+terms are not sort-checked, `(store A 0.5 5)` over an array from Int is a
+store node, and with the instances for that node and for `(store A 0.5 6)`
+asserted a log refutes any input (the test generator's prototype, which took
+any two array nodes, accepted a satisfiable input with such a log;
+`test_an_instance_is_over_arrays_of_the_input`). The two orders of a pair are
+two index terms, and no symmetry is assumed (to Z3 they are one index). An
+input that states an index itself (the arena's unit tests; no SMT-LIB input)
+is read with the term's documented meaning, which is the `sat.smt` core's and
+not always the default solver's: it answers `sat` on `(= (select A 0) 1)`,
+`(= (select B 0) 2)` and equal reads at the index of `A` and `B`, which the
+route certifies `unsat` on Z3's own log (pinned, with the README saying so).
+An instance that does not justify the lemma that asked for it is not asserted.
+On the trimmed logs saved by the last sweep of the sample (same files, same
+limits): QF_AX 0 -> 22 of 25 certified, QF_AUFLIA 17 -> 19 of 25
+(storecomm_t1_np_sf_ni_00020_006, storecomm_t2_np_sf_ni_00030_007), the
+normalizer at most 0.3 s on each of them. Not certified: three files with an
+input clause Z3 rewrote (an obligation; their extensionality lemma is over an
+array the input does not have, so it is not justified either), and six with
+2 to 11 unjustified `euf` lemmas, as before. Tests:
+`test_proof_to_lean_checker_extensionality.py` (11 whole inputs with each
+assertion left out, 4 sample files, 9 genuine and 14 forged hand-written
+lemmas, a declared function named `(_ array-ext 0)`, indices misread, the
+certificates without the added assertions, the two forged logs over terms of
+the log), two arena tests under `log-array`.
+
+### The normalizer finds the assertion of an input clause by marking keys upward (2026-12-23)
+
+Scale of the verified route, in the normalizer only (`lean/checker/z3cert.py`,
+not trusted): no change to the checker, its proof, `refcheck.py` or the
+certificate format, and no limit touched. For a clause that the log assumes
+the normalizer writes `a ID ASSERTION LITERALS`, and the log does not say
+which assertion. `find_assertion` asked every assertion that shares a
+variable or an application with the clause, in input order, whether it
+implies the clause (`Keys.implies`), and an assertion that does not was
+walked whole, again for the next clause: a clause cost the size of every
+assertion over its variables before its own. On QF_UF 2018-Goel-hwbench
+sokoban.3.prop1_ab_br_max (7,643 assertions, two of them `distinct` over 209
+elements, 21,736 disequalities each by their key) that was 2.65 of the
+normalizer's 3.35 s: 59,422 assertions asked for 1,463 clauses, 27.2 million
+keys walked. Now the search has one table over the keys under all the
+assertions, key -> the conjunctions and disjunctions it is a member of (a key
+is entered once, however many assertions share it), and the key of every
+assertion with the first assertion that has it. The keys that imply the
+clause are marked upward from the clause's own: a conjunction once one member
+is marked, a disjunction once all are (the position of its first unmarked
+member is kept, so a disjunction is read once a clause), the keys with the
+fewest parents first, until the key of an assertion is marked. That is
+`Keys.implies` asked of every assertion at once: on 10,000 random graphs
+(120,000 clauses, also with nested conjunctions kept as keys of their own)
+the search names an assertion exactly when one implies the clause, and one
+that does. It finds what the old search found and, in 1% of the random
+clauses, an assertion that shares no variable with the clause and was not
+asked before (its key is a constant: `false` asserted); where several
+assertions imply a clause another one may be named.
+So with `false` among the assertions every assumed clause is an `a` step
+that names it, and none goes on to `valid` or the case searches (on 3,000
+random inputs through Z3's log, 109 certificates got shorter this way, for
+example 233 -> 12 steps; none was lost or gained).
+z3check checks the named assertion as before.
+Before -> after, the whole route repeated on the same inputs with the same
+limits (2026-12-23, each stage in a process of its own): sokoban normalizer
+3.35 -> 0.73 s (`find_assertion` 2.65 -> 0.02 s; the route 5.2 -> 2.5 s), the
+certificate 688,030 -> 688,032 B with the same 4,243 steps (two `a` steps
+name another assertion), z3check accepts it in 0.07 s, peak 179 MB as
+before; the same file reduced to the 1,391 assertions its refutation uses
+3.14 -> 0.51 s. On the 183 SMT-LIB sample files whose logs the test
+generator's sweep had saved the outcome of z3check is the same on each, the
+steps by kind are the same, three certificates differ and only in the
+assertion that an `a` step names (7 steps: sokoban 2, two QF_AUFLIA Rodin
+files 2 and 3), and no file is more than 0.02 s slower (111 s of normalizer
+in all, 113 s before; the sweep repeated on the committed code).
+Left: an atom that is a member of n conjunctions which are themselves members
+of disjunctions (`(or (and p q_i) r_i)`, the clauses `(or p r_i)`) marks all
+n for each clause, where the old search walked half of the n assertions
+(n = 2,000: 0.59 s, 2.61 s before); and a clause that no single assertion
+implies still goes through the later searches, which walk the candidates.
+Tests: `test_proof_to_lean_checker_assertion_search_cost.py` counts the
+Python-level calls of the normalizer: the reduced benchmark within 8 million
+(53.5 million before, 2.0 now); cells of three clauses beside a `distinct`
+over 209 values instead of 16, at most 100 calls for each pair more (1,218
+at 300 cells and 7,551 at 2,000 before, 21.3 now); clauses that each share
+an element with every other, 6 times the calls for 4 times the clauses (10.6
+before, 3.98 now). The marking is loops in one function, which a count of
+calls does not see, so two tests count executed lines: n clauses with one
+literal in common, and n assertions over one conjunction of n members, at
+most 6 times the lines for 4 times n (14.2 and 15.0 before, 4.0 now). Two
+more of the same kind pin what keeps the marking linear where it would stay
+exact without it (review): the clauses with one literal in common behind an
+assertion that names every other literal first, so that the common one has
+the largest key (followed in the order of the keys instead of by the number
+of parents: 12.0 times the lines for 4 times n, 14.1 before the change,
+3.98 now), and 8 clauses of n literals that a unit simplified, each of 8
+disjunctions lacking one member (a disjunction read from its first member
+each time it is reached: 15.0 times; 3.97 now and before the change). With
+no count: the random comparison with `Keys.implies`, and the generator's
+hand-written logs (a clause implied through a disjunction of conjunctions,
+under nested conjunctions, behind assertions over the same variables).
+
+### The verified checker reads products of Int terms (2026-12-22)
+
+Breadth of the verified route. `z3cert.py` read a product only when all its
+factors but one were numerals and stopped at any other (`nonlinear product`),
+so nothing of an input with `(* x y)` was checked: `log nla / Int, binary` was
+the one class of the arena that was `z3check FAIL`. Now a product of two or
+more Int terms is a node of the graph, `prod A B..` (`Node.prod`, valued by
+the product of its factors' values; `mul_node` in `z3cert.py` writes one node
+for the ways Z3 writes one product), an integer term of its own in the linear
+forms, and `z3check` has one step that relates it to its factors, `m ID LIT...
+; T W...` (`Step.prod`, `prodOk` in `Check.lean`, mirrored by `product_ok` in
+`refcheck.py`, proved in `Proof/Prod.lean`): an equality `P = 0` that is a
+premise, multiplied by the term node `T`, is a literal of the clause, each
+term of `P` times `T` a product node `W` whose factors are those of the two.
+That is Z3's `nla` lemma for a factor with a value (the hint's polynomial
+refutation is not read) and its congruence of `*` (hint `euf`). The statement
+of `check_unsat` is unchanged. Products of Real terms stay outside, in the
+normalizer (`unsupported product of Real terms`) and in `check`
+(`productsInt`): the theorem is about rational values of the Real terms, and
+`u * u = 2` has a real solution and no rational one. The normalizer goes by
+the sort of the product itself (Z3's sort in the input, the declared sort in
+the log), since an Int and a Real term of one form (`(ite p 1 2)`, `(ite p 1.0
+2.0)`) share a node and its recorded sort; the checker goes by the linear
+forms of the factors and says `refused: a product with a factor that is not
+integer-valued`. Not done: the other
+lemmas of the nonlinear solver (`nla` with premises, `nla-unsupported`,
+`nlsat-assumed`, the `cut` lemmas over a product of two bounds), so `(= (* x
+y) 7)` with both factors between 1 and 7 still ends at `cut lemma not
+justified`. Tests: `test_proof_to_lean_checker_products.py` (whole inputs,
+misread products, changed certificates, 20 forged lemmas), the arena tests
+`log-nla/prime-product`, `square-seven`, `application-factor`.
+
+### The normalizer puts back the literals that Z3's units removed from an input clause (2026-12-22)
+
+Coverage of the verified route, in the normalizer (`lean/checker/z3cert.py`,
+not trusted) and in the Lean Arena's harness: no change to the checker, its
+proof, `refcheck.py` or the certificate format, and no limit touched. Z3's
+sat.smt core leaves a literal out of an input clause when a unit it already
+has makes the literal false, and the clause log has the clause as it was
+added: `p`, then `(or (not p) q r)`, is logged as `(assume p)` and
+`(assume q r)`. No single assertion implies `(or q r)`, so the normalizer had
+no `a` step for it; the search over the assertions that share an atom with
+the clause never reaches the unit, and the clause was left as an obligation
+(`o`), which rejects the input. Now (`Normalizer.unit_resolved_assumption`,
+tried when no single assertion implies the clause) the left-out literals are
+put back: an `a` step for the clause with them, which one assertion implies
+by its keys, and an `r` step that resolves them away against unit clauses.
+A unit is a unit clause the certificate already has or a conjunct of an
+assertion, assumed by an `a` step of its own (a trimmed log need not keep a
+unit that only simplified a clause, and a step cut out of a log comes
+without the clauses before it). The literals to put back are found by
+walking the keys of a candidate assertion as the checker reads an `a` step
+(a conjunction: one conjunct; a disjunction: every member), a member being a
+key of the clause or the complement of a unit, the fewest of them. That
+covers a clause that is
+not a part of an input disjunction: `(or p (and q r))` with `(not p)` and
+`(not r)` is logged as `(assume q)` and the empty clause. Z3 does not
+propagate while it adds the input (with `(or p q)`, `(not p)` and then
+`(or (not q) r t)` the log has the third clause whole), so units are enough.
+A second defect was in `refute`, which sums asserted bounds to refute a
+left-out disjunct: it took the asserted disequalities for equalities (`y != 1`
+and `y != 2` "sum" to `1 = 0`) and wrote an `f` step that z3check failed;
+`refute` now sums bounds and equalities only, and `farkas` gives a
+disequality the multiplier 0.
+Two files of the SMT-LIB sample stopped at five such clauses each and at
+nothing else, and certify now (QF_UF QG-classification/qg5; the route
+repeated on the same inputs with the same limits, 2026-12-22): gensys_icl1228
+normalizer 0.97 -> 0.28 s, certificate 333,968 -> 334,075 B, z3check 0.03 s,
+"steps checked 4320, obligations 5" -> "steps checked 4325, failed 0,
+obligations 0"; gensys_icl1079 2.64 -> 1.49 s, 1,193,588 -> 1,194,276 B, 0.08
+s, 10,810 steps and 5 obligations -> 10,816 steps and none. Of the 74 sample
+files with a saved trimmed log, 49 certify before and after and these two
+are new; 65 certificates are the same bytes, and four files that certified
+have fewer steps, since a clause that the case search used to derive is now
+three steps (QF_UFLIA plan-21 27,400 -> 12,064 steps, 2.76 -> 2.19 MB;
+qlock-4-10-9 35,842 -> 34,417; QF_LIA RF-09 41 -> 30, RF-14 58 -> 47). On
+2,800 random inputs with units and nested clauses 2,434 certify, 259 more
+than before and none fewer; of the 366 still rejected, 364 have a Tseitin
+lemma that Z3 logged without a literal a unit refutes (not closed here) and
+5 keep an obligation (3 have both): the two looked at are clauses that Z3
+also rewrote (a flipped `ite`, a repeated conjunct).
+The step alone does lose inputs, which the review's fuzz found (units as
+atoms with a second spelling, in conjunctions, as what is left of a clause):
+9 of 8,500 random inputs that the base certified were rejected. A clause
+that the step justifies is three steps, where the case searches derived it
+with clauses of their own that stay in the certificate (parts of assertions,
+gate clauses), and a later step that the normalizer cannot justify by itself
+(eight times a Tseitin lemma of the kind above, once an input clause that Z3
+also rewrote) had followed from those. So `certificate` normalizes a log
+that is not justified, when the step was used on it, once more without the
+step, and takes the second certificate when every step of it is justified.
+The 9 certify again; on the review's four seeds and two new ones (12,000
+inputs, 16,463 logs with those less some unit lines) no input that the base
+certified is rejected, and none of 19,179 satisfiable weakenings is
+certified. The second run is paid only by an input that is rejected either
+way: the 23 rejected files of the sample take 23.0 s of normalizer with the
+retry and 22.9 s without, the 74 files 44.9 against 44.8 s.
+The same review reached a defect that the base has too: `drop_disjuncts`,
+giving up after `refute` had emitted steps for an earlier member, took the
+steps back and left their ids in the occurrence lists, where a later unit
+propagation over all clauses found an id that names no clause (KeyError on a
+log with unit lines removed). The ids are taken back with the steps
+(`take_back`).
+The Lean Arena cut an input clause
+out with the one assertion that implies it and had no test for the others
+("no single assertion implies the input clause"): `isolate_log` now states
+assertions that imply the clause together, none of which can be left out,
+chosen for the logged clause so that a mutant keeps its teeth. The stated
+assertions have a model: a contradiction among the assertions that has
+nothing to do with the clause implies it too, and its mutant, and the
+deletion can end there (`p`, `(or (not p) q r)`, `s`, `(not s)` was cut out
+with `s`, `(not s)`). When what is left refutes itself the deletion starts
+again from assertions that are satisfiable together, each one that the ones
+kept before it leave satisfiable, in input order and then in the reverse
+order; a clause for which neither order gives a set that implies it is
+unsupported. `log assume`
+is ACCEPT on both routes for `log-assume/or-of-and` and the new tests
+`unit-resolved-disjunct` and `application-unit-resolved-disjunct`.
+Tests: `test_proof_to_lean_checker_simplified_input_clauses.py` (15 inputs
+with a dropped disjunct, 4 with disequalities among the facts, the two
+files in the slow tier; a log without the unit's line with and without the
+unit's assertion; a disjunct that only a sum of bounds refutes; `farkas`;
+three inputs that are certified only by the second run; the occurrence
+lists after a failed `drop_disjuncts`) and
+`test_proof_to_lean_arena.InputClauseCutOutTests` (six inputs with a
+contradiction beside the clause: the stated assertions are satisfiable, the
+step is accepted and its mutant rejected).
+Not closed: a clause with two or more literals to put back is looked for in
+every candidate assertion, so n such clauses over n candidates cost n squared
+walks, the order of `find_assertion` before it (n units `p_i` and n clauses
+`(or (not p_i) (not p_i+1) q r)`: 0.20, 0.76, 3.1, 12.0 s of normalizer at n
+= 200, 400, 800, 1600, all certified; the base certifies none of them).
+
+### The normalizer reads the input by raw handles (2026-12-22)
+
+Scale of the verified route, in the normalizer only (`lean/checker/z3cert.py`,
+not trusted): no change to the checker, its proof, `refcheck.py` or the
+certificate format, and no limit touched. Before it looks at the log the
+normalizer reads the input: Z3 parses it and `from_z3` makes a node of the
+graph for every subterm. It walked the terms through z3's Python wrappers:
+`children()` twice a node (an `ExprRef` per child each time), the sort of
+every node, and a chain of `z3.is_int_value`, `z3.is_rational_value`,
+`z3.is_const` and `e.decl().kind()` (a `FuncDeclRef` each time), about 790
+Python-level calls and 45 microseconds a node, where Z3's parser takes half
+a microsecond. Nothing in it grew faster than the input, but on an input that
+is large beside its refutation it was the time of the whole route. Now a
+node is read from its handle by z3's C functions (`z3.z3core`), with no
+wrapper made for it: its id, whether it is an application, its arguments and
+their ids once (kept on the stack until they are read), the kind of its
+declaration once; its sort only where the operator does not give it (a
+connective, a comparison, an equality is a formula); the name and the sorts
+of a declared function once per declaration. 52 to 53 calls a node on the
+benchmark's family. A sort is still read by its kind and part by part
+(`sort_name`), a declaration by its name and signature, a numeral by its
+value (`Z3_get_numeral_string`, as the wrappers did), and nothing by how z3
+prints it. A numeral is told by its declaration kind (`Z3_OP_ANUM`): the
+ast kind `Z3_NUMERAL_AST` also covers `pi`, which stays refused as an
+operator. The graph is the one read before, node for node (nodes, their
+order, sorts, function numbers, the sorts noted): compared on 40,000 inputs
+(39,000 random ones over every operator read and refused, the test data, the
+z3test regressions and the SMT-LIB sample files under 3 MB); the refusals are
+the same but one: a quantifier, a lambda or a bound variable is refused as
+`unsupported term` and named (`unsupported term: a quantifier`) where it is
+met, where the wrappers raised their own `Z3 application expected` or the
+walk went on into the body and refused something there (a quantifier over
+bit-vectors was `unsupported sort: BitVec(4)`).
+Normalizer before -> after, the whole route repeated on the same inputs with
+the same limits (2026-12-22; the certificate is the same bytes on each and
+z3check accepts it): QF_IDL parity/10.700.graph (6.5 MB, 315,168 nodes, a
+trimmed log of 57 clauses) 16.4 -> 3.7 s (the reading 14.1 -> 1.5 s; the
+route 26.3 -> 12.4 s), parity/13.400.graph 5.2 -> 1.2 s (4.5 -> 0.5 s),
+mathsat PO4-10-PO4 14.1 -> 10.4 s, 20210312-Bouvier vlsat3_c27 2.2 -> 1.4 s;
+QF_LIA SMPT BART-PT-040/RC-14 1.6 -> 0.4 s; QF_UF sokoban.3.prop1_ab_br_max
+3.9 -> 3.3 s. The peak does not move (10.700.graph 891 -> 893 MB): it is
+the graph and the log's clauses, not the wrappers. Left on 10.700.graph: Z3's
+solve with the clause log, 6.6 s, now the longest stage; in the normalizer
+the reading 1.5 s, `Normalizer.__init__` 0.8 s, the steps 0.7 s.
+Tests: `test_proof_to_lean_checker_input_reading_cost.py` counts the
+Python-level calls of the normalizer for a whole certificate, a number that
+does not depend on the machine, and allows 250 for each node of the graph
+(811 to 826 before, 71 to 92 now): on parity/24.100.graph (the smallest file
+of the benchmark's family, in `data/`), on three generated shapes of 200
+cells that the refutation does not use (a wide conjunction of clauses over
+difference atoms; linear terms; applications, elements of a sort and
+arrays), and in the slow tier on the first shape at 100,012 nodes, each
+with the nodes of the input counted by kind and z3check on the certificate;
+and, with no count, the graph of an input over every operator read against
+the nodes the wrappers made, numerals made through the API by their value,
+19 refusals, and a term shared by assertions read once.
+
+### The normalizer eliminates over equalities instead of asking a solver (2026-12-21)
+
+Scale of the verified route, in the normalizer only (`lean/checker/z3cert.py`,
+not trusted): no change to the checker, its proof, `refcheck.py` or the
+certificate format, and no limit touched. `farkas` found the multipliers of
+every linear step by an LP in a z3 solver of its own: SMT-LIB text, a
+solver, a check, the model read back, about 0.5 ms whatever the size. Most
+queries are no linear program. An `euf` lemma is split on its one
+disequality `t != 0` into `t < 0` and `t > 0` (an `s` step), each side a
+query whose premises are equalities and that one bound; so is every equality
+of two arguments of a congruence that no premise states, and every
+disequality of a full assignment in a case search with theory conflicts.
+With at most one bound there is nothing to optimize: the equalities
+contradict one another, or the bound's form is a sum of them and a constant
+on the wrong side, or there are no multipliers. Now `farkas` answers such a
+query (equalities, true constants, at most one `le` or `lt`) by exact
+elimination (`Equalities`), and every other query goes to the LP as before.
+Each equality that the earlier ones do not imply becomes a row
+`v + others + constant = 0` over its smallest variable; a row is reduced by
+the later rows only where it is used and is kept reduced then, and what
+each row is a sum of is recorded once and the multipliers of the premises
+are read off that at the end, so a chain x0 = x1 = ... = xn costs about its
+length in any order (32,000 equalities: 0.1 s; the LP took 0.9 s and 2.2 GB
+for 8,000). Numbers are integers until a coefficient other than 1 or -1 is
+divided by, Fractions then. The answer is the LP's (multipliers exist or
+not: 45,000 random systems against the base's `farkas`); the multipliers are
+those over the first equalities that suffice, where the LP returned any
+solution, so both sides of a split use the same premises and a trimmed
+lemma can be shorter, and a case search can learn another lemma from a
+theory conflict. z3check checks every multiplier as before.
+Normalizer before -> after, the whole route repeated on the same inputs
+with the same limits (2026-12-21; z3check's verdict is the same on each):
+QF_UF qg5 gensys_brn805 15.3 -> 4.1 s (21,604 solver queries -> 0; 47,120
+steps, certified), gensys_brn420 21.1 -> 4.3 s (32,214 -> 0; rejected as
+before for 11 lemmas of another kind), gensys_icl565 7.2 -> 3.2 s, qg7
+iso_brn043 3.15 -> 0.51 s (5,188 -> 0), gensys_icl1228 6.1 -> 1.1 s (12,424
+-> 5; its 5 obligations as before), gensys_icl1079 10.2 -> 2.8 s; QF_IDL
+vlsat3_c27 4.8 -> 2.2 s, plan-21 4.7 -> 3.3 s (3,369 -> 1,421: the rest are
+LPs over several bounds), qlock-4-10-9 6.2 -> 5.1 s; on saved logs QF_UFLIA
+mathsat hard20 5.5 -> 0.8 s, hard17 4.2 -> 0.9 s, medium12 1.5 -> 0.1 s. Of
+the 90 sample files with a saved trimmed log 12 are refused as before (a
+sort or an operator the route does not read); on 76 of the other 78 the
+verdict of z3check and the number of steps of each kind are the same (52
+certificates byte for byte), and the two others are QF_LRA files whose case
+searches learn another lemma: mode_cntrl.base (three steps fewer, accepted
+with its one obligation as before) and uart-18.base (rejected as before, 17
+obligations for 18, 55.3 -> 38.5 s). Left on gensys_brn805: `propagate`
+over a pool, 2.5 of the 4.0 s, and Z3's trimming, 14.7 s, now the longest
+stage of the route.
+Tests: `test_proof_to_lean_checker_equality_lemma_cost.py` counts the checks
+the normalizer asks of z3 solvers, a number that does not depend on the
+machine: at most 30 for 120 generated cells of one `euf` lemma each (240
+before, none now), at most 250 on QF_UF qg7/iso_brn043 (5,188, none), at
+most 1,000 on qg5/gensys_icl1228 with no more obligations (12,424, 5); and
+`farkas` against Z3 on 400 random systems of equalities with at most one
+bound, the queries that take the elimination and the ones that do not, a
+chain of 4,000 equalities in four orders at no more than 12 times the lines
+of one of 500 (8.0), and the multipliers of a redundant system.
+
+### The normalizer's case search takes its decision from a heap (2026-12-19)
+
+Scale of the verified route, in the normalizer only (`lean/checker/z3cert.py`,
+not trusted): no change to the checker, its proof, `refcheck.py` or the
+certificate format, and no limit touched. An input clause that Z3
+simplified, and a tseitin lemma that is not a gate clause, the normalizer
+derives by a case search (`by_cases`, then `cdcl`): CDCL over the gate
+clauses of an assertion's subformulas. The search decides the unassigned
+variable of the largest activity, and it found that variable by a pass over
+every variable of the search, so d decisions among v variables cost d * v
+whatever was learned. A search that reaches a full assignment decides the
+most: one that fails, and one with Farkas lemmas as theory conflicts. Now
+the unassigned variables are in a heap ordered by activity, the smaller
+variable first on a tie (`heap`, `queued`, `decision`, `backjump` in
+`cdcl`). An activity changes only while its variable is assigned, so an
+entry is written where a backjump unassigns a variable, and only if the
+variable's entry in the heap is not the current one; a decision pops
+entries until one is current and its variable unassigned. An entry that is
+not current any more stays in the heap until it is popped, and a search
+leaves some at every conflict, so a backjump rebuilds the heap from the
+current entries once it has passed four times the variables: the heap is
+bounded by the variables of a search, not by its conflicts (7 pigeons in 6
+holes, 42 variables, 712 conflicts: at most 249 entries, and 5,735 without
+the rebuild). The decisions are the same as before, and so is every
+certificate, byte for byte, on the files measured. Normalizer before ->
+after on the same trimmed logs
+(2026-12-19): QF_LRA tta_startup simple_startup_15nodes 34.0 -> 4.6 s (6
+searches, 97,494 decisions among 12,730 variables; 1,710,647,284 ->
+123,709,153 lines executed), simple_startup_11nodes 8.6 -> 2.4 s,
+uart-18.base 158.8 -> 55.3 s (rejected as before), spider_benchmarks
+current_frame.base 6.6 -> 4.5 s; mode_cntrl, clocksynchro_9clocks,
+copyInit and cut_lemma_03_012 the same within 0.1 s. Tests:
+`test_proof_to_lean_checker_case_search_cost.py` counts the lines the
+modules of `lean/checker` execute (`sys.settrace`) and, for `cdcl` alone,
+the dictionary and set lookups it makes with its variables, numbers that do
+not depend on the machine: at most 32 times the lines for 16 times the
+choices a search has to decide (15.8 now, 117 before), at most 16 times the
+lookups for 8 times the choices (7.8, 57.9), under 400 million lines on
+simple_startup_15nodes with no more obligations; and `cdcl` against Z3 on
+240 random clause sets, every emitted step checked by unit propagation, and
+on the pigeonhole problem above, where the size and the order of the heap
+are checked as well.
+
+### The normalizer hands an LP to Z3 as one text (2026-12-18)
+
+Scale of the verified route, in the normalizer only (`lean/checker/z3cert.py`,
+not trusted): no change to the checker, its proof, `refcheck.py` or the
+certificate format. The normalizer finds the multipliers of a linear
+arithmetic lemma by an exact LP that Z3 solves, one unknown per premise and
+one equation per variable (`farkas`). It built every equation over every
+premise through the Python API, a term `y_i * 0` included, and a term built
+that way costs some hundreds of Python-level calls: a query over p premises
+and v variables cost p * v terms whatever the number of coefficients, and
+Z3's own `check` was a small part of the time (0.9 of 60.8 s on the
+benchmark below). The queries are wide where an
+input clause that Z3 simplified with arithmetic is searched by case
+analysis (`by_cases(..., theory=50)`): each theory conflict is a query over
+every arithmetic literal of the assignment, and two more per disequality.
+Now the LP is written once per query as SMT-LIB text, each equation from
+the premises that mention its variable (`lp_columns`, `lp_sum`), and goes
+to Z3 in one call (`lp_solver`, `Solver.from_string`); only the model of a
+feasible LP is read through the API (`lp_values`). `implicit_equalities`,
+the LP of the rounding search of 2026-12-17, is written the same way. The
+LPs are the same, so the answers are the same up to which solution Z3
+returns, and with it which lemmas a case search learns; z3check checks
+every multiplier as before. Normalizer before -> after on the same trimmed
+logs (2026-12-18; the outcome of z3check and the obligations are unchanged
+on each): QF_LRA spider_benchmarks mode_cntrl.base 61.0 -> 1.2 s
+(984,022,195 -> 4,612,303 Python-level calls), current_frame.base 209.3 ->
+6.6 s, tta_startup simple_startup_11nodes 133.4 -> 8.7 s and
+simple_startup_15nodes 285.3 -> 34.2 s, clocksynchro_9clocks
+main_invar.induct 30.6 -> 4.7 s, 2017-Heizmann copyInit 47.8 -> 12.7 s;
+uart-18, over 1,200 s before, takes 159.7 s and is still rejected (10
+tseitin steps it cannot justify). Tests:
+`test_proof_to_lean_checker_farkas_cost.py` counts the normalizer's
+Python-level calls, a number that does not depend on the machine: at most
+20 times the calls for 8 times the bounds of a negative cycle (8.0 now, 58
+before) and for 8 times the bounds of `implicit_equalities` (7.9, 59.6), at
+most 32 times for 16 times the atoms a case search assigns (12.1, about
+100), under 250 million on mode_cntrl with no more obligations; and
+`farkas` against Z3 on 300 random systems with strict bounds, constants and
+coefficients of 20 digits. A number goes into the text exactly
+(`lp_number`): the checker's linear forms have integer coefficients, and
+one that is not an integer is written as a quotient, not rounded (review).
+
+### The verified checker finds an input clause's conjunct by its key (2026-12-17)
+
+Scale of the verified route (`lean/Z3Checker`, `z3check`). An input-clause
+step `a ID ASSERTION LIT...` was justified by `implies` on the assertion's
+key: a walk over the members of the conjunction up to the one that implies
+the clause, with a table made for that step. The steps of one wide
+assertion cost their number times its width: 29.2 of z3check's 29.5 s on
+QF_IDL parity 10.700.graph (6,175 such steps, one `and` of 115,040
+operands). `check` now builds once an index of the conjuncts of every
+asserted conjunction, through nested conjunctions (`indexConjuncts` in
+`Check.lean`): a conjunct is entered under its own key and, a disjunction,
+under each of its members, with the way that leads from it up to the
+assertion (the conjunctions passed and the position in each). Keys are
+shared, so a key is entered once for an assertion, by the first way found
+(entered once per way, 16 levels of a conjunction that holds the one below
+twice, a 93 kB certificate, took 4.1 GB where the walk takes 7 MB), and
+assertions are entered while the index holds at most `indexFactor` (4)
+times the size of the key table: assertions that share no conjunct never
+reach that, 2,000 assertions over one conjunction of 2,000 members would
+hold it 2,000 times (974 MB; now 30 MB, the assertions past the bound are
+walked as before). `stepOk` looks the clause's keys up (`viaConjunct`),
+the key with the fewest conjuncts first, since one member may be shared by
+all of them (a guard), and falls back to the walk, so what was accepted
+still is. A disjunction is entered under its direct members only: a clause
+that its conjunct implies through a nested member (`(or g (and a b))` for
+the clause `g a`) is found under the shared `g` alone, among all its
+conjuncts, and such steps still cost the width. Nothing is
+taken on the index's word: `conjunctOf` checks a way against the key table
+(position by position: a conjunction, and its member there is the key
+before), the conjunct must be one of the clause's keys or imply them by
+the existing `implies`, and `stepOk_sound` is proved for any index
+(`conjunctOf_sound`, `viaConjunct_sound` in `Proof/Sound.lean`).
+`check_sound` and `check_unsat` keep their statements and axioms. The same
+lookup is in `Keys.implies` of `lean/checker/refcheck.py`, which the
+normalizer's `find_assertion` uses, with the same two bounds. Same
+certificates, before -> after (processor seconds of z3check, peak memory,
+one quiet back-to-back run): parity 10.700.graph 31.6 -> 0.59 s, 181 ->
+223 MB; 13.400.graph 6.8 -> 0.18 s, 66 -> 79 MB; PO4-10-PO4 (a chain of
+41,822 binary conjunctions) 3.9 -> 1.29 s, 230 -> 243 MB; the normalizer
+on PO4-10-PO4 20.4 -> 12.9 s. The index is the memory: about 360 bytes per
+conjunct of an assertion on the parity files, and at most 5 times the key
+table's size in entries over all assertions. Tests:
+`test_proof_to_lean_checker_wide_conjunction.py` (growth of z3check's
+processor time and of refcheck's calls over an implication chain asserted
+as one conjunction, in five forms; a conjunct found by one literal that
+does not imply the clause is rejected; z3check's peak memory and
+refcheck's allocations over conjunctions that share a conjunction, and
+over many assertions that hold one).
+
+### The verified checker reads applications of uninterpreted functions (2026-12-14)
+
+Breadth of the verified route (`lean/Z3Checker`, `z3check`). Its graph had
+no node for `(f x)`, and `z3cert.py` stopped at the first one with
+"unsupported operator: f", so 7 of the Lean Arena's 31 clause-log classes
+never reached the checker. `Node.app f isInt xs` is now the application of
+function symbol `f` to the nodes `xs`; `value` gives it `φ f` at the values
+of its arguments, for an interpretation `φ : Funs` that `check_sound` and
+`check_unsat` quantify over next to `ρ σ β` (an Int-valued application is
+rounded down, so every `φ` gives an integer and every integer function is
+some `φ`). In the forward pass an application is a term variable of its
+own, as an arithmetic `ite` is, so the existing steps (`a`, `r`, `f`, `s`,
+`t`) check input clauses, unit propagation and linear lemmas over
+applications; no step kind was added. Arguments may be Int, Real or Bool;
+a Bool-valued function or an uninterpreted sort is refused ("unsupported
+sort"). There is no congruence rule yet: a `euf` lemma is not justified
+and its certificate is rejected. The value depends on the symbol and the
+argument values only (`value_app`), which is what such a rule will be
+proved against. Arena round 168: the classes with applications of `log
+assume` (Int), `log rup`, `log farkas` (Int and Real) and `log implied-eq`
+go from UNSUPPORTED to ACCEPT. Tests:
+`test_proof_to_lean_checker_applications.py` (whole inputs, forged logs
+and certificates, the theorem's statement and axioms), four classes in
+`test_proof_to_lean_arena.py`.
+
+(2026-12-18) The checker has that rule now: the step `congr` (certificate
+line `c ID LIT...`). `congrLit` in `Check.lean` accepts a clause with the
+positive literal of an equality of two applications of one function number,
+both Int-valued or both Real-valued, whose arguments are equal pairwise:
+one node twice, or two terms with linear forms whose equality has the key
+`true` or the key of a premise (the complement of another literal of the
+clause). It is proved from `value_app` in `Proof/Congr.lean`; an
+interpretation takes its arguments as pairs (number, truth value), so
+`InfoOk` now also says that a node with a linear form has the truth-value
+part `false` (`lin_snd`; an arithmetic `ite` has it from its branches).
+`check_sound` and `check_unsat` keep their three axioms. `z3cert.py`
+(`Normalizer.congruence`) writes a `c` step for each `cc` term of an `euf`
+hint over an uninterpreted function; an argument equality that no premise
+and no earlier `cc` states gets an equality node of its own, derived by a
+linear step (transitivity is a Farkas sum). That step is asked of the
+premises linked to the pair through shared variables, and its clause keeps
+the ones the Farkas sums use; asked of every premise of the lemma, a
+function of 400 arguments, each pair equal through a third term, took 17 s
+and 3.1 MB of certificate (now 0.5 s, 86 kB). Since a step now identifies
+applications by their function number, `Parse.lean` refuses a certificate
+that shows two names for one number. Arena round 173: `log euf cc` on the
+verified route FAIL -> PARTIAL, its class `with applications` ACCEPT (3
+tests; the class `equalities` is select over arrays, an unsupported sort).
+SMT-LIB sample: QF_UFLIA EufLaArithmetic medium12 (169 `euf` lemmas, 1,500
+`cc` terms) certifies, 1,331 `c` steps, normalizer 1.4 s, certificate
+167 kB, z3check 0.02 s;
+hard5, hard16 and hard17 have no unjustified step left and keep one
+obligation each (an input clause Z3 simplified). Not covered: Bool
+arguments equal up to commutativity (`comm` terms, `log euf comm`). Tests:
+`test_proof_to_lean_checker_congruence.py`, three arena inputs under
+`data/arena/rules/log-euf-cc`.
+
+(2026-12-19) The congruence step reads Bool arguments. A function may take
+Bool arguments, two formula nodes have no linear form, and the step refused
+every pair of them that was not one node: `f(x = y) = f(y = x)` (Z3's `comm`
+term) and `f(p) = f(q)` from `p = q` were unjustified steps. `argsEq` now
+also accepts two formulas with one truth value (`propsEq` in `Check.lean`):
+they have one key, or both keys are true under the premises (the key of a
+premise or the constant `true`, `keyTrue`), or the complements of both are.
+The premises reach it as key ids (`ks.map tab.negOf` in `stepOk`), since
+`KNode.holds` says nothing about a conjunction or disjunction key. A formula
+is a node of any formula kind but `ite` (`Node.isProp`): `value` gives it
+the number part 0 (`isProp_fst`), so equal truth values are equal values. An
+`ite` has the value of a branch, and `ite p x q` with a term `x` has the key
+of a formula, so an `ite` argument stays refused. The proof is
+`propsEq_sound` in `Proof/Congr.lean`, from `InfoOk.key_eval` and
+`Tab.Good.neg_eval`; `InfoOk`, `check_sound` and `check_unsat` are
+unchanged, with their three axioms. `z3cert.py` (`Normalizer.congruence`):
+a pair of Bool arguments with one key adds nothing to the step's clause;
+otherwise the lemma's own literals that make both true or both false go into
+it (Z3's congruence closure merges an assigned Bool term with `true` or
+`false`, so it logs `q ∨ p ∨ f(p) = f(q)` and `¬q ∨ ¬p ∨ f(p) = f(q)`). The
+linear step that ends a lemma which is more than its congruences leaves out
+the literals that only decide Bool arguments (a Bool variable has no linear
+key, and a false equality atom would be a second disequality: the step is
+tried without such atoms, then with each one), and falls back to the whole
+clause, which may be a tautology by its keys over a literal that is not
+linear (`¬(r ↔ A = B) ∨ r` with the cc equality `A = B`; the step asked this
+before, and only a log written by hand shows it). Arena round
+176: `log euf comm` class `with applications` FAIL -> ACCEPT on the verified
+route (the rule stays PARTIAL: its class `equalities` is over an
+uninterpreted sort); new units `log-euf-comm/equality-argument-beside-a-premise`
+and `log-euf-cc/boolean-arguments`. Not covered: Bool `ite` arguments,
+argument formulas equal by a congruence of their own while neither truth
+value is known (`f(x = 12)` against `f(z = 12)` under `x = z`). Tests:
+`test_proof_to_lean_checker_bool_arguments.py` (35 whole inputs, hand-written
+logs, changed and hand-written certificates).
+
+### The verified checker has the read-over-write axioms of arrays (2026-12-21)
+
+Breadth of the verified route. `z3cert.py` read array variables and `select`
+and stopped at the first `store` (`unsupported operator: Store`), so `log
+array / Int, unit`, a class the scripts route accepts, was UNSUPPORTED on the
+verified route: the last parity entry of the arena. Now `(store a i.. v)` is
+the application of a function `store` of its array sort (`Graph.store`, from
+`Z3_OP_STORE` in the input and from the log, where the builtin is told from
+a declared function `store` by the sorts of its arguments, as `select` is),
+and `z3check` has a step for the two axioms, `w ID ASSERTION LIT...`
+(`Step.store`, `storeLit` in `Check.lean`, mirrored by `store_ok` in
+`refcheck.py`): the positive literal of an equality, either way round, of a
+read `SEL [S, j..]` of `S = STO [a, i.., v]` with `v`, when the indices are
+equal pairwise (as the congruence step compares arguments) and, under an
+Int-valued read, `v` is integer-valued; or with `SEL [a, j..]`, when the
+disequality of an `i` and the `j` at its place is true by its key or is a
+premise of the clause. The meaning: an interpretation of the function symbols
+is arbitrary, and under an arbitrary one the axioms do not hold. So that two
+symbols are the `select` and the `store` of arrays is a formula of the graph,
+the node `arr SEL STO`, whose truth value is that property of the
+interpretation (`ReadOverWrite` in `Basic.lean`; `value` is `noncomputable`
+since, which nothing compiled uses). The normalizer writes the node for each
+array sort with a `store` and asserts it after the input's assertions, and a
+`w` step names that assertion; the checker refuses a `w` step whose assertion
+is no such node. `check_sound` and `check_unsat` are stated as before and
+depend on Lean's three axioms only (`Proof/Store.lean`: `holds_arr`,
+`readOk_sound`, `storeLit_sound`). What is trusted is the reading, as for the
+rest of the graph: that the builtin `select` and `store` of an array sort
+satisfy read-over-write in a model of the input, coded as the README of
+`lean/Z3Checker` describes (arrays numbered, a countable set closed under
+writing a cell). That the input's models are kept is argued there and not
+proved in Lean; that some interpretation satisfies `ReadOverWrite` for every
+pair of a select and a store symbol at once is proved
+(`readOverWrite_model` in `Proof/StoreModel.lean`, an array as the numbered
+list of its writes), so the theorem is not empty for a certificate on account
+of its `arr` assertions. Arrays with Bool elements are refused (an
+application has a number for its value), as are constant arrays, `map`,
+lambdas and extensionality lemmas (`unsupported`). Two indices are told
+apart by their linear forms, so the second axiom at a Bool index is not
+accepted yet (a failed step; the first axiom at a Bool index is). In the normalizer the
+hint `array` goes to `Normalizer.read_over_write`: a `w` step for the logged
+clause, or for the negated literals of the hint (Z3 leaves `i = j` out of the
+clause when it is false at level 0), or for the hint's one equality (the
+first axiom, written with its sides exchanged), then the logged clause by
+unit propagation. Of the 12 QF_AUFLIA sample files with a saved trimmed log,
+all stopped at `Store` before; now 4 certify (storecomm_t3_pp_nf_ni_00010_009
+with 40 axiom steps, storecomm_t3_pp_sf_ni_00040_003 with 156,
+storeinv_t3_pp_sf_ai_00008_001 with 34, swap_t1_pp_sf_ai_00003_002 with 19,
+each in at most 0.1 s of normalizer), 3 stop at an extensionality lemma, 1
+keeps an obligation and 4 have 2 to 11 unjustified `euf` lemmas among 70,000
+to 176,000 congruence steps; the certificates of the other 53 files are
+byte-identical. Tests: `test_proof_to_lean_checker_store.py` (24 whole inputs
+with each assertion left out in turn, 10 changed certificates, 7 genuine and
+25 forged hand-written lemmas, stores misread, declared functions named
+`store` and `select`, two sample files, certificates with the asserted pair
+removed or changed, the statement of the theorem over `ReadOverWrite`,
+three `arr` nodes holding together, the 60 certificates that the forged
+lemmas become when the normalizer's own test of an instance is switched off,
+each refused by `z3check`, and reads at a Bool index),
+arena inputs `log-array/select-of-stored-array` and
+`log-array/select-at-either-index`. Arena round 180, verified route: `log
+array` UNSUPPORTED -> ACCEPT (3 of 3 units, 3 of 3 mutants rejected), rules
+accepted 15 -> 16; no parity entry is left.
+
+### The verified route reads array variables and `select` (2026-12-21)
+
+Breadth of the verified route. `z3cert.py` refused every input with a
+constant of an array sort ("unsupported sort: Array(Int, Int)"), so the arena
+class `log euf cc / equalities` (`log-euf-cc/select-index`: `i = j` gives
+`(select A i) = (select A j)`) was UNSUPPORTED there while the scripts route
+accepts it. When an input has array variables and `select` and builds no
+array, Z3 logs no array axiom: congruences of `select` (`cc` terms), equality
+lemmas, Tseitin clauses of an ite over arrays and arithmetic over the
+elements, which is what it logs over an uninterpreted sort. The change is in
+the normalizer alone: an array sort is read as a sort of its own
+(`Graph.array`; a constant is `iv A (Array Int Int)`), and `(select A i..)`
+as the application of a function `select` of that sort of which nothing is
+known (`Graph.select`, an `fi` or `fr` node). The arrays of a model of the
+input and its `select` are one interpretation of such a sort and function, so
+a refutation of the reading refutes the input (README of `lean/Z3Checker`,
+"What the theorem does not cover"; not formalized, like the argument for
+sorts it rests on). It holds because nothing else over an array is read:
+`store`, constant arrays, `map` and lambdas stay `unsupported operator`, and
+a lemma that needs an array axiom has no step that justifies it (12
+hand-written logs with a read-over-write claim that does not hold are not
+accepted). `lean/Z3Checker`, its proof and `refcheck.py` are unchanged.
+In the graph an array sort is the tuple of its parts (index sorts, value
+sort) and an uninterpreted sort is a string, so the two cannot be one sort
+whatever an input names its sorts (`|(Array Int Int)|`), and `(Array Int |my
+sort|)` and `(Array Int my sort)` are two tuples. The test generator's
+prototype named an array sort by a string made of its parts and compared that
+with the declared names: a sort named `|(Array Int Int) Int|` as the value of
+an array then had the name of an array with two indices, and a satisfiable
+input (`e = d` at one of the two sorts, not at the other) was accepted with a
+hand-written log; it is a test now. The `select` of an
+array sort has a function number of its own kind beside any declared function
+named `select` (Z3 refuses a declared `select` whose argument sorts are the
+builtin's). A declared sort named as Z3 prints an array sort of the same
+input (`|Array(Int, Int)|`) stays refused, as before. In the log, `(Array Int
+Int)` is read as the sort of a declaration, and `select` as the builtin when
+its first argument is of an array sort with that many indices and the other
+arguments are of its index sorts (the log does not declare it). When an
+index is of another sort and the log declares a function `select` of that
+many parameters, the term is an application of that function: Z3 accepts
+`(declare-fun select ((Array Int Int) Bool) Int)`, and an input that used it
+kept an obligation, its applications being read as the builtin in the log
+(review of the change; 6 of 801 generated inputs gain a certificate, none
+loses one). A log term with an indexed operator (`((_ array-ext 0) A
+B)`, Z3's extensionality lemma) is `unsupported log operator` (it was a
+TypeError). An array sort of the input is taken apart once (`Graph.read`,
+by Z3's id of the sort, not by its printed text: Z3 prints `(Array Int |Int,
+Int|)` and `(Array Int Int Int)` alike): before, every term and parameter of
+the sort took it apart and printed it again (2,000 constants of an array of
+arrays: `from_z3` 0.76 s, now 0.35 s, as over a declared sort). Arena round 179, verified route: `log euf cc` PARTIAL -> ACCEPT
+(9 of 9 units), rules accepted 14 -> 15; `log array` is still UNSUPPORTED
+(`unsupported operator: Store`). Of 37 small array inputs, 27 certify; the
+others need `store` or a constant array (5), an extensionality lemma (1),
+quantifiers (1), Bool elements (a Bool-valued `select`, 1) or an index Z3
+rewrites (`(select A (+ j 1))`, 2). No sample file reads arrays without
+writing them, so none changes status (12 QF_AX / QF_AUFLIA files with a saved
+log now stop at `unsupported operator: Store`; the certificates of the other
+53 are byte-identical). Tests: `test_proof_to_lean_checker_arrays.py` (25
+whole inputs with each assertion left out in turn, 26 hand-written lemmas,
+12 changed certificates, array sorts told apart from each other and from
+declared sorts written alike, 6 inputs with a declared function `select`
+over an array sort, 4 inputs with `store` or a constant array against the
+log of the input a reading without the operator would make), arena inputs `log-euf-cc/select-index`,
+`log-euf-cc/select-equal-arrays`, `log-euf/array-equality-chain`.
+
+### The verified route reads uninterpreted sorts (2026-12-21)
+
+Breadth of the verified route. `z3cert.py` refused every input that declares
+a sort ("unsupported sort: U", at the first constant or function over it), so
+nothing of QF_UF reached `z3check`. The checker's graph has no sorts and the
+change is in the normalizer alone: a constant of an uninterpreted sort is an
+integer variable of its own (`Graph.element`, node line `iv NAME SORT`), a
+function to a sort an integer-valued application (`fi`), and the log's
+`(declare-sort U 0)` is read. The only atoms over a sort are equalities, so
+Z3's `euf` lemmas over a sort are the linear steps the route already has
+(`f`, `s`) and its `cc` terms are `c` steps; `lean/Z3Checker`, its proof and
+`refcheck.py` are unchanged. Integers are enough for a refutation: from a
+model of the input, map the elements its terms denote to distinct integers,
+one map for each sort, and keep the functions' values on the arguments that
+occur (README of `lean/Z3Checker`, "What the theorem does not cover"; about
+the reading of the graph and not formalized, like the argument for the
+reals). The argument needs two constants or two functions of the input to
+stay two, and SMT-LIB lets one name be declared at several sorts, so a
+variable is keyed by its name and sort (`e` of sort U, `e` of sort V and the
+Int `e` are three nodes: a node made of the name alone accepted the
+satisfiable `(= (as e U) (as d U))`, `(not (= (as e V) (as d V)))` in the
+test generator's prototype), a function number by its name and its signature
+with the sorts by name, and an input in which one name stands for two sorts
+is refused (Z3 prints `(P Int)` and `(P Real)` of a parametric sort both as
+`P`; `proof_certificate.query_snapshot` refuses a sort with parameters
+before that). Arrays, bit-vectors and datatypes stay `unsupported sort`: a
+sort is read by its kind in Z3 and only Bool, Int, Real and an uninterpreted
+sort have a name in the graph. The first version named a sort that is not
+read by Z3's text for it and asked whether that name was a declared sort, so
+a declared sort named `|Array(Int, Int)|` or `|BitVec(2)|` merged with the
+array or bit-vector sort: ten satisfiable inputs (a constant pair and a
+function pair over an array, a bit-vector, an array of elements, a sequence
+and a floating-point sort) were accepted with a three-line hand-written log
+(review of iteration 177; they are rows of the test module now). A
+log that declares one constant name at two sorts of which one is
+uninterpreted is refused (`unsupported: the log declares e with the sorts U
+and V`): it writes a constant by its name alone. For Bool, Int and Real the
+later declaration is taken, as before (an input with an Int `e` and a Real
+`e` certified before this change and still does). Arena round 177,
+verified route: `log euf comm` PARTIAL -> ACCEPT,
+`log euf cc` class `equalities` UNSUPPORTED -> PARTIAL (its other input is
+`select` over an array); rules accepted 13 -> 14. SMT-LIB sample: 12 of the
+25 QF_UF files certify (all 8 `iso_*`, `gensys_brn805` with 47,120 steps in
+15.7 s of normalizer and 0.31 s of `z3check`, `gensys_icl565`, two hwbench
+files), and 4 files of other logics that only declare a sort (3 QF_UFLIA
+TwoSquares, 1 QF_AUFLIA Rodin); before, each stopped at `unsupported sort`.
+Not covered: Bool-valued functions (3 of the QF_UF files); `euf` lemmas whose
+conclusion is an equivalence of two equalities (2 to 11 unjustified steps in
+8 `gensys_*` files); input clauses Z3 simplified (5 obligations each in 2
+files); a constant name used at two sorts in one log. Tests:
+`test_proof_to_lean_checker_sorts.py` (31 whole inputs with each assertion
+left out in turn, hand-written logs, changed certificates, one name at
+several sorts, what is refused), three arena inputs
+(`log-euf-comm/swapped-equalities`, `log-euf-cc/sort-ite-branches`,
+`log-euf-cc/sort-congruence`).
+
+### The verified checker reads integer div and mod by a numeral (2026-12-18)
+
+Breadth of the verified route. Its graph had no node for an integer
+quotient or remainder, and `z3cert.py` stopped at the first one
+("unsupported operator: /" for `div`, "%" for `mod`). `Node.idiv a k` and
+`Node.imod a k d` are now the quotient and the remainder of node `a` by the
+integer `k`, valued in `value` by `Int.ediv` and `Int.emod` of the value of
+`a` rounded down: Euclidean division, which is SMT-LIB's `div` and `mod`
+for `k ≠ 0`. In the forward pass (`nodeInfo`, which now takes the graph) a
+quotient of a term with an integer-valued linear form is an integer
+variable `q` of its own with the definition `k * q ≤ a ∧ a ≤ k * q + (|k| -
+1)` in `Info.defn` (`divInfo`), and the existing `d` step checks a clause
+against it; no step kind was added. A remainder is the linear form `a - k *
+q` (`modLin`), `q` the variable of the quotient node `d` that its node line
+names, when `g[d]` is `idiv a k` with `a < d < n`; otherwise it is a
+variable nothing is known about. So the remainder has no definition: the
+identity `a = k * q + r` is true by its key, and `0 ≤ r ≤ |k| - 1` are the
+two conjuncts of the quotient's definition. The proof is two cases of
+`nodeInfo_spec` (`ediv_bounds`, `divInfo_spec`; `Int.emod_def`,
+`Int.emod_nonneg`, `Int.emod_lt`); `InfoOk` is unchanged, and `check_sound`
+and `check_unsat` keep their three axioms. For `k = 0` SMT-LIB leaves the
+two open and Lean has `x / 0 = 0`: the forward pass derives nothing about
+such a node, `Parse.lean` refuses it, and `z3cert.py` refuses a divisor that
+is 0 or not a numeral ("unsupported divisor of div", so the arena reads it
+as UNSUPPORTED). `z3cert.py` (`division_node`,
+`Normalizer.quotient_definition`): the three lemmas Z3 logs per term with
+the hint `arith` become a tautology step and two `d` steps; a bound Z3
+derives from them (`(mod y 10) >= 0` implies `(div (mod y 10) 3) >= 0`) is
+a linear lemma with the two bounds, unit clauses by `d` steps emitted when
+the first such lemma asks for them, as further premises; and a quotient in
+the log that is not a node of the input is read as the input's quotient by
+the same divisor whose argument has the same linear form, then as one by
+another divisor (Z3 writes `(mod (+ x 1) 2)` as `(mod (+ 1 x) 2)`). Arena
+round 174: on the verified route `log arith` UNSUPPORTED -> ACCEPT, `log
+euf` and `log farkas` PARTIAL -> ACCEPT. Not covered: `rem`, `abs`, inputs
+Z3 decides before it logs anything (one obligation), two quotients in the
+input by one divisor whose arguments are equal without being one node.
+Tests: `test_proof_to_lean_checker_divmod.py` (37 whole
+inputs, forged logs, changed and hand-written certificates), four arena
+inputs (`log-arith/mod-above-divisor`, `log-arith/negative-divisor`,
+`log-euf/division-equality`, `log-farkas/int-division`).
 
 ### A clause cut out of a leaf or under units is tied and proved directly (2026-12-11)
 

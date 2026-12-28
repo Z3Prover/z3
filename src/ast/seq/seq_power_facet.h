@@ -127,7 +127,7 @@ namespace seq {
                 return;
             str_power p(m, e, s, n, dep, pr);
             if (!pr && m_dm.proofs_enabled())
-                p.m_proof = m_dm.mk_proof(rule, p.fact(u));
+                p.m_proof = m_dm.mk_proof(rule, p.fact(u), dep, {});
             m_pows.push_back(p);
             m_trail.push(push_back_trail<str_power>(m_pows));
         }

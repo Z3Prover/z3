@@ -3271,6 +3271,21 @@ namespace smt {
             compute_epsilon();
             refine_epsilon();
         }
+        // Register the values of the variables, as theory_lra does, so that the fresh values
+        // requested while the model is built (e.g. the field of a fresh datatype value) avoid them.
+        for (theory_var v = 0; v < get_num_vars(); ++v)
+            m_factory->register_value(m_factory->mk_num_value(get_model_value(v), m_util.is_int(var2expr(v))));
+    }
+
+    template<typename Ext>
+    rational theory_arith<Ext>::get_model_value(theory_var v) const {
+        inf_numeral const & val = get_value(v);
+        rational num = val.get_rational().to_rational() + m_epsilon.to_rational() * val.get_infinitesimal().to_rational();
+        if (is_int(v) && !num.is_int()) {
+            TRACE(arith, tout << "Truncating non-integer value. This is possible for non-linear constraints v" << v << " " << num << "\n";);
+            num = floor(num);
+        }
+        return num;
     }
 
     template<typename Ext>
@@ -3287,13 +3302,7 @@ namespace smt {
     model_value_proc * theory_arith<Ext>::mk_value(enode * n, model_generator & mg) {
         theory_var v = n->get_th_var(get_id());
         SASSERT(v != null_theory_var);
-        inf_numeral const & val = get_value(v);
-        rational num = val.get_rational().to_rational() + m_epsilon.to_rational() * val.get_infinitesimal().to_rational();
-        if (is_int(v) && !num.is_int()) {
-            TRACE(arith, tout << "Truncating non-integer value. This is possible for non-linear constraints v" << v << " " << num << "\n";);
-            num = floor(num);
-        }
-        return alloc(expr_wrapper_proc, m_factory->mk_num_value(num, m_util.is_int(var2expr(v))));
+        return alloc(expr_wrapper_proc, m_factory->mk_num_value(get_model_value(v), m_util.is_int(var2expr(v))));
     }
 
     // -----------------------------------

@@ -19,6 +19,7 @@ Revision History:
 #pragma once
 
 #include <atomic>
+#include <string>
 #include "ast/quantifier_stat.h"
 #include "ast/simplifiers/dependent_expr_state.h"
 #include "smt/smt_clause.h"
@@ -244,7 +245,7 @@ namespace smt {
         // -----------------------------------
         proto_model_ref            m_proto_model;
         model_ref                  m_model;
-        const char *               m_unknown;
+        std::string                m_unknown;
         void                       mk_proto_model();
         void                       reset_model() { m_model = nullptr; m_proto_model = nullptr; }
 

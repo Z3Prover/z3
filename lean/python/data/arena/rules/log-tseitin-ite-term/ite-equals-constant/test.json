@@ -1,0 +1,12 @@
+{
+ "rule": "log tseitin ite-term",
+ "description": "an Int if-then-else equals 5 while neither branch does",
+ "expect": {
+  "scripts": {
+   "positive, binary": "ACCEPT"
+  },
+  "verified": {
+   "positive, binary": "ACCEPT"
+  }
+ }
+}

@@ -1,0 +1,12 @@
+{
+ "rule": "log euf cc",
+ "description": "A = B gives (select A x) = (select B x) by congruence in the array argument",
+ "expect": {
+  "scripts": {
+   "equalities": "ACCEPT"
+  },
+  "verified": {
+   "equalities": "ACCEPT"
+  }
+ }
+}

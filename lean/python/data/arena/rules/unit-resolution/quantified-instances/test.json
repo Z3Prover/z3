@@ -1,0 +1,5 @@
+{
+ "rule": "unit-resolution",
+ "description": "unit resolution over instances of a two-variable universal formula",
+ "expect": {}
+}

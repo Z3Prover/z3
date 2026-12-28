@@ -1,0 +1,9 @@
+{
+ "rule": "rewrite",
+ "description": "a disjunction with a false disjunct is simplified",
+ "expect": {
+  "scripts": {
+   "or": "ACCEPT"
+  }
+ }
+}

@@ -42,6 +42,19 @@ Copyright (c) 2015 Microsoft Corporation
 #include <cstring>
 #include <sstream>
 
+// The context must own the reason for unknown: callers pass text that they free
+// right after, such as ex.what() or the reason found by a worker of smt.threads.
+static void check_reason_unknown_lifetime() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    ref<solver> s = mk_smt_solver(m, params_ref(), symbol::null);
+    std::string expected(64, 'x');
+    std::string reason = expected;
+    s->set_reason_unknown(reason.c_str());
+    reason.assign(64, 'y');
+    ENSURE(s->reason_unknown() == expected);
+}
+
 static void check_sequence_solver_aliases() {
     for (char const* solver : {"nseq", "seq", "auto", "empty"}) {
         for (bool qf_s : {false, true}) {
@@ -137,6 +150,34 @@ static void check_nseq_bounded_replace_search() {
     ENSURE(parse_smt2_commands(cmd, scoped));
     ENSURE(out.str() == "unsat\nsat\n");
     check_model();
+}
+
+static void check_nseq_fresh_value_model() {
+    // Model construction picks a fresh value for an unconstrained (Seq Int)
+    // token and then evaluates the token's length; the fresh value must stay
+    // alive across that evaluation.
+    ast_manager m;
+    reg_decl_plugins(m);
+    cmd_context cmd(false, &m);
+    cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+    std::ostringstream out;
+    cmd.set_regular_stream(out);
+    std::istringstream is(
+        "(set-option :model_validate true)\n"
+        "(declare-const x1 Bool)\n"
+        "(declare-const q0 (Seq Int))\n"
+        "(declare-const q1 (Seq Int))\n"
+        "(declare-const q (Seq Int))\n"
+        "(declare-const k Int)\n"
+        "(define-fun a1 () Bool (seq.suffixof (seq.replace q q1 (as seq.empty (Seq Int)))\n"
+        "  (seq.replace q0 q1 (as seq.empty (Seq Int)))))\n"
+        "(define-fun a2 () Bool (seq.prefixof q0 (ite x1 q (seq.unit k))))\n"
+        "(define-fun a3 () Bool (= k (ite (< 0 (seq.len q0)) (seq.nth q0 0) 0)))\n"
+        "(assert a1)(assert a2)(assert a3)\n"
+        "(check-sat)\n"
+        "(eval (and a1 a2 a3))\n");
+    ENSURE(parse_smt2_commands(cmd, is));
+    ENSURE(out.str() == "sat\ntrue\n");
 }
 
 static void check_nseq_ambient_literal_proof() {
@@ -458,6 +499,29 @@ struct scoped_set_gparam {
         gparams::set(m_name, m_old.c_str());
     }
 };
+
+static void check_const_array_store_chain(bool sat_smt) {
+    // Two constant arrays that are equal to stores over a common base. Index
+    // #b10 would have to map to both #b0 and #b1, so the formula is unsat.
+    scoped_set_gparam sat_smt_param("sat.smt", sat_smt ? "true" : "false");
+    ast_manager m;
+    reg_decl_plugins(m);
+    cmd_context cmd(false, &m);
+    cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+    std::ostringstream out;
+    cmd.set_regular_stream(out);
+    std::string input = R"(
+        (set-option :model_validate true)
+        (set-logic QF_ABV)
+        (declare-const a (Array (_ BitVec 2) (_ BitVec 1)))
+        (assert (= ((as const (Array (_ BitVec 2) (_ BitVec 1))) #b0) (store a #b00 #b0)))
+        (assert (= ((as const (Array (_ BitVec 2) (_ BitVec 1))) #b1) (store a #b01 #b1)))
+        (check-sat)
+    )";
+    std::istringstream is(input);
+    ENSURE(parse_smt2_commands(cmd, is));
+    ENSURE(out.str() == "unsat\n");
+}
 
 // Running into the unfolding budget is slow in debug builds. Use a small budget.
 struct scoped_recfun_unfold_limit : scoped_set_gparam {
@@ -1046,6 +1110,57 @@ static void check_lp_cancellation_recovery() {
         VERIFY(solver.find_feasible_solution() == lp::lp_status::OPTIMAL);
         VERIFY(solver.ax_is_correct());
         VERIFY(solver.column_is_feasible(term));
+    }
+}
+
+// A multiplication overflow test in the condition of an if-then-else term, x <= 1, y <= 1:
+//   z = (ite (x * y does not overflow) (x * y) 7), z >= 4                (in_arith = false)
+//   i + (ite (x * y does not overflow) j 100) <= 5, i >= 4, j >= 4       (in_arith = true)
+// Returns false if the limit does not stop the first check.
+static bool check_mul_overflow_rlimit(unsigned limit, bool in_arith) {
+    ast_manager m;
+    reg_decl_plugins(m);
+    bv_util bv(m);
+    arith_util a(m);
+    params_ref p;
+    ref<solver> s = mk_smt_solver(m, p, symbol::null);
+    sort* bv3 = bv.mk_sort(3);
+    expr_ref x(m.mk_const("x", bv3), m), y(m.mk_const("y", bv3), m), z(m.mk_const("z", bv3), m);
+    expr_ref i(m.mk_const("i", a.mk_int()), m), j(m.mk_const("j", a.mk_int()), m);
+    expr_ref no_overflow(in_arith ? bv.mk_bvsmul_no_ovfl(x, y) : bv.mk_bvumul_no_ovfl(x, y), m);
+    s->push();
+    if (in_arith) {
+        s->assert_expr(a.mk_le(a.mk_add(i, m.mk_ite(no_overflow, j, a.mk_int(100))), a.mk_int(5)));
+        s->assert_expr(a.mk_ge(i, a.mk_int(4)));
+        s->assert_expr(a.mk_ge(j, a.mk_int(4)));
+    }
+    else {
+        s->assert_expr(m.mk_eq(z, m.mk_ite(no_overflow, bv.mk_bv_mul(x, y), bv.mk_numeral(7, 3))));
+        s->assert_expr(bv.mk_ule(bv.mk_numeral(4, 3), z));
+    }
+    s->assert_expr(bv.mk_ule(x, bv.mk_numeral(1, 3)));
+    s->assert_expr(bv.mk_ule(y, bv.mk_numeral(1, 3)));
+    lbool r = l_undef;
+    {
+        scoped_rlimit _limit(m.limit(), limit);
+        try {
+            r = s->check_sat(0, nullptr);
+        }
+        catch (z3_exception&) {
+        }
+    }
+    ENSURE(r != l_true);
+    // Nothing is missing when the first check stops while the overflow test is internalized.
+    ENSURE(s->check_sat(0, nullptr) == l_false);
+    return r == l_undef;
+}
+
+static void check_mul_overflow_rlimits() {
+    for (bool in_arith : {false, true}) {
+        unsigned limit = 1;
+        while (check_mul_overflow_rlimit(limit, in_arith))
+            ++limit;
+        ENSURE(limit > 1);
     }
 }
 
@@ -3721,10 +3836,14 @@ void tst_smt_context_long() {
 void tst_smt_context()
 {
     check_nseq_bounded_replace_search();
+    check_const_array_store_chain(false);
+    check_const_array_store_chain(true);
     check_elim_predicates_named_assertions();
     check_nseq_incremental_length_model();
+    check_nseq_fresh_value_model();
     check_nseq_ambient_literal_proof();
     check_nseq_ambient_bound_dependencies();
+    check_reason_unknown_lifetime();
     check_sequence_solver_aliases();
     check_arithmetic_normalization();
     check_nseq_symbolic_ncontains();
@@ -3763,6 +3882,7 @@ void tst_smt_context()
     check_legacy_arith_zero_product();
     check_arithmetic_propagation_cancellation();
     check_lp_cancellation_recovery();
+    check_mul_overflow_rlimits();
     check_recfun_rlimits();
     check_recfun_unfold_limit();
     check_mbqi_division_by_zero();

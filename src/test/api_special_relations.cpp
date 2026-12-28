@@ -770,7 +770,35 @@ static void tst_tree_order_closure() {
     Z3_del_context(ctx);
 }
 
+// a and b are only arithmetic terms in the first check, so their classes are not shared then.
+// The tree order attaches its variables to them later; the classes must then count as shared,
+// so that model-based theory combination does not give them one value while the order keeps
+// them apart: the model has to satisfy (R c a).
+static void tst_order_shared_after_check() {
+    Z3_config cfg = Z3_mk_config();
+    Z3_context ctx = Z3_mk_context(cfg);
+    Z3_del_config(cfg);
+    char const* input = R"(
+        (declare-const a Int) (declare-const b Int) (declare-const c Int) (declare-const d Int)
+        (define-fun R ((x Int) (y Int)) Bool ((_ tree-order 0) x y))
+        (assert (R d c))
+        (assert (<= b (+ a 1)))
+        (push 1)
+        (check-sat)
+        (assert (not (R d b)))
+        (assert (R c a))
+        (check-sat)
+        (eval (and (R d c) (not (R d b)) (R c a)))
+    )";
+    std::string result = Z3_eval_smtlib2_string(ctx, input);
+    if (result != "sat\nsat\ntrue\n")
+        std::cout << input << "\nproduced: " << result;
+    ENSURE(result == "sat\nsat\ntrue\n");
+    Z3_del_context(ctx);
+}
+
 void tst_api_special_relations() {
+    tst_order_shared_after_check();
     tst_tree_order();
     tst_tree_order_relations();
     tst_tree_order_closure();

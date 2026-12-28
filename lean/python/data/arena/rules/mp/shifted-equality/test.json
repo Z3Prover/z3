@@ -1,0 +1,9 @@
+{
+ "rule": "mp",
+ "description": "the equation (= (+ x 1) 2) is simplified through a transitivity chain",
+ "expect": {
+  "scripts": {
+   "via trans": "ACCEPT"
+  }
+ }
+}

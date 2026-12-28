@@ -1,0 +1,12 @@
+{
+ "rule": "log farkas",
+ "description": "an Int lower bound excludes the disjunct x <= 1",
+ "expect": {
+  "scripts": {
+   "Int, unit": "ACCEPT"
+  },
+  "verified": {
+   "Int, unit": "ACCEPT"
+  }
+ }
+}

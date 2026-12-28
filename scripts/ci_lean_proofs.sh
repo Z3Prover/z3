@@ -42,7 +42,7 @@ except by a shard of several), lean-proof-matrix.jsonl, lean-proof-artifacts/, l
 lean-arena.jsonl (one record per inference rule), and with --probe also lean-probe.jsonl and lean-probe/.
 
 Environment: PYTHON selects the Python interpreter (default: python3).
-Z3_LEAN_ARENA_DIR selects the rule catalog and fixtures (default: ../bench/test_inputs/lean-arena).
+Z3_LEAN_ARENA_DIR selects the rule catalog and fixtures (default: lean/python/data/arena).
 EOF
 }
 

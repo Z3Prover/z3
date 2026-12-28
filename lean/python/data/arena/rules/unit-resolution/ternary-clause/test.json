@@ -1,0 +1,9 @@
+{
+ "rule": "unit-resolution",
+ "description": "a ternary clause with all three literals false",
+ "expect": {
+  "scripts": {
+   "3 units, to false": "ACCEPT"
+  }
+ }
+}

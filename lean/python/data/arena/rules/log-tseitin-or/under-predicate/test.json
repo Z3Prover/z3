@@ -1,0 +1,14 @@
+{
+ "rule": "log tseitin or",
+ "description": "the disjunction is an argument of P, so it is a term with its own Tseitin clauses",
+ "expect": {
+  "scripts": {
+   "negative, ternary": "ACCEPT",
+   "positive, binary": "ACCEPT"
+  },
+  "verified": {
+   "negative, ternary": "ACCEPT",
+   "positive, binary": "ACCEPT"
+  }
+ }
+}

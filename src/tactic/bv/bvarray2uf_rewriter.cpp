@@ -181,7 +181,7 @@ br_status bvarray2uf_rewriter_cfg::reduce_app(func_decl * f, unsigned num, expr 
         func_decl_ref itefd(m_manager);
         e = m_manager.mk_ite(c, f_ta, f_fa);
 
-        func_decl * bv_f = mk_uf_for_array(e);
+        func_decl * bv_f = mk_uf_for_array(f_a);
 
         expr_ref q(m_manager), body(m_manager);
         body = m_manager.mk_eq(m_manager.mk_app(bv_f, x), e);

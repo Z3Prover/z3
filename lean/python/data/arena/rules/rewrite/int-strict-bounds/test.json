@@ -1,0 +1,11 @@
+{
+ "rule": "rewrite",
+ "description": "strict integer bounds (< x 0) and (> x 0) are rewritten to non-strict ones",
+ "expect": {
+  "scripts": {
+   "< over Int": "ACCEPT",
+   "<= over Int": "ACCEPT",
+   "> over Int": "ACCEPT"
+  }
+ }
+}

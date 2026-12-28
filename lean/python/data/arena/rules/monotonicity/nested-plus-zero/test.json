@@ -1,0 +1,9 @@
+{
+ "rule": "monotonicity",
+ "description": "Rewriting the inner sum of an Int sum under a predicate.",
+ "expect": {
+  "scripts": {
+   "function over Bool": "ACCEPT"
+  }
+ }
+}

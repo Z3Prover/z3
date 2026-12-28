@@ -1,0 +1,12 @@
+{
+ "rule": "log cut",
+ "description": "one equality atom as both premises of the cut: 2x + 2y = 2z + 1 has no integer solution",
+ "expect": {
+  "scripts": {
+   "Int, binary": "ACCEPT"
+  },
+  "verified": {
+   "Int, binary": "ACCEPT"
+  }
+ }
+}

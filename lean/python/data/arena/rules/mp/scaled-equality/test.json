@@ -1,0 +1,10 @@
+{
+ "rule": "mp",
+ "description": "the equality (= (* 2 x) (* 2 y)) is oriented by symmetry before use",
+ "expect": {
+  "scripts": {
+   "via rewrite": "ACCEPT",
+   "via symm": "ACCEPT"
+  }
+ }
+}
