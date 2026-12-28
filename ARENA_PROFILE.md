@@ -23102,3 +23102,31 @@ N10.5f ##########      1.047  (final t94)
 Observed hotspots: the A/B differences are within the run-to-run noise of this aggregate (the unchanged t83 baseline itself ranges 76.4-80.4 s across receipts); QF_AUFBV (68 files, about 50 s of the about 78 s) dominates every receipt. The only real growth risk was in output size, not time: legacy select-over-shared-ite grew 29 outputs (ex40 0.31x shrink but others larger, two new timeouts), so it is gated by a private ite plus a bounded (16-node) resolve lookahead.
 
 Implemented improvements: `can_flatten` guards on squash_store prevent duplication of shared store chains; select-ite expansion only when an arm provably resolves (bounded lookahead) avoids the legacy size blowups. Gates (`gate10N.py`) report only the known diffs plus 4 squash diffs (cert 0.999); `test-arena2` 14 PASS.
+
+## arena2 N9.2 solve-eqs definition bookkeeping: 2026-12-28 (on top of a44238e65)
+
+Source identity: branch `arena`, parent a44238e65 (= origin/arena). Windows ARM64 Release, Ninja, `-j 8`; staged t95 2628BDC8 (pin only) and t96 6F72A57F (pin + dense occurrence index). Changed cone: `src/ast/arena2/arena2_solve_eqs.cpp`. No F*/Pulse verification: extraction `fstar_n11_1` (1,144 PASS) is byte-identical to the replayed artifacts apart from `extracted.json`/`native.tsv` metadata.
+
+| phase | command / receipt | wall s | notes |
+|---|---|---:|---|
+| profile builds | `ninja shell` (timer variants, reverted) | (not timed) | one object each |
+| N9.2 builds | `ninja shell test-arena2` | (not timed) | one object |
+| bruttomesso timing | `brutto2.py`, 134 files x 3 reps | (not timed) | t94 2.71, t95 2.10, t96 1.86 s summed best-of-3 |
+| exact check | `exact101p.py` t94,t96, all 26 logics, `a2n11_1_exact_pipe.json` | 1,113.9 | 9,894 files, 12 workers; 0 diffs; aggregate t96/t94 0.956 |
+| flip recheck | 3 files alone, `-T:120` | about 50 | identical outputs |
+| gate | `gate111.py`, `a2n11_1_gate_a2t29.json` | 117.5 | known diffs |
+| extraction | `run.py extract` fstar_n11_1 | 11.8 | 1,144 PASS |
+| band timing | `band.py`, 617 files x 3 reps x 2 binaries | 31.6 | t96/t94 0.929 |
+
+Timing visualization (end-to-end wall per stage, one `#` per 60 s):
+
+```
+exact check   ###################   1114 s
+gate          ##                     118 s
+band timing   #                       32 s
+extraction    #                       12 s
+```
+
+Observed hotspot (bruttomesso lfsr_008_143_128, one phase, 1,024 substitutions, temporary timers): definition loop 17.9 ms with 1.89M query-count visits (retain-then-replace dropped each solved term to zero uses and restored it, walking every earlier definition); occurrence-index build 10.5 ms in per-edge hash maps; initial normalization 12.7 ms; occurs filter 0.6 ms.
+
+Implemented improvements: a temporary root pins the solved term across retain/replace (1.89M to 42k visits, loop 2.1 ms); dense ids with array totals and CSR edge lists replace the hash maps. Remaining: initial normalization and BV sharing trials.

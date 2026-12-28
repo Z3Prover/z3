@@ -3285,6 +3285,15 @@ a2r9 leaves arena2 at 1.33-1.41x sea on QF_BV_small files of 5-50 ms (0.65x belo
 - Extraction `fstar_n9_1`: 1,144 PASS, artifacts identical to `fstar_n8_9`.
 - Remaining in the band: the trials that remain (`apply` scans every list for each pair, then rolls back): 1.225 to 1.130. Then bruttomesso solve-eqs (25 ms of 27 ms per goal, 640 substitutions).
 
+**N9.2 solve-eqs definition bookkeeping (DONE 2026-12-28).** Exact; t96 6F72A57F (t95 2628BDC8 is the first step alone).
+- Profile (temporary timers, bruttomesso lfsr_008_143_128, one phase, 1,024 substitutions): `apply` 27.7 ms, of which the definition loop 17.9 ms; `candidates` 15.5 ms; initial normalization 12.7 ms. The occurs filter took 0.6 ms (28,035 signature visits): not a hotspot here.
+- Definition loop: 1.89M `query_visits` on a query of about 9,000 nodes. `retain(slot)` removes the equation's root before `replace_asserted` adds the variable's uses to the term, so a term reachable only through its equation fell to query count 0 and was restored, each time walking its cone. Argument views follow representatives, so on chained definitions (lfsr: q_{k+1} = f(q_k)) that cone spans every earlier definition: quadratic. Fix: a temporary root on the term across retain and replace (`add_root`/`remove_root`, journaled). 1.89M to 42k visits; loop 17.9 to 2.1 ms.
+- `candidates`: the exact occurrence index (`build`) took 10.5 of 15 ms, almost all in per-edge hash-map updates (`term_total`, a map of edge vectors, `number`, atom maps), not in the reach bitsets (23k edges x 17 words). Representatives and atoms are now numbered densely with array totals and CSR edge lists; totals and own-assertion counts are unchanged.
+- Validation: test-arena2 14 PASS. Exact check t94 vs t96 (`a2n11_1_exact_pipe.json`, all 26 corpus logics, 9,894 files, 12 workers, 1,113.9 s): 0 output diffs; 3 status flips under load (t94 err, t96 ok) rerun alone at `-T:120`: identical outputs. Aggregate pipeline time t96/t94 0.956 (QF_UFNIA 0.913, QF_UF 0.926, QF_UFLIA 0.928).
+- Gate t94 vs t96 (`gate111.py`, 117.5 s, `a2n11_1_gate_a2t29.json`): default diffs are the known five; the picorv mutAX/mutBX cert timeouts as before; Certora 3106 also appears in the cert column, as a pair of timeouts (both runs bad) with different partial text. Extraction `fstar_n11_1`: 1,144 PASS, artifacts identical.
+- Band (617 QF_BV_small files at 5-50 ms in a2r9 `se`, best of 3, Windows): t96/t94 0.929; bruttomesso (96 files) 0.749, mcm 0.929, log-slicing 0.936. Sea ratios need same-host runs (a2r10).
+- Remaining: initial normalization (13 ms on the file above) and the sharing trials (1.130 to 1.225 in N9.1).
+
 ### 19.11 N10: importing legacy array rules into `arena2_array_rewriter`
 
 Order from section 19.10 ("If we keep `arena2_array_rewriter`, import from legacy"); one rule group per round, each with a rule symbol.

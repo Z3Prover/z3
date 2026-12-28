@@ -3899,6 +3899,10 @@ t85 expands `select` over `store` when both indices are values that `distinct` c
 
 t87 imports legacy's array equality rules (extensionality for const/lambda, pointwise store splitting over constant arrays with the domain guards, lambda expansion for uninterpreted index domains, `expand_nested_stores`): no corpus output changes. t94 imports `expand_select_store` over a private base and pushes select into an ite only after a bounded lookahead shows progress: 3 pipeline outputs change, all smaller. Legacy's own condition (t88) shrank ex40 to 0.31 and fifo32ia06k07 to 0.13 but grew 29 of 40 changed outputs and added two timeouts. Gates show known diffs only; extraction identical. See ARENA2_PLAN.md N10.4/N10.5.
 
+### a2n9.2: solve-eqs definition bookkeeping (2026-12-28)
+
+Output-identical speedup of arena2 solve-eqs (t96): a temporary root keeps a solved term's query count from dropping to zero between retaining its equation and substituting it, which walked whole definition chains (1.89M to 42k query visits on bruttomesso lfsr), and the occurrence index uses dense arrays and CSR edge lists instead of per-edge hash maps. 0 output diffs over 9,894 corpus files; aggregate pipeline time 0.956; QF_BV_small 5-50 ms band 0.929 (bruttomesso 0.749). The occurs filter itself measured 0.6 ms. See ARENA2_PLAN.md N9.2.
+
 ### Profiles behind the plan (r1 binary, ARM64 RelWithDebInfo)
 
 Sampled with VSDiagnostics/xperf on files at the median of each
