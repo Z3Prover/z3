@@ -732,6 +732,10 @@ class theory_lra::imp {
 
 
     bool reflect(app* n) const {
+        // internalize_ite_term suppresses arguments and handles the condition
+        // as a gate. A quantified condition need not have an enode.
+        if (m.is_ite(n))
+            return false;
         return params().m_arith_reflect || a.is_underspecified(n) ||
             a.is_complex(n) || a.is_real_part(n) || a.is_imag_part(n);
     }
