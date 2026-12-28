@@ -10,6 +10,22 @@ src/api/dotnet/Properties/AssemblyInfo.cs text eol=crlf
 
 .github/workflows/*.lock.yml linguist-generated=true
 
+# Preserve exact F* source bytes (LF) across checkouts.
+fstar/**/*.fst text eol=lf
+fstar/**/*.fsti text eol=lf
+fstar/glue/arena/**/*.fst text eol=lf
+fstar/glue/arena/**/*.fsti text eol=lf
+fstar/theories/finite_set/Z3.FiniteSet.Semantics.fst text eol=lf
+fstar/theories/finite_set/Z3.FiniteSet.Semantics.fsti text eol=lf whitespace=cr-at-eol
+fstar/theories/seq/Z3.Seq.Semantics.fst* text eol=lf
+fstar/theories/seq/Z3.Seq.Search.fst* -text whitespace=cr-at-eol
+fstar/theories/seq/Z3.Seq.Rewrites.fst* text eol=lf
+fstar/theories/seq/Z3.Seq.PredicateLaws.fst* -text whitespace=cr-at-eol
+fstar/theories/seq/Z3.Seq.TraversalLaws.fst* -text whitespace=cr-at-eol
+fstar/theories/regex/Z3.Regex.Semantics.fst* text eol=lf
+fstar/theories/regex/Z3.Regex.Rewrites.fst* text eol=lf
+fstar/tools/checker_scope.py text eol=lf
+fstar/tools/verify_checker.py text eol=lf
 # Use bd merge for beads JSONL files
 .beads/issues.jsonl merge=beads
 
