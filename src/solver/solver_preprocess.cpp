@@ -46,7 +46,10 @@ Notes:
 #include "solver/solver_preprocess.h"
 #include "qe/lite/qe_lite_tactic.h"
 
-void init_preprocess(ast_manager& m, params_ref const& p, then_simplifier& s, dependent_expr_state& st) {
+void init_preprocess(ast_manager& m, params_ref const& _p, then_simplifier& s, dependent_expr_state& st) {
+    params_ref p = _p;
+    if (theory_bv_params::is_intblast(p))
+        theory_bv_params::set_intblast_defaults(p);
 
     auto mk_bound_simplifier = [&]() {
         auto* s1 = alloc(bound_simplifier, m, p, st);

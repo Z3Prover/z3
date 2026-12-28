@@ -1202,8 +1202,8 @@ namespace smt {
         select_set * sel_set = nullptr;
         m_selects.find(n->get_root(), sel_set);
         if (sel_set != nullptr) {
-            // The selects have different indices. When there are as many selects as
-            // index tuples, the array value does not use the else value.
+            // Only check for full coverage on small domains. When the selects cover
+            // every index tuple, the array value does not use the else value.
             unsigned domain_size = 0;
             if (array_util::has_small_domain(s, domain_size) && domain_size == sel_set->size())
                 result->set_covered_domain(sel_set->size());

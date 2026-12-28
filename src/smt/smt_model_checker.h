@@ -98,6 +98,7 @@ namespace smt {
         context * get_context() const { return m_context; }
 
         bool check(proto_model * md, obj_map<enode, app *> const & root2value);
+        bool is_tc_closed(proto_model & mdl, func_decl * tc, func_decl * f);
         bool has_new_instances();
 
         void init_search_eh();

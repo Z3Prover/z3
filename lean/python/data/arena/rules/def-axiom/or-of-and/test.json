@@ -1,0 +1,9 @@
+{
+ "rule": "def-axiom",
+ "description": "a disjunction with a conjunct falsified and the other disjunct false",
+ "expect": {
+  "scripts": {
+   "or gate, positive": "ACCEPT"
+  }
+ }
+}

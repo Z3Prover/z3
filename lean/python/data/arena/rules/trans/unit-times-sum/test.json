@@ -1,0 +1,9 @@
+{
+ "rule": "trans",
+ "description": "Rewriting a product of one and a sum under a predicate in two chained steps.",
+ "expect": {
+  "scripts": {
+   "equality over Int": "ACCEPT"
+  }
+ }
+}

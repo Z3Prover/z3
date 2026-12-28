@@ -201,7 +201,8 @@ namespace smt {
             void initialize(unsigned num_global_bb_threads, unsigned initial_max_thread_conflicts = 1000); // TODO: pass in from worker config
 
             void set_unsat(ast_translation& l2g, expr_ref_vector const& unsat_core);
-            void set_sat(ast_translation& l2g, model& m);
+            // mdl is null if the thread was canceled before it could build the model.
+            void set_sat(ast_translation& l2g, model* mdl);
             void set_unknown(std::string const& reason);
             void set_canceled();
             void set_exception(std::string const& msg);

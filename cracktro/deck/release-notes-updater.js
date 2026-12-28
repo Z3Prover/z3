@@ -35,64 +35,73 @@ window.CracktroDeck.slide({
     .ct[data-step="2"] .z3-rn .w2, .ct[data-step="3"] .z3-rn .w2 { stroke: var(--ac); }
   `,
   build: ({ h, head, em, steps, stepped, blob }) => {
-    const { aw, evidence } = window.CracktroDeck;
+    const { aw, evidence, s } = window.CracktroDeck;
     // git log --no-merges --format=%h z3-5.5.0..477eea1, oldest first (measured: 32 commits, 2026-12-04 to 2026-12-08)
     const N = 32;
     const HOT = { 21: "eba031b", 26: "46cf173" }, CUT = { 23: "f42b483" };
     const SX = 34, SW = 11, SP = 14.5;
-    let ticks = "", marks = "";
+    const ticks = [], marks = [];
     for (let i = 0; i < N; i++) {
       const x = SX + i * SP;
       const cls = HOT[i] ? " hot" : CUT[i] ? " cut" : "";
-      ticks += `<rect class="tick" x="${x}" y="236" width="${SW}" height="44" rx="3"/>`;
+      ticks.push(s("rect", { class: "tick", x, y: 236, width: SW, height: 44, rx: 3 }));
       if (cls) {
-        marks += `<rect class="tick${cls}" x="${x}" y="236" width="${SW}" height="44" rx="3"/>`;
-        if (CUT[i]) marks += `<path class="x" d="M${x - 3} 230 l${SW + 6} 56 M${x + SW + 3} 230 l${-SW - 6} 56"/>`;
+        marks.push(s("rect", { class: `tick${cls}`, x, y: 236, width: SW, height: 44, rx: 3 }));
+        if (CUT[i]) marks.push(s("path", { class: "x", d: `M${x - 3} 230 l${SW + 6} 56 M${x + SW + 3} 230 l${-SW - 6} 56` }));
       }
     }
-    marks += `<text class="hl" x="34" y="314" style="text-anchor:start">2 drafted (eba031b, 46cf173) · <tspan class="cutt">1 left out (f42b483)</tspan></text>`;
-    const src = (y, hgt, file, body, role) =>
-      `<rect class="src" x="10" y="${y}" width="520" height="${hgt}" rx="16"/><text class="fn" x="34" y="${y + 38}">${file}</text>${body}<text class="role" x="34" y="${y + hgt - 20}">${role}</text>`;
-    let g = `<defs>${aw.arrow("rnA", "#8b949e")}${aw.arrow("rnB", "#ffa657")}</defs>`;
+    marks.push(s("text", { class: "hl", x: 34, y: 314, style: "text-anchor:start" },
+      "2 drafted (eba031b, 46cf173) · ", s("tspan", { class: "cutt" }, "1 left out (f42b483)")));
+    const src = (y, hgt, file, body, role) => [
+      s("rect", { class: "src", x: 10, y, width: 520, height: hgt, rx: 16 }),
+      s("text", { class: "fn", x: 34, y: y + 38 }, file),
+      ...body,
+      s("text", { class: "role", x: 34, y: y + hgt - 20 }, role),
+    ];
+    const g = [s("defs", {}, aw.arrow("rnA", "#8b949e"), aw.arrow("rnB", "#ffa657"))];
     // Step 0: the three inputs, as they stand at commit 477eea1.
-    g += `<g data-step="0">`
-      + src(10, 140, "scripts/VERSION.txt", `<text class="val" x="34" y="92">5.5.0.0</text>`, "next version, for the heading")
-      + src(170, 200, "git log z3-5.5.0..HEAD", ticks, "32 commits since the 5.5.0 tag, Dec 4–8 · measured")
-      + src(390, 160, "RELEASE_NOTES.md", `<text class="val" x="34" y="462" style="font-size:26px">Version 5.5.0</text><text class="uline" x="250" y="462">==============</text>`, "last release and the house style")
-      + `</g>`;
+    g.push(s("g", { "data-step": 0 },
+      ...src(10, 140, "scripts/VERSION.txt", [s("text", { class: "val", x: 34, y: 92 }, "5.5.0.0")], "next version, for the heading"),
+      ...src(170, 200, "git log z3-5.5.0..HEAD", ticks, "32 commits since the 5.5.0 tag, Dec 4–8 · measured"),
+      ...src(390, 160, "RELEASE_NOTES.md", [
+        s("text", { class: "val", x: 34, y: 462, style: "font-size:26px" }, "Version 5.5.0"),
+        s("text", { class: "uline", x: 250, y: 462 }, "=============="),
+      ], "last release and the house style")));
     // Step 1: the inputs merge into a read-only agent.
     const AX = 700, AY = 290;
-    g += `<g data-step="1">`
-      + `<path class="wire" d="M530 80 C610 80 600 ${AY - 20} ${AX - 50} ${AY - 14}" marker-end="url(#rnA)"/>`
-      + `<path class="wire w2" d="M530 270 C590 270 600 ${AY} ${AX - 50} ${AY}" marker-end="url(#rnA)"/>`
-      + `<path class="wire" d="M530 470 C610 470 600 ${AY + 20} ${AX - 50} ${AY + 14}" marker-end="url(#rnA)"/>`
-      + aw.agent({ x: AX, y: AY, engine: "copilot", cls: "on" })
-      + `<text class="ag" x="${AX}" y="${AY + 80}">Copilot</text><text class="ags" x="${AX}" y="${AY + 110}">contents: read</text>`
-      + `<path class="wire" d="M${AX + 52} ${AY} H850" marker-end="url(#rnA)"/>`
-      + `<rect class="doc" x="860" y="10" width="780" height="440" rx="18"/><path class="bar" d="M860 28 a18 18 0 0 1 18 -18 h744 a18 18 0 0 1 18 18 v42 h-780z"/>`
-      + `<text class="dt" x="886" y="50">[Release Notes] discussion</text><text class="il" x="1618" y="48">ILLUSTRATIVE</text>`
-      + `<text class="md" x="886" y="112"><tspan class="h">Version X.Y.Z</tspan></text><text class="md" x="886" y="142"><tspan class="m">==============</tspan></text>`
-      + `</g>`;
+    g.push(s("g", { "data-step": 1 },
+      s("path", { class: "wire", d: `M530 80 C610 80 600 ${AY - 20} ${AX - 50} ${AY - 14}`, "marker-end": "url(#rnA)" }),
+      s("path", { class: "wire w2", d: `M530 270 C590 270 600 ${AY} ${AX - 50} ${AY}`, "marker-end": "url(#rnA)" }),
+      s("path", { class: "wire", d: `M530 470 C610 470 600 ${AY + 20} ${AX - 50} ${AY + 14}`, "marker-end": "url(#rnA)" }),
+      aw.agent({ x: AX, y: AY, engine: "copilot", cls: "on" }),
+      s("text", { class: "ag", x: AX, y: AY + 80 }, "Copilot"),
+      s("text", { class: "ags", x: AX, y: AY + 110 }, "contents: read"),
+      s("path", { class: "wire", d: `M${AX + 52} ${AY} H850`, "marker-end": "url(#rnA)" }),
+      s("rect", { class: "doc", x: 860, y: 10, width: 780, height: 440, rx: 18 }),
+      s("path", { class: "bar", d: "M860 28 a18 18 0 0 1 18 -18 h744 a18 18 0 0 1 18 18 v42 h-780z" }),
+      s("text", { class: "dt", x: 886, y: 50 }, "[Release Notes] discussion"),
+      s("text", { class: "il", x: 1618, y: 48 }, "ILLUSTRATIVE"),
+      s("text", { class: "md", x: 886, y: 112 }, s("tspan", { class: "h" }, "Version X.Y.Z")),
+      s("text", { class: "md", x: 886, y: 142 }, s("tspan", { class: "m" }, "=============="))));
     // Step 2 (Peak): real commit subjects become bullets in the file's style; a build tweak is left out.
-    g += `<g data-step="2">${marks}`
-      + `<text class="md" x="886" y="196">- Drop the objectives of the last</text>`
-      + `<text class="md" x="886" y="226">  optimization on pop, fixes #12003,</text>`
-      + `<text class="md" x="886" y="256">  <tspan class="a">…/z3/pull/12011</tspan></text>`
-      + `<text class="md" x="886" y="300">- Opt-in alpha-equivalent quantifier</text>`
-      + `<text class="md" x="886" y="330">  interning, fixes #11906, <tspan class="a">…/pull/11916</tspan></text>`
-      + `<text class="gone" x="886" y="380">Bump pypa/gh-action-pypi-publish</text>`
-      + `<text class="why" x="886" y="414">left out: the prompt lists build tweaks as not substantial</text>`
-      + `<text class="peak" x="860" y="500">Commit subjects in, house-style bullets out, credited to their PRs</text>`
-      + `</g>`;
+    g.push(s("g", { "data-step": 2 }, ...marks,
+      s("text", { class: "md", x: 886, y: 196 }, "- Drop the objectives of the last"),
+      s("text", { class: "md", x: 886, y: 226 }, "  optimization on pop, fixes #12003,"),
+      s("text", { class: "md", x: 886, y: 256 }, "  ", s("tspan", { class: "a" }, "…/z3/pull/12011")),
+      s("text", { class: "md", x: 886, y: 300 }, "- Opt-in alpha-equivalent quantifier"),
+      s("text", { class: "md", x: 886, y: 330 }, "  interning, fixes #11906, ", s("tspan", { class: "a" }, "…/pull/11916")),
+      s("text", { class: "gone", x: 886, y: 380 }, "Bump pypa/gh-action-pypi-publish"),
+      s("text", { class: "why", x: 886, y: 414 }, "left out: the prompt lists build tweaks as not substantial"),
+      s("text", { class: "peak", x: 860, y: 500 }, "Commit subjects in, house-style bullets out, credited to their PRs")));
     // Step 3 (Release): only a maintainer writes the file, which then styles next week's draft.
-    g += `<g data-step="3">`
-      + `<path class="loop" d="M1250 450 V585 H270 V556" marker-end="url(#rnB)"/>`
-      + aw.maintainer({ x: 1250, y: 585, w: 0, cls: "on" })
-      + `<text class="rel" x="1310" y="577">A maintainer edits the file</text><text class="rels" x="1310" y="607">the agent can only post the discussion</text>`
-      + `<text class="rels" x="300" y="620">the applied notes set the style of next week's draft</text>`
-      + `</g>`;
+    g.push(s("g", { "data-step": 3 },
+      s("path", { class: "loop", d: "M1250 450 V585 H270 V556", "marker-end": "url(#rnB)" }),
+      aw.maintainer({ x: 1250, y: 585, w: 0, cls: "on" }),
+      s("text", { class: "rel", x: 1310, y: 577 }, "A maintainer edits the file"),
+      s("text", { class: "rels", x: 1310, y: 607 }, "the agent can only post the discussion"),
+      s("text", { class: "rels", x: 300, y: 620 }, "the applied notes set the style of next week's draft")));
     const label = "Flow diagram. Three inputs at commit 477eea1: scripts/VERSION.txt reads 5.5.0.0; git log shows 32 commits since the z3-5.5.0 tag (measured, December 4 to 8, 2026); RELEASE_NOTES.md opens with Version 5.5.0. They merge into a read-only Copilot agent that drafts a [Release Notes] discussion. Illustrative draft: two real commit subjects become bullets with their pull request links, and a dependency bump is left out as a build tweak. A maintainer applies the draft to RELEASE_NOTES.md, closing the loop.";
-    const svg = aw.svg({ cls: "z3-rn", viewBox: "0 0 1640 630", label }, g);
+    const svg = aw.svg({ cls: "z3-rn", viewBox: "0 0 1640 630", label }, ...g);
     const F = ".github/workflows/release-notes-updater.md";
     const evOut = evidence({
       kind: "yaml", title: "Read-only, one discussion out", file: F, first: 15, mark: [16, 32, 33], href: blob(F, 15, 35),

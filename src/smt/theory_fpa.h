@@ -88,6 +88,8 @@ namespace smt {
         obj_map<expr, expr*>      m_conversions;
         bool                      m_is_initialized;
         obj_hashtable<func_decl>  m_is_added_to_model;
+        expr_ref_vector           m_pending_axioms;      //!< axioms that wait because the resource limit was exhausted
+        unsigned                  m_pending_qhead = 0;   //!< the axioms before it are asserted
 
         final_check_status final_check_eh(unsigned) override;
         bool internalize_atom(app * atom, bool gate_ctx) override;
@@ -98,6 +100,8 @@ namespace smt {
         void push_scope_eh() override;
         void pop_scope_eh(unsigned num_scopes) override;
         void reset_eh() override;
+        bool can_propagate() override;
+        void propagate() override;
         theory* mk_fresh(context* new_ctx) override;
         char const * get_name() const override { return "fpa"; }
 
@@ -120,6 +124,7 @@ namespace smt {
 
         void attach_new_th_var(enode * n);
         void assert_cnstr(expr * e);
+        void assert_axiom(expr * e);
 
         enode* ensure_enode(expr* e);
         enode* get_root(expr* a) { return ensure_enode(a)->get_root(); }

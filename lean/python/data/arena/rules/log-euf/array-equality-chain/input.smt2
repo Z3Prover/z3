@@ -1,0 +1,5 @@
+(declare-const A (Array Int Int)) (declare-const B (Array Int Int)) (declare-const C (Array Int Int))
+(assert (= A B))
+(assert (= B C))
+(assert (not (= A C)))
+(check-sat)

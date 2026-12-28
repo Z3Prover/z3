@@ -3343,9 +3343,13 @@ class TestClauseLogReplay(unittest.TestCase):
         def assume(replay, literals):
             calls.clear()
             checked.clear()
+            # (or p7 q) is the leaf (or p7 q r) cut under the unit (not r),
+            # which _cut_disjunction ties without a solver: off here, so that
+            # the solvers' steps are what is tied.
             with patch.object(proof_clause_log._Replay, "_all_leaves_core", all_leaves_core), \
                     patch.object(proof_clause_log._Replay, "_leaf_core", leaf_core), \
-                    patch.object(proof_clause_log._Replay, "_check", check):
+                    patch.object(proof_clause_log._Replay, "_check", check), \
+                    patch.object(proof_clause_log._Replay, "_cut_disjunction", lambda *_: None):
                 return replay.assume(literals)
 
         replay = replay_of_source()
@@ -3377,9 +3381,9 @@ class TestClauseLogReplay(unittest.TestCase):
         # When the step finds no core (its checks cut off), the assertion
         # is checked whole and implies (or p5 q t), as before the step: a
         # lemma over the assertion.
-        def implying_leaves(replay, formula, candidates, first=False):
+        def implying_leaves(replay, formula, literals, candidates, first=False):
             calls.append(("implying leaves", first))
-            return None if first else original_implying(replay, formula, candidates, first)
+            return None if first else original_implying(replay, formula, literals, candidates, first)
 
         with patch.object(proof_clause_log._Replay, "_implying_leaves", implying_leaves):
             replay = replay_of_source()

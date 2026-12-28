@@ -48,7 +48,7 @@ window.CracktroDeck.slide({
     .ct[data-step="0"] .z3-t2s .s0, .ct[data-step="1"] .z3-t2s .s1, .ct[data-step="2"] .z3-t2s .s2, .ct[data-step="3"] .z3-t2s .s3, .ct[data-step="4"] .z3-t2s .s4 { display: inline; }
     @media (prefers-reduced-motion: reduce) { .z3-t2s pre, .z3-t2s .ch, .z3-t2s .ch rect, .z3-t2s .sw > * { transition: none; } }
   `,
-  build: ({ h, head, em, steps, stepped, blob }) => {
+  build: ({ h, s, head, em, steps, stepped, blob }) => {
     const { aw, evidence } = window.CracktroDeck;
     // Every issue labelled tactic-to-simplifier (Z3Prover/z3, all states, as of 2026-12-08), by run date column.
     // [tactic, issue, column, tactic-lane slot, simplifier-lane slot or -1, merged PR]
@@ -66,48 +66,53 @@ window.CracktroDeck.slide({
     const landed = ISSUES.filter(r => r[4] >= 0).length;
     const PITCH = 168, CW = 160, CHH = 36, colX = c => 8 + c * PITCH;
     const yS = j => 224 - j * 46, yT = k => 318 + k * 46;
-    let g = `<rect class="lane" x="0" y="34" width="1010" height="236" rx="12"/>`;
-    g += `<text class="ln lnu" x="8" y="22">SIMPLIFIER LAYER <tspan>· dependent_expr_simplifier, ADD_SIMPLIFIER</tspan></text>`;
-    g += `<line class="dv" x1="0" y1="280" x2="1010" y2="280"/>`;
-    g += `<text class="ln" x="8" y="306">TACTIC LAYER <tspan>· goal code, ADD_TACTIC</tspan></text>`;
-    g += `<line class="ax" x1="0" y1="474" x2="1010" y2="474"/>`;
-    RUNS.forEach((d, c) => { g += `<text class="dt" x="${colX(c) + CW / 2}" y="502">${d}</text>`; });
+    const g = [
+      s("rect", { class: "lane", x: 0, y: 34, width: 1010, height: 236, rx: 12 }),
+      s("text", { class: "ln lnu", x: 8, y: 22 }, "SIMPLIFIER LAYER ", s("tspan", {}, "· dependent_expr_simplifier, ADD_SIMPLIFIER")),
+      s("line", { class: "dv", x1: 0, y1: 280, x2: 1010, y2: 280 }),
+      s("text", { class: "ln", x: 8, y: 306 }, "TACTIC LAYER ", s("tspan", {}, "· goal code, ADD_TACTIC")),
+      s("line", { class: "ax", x1: 0, y1: 474, x2: 1010, y2: 474 }),
+    ];
+    RUNS.forEach((d, c) => { g.push(s("text", { class: "dt", x: colX(c) + CW / 2, y: 502 }, d)); });
     ISSUES.forEach(([t, n, c, k, j], i) => {
       const cls = ["ch", i === 0 ? "d0" : "", j >= 0 ? "ok" : "", REPEAT.includes(t) ? "rp" : ""].filter(Boolean).join(" ");
-      g += `<g class="${cls}" style="--x:${colX(c)}px;--yt:${yT(k)}px;--ys:${yS(Math.max(j, 0))}px"><rect width="${CW}" height="${CHH}" rx="18"/><text x="${CW / 2}" y="24">${t}</text></g>`;
+      g.push(s("g", { class: cls, style: `--x:${colX(c)}px;--yt:${yT(k)}px;--ys:${yS(Math.max(j, 0))}px` },
+        s("rect", { width: CW, height: CHH, rx: 18 }),
+        s("text", { x: CW / 2, y: 24 }, t)));
     });
+    const ts = x => s("tspan", {}, x);
     const msgs = [
-      `Feb 21: the first issue names <tspan>der</tspan>, a tactic with no simplifier.`,
-      `Merged a day later: <tspan>der</tspan> now registers in both layers.`,
-      `${ISSUES.length} issues over six dates, ${new Set(ISSUES.map(r => r[0])).size} different tactics.`,
-      `<tspan>${landed} of ${ISSUES.length}</tspan> became merged ports, each written by Copilot, merged by a maintainer.`,
-      `<tspan>nnf</tspan> and <tspan>normalize-bounds</tspan> came back three times: the check skips closed issues.`,
+      () => ["Feb 21: the first issue names ", ts("der"), ", a tactic with no simplifier."],
+      () => ["Merged a day later: ", ts("der"), " now registers in both layers."],
+      () => [`${ISSUES.length} issues over six dates, ${new Set(ISSUES.map(r => r[0])).size} different tactics.`],
+      () => [ts(`${landed} of ${ISSUES.length}`), " became merged ports, each written by Copilot, merged by a maintainer."],
+      () => [ts("nnf"), " and ", ts("normalize-bounds"), " came back three times: the check skips closed issues."],
     ];
-    g += msgs.map((m, i) => `<text class="sc s${i}" x="0" y="556">${m}</text>`).join("");
+    g.push(...msgs.map((m, i) => s("text", { class: `sc s${i}`, x: 0, y: 556 }, ...m())));
     const label = `Measured timeline of every GitHub issue labelled tactic-to-simplifier, as of December 8 2026: ${ISSUES.length} issues filed on six dates from February 21 to April 11 2026, naming ${new Set(ISSUES.map(r => r[0])).size} tactics. ${landed} led to merged pull requests by Copilot and rise from the tactic layer to the simplifier layer: ${ISSUES.filter(r => r[4] >= 0).map(r => r[0]).join(", ")}. The rest stay tactics; nnf and normalize-bounds were filed three times each.`;
-    const svg = aw.svg({ cls: "z3-t2s-tl", viewBox: "0 0 1010 570", label }, g);
-    const before = h("pre", { class: "bf", innerHTML: [
-      "<b>class der_tactic : public tactic</b> {",
-      "    <i>// … imp, translate, cleanup, ~der_tactic</i>",
-      "    void operator()(<b>goal</b> &amp; g) {",
-      "        for (auto [curr, dep, pr] : g) {",
-      "            m_r(curr, new_curr, new_pr);",
-      "            g.update(idx++, new_curr, new_pr, dep);",
-      "        }",
-      "        g.elim_redundancies();",
-      "    }",
-      "};",
-    ].join("\n") });
-    const after = h("pre", { class: "af", innerHTML: [
-      "inline tactic * mk_der_tactic(ast_manager &amp; m,",
-      "        params_ref const &amp; p = params_ref()) {",
-      "    return alloc(<b>dependent_expr_state_tactic</b>, m, p,",
-      "        [](auto&amp; m, auto&amp; p, auto&amp; s) {",
-      "            return alloc(<b>der_simplifier</b>, m, p, s); });",
-      "}",
-      "<i>ADD_TACTIC(\"der\", …)</i>",
-      "<b>ADD_SIMPLIFIER(\"der\", …)</b>",
-    ].join("\n") });
+    const svg = aw.svg({ cls: "z3-t2s-tl", viewBox: "0 0 1010 570", label }, ...g);
+    const before = h("pre", { class: "bf" },
+      h("b", {}, "class der_tactic : public tactic"), " {\n",
+      "    ", h("i", {}, "// … imp, translate, cleanup, ~der_tactic"), "\n",
+      "    void operator()(", h("b", {}, "goal"), " & g) {\n",
+      "        for (auto [curr, dep, pr] : g) {\n",
+      "            m_r(curr, new_curr, new_pr);\n",
+      "            g.update(idx++, new_curr, new_pr, dep);\n",
+      "        }\n",
+      "        g.elim_redundancies();\n",
+      "    }\n",
+      "};"
+    );
+    const after = h("pre", { class: "af" },
+      "inline tactic * mk_der_tactic(ast_manager & m,\n",
+      "        params_ref const & p = params_ref()) {\n",
+      "    return alloc(", h("b", {}, "dependent_expr_state_tactic"), ", m, p,\n",
+      "        [](auto& m, auto& p, auto& s) {\n",
+      "            return alloc(", h("b", {}, "der_simplifier"), ", m, p, s); });\n",
+      "}\n",
+      h("i", {}, "ADD_TACTIC(\"der\", …)"), "\n",
+      h("b", {}, "ADD_SIMPLIFIER(\"der\", …)")
+    );
     const files = h("div", { class: "sw fl" },
       h("span", { class: "a0" }, "BEFORE · der_tactic.cpp, 87 lines"),
       h("span", { class: "a1" }, h("b", {}, "AFTER #8730"), " · .cpp deleted, wrapper in .h")

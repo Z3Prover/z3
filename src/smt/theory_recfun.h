@@ -47,6 +47,7 @@ namespace smt {
         expr_ref_vector          m_preds;
         unsigned_vector          m_preds_lim;
         unsigned                 m_num_rounds { 0 };
+        bool                     m_reactivate_guards { false };
 
         typedef recfun::propagation_item propagation_item;
 

@@ -15,7 +15,7 @@ async function publish({ github, context, core, artifactDir }) {
 
     const source = JSON.parse(fs.readFileSync(path.join(artifactDir, "build", "source.json"), "utf8"));
     if (!/^[0-9a-f]{40}$/.test(source.source_sha) ||
-        source.source_ref !== "feat/fstar-independent-proof-checker" ||
+        source.source_ref !== "arena" ||
         source.ocaml_checker !== "independent-definition")
         throw new Error("Publication requires independent checker source metadata");
 

@@ -457,8 +457,9 @@ namespace sat {
             // The first empty clause stands for all: the core of an inferred
             // empty clause after an assumed one depends on the assumed one.
             // Like any clause, it is in the core only if the conflict uses it.
-            m_clauses.insert_if_not_there(m_clause, { {}, id, false });
-            m_trail.push_back({ id , m_clause, nullptr, true, is_initial });
+            literal_vector clause = clause_copy();
+            m_clauses.insert_if_not_there(clause, { {}, id, false });
+            m_trail.push_back({ id , std::move(clause), nullptr, true, is_initial });
             return;
         }
         if (m_has_conflict)
@@ -476,10 +477,11 @@ namespace sat {
         m_watched.append(m_clause);
         std::stable_partition(m_watched.begin(), m_watched.end(), [&](sat::literal lit) { return s.value(lit) != l_false; });
         auto* cl = s.mk_clause(m_watched, status::redundant());
-        auto& [clauses, id2, in_core] = m_clauses.insert_if_not_there(m_clause, { {}, id, m_clause.empty() });
+        literal_vector clause = clause_copy();
+        auto& [clauses, id2, in_core] = m_clauses.insert_if_not_there(clause, { {}, id, m_clause.empty() });
         if (cl)
             clauses.push_back(cl);
-        m_trail.push_back({ id, m_clause, cl, true, is_initial });
+        m_trail.push_back({ id, std::move(clause), cl, true, is_initial });
 
         auto is_unit2 = [&]() {
             if (s.value(m_clause[0]) == l_false) 
@@ -547,7 +549,7 @@ namespace sat {
         normalize_clause();
         clause* cp = nullptr;
         if (detach(m_clause, cp))
-            m_trail.push_back({ 0, m_clause, cp, false, true });
+            m_trail.push_back({ 0, clause_copy(), cp, false, true });
     }
     
     void proof_trim::infer(unsigned id) {

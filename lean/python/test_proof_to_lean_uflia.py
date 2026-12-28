@@ -1093,6 +1093,12 @@ class TestIntegerMixedLeanIntegration(unittest.TestCase):
                 continue
             literals = len(list(graph.clause(graph.conclusion(node))))
             with self.subTest(node=node, hint=declaration["parameters"][0], literals=literals, atoms=len(atoms)):
+                if proof_to_lean._difference_cycle(graph, node) is not None:
+                    # Two-term bounds around a negative cycle (here two
+                    # literals over two atoms): summed along it, no unfold.
+                    self.assertIn("dl_close", block)
+                    self.assertNotIn("unfold", block)
+                    continue
                 self.assertEqual(block.count("generalize "), len(atoms))
                 if len(declaration["parameters"]) > 1:
                     # farkas and bound with coefficients: the combination was

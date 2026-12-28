@@ -80,7 +80,13 @@ namespace sat {
         uint_set m_units;
         bool unit_or_binary_occurs();
         void set_conflict(literal_vector const& c, clause* cp) { m_has_conflict = true; m_conflict.reset(); m_conflict.append(c); m_conflict_clause = cp;}
-        
+        // A copy of m_clause sized to its literals. m_clause is reused for
+        // every clause and keeps the capacity of the widest one read so far,
+        // and copying a vector allocates the source's capacity: kept copies
+        // of m_clause would cost that width for every later clause, a unit
+        // included.
+        literal_vector clause_copy() const { return literal_vector(m_clause.size(), m_clause.data()); }
+
     public:
 
         proof_trim(params_ref const& p, reslimit& lim);

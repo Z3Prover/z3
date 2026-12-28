@@ -186,7 +186,7 @@ namespace seq {
             proof_ref pr(m);
             if (m_dm.proofs_enabled()) {
                 expr_ref fact = equation_fact(u, lhs, rhs);
-                pr = premise ? m_dm.mk_proof(rule, fact, {premise}) : m_dm.mk_proof(rule, fact);
+                pr = premise ? m_dm.mk_proof(rule, fact, dep, {premise}) : m_dm.mk_proof(rule, fact, dep, {});
             }
             m_eqs.push_back(equation(lhs, rhs, dep, pr));
             m_trail.push(push_back_trail<equation>(m_eqs));
@@ -199,7 +199,7 @@ namespace seq {
             proof_ref pr(premise, m);
             if (m_dm.proofs_enabled() && !pr) {
                 expr_ref fact(m.mk_eq(lhs, rhs), m);
-                pr = m_dm.mk_proof(symbol("seq-eq-input"), fact);
+                pr = m_dm.mk_proof(symbol("seq-eq-input"), fact, dep, {});
             }
             add_equation(lts, rts, dep, pr, symbol("seq-eq-tokenize"));
         }
@@ -207,17 +207,18 @@ namespace seq {
         void remove_equation_trailed(unsigned idx) {
             if (m_dm.proofs_enabled()) {
                 expr_ref fact(m.mk_true(), m);
-                proof_ref pr(m_dm.mk_proof(symbol("seq-eq-discharge"), fact, {m_eqs[idx].m_proof}), m);
+                proof_ref pr(m_dm.mk_proof(symbol("seq-eq-discharge"), fact, nullptr, {m_eqs[idx].m_proof}), m);
                 m_trail.push(vector_field_trail<equation, proof_ref>(m_eqs, idx, &equation::m_proof));
                 m_eqs[idx].m_proof = pr;
             }
             m_trail.push(vector_field_trail<equation, bool>(m_eqs, idx, &equation::m_active));
             m_eqs[idx].m_active = false;
         }
+        // Callers join into the equation's dependency first what the rule read.
         void update_proof(unsigned idx, symbol const& rule, proof* reason = nullptr) {
             if (!m_dm.proofs_enabled()) return;
             expr_ref fact = m_eqs[idx].fact(u);
-            proof_ref pr(m_dm.mk_proof(rule, fact, {m_eqs[idx].m_proof, reason}), m);
+            proof_ref pr(m_dm.mk_proof(rule, fact, m_eqs[idx].m_dep, {m_eqs[idx].m_proof, reason}), m);
             m_trail.push(vector_field_trail<equation, proof_ref>(m_eqs, idx, &equation::m_proof));
             m_eqs[idx].m_proof = pr;
         }
@@ -228,10 +229,13 @@ namespace seq {
         // Append-only substitution table used during model construction.
         // Walking it backwards yields the newest active binding. An entry
         // recorded at an outer scope is not among this node's equations,
-        // so reading it counts as a hidden entailment.
-        bool get_subst(expr* var, expr_ref_vector& out, eq_tree::dep_tracker* dep = nullptr) const;
+        // so reading it counts as a hidden entailment. With `used`, the
+        // proofs of the substitutions applied are added to it, each once.
+        bool get_subst(expr* var, expr_ref_vector& out, eq_tree::dep_tracker* dep = nullptr,
+                       proof_ref_vector* used = nullptr) const;
         void eliminate(expr* e, expr_ref_vector& out) const;
-        void eliminate(expr_ref_vector const& in, expr_ref_vector& out, eq_tree::dep_tracker* dep = nullptr) const;
+        void eliminate(expr_ref_vector const& in, expr_ref_vector& out, eq_tree::dep_tracker* dep = nullptr,
+                       proof_ref_vector* used = nullptr) const;
 
         // -- stx::facet_i --
         facet_i* clone(trail_stack& trail) const override;
@@ -430,7 +434,7 @@ namespace seq {
             proof_ref pr(m);
             if (m_dm.proofs_enabled()) {
                 expr_ref fact = equation_fact(u, lhs, rhs, false);
-                pr = premise ? m_dm.mk_proof(rule, fact, {premise}) : m_dm.mk_proof(rule, fact);
+                pr = premise ? m_dm.mk_proof(rule, fact, dep, {premise}) : m_dm.mk_proof(rule, fact, dep, {});
             }
             m_diseqs.push_back(disequation(lhs, rhs, dep, pr));
             m_trail.push(push_back_trail<disequation>(m_diseqs));
@@ -445,17 +449,18 @@ namespace seq {
         void remove_disequation_trailed(unsigned idx) {
             if (m_dm.proofs_enabled()) {
                 expr_ref fact(m.mk_true(), m);
-                proof_ref pr(m_dm.mk_proof(symbol("seq-deq-discharge"), fact, {m_diseqs[idx].m_proof}), m);
+                proof_ref pr(m_dm.mk_proof(symbol("seq-deq-discharge"), fact, nullptr, {m_diseqs[idx].m_proof}), m);
                 m_trail.push(vector_field_trail<disequation, proof_ref>(m_diseqs, idx, &disequation::m_proof));
                 m_diseqs[idx].m_proof = pr;
             }
             m_trail.push(vector_field_trail<disequation, bool>(m_diseqs, idx, &disequation::m_active));
             m_diseqs[idx].m_active = false;
         }
+        // Callers join into the disequation's dependency first what the rule read.
         void update_proof(unsigned idx, symbol const& rule, proof* reason = nullptr) {
             if (!m_dm.proofs_enabled()) return;
             expr_ref fact = m_diseqs[idx].fact(u);
-            proof_ref pr(m_dm.mk_proof(rule, fact, {m_diseqs[idx].m_proof, reason}), m);
+            proof_ref pr(m_dm.mk_proof(rule, fact, m_diseqs[idx].m_dep, {m_diseqs[idx].m_proof, reason}), m);
             m_trail.push(vector_field_trail<disequation, proof_ref>(m_diseqs, idx, &disequation::m_proof));
             m_diseqs[idx].m_proof = pr;
         }

@@ -1,0 +1,9 @@
+{
+ "rule": "rewrite",
+ "description": "a nested conjunction with a true conjunct is flattened",
+ "expect": {
+  "scripts": {
+   "and": "ACCEPT"
+  }
+ }
+}

@@ -1,0 +1,9 @@
+{
+ "rule": "symm",
+ "description": "Congruence of a unary Int function with the equality used in reverse.",
+ "expect": {
+  "scripts": {
+   "equality over Int": "ACCEPT"
+  }
+ }
+}

@@ -1,0 +1,9 @@
+{
+ "rule": "trans",
+ "description": "Simplification of a negated equivalence with a double negation, chaining rewrites.",
+ "expect": {
+  "scripts": {
+   "equivalence": "ACCEPT"
+  }
+ }
+}

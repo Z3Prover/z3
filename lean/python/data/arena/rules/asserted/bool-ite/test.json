@@ -1,0 +1,10 @@
+{
+ "rule": "asserted",
+ "description": "a Boolean ite asserted with both branches false",
+ "expect": {
+  "scripts": {
+   "atom over Bool": "ACCEPT",
+   "ite": "ACCEPT"
+  }
+ }
+}

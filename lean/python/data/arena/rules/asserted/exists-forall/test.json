@@ -1,0 +1,5 @@
+{
+ "rule": "asserted",
+ "description": "an existential witness contradicting a universal negation",
+ "expect": {}
+}

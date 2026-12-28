@@ -2318,7 +2318,7 @@ class TestUninterpretedLeanIntegration(unittest.TestCase):
         self.assertEqual(report.count("Checking "), 4)
         self.assertIn(".unsat' depends on axioms: " + _STANDARD_AXIOMS, report)
 
-    @lean_test_support.slow("QF_UF QG-classification gensys_icl1079, 28.5 MB of Lean in 29 modules, about 95 s "
+    @lean_test_support.slow("QF_UF QG-classification gensys_icl1079, 21 MB of Lean in modules of 1 MB, about 95 s "
                             "(one file: kernel memory at the 8 GB cap after 94 s)")
     def test_a_certificate_above_the_memory_of_one_lean_process_verifies_as_modules(self):
         # smtlib-sample qg5/gensys_icl1079 (84,058 proof nodes): as one file Lean stops with
@@ -2329,7 +2329,9 @@ class TestUninterpretedLeanIntegration(unittest.TestCase):
         source = (_EXAMPLES / "data" / "QF_UF_QG_gensys_icl1079.smt2").read_text()
         certificate = proof_certificate.export_clause_log_certificate(source)
         text = proof_to_lean.reconstruct(source, certificate)
-        self.assertGreater(len(text), 3 * proof_to_lean._MODULE_CHARS)
+        # Well above the module limit: 28.97 MB until a unit-propagation lemma's derivation was
+        # bound inside its premise (fork PR #165, iteration 160), 20.87 MB since.
+        self.assertGreater(len(text), 2 * proof_to_lean._MODULE_CHARS)
         # Its 3,335 `lemma` steps (clauses of up to 48 literals) are 1.5 MB as chains
         # (proof_to_lean._cases_lemma) where they were 4.75 MB through the negated clause: the
         # text was 31.7 MB in 32 modules, 111 s of Lean. (Since 2026-12-05 its 2,000 euf lemmas

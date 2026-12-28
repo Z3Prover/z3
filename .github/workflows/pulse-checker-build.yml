@@ -30,6 +30,7 @@ jobs:
     if: >-
       github.event_name != 'workflow_run' ||
       (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.display_title != 'Nightly Build (artifacts only)' &&
        github.event.workflow_run.path == '.github/workflows/nightly.yml' &&
        github.event.workflow_run.head_repository.full_name == github.repository &&
        github.event.workflow_run.head_branch == github.event.repository.default_branch &&
@@ -50,8 +51,7 @@ jobs:
       - name: Checkout Z3
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # Temporarily exercise the independent checker from Z3Prover/z3#11718.
-          ref: ${{ (github.event_name == 'workflow_run' || github.event_name == 'workflow_dispatch') && 'feat/fstar-independent-proof-checker' || github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ (github.event_name == 'workflow_run' || github.event_name == 'workflow_dispatch') && 'arena' || github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
 
       - name: Prepare build report directory
@@ -138,15 +138,15 @@ jobs:
           z3 = os.environ["INDEPENDENT_Z3"]
           cache = os.environ["INDEPENDENT_CACHE"]
           version = subprocess.check_output([z3, "-version"], text=True).split()[2]
-          roots = ["Z3IndependentNative.fst"] + [
+          roots = ["glue/native/Z3.Native.Checker.fst"] + [
               name + ".fst" for name in (
-                  "Z3IndependentFiniteFieldPrime", "Z3IndependentModPow",
-                  "Z3IndependentCoprimePower", "Z3IndependentPrimeEvidence",
-                  "Z3IndependentProofIndex", "Z3IndependentFiniteFieldMonomial",
-                  "Z3IndependentFiniteFieldPolynomial", "Z3IndependentFiniteFieldBudget",
-                  "Z3IndependentFiniteFieldCompactReplay", "Z3IndependentFiniteFieldCompactMetered",
-                  "Z3IndependentFiniteFieldCompactPacMetered",
-                  "Z3IndependentFiniteFieldCompactCertificate",
+                  "Z3.FiniteField.Prime", "Z3.Arith.Integer.ModPow",
+                  "Z3.Arith.NumberTheory.CoprimePower", "Z3.Arith.NumberTheory.PrimeEvidence",
+                  "Z3.Checker.ProofIndex", "Z3.FiniteField.Monomial",
+                  "Z3.FiniteField.Polynomial", "Z3.FiniteField.Budget",
+                  "Z3.FiniteField.CompactReplay", "Z3.FiniteField.CompactMetered",
+                  "Z3.FiniteField.CompactPacMetered",
+                  "Z3.FiniteField.CompactCertificate",
               )
           ]
           closure = checker_scope.verification_closure(
@@ -164,7 +164,7 @@ jobs:
               subprocess.check_output([fstar, "--version"], text=True), roots, modules, tests)
           verify_checker.verify(modules, fstar, cache, z3, version)
           subprocess.run([
-              sys.executable, "fstar/tools/build_independent_checker.py",
+              sys.executable, "fstar/tools/build_checker.py",
               "--fstar", fstar, "--z3-exe", z3, "--z3-version", version,
               "--install-dir", str(Path(z3).parent.parent),
               "--cache-dir", cache, "--output",
@@ -173,7 +173,7 @@ jobs:
           ], check=True)
           source = Path(os.environ["REPORT_DIR"]) / "source.json"
           metadata = json.loads(source.read_text())
-          metadata.update(source_ref="feat/fstar-independent-proof-checker",
+          metadata.update(source_ref="arena",
                           ocaml_checker="independent-definition")
           source.write_text(json.dumps(metadata) + "\n")
           (source.parent / "build.json").write_text(json.dumps({

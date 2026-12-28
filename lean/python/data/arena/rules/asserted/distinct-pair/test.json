@@ -1,0 +1,10 @@
+{
+ "rule": "asserted",
+ "description": "a distinct of two Int constants asserted with their equality",
+ "expect": {
+  "scripts": {
+   "atom over Int": "ACCEPT",
+   "distinct": "ACCEPT"
+  }
+ }
+}

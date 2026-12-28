@@ -25,6 +25,7 @@ Abstract:
   BOOL_(unfold_recursive_functions,       "unfold_recursive_functions",       false,     "apply simplification recursively on recursive functions.") \
   UINT_(max_recfun_unfoldings,            "max_recfun_unfoldings",            100000,    "maximum number of recursive function unfoldings when simplifying a term. Applications beyond the limit are not unfolded by the simplifier.") \
   BOOL_(cache_all,                        "cache_all",                        false,     "cache all intermediate results.") \
+  BOOL_(opaque_ubv2int,                   "opaque_ubv2int",                   false,     "treat (ubv_to_int e) as an integer variable: do not rewrite e, and do not rewrite integer equalities over such terms to bit-vector equalities.") \
   BOOL_(enable_der,                       "enable_der",                       true,      "enable destructive equality resolution to quantifiers.") \
   BOOL_(rewrite_patterns,                 "rewrite_patterns",                 false,     "rewrite patterns.") \
   BOOL_(ignore_patterns_on_ground_qbody,  "ignore_patterns_on_ground_qbody",  true,      "ignores patterns on quantifiers that don't mention their bound variables.")

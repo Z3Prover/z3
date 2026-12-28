@@ -930,7 +930,7 @@ namespace euf {
                 pinned.push_back(f);
             }
             return false;
-            };
+        };
         if (!m_replaced.empty()) {
             for (unsigned i = qhead(); i < sz; ++i) {
                 auto [f, p, d] = m_fmls[i]();
@@ -1102,9 +1102,9 @@ namespace euf {
                 else if (c == y1)
                     r = m_rewriter.mk_eq(x1, c);
                 else {
-                    auto _seq1009_0 = m_rewriter.mk_eq(x1, c);
-                    auto _seq1009_1 = m_rewriter.mk_eq(y1, c);
-                    r = mk_and(_seq1009_0, _seq1009_1);
+                    auto x_eq_c = m_rewriter.mk_eq(x1, c);
+                    auto y_eq_c = m_rewriter.mk_eq(y1, c);
+                    r = mk_and(x_eq_c, y_eq_c);
                 }
             }
 
@@ -1147,7 +1147,6 @@ namespace euf {
         if (!is_app(f))
             return expr_ref(f, m); // todo could normalize ground expressions under quantifiers
 
-        // m_eargs is used by get_canonical when it has to compute canonical terms.
         expr_ref_vector eargs(m);
         bool change = false;
         expr_ref_vector prs(m);

@@ -33,12 +33,14 @@ Revision History:
 #include "ast/ast_ll_pp.h"
 #include "ast/well_sorted.h"
 #include "ast/ast_smt2_pp.h"
+#include "ast/special_relations_decl_plugin.h"
 #include "ast/rewriter/term_enumeration.h"
 #include "model/model_pp.h"
 #include "model/model_macro_solver.h"
 #include "model/arith_value_order.h"
 #include "smt/smt_model_finder.h"
 #include "smt/smt_context.h"
+#include "smt/smt_model_checker.h"
 #include "tactic/tactic_exception.h"
 #include "util/statistics.h"
 
@@ -2428,6 +2430,68 @@ namespace smt {
             }
 
         };
+
+        /**
+           \brief The interpretations of the functions of a model, to take back what the macro solvers
+           (simple_macro_solver, hint_macro_solver, non_auf_macro_solver) do to it.
+
+           The snapshot relies on the way these solvers change a model: they set the else case of an
+           interpretation, which can append entries (func_interp::set_else), and they register an
+           interpretation for a function that has none. They do not replace or remove the interpretation
+           of a function, and they do not change or remove an entry. The interpretation, its number of
+           entries and its else case are therefore all that is saved for a function.
+        */
+        class model_snapshot {
+            struct saved {
+                func_interp* m_fi = nullptr;
+                unsigned     m_num_entries = 0;
+                expr*        m_else = nullptr;
+            };
+            proto_model&              m_model;
+            obj_map<func_decl, saved> m_saved;
+            expr_ref_vector           m_pinned;
+        public:
+            model_snapshot(proto_model& mdl) : m_model(mdl), m_pinned(mdl.get_manager()) {
+                for (unsigned i = 0; i < mdl.get_num_functions(); ++i) {
+                    func_decl* f = mdl.get_function(i);
+                    func_interp* fi = mdl.get_func_interp(f);
+                    m_saved.insert(f, { fi, fi->num_entries(), fi->get_else() });
+                    if (fi->get_else())
+                        m_pinned.push_back(fi->get_else());
+                }
+            }
+
+            /**
+               \brief true if the interpretation of f is not the saved one.
+            */
+            bool changed(func_decl* f) const {
+                saved sv;
+                if (!m_saved.find(f, sv))
+                    return m_model.has_interpretation(f);
+                return sv.m_fi->num_entries() != sv.m_num_entries || sv.m_fi->get_else() != sv.m_else;
+            }
+
+            void restore() {
+                ptr_vector<func_decl> fresh;
+                for (unsigned i = 0; i < m_model.get_num_functions(); ++i) {
+                    func_decl* f = m_model.get_function(i);
+                    saved sv;
+                    if (!m_saved.find(f, sv)) {
+                        fresh.push_back(f);
+                        continue;
+                    }
+                    func_interp* fi = m_model.get_func_interp(f);
+                    SASSERT(fi == sv.m_fi);
+                    SASSERT(fi->num_entries() >= sv.m_num_entries);
+                    while (fi->num_entries() > sv.m_num_entries)
+                        fi->del_entry(fi->num_entries() - 1);
+                    fi->set_else(sv.m_else);
+                }
+                SASSERT(m_model.get_num_functions() == m_saved.size() + fresh.size());
+                for (func_decl* f : fresh)
+                    m_model.unregister_decl(f);
+            }
+        };
     }
 
 
@@ -2598,7 +2662,7 @@ namespace smt {
        \brief Try to satisfy quantifiers by modifying the model while preserving the satisfiability
        of all ground formulas asserted into the logical context.
     */
-    void model_finder::fix_model(proto_model* m) {
+    void model_finder::fix_model(proto_model* mdl) {
         if (m_quantifiers.empty())
             return;
         ptr_vector<quantifier> qs;
@@ -2606,13 +2670,83 @@ namespace smt {
         collect_relevant_quantifiers(qs);
         if (qs.empty())
             return;
-        TRACE(model_finder, tout << "trying to satisfy quantifiers, given model:\n"; model_pp(tout, *m););
+        TRACE(model_finder, tout << "trying to satisfy quantifiers, given model:\n"; model_pp(tout, *mdl););
         cleanup_quantifier_infos(qs);
         m_dependencies.reset();
 
         // Special relations are interpreted by their theory. They cannot be re-defined by macros.
-        func_decl_set specrels;
+        func_decl_set specrels, extensible;
         m_context->get_specrels(specrels);
+        if (!specrels.empty())
+            get_extensible_specrels(qs, extensible);
+        if (extensible.empty()) {
+            process_macros(qs, residue, mdl, specrels);
+            qs.append(residue);
+            process_auf(qs, mdl);
+            return;
+        }
+
+        // The exception is the relation under a transitive closure, when the closure can be extended together
+        // with the relation: the macro solvers get the quantifiers that mention the relations of extensible.
+        // If a closure is then not the closure of the extended relation, the interpretations are restored,
+        // the relation is fixed and the macro solvers start again.
+        mf::model_snapshot snapshot(*mdl);
+        ptr_vector<quantifier> all_qs(qs);
+        while (true) {
+            func_decl_set fixed, extended, inexact;
+            for (func_decl* f : specrels)
+                if (!extensible.contains(f))
+                    fixed.insert(f);
+            process_macros(qs, residue, mdl, fixed);
+            for (func_decl* f : extensible)
+                if (snapshot.changed(f))
+                    extended.insert(f);
+            if (!extended.empty())
+                get_inexact_specrels(extended, *mdl, inexact);
+            if (inexact.empty())
+                break;
+            snapshot.restore();
+            for (func_decl* f : inexact)
+                extensible.remove(f);
+            qs.reset();
+            qs.append(all_qs);
+            residue.reset();
+            cleanup_quantifier_infos(qs);
+            m_dependencies.reset();
+        }
+        qs.append(residue);
+        process_auf(qs, mdl);
+    }
+
+    /**
+       \brief extend the closures over the relations of extended, which the macro solvers have defined in mdl,
+       and collect in inexact the relations with a closure that is not the closure of the extended relation.
+       The test is a check of the auxiliary context of the model checker for every closure. It has no limit
+       of its own, as the checks of model-based quantifier instantiation: it ends with the resource limit
+       of the search at the latest, and an undecided check counts as inexact.
+     */
+    void model_finder::get_inexact_specrels(func_decl_set const& extended, proto_model& mdl, func_decl_set& inexact) {
+        func_decl_ref_vector tcs(m);
+        if (!m_context->extend_tc_models(extended, mdl, tcs)) {
+            for (func_decl* f : extended)
+                inexact.insert(f);
+            return;
+        }
+        special_relations_util sp(m);
+        for (func_decl* tc : tcs) {
+            func_decl* f = tc;
+            while (sp.is_tc(f))
+                f = sp.get_relation(f);
+            if (!inexact.contains(f) && !m_model_checker->is_tc_closed(mdl, tc, f))
+                inexact.insert(f);
+        }
+    }
+
+    /**
+       \brief hand the quantifiers of qs to the macro solvers.
+       The quantifiers that mention a relation of specrels are moved to residue.
+     */
+    void model_finder::process_macros(ptr_vector<quantifier>& qs, ptr_vector<quantifier>& residue, proto_model* mdl, func_decl_set const& specrels) {
         if (!specrels.empty()) {
             unsigned j = 0;
             for (quantifier* q : qs) {
@@ -2624,12 +2758,40 @@ namespace smt {
             }
             qs.shrink(j);
         }
+        process_simple_macros(qs, residue, mdl);
+        process_hint_macros(qs, residue, mdl);
+        process_non_auf_macros(qs, residue, mdl);
+    }
 
-        process_simple_macros(qs, residue, m);
-        process_hint_macros(qs, residue, m);
-        process_non_auf_macros(qs, residue, m);
-        qs.append(residue);
-        process_auf(qs, m);
+    /**
+       \brief the relations under a transitive closure that the macro solvers may define:
+       the candidates of the theory, see theory_special_relations::get_extensible_specrels,
+       that are not under a closure in a quantifier of qs.
+       Model-based quantifier instantiation does not check a quantifier with a closure over a relation
+       that is not a table, see model_checker::is_safe_for_mbqi: there would be no answer.
+     */
+    void model_finder::get_extensible_specrels(ptr_vector<quantifier> const& qs, func_decl_set& extensible) {
+        if (!m_model_checker)
+            return;
+        m_context->get_extensible_specrels(extensible);
+        if (extensible.empty())
+            return;
+        special_relations_util sp(m);
+        struct proc {
+            special_relations_util& sp;
+            func_decl_set& extensible;
+            void operator()(app* a) {
+                for (func_decl* g = a->get_decl(); sp.is_tc(g); ) {
+                    g = sp.get_relation(g);
+                    extensible.remove(g);
+                }
+            }
+            void operator()(expr* e) {}
+        };
+        proc p{ sp, extensible };
+        ast_fast_mark1 visited;
+        for (quantifier* q : qs)
+            quick_for_each_expr(p, visited, q->get_expr());
     }
 
     quantifier* model_finder::get_flat_quantifier(quantifier* q) {

@@ -1218,6 +1218,11 @@ namespace stx {
             flet<unsigned> _scoped_raw_depth(m_raw_dfs_depth, m_raw_dfs_depth + 1);
 
             dfs_frame frame;
+            // The node keeps its verdict between visits (status is not
+            // trailed), so a later solve() or deepening round reenters the
+            // root with the previous one. Clear it before the proof tracker
+            // reads the node's context.
+            n.clear_status();
             if (m_proof_tracker)
                 m_proof_tracker->begin(n, in_edge ? in_edge->rule_name() : nullptr);
 
@@ -1238,7 +1243,6 @@ namespace stx {
             on_scope_exit dot_pop([&]() { dot_trace_pop(dot_id); });
 
             search_result result;
-            n.clear_status();
             simplify_result sr = propagate_to_fixpoint(n);
 
             bool cache_hit = false;
@@ -1350,6 +1354,7 @@ namespace stx {
 
 
         dep_manager_t& dep_mgr() { return m_dep_mgr; }
+        dep_manager_t const& dep_mgr() const { return m_dep_mgr; }
         void set_proof_tracker(proof_tracker_i* tracker) { m_proof_tracker = tracker; }
         trail_stack& trail() { return m_trail; }
 
@@ -1409,6 +1414,9 @@ namespace stx {
         // a standalone (trail-independent) snapshot of the satisfying
         // facet state. Overwritten/cleared by the next `solve()` call.
         node const* sat_snapshot() const { return m_sat_snapshot.get(); }
+        // Keep a snapshot over the next `solve()` calls, and put it back.
+        node* detach_sat_snapshot() { return m_sat_snapshot.detach(); }
+        void set_sat_snapshot(node* n) { m_sat_snapshot = n; }
 
         stats const& get_stats() const { return m_stats; }
         void reset_stats() { m_stats.reset(); }

@@ -1218,7 +1218,78 @@ static void tst_trim_deletes_clauses_with_repeated_literals() {
     ENSURE(rejected);
 }
 
+// The trimmer reads every clause into one reused buffer, which keeps the
+// capacity of the widest clause read so far. It kept copies of the buffer, and
+// a vector copy allocates its source's capacity: after a clause of n literals
+// each later clause, a unit included, cost 2 n literals of accounted memory,
+// and z3's -memory limit stopped the trimmer on wide and gates (iter-167:
+// 9.8 GB accounted for a 1.1 GB process at 28,000 literals).
+static void tst_trim_memory_after_a_wide_clause() {
+    params_ref params;
+    reslimit limit;
+    unsigned const n = 2000;
+    unsigned long long const before = memory::get_allocation_size();
+    {
+        sat::proof_trim trim(params, limit);
+        sat::literal_vector atoms;
+        for (unsigned i = 0; i < n; ++i)
+            atoms.push_back(sat::literal(trim.mk_var(), false));
+        trim.init_clause();
+        for (auto atom : atoms)
+            trim.add_literal(atom.var(), true);
+        trim.assume(0);
+        for (unsigned i = 0; i < n; ++i) {
+            trim.init_clause();
+            trim.add_literal(atoms[i].var(), false);
+            trim.assume(i + 1);
+        }
+        unsigned long long const used = memory::get_allocation_size() - before;
+        // Copies at the buffer's capacity took 2 n^2 literals, 32 MB here.
+        ENSURE(used < n * n);
+        trim.init_clause();
+        trim.infer(n + 1);
+        ENSURE(trim.trim().size() == n + 2);
+    }
+}
+
+// The deletion path keeps a copy of the reused buffer on the trail too: after
+// a clause of n literals each deleted clause cost n literals of accounted
+// memory.
+static void tst_trim_memory_of_deletions_after_a_wide_clause() {
+    params_ref params;
+    reslimit limit;
+    unsigned const n = 2000;
+    sat::proof_trim trim(params, limit);
+    trim.init_clause();
+    for (unsigned i = 0; i < n; ++i)
+        trim.add_literal(trim.mk_var(), true);
+    trim.assume(0);
+    sat::literal_vector pairs;
+    for (unsigned i = 0; i < n; ++i) {
+        sat::literal b(trim.mk_var(), false), c(trim.mk_var(), false);
+        pairs.push_back(b);
+        pairs.push_back(c);
+        trim.init_clause();
+        trim.add_literal(b.var(), false);
+        trim.add_literal(c.var(), false);
+        trim.assume(i + 1);
+    }
+    unsigned long long const before = memory::get_allocation_size();
+    for (unsigned i = 0; i < n; ++i) {
+        trim.init_clause();
+        trim.add_literal(pairs[2 * i].var(), false);
+        trim.add_literal(pairs[2 * i + 1].var(), false);
+        trim.del();
+    }
+    unsigned long long const after = memory::get_allocation_size();
+    unsigned long long const used = after > before ? after - before : 0;
+    // Copies at the buffer's capacity took n^2 literals, 16 MB here.
+    ENSURE(used < n * n / 2);
+}
+
 void tst_proof_replay() {
+    tst_trim_memory_after_a_wide_clause();
+    tst_trim_memory_of_deletions_after_a_wide_clause();
     tst_trim_double_negation();
     tst_trim_deletes_clauses_with_repeated_literals();
     tst_trim_satisfied_clause();
