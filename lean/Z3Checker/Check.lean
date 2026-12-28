@@ -101,6 +101,25 @@ def Node.isProp : Node → Bool
 def keyTrue (tab : Tab) (ts : List Nat) (k : Nat) : Bool :=
   tab.nodes[k]? == some (.const true) || ts.contains k
 
+/-- An `ite` with a negated guard has the same value as the `ite` with the original guard
+and swapped branches. Keep the branch nodes themselves: equality of their truth keys would
+not suffice for a branch with a numeric value. -/
+def iteSpelling (g : Array Node) (n : Nat) : Option (Nat × Nat × Nat) :=
+  match g[n]? with
+  | some (.ite c a b) =>
+    if c < n && a < n && b < n then
+      match g[c]? with
+      | some (.not p) => if p < c then some (p, b, a) else none
+      | _ => some (c, a, b)
+    else none
+  | _ => none
+
+/-- Two `ite` nodes with the same spelling denote the same full value. -/
+def iteArgsEq (g : Array Node) (x y : Nat) : Bool :=
+  match iteSpelling g x with
+  | some s => iteSpelling g y == some s
+  | none => false
+
 /-- Whether the nodes `x` and `y` are formulas with one truth value when the keys `ts` are true:
 they have one key (`x = y` and `y = x`), or both keys are true (one of `ts`, or the constant),
 or the complements of both are. Then they have one value, as an application reads its
@@ -117,7 +136,8 @@ def propsEq (g : Array Node) (inf : Array Info) (tab : Tab) (ts : List Nat) (x y
 are equal pairwise when the premises `ps` hold, whose key ids are `ts`: a pair is one node
 twice, or two terms with linear forms that are equal as they stand or by a premise (the key of
 their equality is `true` or one of `ps`), or two formulas with one truth value (`propsEq`). An
-argument has to be below its application, as `value` reads it. -/
+argument has to be below its application, as `value` reads it. Arguments without linear
+forms can also be two `ite` nodes related by a guard and branch swap (`iteArgsEq`). -/
 def argsEq (g : Array Node) (inf : Array Info) (tab : Tab) (ps : List KNode) (ts : List Nat)
     (na nb : Nat) : List Nat → List Nat → Bool
   | [], [] => true
@@ -128,7 +148,7 @@ def argsEq (g : Array Node) (inf : Array Info) (tab : Tab) (ps : List KNode) (ts
       | some lx, some ly =>
         let k := normEq (lx.diff ly) true
         k == .const true || ps.contains k
-      | _, _ => propsEq g inf tab ts x y) &&
+      | _, _ => propsEq g inf tab ts x y || iteArgsEq g x y) &&
     argsEq g inf tab ps ts na nb xs ys
   | _, _ => false
 
@@ -157,7 +177,8 @@ premise, or formulas with one truth value. The path is found by a search in the 
 (`linksEq`). -/
 
 /-- Whether the nodes `x` and `y` have one value when the premises `ps` hold, whose key ids are
-`ts`: the test `argsEq` makes on one pair of arguments. -/
+`ts`: the single-pair test from `argsEq`, without application bounds or the `iteArgsEq`
+alternative. -/
 def nodesEq (g : Array Node) (inf : Array Info) (tab : Tab) (ps : List KNode) (ts : List Nat)
     (x y : Nat) : Bool :=
   x == y ||

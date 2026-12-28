@@ -610,6 +610,8 @@ class Log:
         self.graph, self.names, self.sorts, self.proofs, self.functions = graph, {}, {}, {}, {}
         # the node to take for the argument of a quotient by the node `divisor`
         self.argument = lambda node, divisor: node
+        # the node to take for an application that the log spells (Normalizer.representative)
+        self.spelled = lambda node: node
         self.commands = sexpressions(text)
 
     def term(self, s, declared=None):
@@ -631,15 +633,15 @@ class Log:
             # (a function that an input names `(_ array-ext 0)` is a head between bars, a string)
             if len(head) == 3 and head[:2] == ["_", "array-ext"] and isinstance(head[2], str) \
                     and head[2].isascii() and head[2].isdigit():
-                return g.ext(int(head[2]), args)
+                return self.spelled(g.ext(int(head[2]), args))
             raise ValueError("unsupported log operator: %s" % " ".join(map(str, head)))
         if head == "select" and self.selects(s[1:], args):
-            return g.select(args)
+            return self.spelled(g.select(args))
         if head == "store" and self.stores(s[1:], args):
-            return g.store(args)
+            return self.spelled(g.store(args))
         signature = self.signature(head, s[1:], args, declared)
         if signature is not None:
-            return g.application(head, *signature, args)
+            return self.spelled(g.application(head, *signature, args))
         sort = "Real" if any(g.sorts[a] == "Real" for a in args) else "Int"
         if head == "-" and len(args) == 1:
             value = numeral_of(g, args[0])
@@ -812,7 +814,17 @@ class Normalizer:
         self._unit_ids, self._units_seen = {}, 0  # unit_clauses
         # unit_resolved_assumption: whether it is tried, and the clauses it justified
         self.unit_resolution, self.unit_resolved = True, 0
+        # representative: the first application of each (function, argument forms), the
+        # applications that are not the first of theirs, the nodes read so far
+        self._spellings, self._respelled, self._spelled = {}, {}, 0
+        # whether the log is read so, and how many of its applications were read as another node
+        self.reading, self.read_as_another = True, 0
+        self.respelled_assumptions = 0
+        # respelled_assumption: the respelled applications under a node of the input, and for
+        # a respelled application the clauses that make it equal to its representative
+        self._respelled_under, self._equal_steps = {}, {}
         log.argument = self.quotient_argument
+        log.spelled = self.representative
 
     def graph_view(self):
         return self.g.nodes
@@ -1092,6 +1104,277 @@ class Normalizer:
         del self.out[start:]
         self.next_id = first
 
+    # applications that the log, or the input itself, spells in more than one way
+    def representative(self, node):
+        """The node to take for the application `node` that the log spells: the first
+        application of the same function whose arguments have the same linear forms. Z3
+        rewrites the terms of the input before its sat.smt core sees them ((f (+ y 1)) of the
+        input is (f (+ 1 y)) in the log, (- x y) is (+ x (* (- 1) y))), and to the checker an
+        application is a node, known by its function number and its argument nodes: a variable
+        of the linear forms, and another one for another spelling. Read as the node that the
+        input has, the log's clause is the assertion by its key. The input's nodes come first,
+        so an input spelling wins. What is compared of the arguments is `spelling_form`.
+
+        The log is not trusted and neither is this reading of it: the checker checks every
+        step over the nodes that the step names. The assertions are read before there is a
+        normalizer (from_z3) and stay as the input spells them: two spellings of one
+        application in the input are two nodes, equal by a congruence step where a step needs
+        it (`respelled_assumption`).
+
+        Not every log is better read so. Z3 keeps some spellings apart ((f (+ x y)) and
+        (f (+ y x)), (f (mod x 3)) and (f (+ x (* (- 3) (div x 3))))) and relates the two
+        applications by lemmas of its own (`comm` and `cc` hints, the definition of mod). Read
+        as one node, such a lemma is (= A A) and says nothing, and a later congruence, array or
+        input-clause step that rested on it over the input's other spelling is not justified.
+        So the reading can be turned off (`reading`), and `certificate` runs the normalizer
+        once more without it when a run that read an application as another node
+        (`read_as_another`) is not justified."""
+        if not self.reading:
+            return node
+        self.read_spellings()
+        found = self._respelled.get(node, node)
+        if found != node:
+            self.read_as_another += 1
+        return found
+
+    def read_spellings(self):
+        """Bring the table of spellings (`_spellings`, `_respelled`) up to date with the nodes
+        of the graph: the input's when first called, then what the log added since."""
+        self.k.extend()
+        nodes, first, respelled = self.g.nodes, self._spellings, self._respelled
+        while self._spelled < len(nodes):
+            n = self._spelled
+            self._spelled += 1
+            kind, args = nodes[n]
+            if kind in refcheck.APPLICATIONS:
+                # a function number is one name and signature, so one kind
+                found = first.setdefault((args[0],) + tuple(map(self.spelling_form, args[1:])), n)
+                if found != n:
+                    respelled[n] = found
+
+    def spelling_form(self, x):
+        """What two spellings of an application have in common at the argument node x, as a
+        congruence step of the checker compares arguments (refcheck.arguments_equal): the
+        linear form of a term, constant included, over the representatives of the applications
+        in it (nested applications are read bottom-up: an argument is below its application);
+        the key of a formula; an ite's guard and branch nodes up to a guard negation and
+        branch swap; of anything else the node."""
+        lin = self.k.lins[x]
+        if lin is None:
+            if self.g.nodes[x][0] in refcheck.PROPOSITIONS:
+                return self.k.pos[x]
+            spelling = refcheck.ite_spelling(self.g.nodes, x)
+            return ("ite", *spelling) if spelling is not None else -1 - x
+        (pairs, constant), den = lin
+        respelled = self._respelled
+        if den == 1 and not (respelled and any(v >> 1 in respelled for v, _ in pairs)):
+            return lin[0]
+        total = {}
+        for v, c in pairs:
+            v = 2 * respelled.get(v >> 1, v >> 1) + (v & 1)
+            total[v] = total.get(v, 0) + Fraction(c, den)
+        return tuple(sorted((v, c) for v, c in total.items() if c)), Fraction(constant, den)
+
+    def respelled_assumption(self, lits):
+        """An input clause over an application that the input itself spells in two ways, in
+        two assertions ((f (- x y)) and (f (+ (- y) x))). The log has one spelling for both,
+        read as the first of the two (`representative`): the clause is over the first, and the
+        assertion it comes from is over the second. For each application under a candidate
+        assertion that is not the first of its spelling, the clauses that make it equal to the
+        first are emitted (`equal_to_representative`: congruence steps), and with those among
+        its clauses the case search with linear lemmas, as `run` tried it before, derives the
+        clause from the assertion. Of a wide conjunction the search assumes only the conjuncts
+        connected to the clause (`assertion_parts`), and only the applications under those are
+        made equal: the equalities of a thousand other conjuncts are a thousand clauses that
+        each search would carry. Returns the id of the clause's step, or None with nothing
+        emitted."""
+        self.read_spellings()
+        under = self._respelled_under
+        for i in self.candidates(lits):
+            respelled = set()
+            for part in self.assertion_parts(i, lits):
+                if part not in under:  # nodes of the input: read once, whatever the log adds
+                    under[part] = [m for m in self.k.leaves(part) if m in self._respelled]
+                respelled.update(under[part])
+            if not respelled:
+                continue
+            start, first, known, given = len(self.out), self.next_id, {}, []
+            for m in sorted(respelled):
+                ids = self.equal_to_representative(m, known)
+                if ids is None:
+                    break
+                given.extend(ids)
+            else:
+                cid = self.by_cases(lits, conflict_limit=500, assertion=i, theory=50,
+                                    given=list(dict.fromkeys(given)))
+                if cid is not None:
+                    self._equal_steps.update(known)
+                    return cid
+            self.take_back(start, first)
+        return None
+
+    def equal_to_representative(self, m, known, replacements=None):
+        """The ids of clauses from which (= M R) follows by unit propagation, R the
+        representative of the respelled application M; emitted and indexed unless an earlier
+        clause kept them (`_equal_steps`) or `known` has them (application -> ids, extended
+        here: what this search emitted, kept by the caller when the search succeeds). None
+        when a step fails (the caller takes back what was emitted). The last is a congruence
+        step for (= M R). It needs no premise for two arguments with one linear form as they
+        stand ((- x y) and (+ (- y) x)). Two arguments that have one form only over the
+        representatives of the applications in them ((+ 2 (f (- x y))) and (+ (f (+ (- y) x))
+        2)) are equal by a linear step from the equalities of those applications, derived
+        first, and that equality is the premise. A caller supplying `replacements` uses
+        its own map and cache, possibly seeded with steps other than congruence."""
+        if replacements is None and m in self._equal_steps:
+            return self._equal_steps[m]
+        if m in known:
+            return known[m]
+        g = self.g
+        mapping = self._respelled if replacements is None else replacements
+        r = mapping[m]
+        guard, ids = [], []
+        for x, y in zip(g.nodes[m][1][1:], g.nodes[r][1][1:]):
+            lx, ly = self.k.lin(x), self.k.lin(y)
+            if x == y or lx is None or ly is None \
+                    or refcheck.norm_eq(refcheck.frac_diff(lx, ly), True) == ("const", True):
+                continue  # one node, one formula/ite spelling, or one linear form
+            premises = []
+            for n in dict.fromkeys(v >> 1 for form in (lx, ly) for v, _ in form[0][0]):
+                if n in mapping and n != m:
+                    below = self.equal_to_representative(n, known) if replacements is None else known.get(n)
+                    if below is None:
+                        return None
+                    ids.extend(below)
+                    premises.append(-(g.node("=", [n, mapping[n]], "Bool") + 1))
+            stated = g.node("=", [x, y], "Bool") + 1
+            cid = self.theory(premises + [stated], trim=True)
+            if cid is None:
+                return None
+            self.index(cid)
+            ids.append(cid)
+            guard.append(-stated)
+        cid = self.emit("c", list(dict.fromkeys(guard)) + [g.node("=", [m, r], "Bool") + 1])
+        self.index(cid)
+        known[m] = list(dict.fromkeys(ids + [cid]))
+        return known[m]
+
+    def store_read(self, m):
+        """The array axiom and read-over-write operands of m, if any."""
+        g = self.g
+        kind, args = g.nodes[m]
+        if kind not in refcheck.APPLICATIONS or len(args) < 2:
+            return None
+        axiom = g.axioms.get(g.sorts[args[1]])
+        if axiom is None:
+            return None
+        select, store, _ = axiom
+        parts = refcheck.read_of_store(g.nodes, select, store, m)
+        return (axiom, parts) if parts is not None else None
+
+    def read_replacement(self, m):
+        """A checked unit read-over-write instance, if the index relationship needs no premises."""
+        read = self.store_read(m)
+        if read is None:
+            return None
+        g = self.g
+        (select, store, node), parts = read
+        _, s, js, a, indices, value = parts
+        if refcheck.arguments_differ(self.k, (), s, m, indices, js):
+            value = g.select([a, *js])
+        elif not refcheck.arguments_equal(g.nodes, self.k, (), (), s, m, indices, js):
+            return None
+        if self.k.lin(value) is None:
+            return None
+        lit = g.node("=", [m, value], "Bool") + 1
+        self.k.extend()
+        if not refcheck.store_ok(g.nodes, self.k, (), (), select, store, lit):
+            return None
+        cid = self.emit("w", [lit], prefix="%d " % (len(self.assertions) + g.added[node]))
+        self.index(cid)
+        return value, cid
+
+    def read_over_write_candidates(self, lits):
+        candidates = self.candidates(lits)
+        yield from candidates
+        if len(candidates) == len(self.assertions):
+            return
+        # A rewrite can erase every shared leaf, even when another assertion still matches.
+        if not hasattr(self, "_store_read_assertions"):
+            self._store_read_assertions = sorted({
+                i for leaf, indices in self._occ.items() if self.store_read(leaf) is not None
+                for i in indices
+            })
+        tried = set(candidates)
+        yield from (i for i in self._store_read_assertions if i not in tried)
+
+    def read_over_write_assumption(self, lits):
+        """Recover a logged clause whose source contains a read simplified before logging.
+
+        Walk the source applications inside-out. A read axiom gives a replacement for the
+        read itself; an enclosing application can be matched against one in the logged clause
+        using the linear forms of its arguments after those replacements. These forms only
+        guide the search: the corresponding congruence and arithmetic steps must still check.
+        """
+        g = self.g
+        self.k.extend()
+
+        def application_key(m, replacements):
+            kind, (fun, *args) = g.nodes[m]
+            forms = []
+            for a in args:
+                lin = self.k.lin(a)
+                if lin is None:
+                    forms.append(self.k.pos[a] if g.nodes[a][0] in refcheck.PROPOSITIONS else -1 - a)
+                    continue
+                (pairs, constant), den = lin
+                total, offset = {}, Fraction(constant, den)
+                for v, c in pairs:
+                    replacement = replacements.get(v >> 1)
+                    if replacement is None:
+                        total[v] = total.get(v, 0) + Fraction(c, den)
+                        continue
+                    # A read may be replaced by a sum, not just another variable.
+                    (terms, const), divisor = self.k.lin(replacement)
+                    scale = Fraction(c, den * divisor)
+                    offset += scale * const
+                    for w, d in terms:
+                        total[w] = total.get(w, 0) + scale * d
+                forms.append((tuple(sorted((v, c) for v, c in total.items() if c)), offset))
+            return kind, fun, tuple(forms)
+
+        targets = {}
+        for l in lits:
+            for m in sorted(self.k.leaves(abs(l) - 1)):
+                if g.nodes[m][0] in refcheck.APPLICATIONS:
+                    targets.setdefault(application_key(m, {}), m)
+        for i in self.read_over_write_candidates(lits):
+            start, first = len(self.out), self.next_id
+            replacements, known = {}, {}
+            leaves = set().union(*(self.k.leaves(p) for p in self.assertion_parts(i, lits)))
+            for m in sorted(leaves):
+                if g.nodes[m][0] not in refcheck.APPLICATIONS:
+                    continue
+                read = self.read_replacement(m)
+                if read is not None:
+                    replacements[m], cid = read
+                    known[m] = [cid]
+                elif replacements:
+                    key = application_key(m, replacements)
+                    target = targets.get(key)
+                    if target is None or key == application_key(m, {}):
+                        continue
+                    replacements[m] = target
+                    if self.equal_to_representative(m, known, replacements) is None:
+                        break
+            else:
+                if known:
+                    given = list(dict.fromkeys(cid for ids in known.values() for cid in ids))
+                    cid = self.by_cases(lits, conflict_limit=500, assertion=i, theory=50, given=given)
+                    if cid is not None:
+                        return cid
+            self.take_back(start, first)
+        return None
+
     def refute(self, key):
         """Emit steps deriving the unit clause [not key] from input facts; its id, or None."""
         kn = self.k.kn
@@ -1286,11 +1569,12 @@ class Normalizer:
         self.next_id, self.clauses, self.occurrences = mark[1:]
         return None
 
-    def by_cases(self, lits, conflict_limit=5000, assertion=None, radius=None, theory=0):
+    def by_cases(self, lits, conflict_limit=5000, assertion=None, radius=None, theory=0, given=()):
         """Derive the propositional consequence `lits` from the gate clauses of its subformulas
         (tautology steps) and leaf equivalences, and, with `assertion`, from that input
         assertion as a unit clause: CDCL under the complement of `lits`, each learned clause
-        (with `lits` added) a RUP step. Returns the id of the step for `lits`, or None."""
+        (with `lits` added) a RUP step. given: ids of clauses of the certificate to search
+        with as well. Returns the id of the step for `lits`, or None."""
         if not hasattr(self, "_gate_ids"):
             self._gate_ids, self._leaf_of_key, self._leaf_ids, self._ite_ids = {}, {}, {}, {}
         if any(-l in lits for l in lits):
@@ -1304,7 +1588,7 @@ class Normalizer:
              self._ite_ids) = mark[1:]
             return None
 
-        local = []
+        local = list(given)
         cone, order, stack = set(), [], [abs(l) - 1 for l in lits]
         for a in ([] if assertion is None else assertion if isinstance(assertion, list) else [assertion]):
             for c in self.assertion_parts(a, lits, radius):
@@ -1422,6 +1706,13 @@ class Normalizer:
                         cid = self.by_cases(lits, conflict_limit=500, assertion=i, theory=50)
                         if cid is not None:
                             break
+                    if cid is None and self.reading:
+                        # over an application that another assertion spells another way
+                        cid = self.respelled_assumption(lits)
+                        if cid is not None:
+                            self.respelled_assumptions += 1
+                    if cid is None and self.g.axioms:
+                        cid = self.read_over_write_assumption(lits)
                     if cid is None:
                         # Simplified by Z3 in a context the log does not record: an obligation,
                         # proved outside the checker (the hybrid route).
@@ -1810,8 +2101,11 @@ class Normalizer:
 
         def one_truth_value(x, y):
             """The literals of the lemma that give the formula nodes x and y one truth value
-            (none when they have one key), or None: not two formulas, or the lemma's complement
-            does not make both true or both false (Lean: Z3Checker.propsEq)."""
+            (none when they have one key or are equivalent ites), or None when no case applies
+            (Lean: Z3Checker.propsEq, iteArgsEq)."""
+            spelling = refcheck.ite_spelling(g.nodes, x)
+            if spelling is not None and spelling == refcheck.ite_spelling(g.nodes, y):
+                return []
             if g.nodes[x][0] not in refcheck.PROPOSITIONS or g.nodes[y][0] not in refcheck.PROPOSITIONS:
                 return None
             kx, ky = self.k.key(x, True), self.k.key(y, True)
@@ -2186,40 +2480,66 @@ def propagate(clauses, lits, pool, occurrences, values=None):
         value[-l] = True
         value[l] = False
     reason, order = {}, []
-    candidates = list(pool) if pool is not None else None
-    queue = [-l for l in lits]
+    watches = {} if pool is not None else None
+    queue = [] if pool is not None else [-l for l in lits]
     conflict = None
+
+    def assign(l, cid):
+        value[l], value[-l] = True, False
+        reason[l] = cid
+        order.append(cid)
+        queue.append(l)
 
     def visit(cid):
         nonlocal conflict
         open_lit = None
-        for l in clauses[cid]:
+        clause = clauses[cid]
+        remaining = iter(clause) if watches is not None else clause
+        for l in remaining:
             v = value.get(l)
             if v is True:
                 return False
             if v is None:
                 if open_lit is not None and open_lit != l:
+                    if watches is not None:
+                        watch = [open_lit, l, remaining, cid]
+                        watches.setdefault(open_lit, []).append(watch)
+                        watches.setdefault(l, []).append(watch)
                     return False
                 open_lit = l
         if open_lit is None:
             conflict = cid
             return True
-        value[open_lit], value[-open_lit] = True, False
-        reason[open_lit] = cid
-        order.append(cid)
-        queue.append(open_lit)
+        assign(open_lit, cid)
         return False
 
-    if candidates is not None:
-        changed = True
-        while changed and conflict is None:
-            changed = False
-            for cid in candidates:
-                if cid in clauses and all(value.get(l) is not True for l in clauses[cid]):
-                    before = len(order)
-                    if visit(cid):
+    if watches is not None:
+        # Seed in pool order. After that only a falsified watch can make a clause unit.
+        for cid in dict.fromkeys(pool):
+            if cid in clauses and visit(cid):
+                break
+        while conflict is None and queue:
+            false_lit = -queue.pop()
+            for watch in watches.pop(false_lit, ()):
+                a, b, remaining, cid = watch
+                other = b if a == false_lit else a
+                v = value.get(other)
+                if v is True:
+                    continue
+                # Earlier literals are false or are the other watch: resume the scan.
+                for l in remaining:
+                    w = value.get(l)
+                    if l != other and w is not False:
+                        watch[0], watch[1] = other, l
+                        # A true literal needs no wakeup, but still blocks the other watch.
+                        if w is None:
+                            watches.setdefault(l, []).append(watch)
                         break
-                    changed = changed or len(order) > before
+                else:
+                    if v is False:
+                        conflict = cid
+                        break
+                    assign(other, cid)
     else:
         for cid, c in clauses.items():
             if len(c) <= 1 and visit(cid):
@@ -2345,7 +2665,7 @@ class Equalities:
             form, constant, used = self.reduced(p[1])
             if not form:
                 if constant:
-                    self.contradiction = self.multipliers(i, used, 1 if constant > 0 else -1)
+                    self.contradiction = self.multipliers([i], used, 1 if constant > 0 else -1)
                     return
                 continue
             v = min(form)
@@ -2400,14 +2720,14 @@ class Equalities:
             constant = self.subtract(form, constant, used, v)
         return form, constant, used
 
-    def multipliers(self, position, used, sign=1):
-        """Integer multipliers, one per premise, of sign * (the premise at `position` + factor *
-        sum, ... over `used`): each sum is replaced by what it is a sum of, the latest first, and
-        the result is scaled by its least common denominator."""
+    def multipliers(self, positions, used, sign=1):
+        """Integer multipliers, one per premise, of sign * (the premises at `positions` + factor
+        * sum, ... over `used`): each sum is replaced by what it is a sum of, the latest first,
+        and the result is scaled by its least common denominator."""
         weights = [0] * len(self.sums)
         for j, c in used:
             weights[j] += sign * c
-        found = {position: sign}
+        found = dict.fromkeys(positions, sign)
         for k in range(len(weights) - 1, -1, -1):
             weight = weights[k]
             if weight:
@@ -2432,22 +2752,173 @@ class Equalities:
         form, constant, used = self.reduced(bound[1])
         if form or constant < 0 or (constant == 0 and bound[0] != "lt"):
             return None
-        return self.multipliers(position, used)
+        return self.multipliers([position], used)
+
+
+def difference_form(pairs):
+    """Whether the (variable, coefficient) pairs of a linear form are those of a difference
+    bound: x - y, x or -x alone, or no variable."""
+    if len(pairs) == 2:
+        return pairs[0][1] in (1, -1) and pairs[0][1] + pairs[1][1] == 0
+    return not pairs or (len(pairs) == 1 and pairs[0][1] in (1, -1))
+
+
+def parent_cycle(parent, nodes):
+    """The links of a cycle among `parent` (node -> the link (tail, ...) that last lowered the
+    node's distance, or None), or None when there is no cycle. `nodes` has every node with a
+    link in `parent`, and the search costs their number."""
+    walk = {}
+    for start in nodes:
+        v = start
+        while parent[v] is not None and v not in walk:
+            walk[v] = start
+            v = parent[v][0]
+        if parent[v] is not None and walk[v] == start:  # this walk came back to v
+            cycle, u = [parent[v]], parent[v][0]
+            while u != v:
+                cycle.append(parent[u])
+                u = parent[u][0]
+            return cycle
+    return None
+
+
+def negative_cycle(premises, bounds):
+    """Multipliers as `farkas` returns them, or None, for premises that are all difference
+    bounds (`difference_form`): the bounds x - y + c <= 0 or < 0 at the positions `bounds`,
+    equalities x - y + c = 0, true constants. No z3 solver is made (a lemma of difference
+    logic is such a query, and a solver for each was most of the normalizer's time on QF_IDL
+    files).
+
+    The equalities are eliminated from each bound (`Equalities`: a difference equality puts a
+    variable and a constant in the place of another variable, so a bound stays a difference
+    bound). A bound with no variable left is a contradiction by itself or holds. Any other is
+    an edge of a graph over the variables and one node for zero: x - y + c <= 0 goes from y to
+    x with the weight (-c, 0), a strict bound with (-c, -1), pairs that are compared and added
+    as such. The bounds have a solution exactly when no cycle has a weight below (0, 0), and
+    the bounds of such a cycle sum to a contradiction with the multiplier 1 each (the
+    multipliers of the equalities used in them are `Equalities.multipliers`).
+
+    The cycle is looked for in three steps, so that a query costs about its size unless many
+    cycles cross one another:
+    - nodes with no edge in or no edge out are on no cycle and are left out, again and again
+      (a chain of bounds beside the cycle goes that way);
+    - a node left with one edge in and one out is passed through: the edges from one node
+      with another count of edges (a hub) to the next are one link, with their weights added.
+      A cycle with no hub on it, or with one, is tested by itself (a lemma is such a cycle);
+    - over the hubs and the links between them, Bellman-Ford from the distance (0, 0)
+      everywhere: a round lowers the distances over the links out of the nodes that the round
+      before lowered, and the search ends when a round lowers none (a solution) or when the
+      links that last lowered each node (`parent`) have a cycle among them, which then has a
+      negative weight. The cycle is looked for when a round has passed as many links as there
+      are hubs since the last look, and after every round from the round with the number of
+      the hubs on: a distance lowered in that round means there is such a cycle then. A look
+      walks the hubs only (`parent_cycle`), so the looks cost no more than the rounds between
+      them, whatever the number of nodes passed through."""
+    solved = Equalities(premises)
+    if solved.contradiction is not None:
+        return solved.contradiction
+    answer = lambda edges: solved.multipliers([e[3] for e in edges], [u for e in edges for u in e[4]])
+    nodes, edges = {}, []  # (tail, head, weight, position, the sums of equalities subtracted)
+    for i in bounds:
+        form, constant, used = solved.reduced(premises[i][1])
+        weight = (-constant, -1 if premises[i][0] == "lt" else 0)
+        if not form:
+            if weight < (0, 0):
+                return answer([(None, None, weight, i, used)])
+            continue
+        ends = [None, None]  # the variable with -1, the one with 1; None is the node for zero
+        for v, c in form.items():
+            ends[c == 1] = v
+        edges.append((nodes.setdefault(ends[0], len(nodes)), nodes.setdefault(ends[1], len(nodes)), weight, i, used))
+    count = len(nodes)
+    leaving, entering = [[] for _ in range(count)], [[] for _ in range(count)]
+    for e in edges:
+        leaving[e[0]].append(e)
+        entering[e[1]].append(e)
+    outs, ins = [len(found) for found in leaving], [len(found) for found in entering]
+    dead, todo = [False] * count, [v for v in range(count) if not outs[v] or not ins[v]]
+    while todo:
+        v = todo.pop()
+        if dead[v]:
+            continue
+        dead[v] = True
+        for e in leaving[v]:
+            if not dead[e[1]]:
+                ins[e[1]] -= 1
+                if not ins[e[1]]:
+                    todo.append(e[1])
+        for e in entering[v]:
+            if not dead[e[0]]:
+                outs[e[0]] -= 1
+                if not outs[e[0]]:
+                    todo.append(e[0])
+    live = [v for v in range(count) if not dead[v]]
+    for v in live:
+        if len(leaving[v]) != outs[v]:
+            leaving[v] = [e for e in leaving[v] if not dead[e[1]]]
+    hub = [not dead[v] and (outs[v] != 1 or ins[v] != 1) for v in range(count)]
+    links = [[] for _ in range(count)]  # of a hub: (the hub, the next hub, weight, edges)
+    passed = [False] * count
+    for start in [v for v in live if hub[v]] + [v for v in live if not hub[v]]:
+        if passed[start]:
+            continue
+        hub[start] = True  # or a node of a cycle without a hub: the cycle is a link to itself
+        for e in leaving[start]:
+            chain, v = [e], e[1]
+            while not hub[v]:
+                passed[v] = True
+                chain.append(leaving[v][0])
+                v = leaving[v][0][1]
+            weight = (sum(e[2][0] for e in chain), sum(e[2][1] for e in chain)) if len(chain) > 1 else chain[0][2]
+            if v != start:
+                links[start].append((start, v, weight, chain))
+            elif weight < (0, 0):
+                return answer(chain)
+    active = [v for v in live if links[v]]
+    hubs = [v for v in live if hub[v]]  # the nodes a link ends at are among them
+    distance, parent, listed = [(0, 0)] * count, [None] * count, [False] * count
+    rounds = scanned = 0
+    while active:
+        rounds += 1
+        lowered = []
+        for v in active:
+            d = distance[v]
+            for link in links[v]:
+                new = (d[0] + link[2][0], d[1] + link[2][1])
+                if new < distance[link[1]]:
+                    if not listed[link[1]]:
+                        listed[link[1]] = True
+                        lowered.append(link[1])
+                    distance[link[1]], parent[link[1]] = new, link
+            scanned += len(links[v])
+        for v in lowered:
+            listed[v] = False
+        active = lowered
+        if active and (scanned >= len(hubs) or rounds >= len(hubs)):
+            scanned = 0
+            cycle = parent_cycle(parent, hubs)
+            if cycle is not None:
+                return answer([e for link in cycle for e in link[3]])
+    return None
 
 
 def farkas(premises):
     """Nonnegative integer multipliers (any sign on equalities) that sum the premises t_i <= 0,
     t_i < 0 and t_i = 0 to a contradiction (no variable left, and a positive constant, or zero with
     a strict premise used), or None. Equalities and at most one bound are solved by elimination
-    (`Equalities`); anything else is an exact rational LP through z3, one equation per variable
-    over the premises that mention it. A disequality t_i != 0 among the premises is no part of
-    a sum: its multiplier is 0."""
+    (`Equalities`), difference bounds by a cycle of negative weight (`negative_cycle`);
+    anything else is an exact rational LP through z3, one equation per variable over the
+    premises that mention it. A disequality t_i != 0 among the premises is no part of a sum:
+    its multiplier is 0 (and the query is an LP)."""
     for i, p in enumerate(premises):  # a false constant premise alone suffices
         if p[0] == "const" and not p[1]:
             return [1 if j == i else 0 for j in range(len(premises))]
     bounds = [i for i, p in enumerate(premises) if p[0] in ("le", "lt")]
-    if len(bounds) <= 1 and all(p[0] in ("le", "lt", "const") or (p[0] == "eq" and p[2]) for p in premises):
-        return Equalities(premises).refutation(bounds[0] if bounds else None)
+    if all(p[0] in ("le", "lt", "const") or (p[0] == "eq" and p[2]) for p in premises):
+        if len(bounds) <= 1:
+            return Equalities(premises).refutation(bounds[0] if bounds else None)
+        if all(p[0] == "const" or difference_form(p[1][0]) for p in premises):
+            return negative_cycle(premises, bounds)
     columns, constants = lp_columns(premises)
     strict = [i for i, p in enumerate(premises) if p[0] == "lt"]
     rows = ["(>= y%d 0.0)" % i for i, p in enumerate(premises) if p[0] in ("le", "lt")]
@@ -2665,22 +3136,47 @@ def certificate(source, log_text):
     logged without a literal a unit refutes) may have followed from those. So a log that is not
     justified with such clauses in it is normalized once more without that step, and the second
     certificate is taken when every step of it is justified. The cost is a second run for an
-    input that is rejected either way, when the step was used."""
-    text, stats, done, resolved = normalized(source, log_text, True)
-    if resolved and (not done or stats.get("x") or stats.get("o")):
+    input that is rejected either way, when the step was used.
+
+    The same for the reading of the log's applications (`Normalizer.representative`): where
+    Z3's log keeps two spellings of an application apart and relates them by lemmas of its own,
+    a step that rested on such a lemma is not justified once both are read as one node. So a
+    log that is not justified after using either respelling mechanism is normalized without
+    both (first with unit resolution and, when used there, without it). This is the normalization
+    that ran before respelling. The first certificate with every step justified is taken;
+    an input that is rejected either way costs up to four runs."""
+    def justified(run):
+        return run[2] and not run[1].get("x") and not run[1].get("o")
+
+    first = normalized(source, log_text, True)
+    if justified(first):
+        return first[:3]
+    # (unit_resolution, reading) of the runs to try yet
+    pending = [(False, True)] if first[3] else []
+    if first[4] or first[5]:
+        pending.append((True, False))
+    while pending:
+        unit_resolution, reading = pending.pop(0)
         try:
-            again = normalized(source, log_text, False)
-        except Exception:  # noqa: BLE001 -- the first run stands, with what it could not justify
-            return text, stats, done
-        if again[2] and not again[1].get("x") and not again[1].get("o"):
-            text, stats, done = again[:3]
-    return text, stats, done
+            again = normalized(source, log_text, unit_resolution, reading)
+        except Exception:  # noqa: BLE001 -- the first run stands, unless a later one is justified
+            continue
+        if justified(again):
+            return again[:3]
+        if reading and (again[4] or again[5]) and (True, False) not in pending:
+            pending.append((True, False))
+        if unit_resolution and not reading and again[3]:
+            pending.append((False, False))
+    return first[:3]
 
 
-def normalized(source, log_text, unit_resolution):
-    """One run of the normalizer, with `unit_resolved_assumption` or without: the certificate
-    text, its steps by kind, whether the empty clause was derived, and how many input clauses
-    that step justified."""
+def normalized(source, log_text, unit_resolution, reading=True):
+    """One run of the normalizer, with `unit_resolved_assumption` or without, the applications
+    of the log read as the first of their spelling (`Normalizer.representative`) or as the log
+    has them: the certificate text, its steps by kind, whether the empty clause was derived,
+    how many input clauses that step justified, how many applications of the log were read
+    as another node, and how many clauses the respelled-assumption search justified. A run
+    without the log reading also skips that search."""
     graph = Graph()
     context = z3.Context()
     sys.setrecursionlimit(100000)
@@ -2692,7 +3188,7 @@ def normalized(source, log_text, unit_resolution):
     graph.input = len(graph.nodes)  # what the log adds from here on is no term of the input
     log = Log(graph, log_text)
     norm = Normalizer(graph, assertions, log)
-    norm.unit_resolution = unit_resolution
+    norm.unit_resolution, norm.reading = unit_resolution, reading
     done = norm.run()
     lines = ["z3cert 1"]
     for i, (kind, args) in enumerate(graph.nodes):
@@ -2713,7 +3209,8 @@ def normalized(source, log_text, unit_resolution):
         stats[line[0]] = stats.get(line[0], 0) + 1
     if "fail_reasons" in norm.stats:
         stats["fail_reasons"] = norm.stats["fail_reasons"]
-    return "\n".join(lines) + "\n", stats, done, norm.unit_resolved
+    return ("\n".join(lines) + "\n", stats, done, norm.unit_resolved,
+            norm.read_as_another, norm.respelled_assumptions)
 
 
 def main():

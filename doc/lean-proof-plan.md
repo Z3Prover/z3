@@ -6936,6 +6936,170 @@ of 20 lemmas), five arena tests (`log-cut/sum-of-equalities`,
 `sum-of-strict-bounds`, `even-term-equals-odd-application`,
 `equality-and-loose-bounds`, `log-euf/equality-without-integer-root`).
 
+### The normalizer watches restricted RUP antecedents (2026-12-27)
+
+After an initial pass over the logged dependency pool, `z3cert.py` visits a
+clause only when one of its two watched literals becomes false. Replacement
+search resumes after the last inspected literal, so propagation does not
+rescan the whole pool or start over on wide clauses. Conflict dependencies
+are still emitted in propagation order and replayed by the unchanged
+verified checker.
+
+### The verified route recovers reads of stores simplified before logging (2026-12-27)
+
+For `log assume`, `z3cert.py` can now recover a read-over-write rewrite from
+the source assertion even when the log contains no array lemma. For indices
+that are equal or provably distinct without premises, it emits an existing
+`w` step and uses checked congruence and linear reasoning to recover the
+logged clause. The original assertions and the Lean checker are unchanged.
+
+### The verified route reads an application the log spells another way as the input's (2026-12-27)
+
+Coverage of the verified route, in the normalizer only (`lean/checker/z3cert.py`,
+not trusted): no change to the checker, its proof, `refcheck.py`, the
+certificate format or a limit, and nothing asserted. Z3 rewrites the terms of
+the input before its sat.smt core sees them (`(f (+ y 1))` is `(f (+ 1 y))` in
+the log, `(- x y)` is `(+ x (* (- 1) y))`). For the checker a linear term is
+its linear form, but an application is a node, a term of its own for each
+spelling of its arguments: the log's clause had another key than the
+assertion, no search related the two applications, and the clause stayed an
+obligation (`input clause not structurally implied`). Ten QF_UFLIA files of
+the SMT-LIB sample (wisas `xs_*`, mathsat/Wisa `xs-*`) stopped at one such
+obligation and at nothing else; the scripts route accepts these steps.
+
+Now (1) an application of the log is read as the first application of the
+same function whose arguments have the same linear forms, constants included,
+over the applications inside them read the same way; a formula argument by
+its key (`Normalizer.representative`, as `quotient_argument` reads the
+argument of a quotient). The input's nodes come first, so the log's clause is
+over the input's application and is the assertion by its key. (2) The
+assertions are read as they are spelled (`from_z3` is untouched: the reading
+of the input is what a certificate's `A` lines state), so an input that
+spells one application in two ways in two assertions has two nodes, and the
+log's clause over the first does not follow by keys from the assertion over
+the second. Where such a clause would become an obligation
+(`Normalizer.respelled_assumption`), a `c` step gives the equality of the
+two, with no premise when the arguments have one linear form; for arguments
+that have one form only over applications spelled two ways, the equality of
+the arguments is a linear step from those applications' equalities. With
+these clauses the case search with linear lemmas that `run` already had
+(unchanged limits) derives the clause from the assertion; what a candidate
+assertion that does not give the clause emitted is taken back. Every step is
+checked by `z3check` over the nodes it names: a wrong reading is a failed
+step or an obligation, not an accepted certificate.
+
+Measured 2026-12-27 (`state/iter-188/impl/sweep.py`, one process a file):
+the ten `xs` files certify, with the same steps and one `a` step in place of
+the obligation (xs-11-18-3-3-4-1: 2,484 steps checked, certificate 229,946 ->
+229,878 B, normalizer 0.30 -> 0.13 s since the searches that failed are not
+run). Over the 182 sample files with a saved trimmed log: certified 125 ->
+135, none lost, 172 certificates of the same size, normalizer 95.6 -> 94.7 s
+in total. Not covered: Bool arguments in another order (`(k (or p q))`
+against `(k (or q p))`), arguments that differ by an `ite` with a flipped
+condition (QF_UFLIA hard5/16/17/20), stores that Z3 rebuilds.
+
+The reading by itself loses inputs (found in review; the sample has none, so
+"none lost" above held only there). Z3 keeps some spellings apart: a sum of
+variables in another order, `(f (+ x y))` and `(f (+ y x))`, and `(mod x 3)`
+against `(+ x (* (- 3) (div x 3)))`. Its log has both applications and
+relates them by lemmas of its own (`comm` and `cc` hints, the definition of
+`mod`), from which the normalizer wrote `c` steps before. With both read as
+one node the lemma is `(= A A)`, and a later congruence, array or
+input-clause step over the input's other spelling is not justified: `(= x w)
+(>= z (+ 1 (h x (f (+ x y))))) (<= z (h w (f (+ y x))))` certified with 8
+steps and then ended with `euf lemma not justified`. On random inputs over
+such spellings 22 of 594 that certified were lost (10 of 957 over all
+spellings). If neither run with respelling is justified and either used it,
+`z3cert.certificate` retries with both the log reading and
+`respelled_assumption` disabled. Each mode can retry without
+`unit_resolved_assumption`, so there are at most four runs. The first
+justified result is taken. The initial review fix recovered the lost random
+inputs with unchanged gains (765 and 1,914), and on the 182 sample files the
+125 shared successes had byte-identical certificates. The fallback does not
+combine respelling for one application with Z3's own lemma for another.
+
+`respelled_assumption` gives its search the equalities of the applications
+under the conjuncts that the search assumes (`assertion_parts`), not of the
+whole candidate assertion: with two conjunctions of 1,600 conjuncts each,
+spelled two ways, 26.5 -> 17.5 s (the base, which leaves 3,200 obligations,
+9.8 s; what remains quadratic is the table copy of each failed search before
+it, as on the base).
+
+Tests: `lean/python/test_proof_to_lean_checker_respelled_arguments.py`
+(inputs whose log respells an application, inputs that spell one application
+in two ways, three `xs` files, satisfiable inputs with the log of an
+unsatisfiable sibling, the input read as spelled; seven inputs whose
+spellings the log keeps apart, which runs `certificate` makes, the clauses
+given to the search of a wide conjunction), three arena tests of `log
+assume` (`respelled-argument`, `argument-spelled-two-ways`,
+`respelled-real-argument`).
+
+2026-12-27: The verified route now reconnects logged assumptions over
+`k(ite p r q)` to input assertions over `k(ite (not p) q r)`. The guard-swap
+spelling keeps the original branch nodes, and the proved congruence check
+compares full values, not just truth keys. The scripts route is unchanged.
+
+### The normalizer reads a lemma of difference logic off a negative cycle (2026-12-27)
+
+Scale of the verified route, in the normalizer only (`lean/checker/z3cert.py`,
+not trusted): no change to the checker, its proof, `refcheck.py` or the
+certificate format, and no limit touched. Since 2026-12-21 `farkas` answers
+a query of equalities and at most one bound by elimination; a query with two
+bounds or more was still an LP in a z3 solver of its own, about 0.5 ms
+whatever its size. A lemma of difference logic is such a query and no
+linear program: each premise is `x - y + c <= 0` (or `< 0`, `= 0`; one
+variable in place of two), an edge of a graph over the variables, and the
+premises have no solution exactly when a cycle has negative weight (zero,
+with a strict bound on it). The multipliers are 1 on the bounds of the cycle.
+
+Now `farkas` answers a query whose premises are all of that form (true
+constants passed over) by `negative_cycle`, and every other query goes to
+the LP as before (also one with a disequality among the premises). The
+equalities are eliminated from each bound by `Equalities`, which keeps a
+difference bound one; a bound left with no variable is a contradiction by
+itself or holds. The other bounds are edges over the variables and one node
+for zero, with weights that are pairs (the constant, minus one for a strict
+bound). Nodes with no edge in or out are left out until none is left;
+nodes with one edge in and one out are passed through, so that a lemma,
+which is one cycle, is summed directly; over what is left Bellman-Ford
+lowers distances from the nodes the last round lowered, and stops at the
+first cycle among the links that last lowered a node. That cycle is looked
+for once the rounds since the last look have passed as many links as there
+are nodes left (those not passed through), and after every round from the
+round with that number on: a distance lowered in such a round means the
+cycle is there, which is why the search ends on a negative cycle whose
+rounds pass one link each. A look walks the nodes left only, so the looks
+cost no more than the rounds between them.
+The step emitted and its check by `z3check` are unchanged: a wrong cycle
+would be a failed step, not an accepted one.
+
+Measured 2026-12-27 on the saved trimmed logs, base 60f2c79a5 against the
+change, in process (`state/iter-187/impl/bench.py`): QF_IDL
+DTP_k2_n35_c245_s9 normalizer 3.75 -> 0.95 s, solver checks 5,064 -> 0;
+planning/plan-21.cvc 2.82 -> 1.55 s, 1,421 -> 2; the certificates are the
+same bytes and are accepted. Over the 182 sample files with a saved log
+(one process a file): 125 certified before and after, none lost, solver
+checks 20,657 -> 10,118, 41 files with fewer and one with more
+(QF_LRA mode_cntrl.base 622 -> 787, 1.11 -> 1.44 s: its later LPs return
+other solutions once the earlier solvers are not made). One `farkas` call
+on generated queries of 100 to 6,400 bounds (15 shapes: cycles with bounds
+across, ladders, grids, random sparse and dense graphs, start times with a
+horizon, trees of equalities) is 5 to 330 times faster than the LP it
+replaces and gives the same answer (on 6,400 random sparse bounds the LP did
+not end in 120 s; the search took 0.008 s). Two shapes are quadratic for
+the search as for the LP, both with every node on several cycles: two long
+cycles joined at every node (0.35 s against 1.9 s at 6,400 bounds), and a
+chain with a bound from every node back to the first (0.70 s against 1.4 s
+at 6,398 bounds).
+
+Tests: `lean/python/test_proof_to_lean_checker_difference_lemma_cost.py`
+(solver checks on generated cells over Int and Real and on the two
+benchmarks; `farkas` on 20 hand-written queries; 600 random queries against
+Z3; executed lines at 100 against 800 bounds on eight shapes, four of them
+with crossing cycles, each failing with one device of the search removed;
+and 3,781 bounds passed through between 200 nodes that need 200 rounds are
+paid once, which fails when a look for the cycle walks every node).
+
 ### The verified route derives Z3's congruence of two equality atoms (2026-12-23)
 
 Coverage of the verified route, in the normalizer only (`lean/checker/z3cert.py`):

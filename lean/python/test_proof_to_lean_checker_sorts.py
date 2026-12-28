@@ -48,8 +48,10 @@ Out of this module's reach, and not asserted: Bool-valued functions over a sort 
 under `select` are read since iteration 179, test_proof_to_lean_checker_arrays.py); inputs Z3
 decides before the log
 ((distinct a b c) against (or (= a b) (= b c) (= a c)): an obligation for the input clause);
-applications whose Int arguments Z3 rewrites ((k (+ x 1)) against (k (+ 1 x))); Bool arguments
-that are equal by a congruence of their own ((fe (= a c)) against (fe (= b c)) under a = b).
+Bool arguments that are equal by a congruence of their own ((fe (= a c)) against (fe (= b c))
+under a = b).
+(Applications whose Int arguments Z3 rewrites, (k (+ x 1)) against (k (+ 1 x)), are read as the
+input's since iteration 188: test_proof_to_lean_checker_respelled_arguments.)
 """
 
 import sys

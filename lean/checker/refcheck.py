@@ -167,6 +167,22 @@ INTEGER = re.compile(r"-?[0-9]+(_[0-9]+)*")
 PROPOSITIONS = ("bv", "T", "F", "!", "&", "|", "=>", "<=>", "xor", "<=", "<", ">=", ">", "=", "distinct")
 
 
+def ite_spelling(nodes, n):
+    """Canonical spelling for an ite with at most one leading guard negation (Lean: iteSpelling).
+    The branches must be the same nodes, not just have the same formula keys."""
+    kind, args = nodes[n]
+    if kind != "ite":
+        return None
+    c, a, b = args
+    if not (c < n and a < n and b < n):
+        return None
+    guard, operands = nodes[c]
+    if guard == "!":
+        p, = operands
+        return (p, b, a) if p < c else None
+    return c, a, b
+
+
 def propositions_equal(nodes, keys, truths, x, y):
     """Whether the nodes x and y are formulas with one truth value when the keys with the ids
     `truths` are true: they have one key, or both keys are true (the constant, or one of
@@ -202,8 +218,8 @@ def congruence_ok(nodes, keys, premises, lit, truths=()):
 def arguments_equal(nodes, keys, premises, truths, na, nb, xs, ys):
     """Whether the arguments xs of the application at node na and ys of the one at node nb are
     equal pairwise when the premises hold: as many, each below its application, and each pair one
-    node twice, two terms with linear forms whose equality is true or a premise, or two formulas
-    with one truth value (Lean: Z3Checker.argsEq)."""
+    node twice, two terms with linear forms whose equality is true or a premise, two formulas
+    with one truth value, or two ites with one spelling (Lean: Z3Checker.argsEq)."""
     if len(xs) != len(ys):
         return False
     for x, y in zip(xs, ys):
@@ -212,7 +228,9 @@ def arguments_equal(nodes, keys, premises, truths, na, nb, xs, ys):
         if x == y:
             continue
         if keys.lins[x] is None or keys.lins[y] is None:
-            if propositions_equal(nodes, keys, truths, x, y):
+            spelling = ite_spelling(nodes, x)
+            if propositions_equal(nodes, keys, truths, x, y) or (
+                    spelling is not None and spelling == ite_spelling(nodes, y)):
                 continue
             return False
         key = norm_eq(frac_diff(keys.lins[x], keys.lins[y]), True)
