@@ -30,7 +30,7 @@ Revision History:
  * a restricted form of the extensionality axiom
  *
  * Using this class, we denote (a =I b) as f(a,b,i0,i1,...),
- * where f is an uninterpreted predicate with the name PARTIAL_EQ and
+ * where f is an uninterpreted skolem predicate with the name PARTIAL_EQ and
  * I = {i0,i1,...}
  */
 

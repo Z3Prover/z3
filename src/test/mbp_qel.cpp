@@ -474,8 +474,37 @@ static void test_qe2_set_maps() {
     ENSURE(ctx.check() == l_false);
 }
 
+// A function from the input that has the internal name of partial equalities
+// is an ordinary uninterpreted function.
+static void test_user_function_named_partial_eq() {
+    cmd_context commands;
+    std::ostringstream output;
+    commands.set_regular_stream(output);
+    commands.set_solver_factory(mk_smt_strategic_solver_factory());
+    std::istringstream script(R"(
+(declare-const x Int)
+(declare-const a (Array Int Int))
+(push)
+(declare-fun |!partial_eq| (Int Int) Bool)
+(assert (not (|!partial_eq| x x)))
+(check-sat)
+(pop)
+(push)
+(declare-fun |!partial_eq| ((Array Int Int) (Array Int Int)) Bool)
+(assert (not (|!partial_eq| a a)))
+(check-sat)
+(pop)
+(declare-fun |!partial_eq| (Int Int) Int)
+(assert (= (|!partial_eq| x x) 3))
+(check-sat)
+)");
+    ENSURE(parse_smt2_commands(commands, script));
+    ENSURE(output.str() == "sat\nsat\nsat\n");
+}
+
 void tst_mbp_qel() {
     test_qe2_set_maps();
+    test_user_function_named_partial_eq();
     test_spacer_qel_fallback_recursion();
     test_dt_accessor_past_end();
     test_dt_accessor_past_end_depth2();
