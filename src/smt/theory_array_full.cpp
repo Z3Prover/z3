@@ -462,6 +462,11 @@ namespace smt {
         m_var_data_full.push_back(alloc(var_data_full));
         var_data_full * d = m_var_data_full.back();
         if (is_map(n)) {
+            // The axiom makes the map relevant, and relevant_eh needs the variables of the arguments.
+            // An if-then-else does not get one when it is internalized.
+            for (enode* arg : enode::args(n))
+                if (!is_attached_to_var(arg))
+                    mk_var(arg);
             instantiate_default_map_axiom(n);
             d->m_maps.push_back(n);
         }
