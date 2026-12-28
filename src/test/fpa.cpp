@@ -825,8 +825,13 @@ static void test_float_values_are_distinct() {
         for (expr* b : values)
             ENSURE(m.are_distinct(a, b) == (a != b));
     // other terms for NaN and 1
-    expr_ref nan(fu.mk_fp(bv.mk_numeral(0, 1), bv.mk_numeral(3, 2), bv.mk_numeral(1, 1)), m);
-    expr_ref fp_one(fu.mk_fp(bv.mk_numeral(0, 1), bv.mk_numeral(1, 2), bv.mk_numeral(0, 1)), m);
+    expr_ref sgn0(bv.mk_numeral(0, 1), m);
+    expr_ref exp3(bv.mk_numeral(3, 2), m);
+    expr_ref sig1(bv.mk_numeral(1, 1), m);
+    expr_ref nan(fu.mk_fp(sgn0, exp3, sig1), m);
+    expr_ref exp1(bv.mk_numeral(1, 2), m);
+    expr_ref sig0(bv.mk_numeral(0, 1), m);
+    expr_ref fp_one(fu.mk_fp(sgn0, exp1, sig0), m);
     ENSURE(!m.are_distinct(nan, values.get(0)));
     ENSURE(!m.are_distinct(fp_one, values.back()));
 }
