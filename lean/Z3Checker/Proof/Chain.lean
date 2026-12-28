@@ -19,7 +19,8 @@ theorem nodesEq_sound {g : Array Node} {inf : Array Info} {tab : Tab} (hg : tab.
   have ha : argsEq g inf tab ps ts (x + 1) (y + 1) [x] [y] = true := by
     unfold nodesEq at h
     simp only [argsEq, Nat.lt_add_one, decide_true, Bool.true_and, Bool.and_true]
-    exact h
+    split at h <;> simp_all
+    exact h.imp_right Or.inl
   have := argsEq_sound hg hi ρ σ β φ hps hts (x + 1) (y + 1) [x] [y] ha
   simpa using this
 

@@ -1684,6 +1684,10 @@ public:
     }    
 
     bool m_model_is_initialized{ false };
+
+    // consecutive final checks that returned FC_CONTINUE after propagate_nla() made progress
+    unsigned m_nla_propagation_continues = 0;
+    static constexpr unsigned max_nla_propagation_continues = 16;
     
     void init_variable_values() {
         m_model_is_initialized = false;
@@ -1977,7 +1981,14 @@ public:
         IF_VERBOSE(12, verbose_stream() << "final-check " << lp().get_status() << "\n");
         lbool is_sat = l_true;
         SASSERT(lp().ax_is_correct());
-        propagate_nla(); 
+        // Let the search use what the nonlinear bound propagation derived before
+        // running the expensive nonlinear engines. The cap bounds a long series
+        // of small improvements.
+        if (propagate_nla() && m_nla_propagation_continues < max_nla_propagation_continues) {
+            ++m_nla_propagation_continues;
+            return FC_CONTINUE;
+        }
+        m_nla_propagation_continues = 0;
         if (!lp().is_feasible() || lp().has_changed_columns()) 
             is_sat = make_feasible();
         final_check_status st = FC_DONE;
@@ -2642,6 +2653,9 @@ public:
     
     void propagate_bounds_with_lp_solver() {
         if (!should_propagate()) 
+            return;
+        // A cancelled run can leave infeasible columns in the basis, and they must not be pivoted out of it here.
+        if (lp().get_status() == lp::lp_status::CANCELLED)
             return;
 
         m_bp.init();

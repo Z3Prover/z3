@@ -28,7 +28,6 @@ struct lock_guard {
 };
 
 #define DECLARE_MUTEX(name) mutex *name = nullptr
-#define DECLARE_INIT_MUTEX(name) mutex *name = nullptr
 #define ALLOC_MUTEX(name) (void)0
 #define DEALLOC_MUTEX(name) (void)0
 
@@ -42,7 +41,6 @@ typedef std::lock_guard<std::mutex> lock_guard;
 
 #define ATOMIC_EXCHANGE(ret, var, val) ret = var.exchange(val)
 #define DECLARE_MUTEX(name) mutex *name = nullptr
-#define DECLARE_INIT_MUTEX(name) mutex *name = new mutex
 #define ALLOC_MUTEX(name) name = alloc(mutex)
 #define DEALLOC_MUTEX(name) dealloc(name)
 

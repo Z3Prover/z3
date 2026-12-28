@@ -77,6 +77,12 @@ namespace seq {
         virtual bool value(expr* e, rational& v) const = 0;
         // General value of `e` in the same model, used by terminal model completion.
         virtual bool value(expr* e, expr_ref& v) const = 0;
+        // Length terms in the constraints of a sat leaf, other than those of constants, with
+        // their values in the solver at that leaf. The model captured there need not have them.
+        virtual obj_map<expr, rational> const* leaf_lengths() const { return nullptr; }
+        // Let value() of a sat leaf answer v for the length term e.
+        virtual void set_length(expr* e, rational const& v) {}
+        virtual void reset_set_lengths() {}
     };
 
 } // namespace seq
