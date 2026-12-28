@@ -176,6 +176,7 @@
     X(substitution) \
     X(nnf_interrupt) \
     X(inc_sat_solver_interrupt) \
+    X(seq_solver_interrupt) \
     X(inc_sat_solver_pop) \
     X(inc_sat_solver_push) \
     X(inc_sat_solver_translate) \
