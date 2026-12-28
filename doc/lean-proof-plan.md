@@ -6936,6 +6936,13 @@ of 20 lemmas), five arena tests (`log-cut/sum-of-equalities`,
 `sum-of-strict-bounds`, `even-term-equals-odd-application`,
 `equality-and-loose-bounds`, `log-euf/equality-without-integer-root`).
 
+### The normalizer scans bare log tokens in native code (2026-12-28)
+
+The compiled route's normalizer matches each bare token with a compiled
+regular expression instead of stepping over its characters in Python.
+Whitespace, comments, quoted symbols, and command nesting are unchanged,
+as are the certificate format and the verified checker.
+
 ### The normalizer watches restricted RUP antecedents (2026-12-27)
 
 After an initial pass over the logged dependency pool, `z3cert.py` visits a

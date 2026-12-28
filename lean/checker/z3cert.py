@@ -107,6 +107,7 @@ of the Real terms, which is enough for linear constraints only.)
 import argparse
 import heapq
 import math
+import re
 import sys
 import time
 from collections import Counter
@@ -576,8 +577,11 @@ def division_node(graph, kind, args):
 
 # --- the clause log ---------------------------------------------------------------------------
 
+_BARE_LOG_TOKEN = re.compile(r"[^\s()]+")
+
+
 def sexpressions(text):
-    tokens, stack, out = [], [[]], None
+    stack = [[]]
     i, n = 0, len(text)
     while i < n:
         c = text[i]
@@ -594,10 +598,8 @@ def sexpressions(text):
             j = text.index("|", i + 1)
             stack[-1].append(text[i + 1:j]); i = j + 1
         else:
-            j = i
-            while j < n and not text[j].isspace() and text[j] not in "()":
-                j += 1
-            stack[-1].append(text[i:j]); i = j
+            token = _BARE_LOG_TOKEN.match(text, i)
+            stack[-1].append(token[0]); i = token.end()
     return stack[0]
 
 
