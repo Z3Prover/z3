@@ -3918,6 +3918,26 @@ static void check_unary_concat_rewrite() {
     ENSURE(out.str() == "sat\nc\nunsat\n");
 }
 
+static void check_bv1_blast_single_bits() {
+    // One-bit results of extract, ite and bvxor are bits, not unary concats.
+    ast_manager m;
+    reg_decl_plugins(m);
+    cmd_context cmd(false, &m);
+    std::ostringstream out;
+    cmd.set_regular_stream(out);
+    std::istringstream is(
+        "(declare-const x (_ BitVec 2))\n"
+        "(declare-const c Bool)\n"
+        "(declare-fun f ((_ BitVec 1)) Bool)\n"
+        "(assert (f ((_ extract 0 0) x)))\n"
+        "(assert (f (ite c ((_ extract 1 1) x) #b1)))\n"
+        "(assert (f (bvxor ((_ extract 1 1) x) ((_ extract 0 0) x))))\n"
+        "(apply bv1-blast)\n");
+    ENSURE(parse_smt2_commands(cmd, is));
+    ENSURE(out.str().find("(f k!") != std::string::npos);
+    ENSURE(out.str().find("concat") == std::string::npos);
+}
+
 void tst_smt_context_long() {
     check_ematching_parent_rlimit();
     check_intblast_signed_mod();
@@ -4527,4 +4547,5 @@ void tst_smt_context()
         VERIFY(l_false == qctx.check());
     }
     check_unary_concat_rewrite();
+    check_bv1_blast_single_bits();
 }

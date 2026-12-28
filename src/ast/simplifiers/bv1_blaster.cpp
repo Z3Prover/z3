@@ -57,6 +57,15 @@ void bv1_blaster_simplifier::rw_cfg::get_bits(expr* arg, bit_buffer& bits) {
         bits.push_back(arg);
 }
 
+// A single bit is returned as is: a unary concat would otherwise remain in
+// terms that are not decomposed further.
+expr_ref bv1_blaster_simplifier::rw_cfg::mk_bits(bit_buffer const& bits) {
+    SASSERT(!bits.empty());
+    if (bits.size() == 1)
+        return expr_ref(bits[0], m());
+    return expr_ref(butil().mk_concat(bits.size(), bits.data()), m());
+}
+
 void bv1_blaster_simplifier::rw_cfg::mk_const(func_decl* f, expr_ref& result) {
     SASSERT(f->get_family_id() == null_family_id);
     SASSERT(f->get_arity() == 0);
@@ -126,7 +135,7 @@ void bv1_blaster_simplifier::rw_cfg::reduce_ite(expr* c, expr* t, expr* e, expr_
     unsigned num = t_bits.size();
     for (unsigned i = 0; i < num; ++i)
         new_ites.push_back(t_bits[i] == e_bits[i] ? t_bits[i] : m().mk_ite(c, t_bits[i], e_bits[i]));
-    result = butil().mk_concat(new_ites.size(), new_ites.data());
+    result = mk_bits(new_ites);
 }
 
 void bv1_blaster_simplifier::rw_cfg::reduce_num(func_decl* f, expr_ref& result) {
@@ -145,7 +154,7 @@ void bv1_blaster_simplifier::rw_cfg::reduce_num(func_decl* f, expr_ref& result) 
         v = div(v, two);
     }
     std::reverse(bits.begin(), bits.end());
-    result = butil().mk_concat(bits.size(), bits.data());
+    result = mk_bits(bits);
 }
 
 void bv1_blaster_simplifier::rw_cfg::reduce_extract(func_decl* f, expr* arg, expr_ref& result) {
@@ -160,7 +169,7 @@ void bv1_blaster_simplifier::rw_cfg::reduce_extract(func_decl* f, expr* arg, exp
     bit_buffer bits;
     for (unsigned i = start; i <= end; ++i)
         bits.push_back(arg_bits[i]);
-    result = butil().mk_concat(bits.size(), bits.empty() ? nullptr : bits.data());
+    result = mk_bits(bits);
 }
 
 void bv1_blaster_simplifier::rw_cfg::reduce_concat(unsigned num, expr* const* args, expr_ref& result) {
@@ -172,7 +181,7 @@ void bv1_blaster_simplifier::rw_cfg::reduce_concat(unsigned num, expr* const* ar
         get_bits(arg, arg_bits);
         bits.append(arg_bits.size(), arg_bits.data());
     }
-    result = butil().mk_concat(bits.size(), bits.empty() ? nullptr : bits.data());
+    result = mk_bits(bits);
 }
 
 void bv1_blaster_simplifier::rw_cfg::reduce_bin_xor(expr* arg1, expr* arg2, expr_ref& result) {
@@ -185,7 +194,7 @@ void bv1_blaster_simplifier::rw_cfg::reduce_bin_xor(expr* arg1, expr* arg2, expr
     unsigned num = bits1.size();
     for (unsigned i = 0; i < num; ++i)
         new_bits.push_back(m().mk_ite(m().mk_eq(bits1[i], bits2[i]), m_bit0, m_bit1));
-    result = butil().mk_concat(new_bits.size(), new_bits.data());
+    result = mk_bits(new_bits);
 }
 
 void bv1_blaster_simplifier::rw_cfg::reduce_xor(unsigned num_args, expr* const* args, expr_ref& result) {
