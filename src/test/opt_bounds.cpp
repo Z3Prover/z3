@@ -2479,6 +2479,33 @@ static void tst_model_reaches_optimum() {
     }
 }
 
+// An initial value is a hint. It must not move a variable out of its bounds, and a
+// feasible one must become the value of the variable, not be added to its value.
+static void tst_initial_value() {
+    for (unsigned arith_solver : {2u, 6u})
+    for (int hint : {7, 0, 20}) {
+        // The maximum of x with 7 <= x <= 11 and 4*x <= 31 is 31/4.
+        opt_fixture f;
+        Z3_params p = Z3_mk_params(f.ctx);
+        Z3_params_inc_ref(f.ctx, p);
+        Z3_params_set_uint(f.ctx, p, f.symbol("smt.arith.solver"), arith_solver);
+        Z3_optimize_set_params(f.ctx, f.opt, p);
+        ENSURE(Z3_get_error_code(f.ctx) == Z3_OK);
+        Z3_params_dec_ref(f.ctx, p);
+        Z3_ast x = f.real("x");
+        Z3_ast product[] = {f.num(4), x};
+        f.add(Z3_mk_ge(f.ctx, x, f.num(7)));
+        f.add(Z3_mk_le(f.ctx, x, f.num(11)));
+        f.add(Z3_mk_le(f.ctx, Z3_mk_mul(f.ctx, 2, product), f.num(31)));
+        unsigned h = f.objective(x, true);
+        Z3_optimize_set_initial_value(f.ctx, f.opt, x, f.num(hint));
+        ENSURE(Z3_get_error_code(f.ctx) == Z3_OK);
+        ENSURE(f.check() == Z3_L_TRUE);
+        ensure_finite_bounds(f, h, f.num(31, 4));
+        ensure_model_value(f, x, f.num(31, 4));
+    }
+}
+
 static void tst_min_max_ite_sums() {
     struct test_case {
         char const* constraints;
@@ -2738,6 +2765,23 @@ static void tst_bitvector_bounds() {
     }
 }
 
+// The initial value of a bit-vector is passed on to its bits. Several constants and values make the list of values grow.
+static void tst_bitvector_initial_values() {
+    for (unsigned size : {1u, 4u, 32u}) {
+        opt_fixture f;
+        Z3_sort bv = Z3_mk_bv_sort(f.ctx, size);
+        for (char const* name : {"x", "y", "z", "w"}) {
+            Z3_ast x = Z3_mk_const(f.ctx, f.symbol(name), bv);
+            f.add(Z3_mk_bvugt(f.ctx, x, Z3_mk_unsigned_int(f.ctx, 0, bv)));
+            Z3_optimize_set_initial_value(f.ctx, f.opt, x, Z3_mk_unsigned_int(f.ctx, 1, bv));
+            ENSURE(Z3_get_error_code(f.ctx) == Z3_OK);
+        }
+        ENSURE(f.check() == Z3_L_TRUE);
+        f.add(Z3_mk_eq(f.ctx, Z3_mk_const(f.ctx, f.symbol("x"), bv), Z3_mk_unsigned_int(f.ctx, 0, bv)));
+        ENSURE(f.check() == Z3_L_FALSE);
+    }
+}
+
 }
 
 // Run all the optimization tests defined above.
@@ -2776,6 +2820,7 @@ void tst_opt_bounds() {
     tst_maxsmt_lp_relaxation();
     tst_bounded_integer_ite();
     tst_maxsmt_mutex_existing_disjunction();
+    tst_initial_value();
     tst_min_max_ite_sums();
     std::cout << "opt_bounds: models that reach the reported optimum\n";
     tst_model_reaches_optimum();
@@ -2807,4 +2852,5 @@ void tst_opt_bounds() {
     tst_symba_bounds();
     tst_symba_boolean_equality_bounds();
     tst_bitvector_bounds();
+    tst_bitvector_initial_values();
 }

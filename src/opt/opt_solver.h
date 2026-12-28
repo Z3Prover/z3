@@ -195,6 +195,8 @@ namespace opt {
 
         smt::context& get_context() { return m_context.get_context(); } // used by weighted maxsat.
         void ensure_pb();
+        // Tell the theories that arithmetic has to optimize a term.
+        void set_has_objective(bool f) { m_params.m_has_objective = f; }
         
         smt::theory_opt& get_optimizer();
 

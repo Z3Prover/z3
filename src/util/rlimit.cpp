@@ -53,9 +53,12 @@ void reslimit::push(unsigned delta_limit) {
     if (new_limit <= m_count) {
         new_limit = std::numeric_limits<uint64_t>::max();
     }
+    // A nested scope can't drop a pending cancellation: whoever requested it
+    // (e.g., a timer) won't do it again.
+    if (m_limits.empty())
+        m_cancel = 0;
     m_limits.push_back(m_limit);
     m_limit = std::min(new_limit, m_limit);
-    m_cancel = 0;
 }
 
 void reslimit::pop() {
@@ -64,7 +67,8 @@ void reslimit::pop() {
     }
     m_limit = m_limits.back();
     m_limits.pop_back();
-    m_cancel = 0;
+    if (m_limits.empty())
+        m_cancel = 0;
 }
 
 char const* reslimit::get_cancel_msg() const {
