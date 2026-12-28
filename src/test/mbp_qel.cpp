@@ -456,7 +456,9 @@ static void test_qe2_set_maps() {
     arith_util a(m);
     sort* set = arrays.mk_array_sort(a.mk_int(), m.mk_bool_sort());
     expr_ref x(m.mk_const("x", set), m), y(m.mk_var(0, set), m);
-    expr_ref body(m.mk_eq(arrays.mk_intersection(y, x), arrays.mk_setminus(x, y)), m);
+    expr_ref meet(arrays.mk_intersection(y, x), m);
+    expr_ref diff(arrays.mk_setminus(x, y), m);
+    expr_ref body(m.mk_eq(meet, diff), m);
     symbol name("y");
     goal_ref input = alloc(goal, m);
     input->assert_expr(m.mk_forall(1, &set, &name, body));
