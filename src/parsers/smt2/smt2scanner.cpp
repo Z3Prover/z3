@@ -99,6 +99,7 @@ namespace smt2 {
                 next();
                 m_string.push_back(0);
                 m_id = m_string.begin();
+                m_quoted = true;
                 TRACE(scanner, tout << "new quoted symbol: " << m_id << "\n";);
                 return SYMBOL_TOKEN;
             }
@@ -334,6 +335,7 @@ namespace smt2 {
     }
 
     scanner::token scanner::scan() {
+        m_quoted = false;
         while (true) {
             signed char c = curr();
             token t;

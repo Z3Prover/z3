@@ -432,6 +432,31 @@ void test_quoted_symbol_printing() {
         Z3_solver_dec_ref(ctx, solver);
         Z3_del_context(ctx);
     }
+
+    // Functions named by reserved words are applied as (|forall| x), not parsed as binders.
+    for (char const* name : { "forall", "let", "_", "as", "!", "match", "lambda", "exists" }) {
+        Z3_context ctx = Z3_mk_context(nullptr);
+        Z3_set_error_handler(ctx, setError);
+        is_error = false;
+        Z3_sort b = Z3_mk_bool_sort(ctx);
+        Z3_func_decl f = Z3_mk_func_decl(ctx, Z3_mk_string_symbol(ctx, name), 1, &b, b);
+        Z3_ast x = Z3_mk_const(ctx, Z3_mk_string_symbol(ctx, "x"), b);
+        Z3_ast fx = Z3_mk_app(ctx, f, 1, &x);
+        Z3_solver solver = Z3_mk_simple_solver(ctx);
+        Z3_solver_inc_ref(ctx, solver);
+        Z3_solver_assert(ctx, solver, fx);
+        std::string const printed[] = {
+            Z3_solver_to_string(ctx, solver),
+            Z3_benchmark_to_smtlib_string(ctx, "", nullptr, nullptr, nullptr, 0, nullptr, fx) };
+        for (std::string const& str : printed) {
+            Z3_ast_vector parsed = Z3_parse_smtlib2_string(
+                ctx, str.c_str(), 0, nullptr, nullptr, 0, nullptr, nullptr);
+            ENSURE(!is_error && Z3_ast_vector_size(ctx, parsed) == 1);
+            ENSURE(Z3_is_app(ctx, Z3_ast_vector_get(ctx, parsed, 0)));
+        }
+        Z3_solver_dec_ref(ctx, solver);
+        Z3_del_context(ctx);
+    }
 }
 
 void test_duplicate_declaration_option() {
