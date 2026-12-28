@@ -7759,7 +7759,8 @@ extern "C" {
        cuber (on a different solver object) for further recursive cubing. 
 
        The last argument is a backtracking level. It instructs the cube process to backtrack below
-       the indicated level for the next cube.
+       the indicated level for the next cube. The level 0 starts a new enumeration of cubes,
+       and \c UINT_MAX goes on with the next cube.
        
        def_API('Z3_solver_cube', AST_VECTOR, (_in(CONTEXT), _in(SOLVER), _in(AST_VECTOR), _in(UINT)))
     */
