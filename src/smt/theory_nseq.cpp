@@ -375,9 +375,12 @@ namespace smt {
         // seq.nth(s, i) is rewritten to ite(0 <= i < len(s), nth_i(s, i), nth_u(s, i)).
         // The nth_u branch is not relevant while i is within bounds, but it can
         // be the only term that an inferred pattern mentions. E-matching ignores
-        // terms that are not relevant, so keep nth_u relevant, as theory_seq did.
-        if (m_seq.str.is_nth_u(term))
-            ctx.mark_as_relevant(en);
+        // terms that are not relevant, so propagate() marks nth_u if there are quantifiers.
+        // It is too early here: the theory of the elements has no variable for the term yet.
+        if (m_seq.str.is_nth_u(term)) {
+            m_nth_u.push_back(en);
+            ctx.push_trail(push_back_vector(m_nth_u));
+        }
         // If we disable relevancy propagation we do not axoimatize anything since we miss the callback
         if (!ctx.relevancy())
             relevant_eh(term);
@@ -912,6 +915,7 @@ namespace smt {
 
     bool theory_nseq::can_propagate() {
         return m_axioms_head < m_axioms.size() ||
+               (m_nth_u_head < m_nth_u.size() && ctx.has_quantifiers()) ||
                (m_word_dirty && ctx.has_quantifiers() && !m.proofs_enabled() &&
                 m_pending_assumptions.empty());
     }
@@ -922,6 +926,11 @@ namespace smt {
             dequeue_axiom(e);
             ctx.push_trail(value_trail<unsigned>(m_axioms_head));
             ++m_axioms_head;
+        }
+        if (m_nth_u_head < m_nth_u.size() && ctx.has_quantifiers()) {
+            ctx.push_trail(value_trail<unsigned>(m_nth_u_head));
+            while (m_nth_u_head < m_nth_u.size())
+                ctx.mark_as_relevant(m_nth_u[m_nth_u_head++]);
         }
         if (m_word_dirty && ctx.has_quantifiers() && !m.proofs_enabled() &&
             m_pending_assumptions.empty() && !ctx.inconsistent()) {

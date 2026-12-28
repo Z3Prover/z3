@@ -605,6 +605,25 @@ static void test_raw_nan_congruence() {
     check_fp_commands(input.c_str(), "sat\n");
 }
 
+static void test_elements_of_sequences() {
+    // The element outside of the sequence, seq.nth_u, needs the value of its bits in the model.
+    std::string decls =
+        "(declare-const s (Seq Float32))\n"
+        "(declare-const x Float32)\n"
+        "(declare-fun p (Int) Bool)\n";
+    std::string quantifier = "(assert (forall ((k Int)) (! (p k) :pattern ((p k)))))\n";
+    std::string check = "(assert (fp.lt (seq.nth s 0) x))\n(check-sat)\n";
+    check_fp_commands((decls + check).c_str(), "sat\n");
+    check_fp_commands((decls + quantifier + check).c_str(), "sat\n");
+
+    // E-matching finds the elements also when the quantifier is asserted after them.
+    check_fp_commands((decls + "(declare-const i Int)\n(declare-const j Int)\n"
+        "(assert (and (<= 0 i) (<= i j) (< j (seq.len s))))\n"
+        "(assert (not (fp.leq (seq.nth s i) (seq.nth s j))))\n(check-sat)\n"
+        "(assert (forall ((k Int) (l Int)) (=> (and (<= 0 k) (<= k l) (< l (seq.len s)))"
+        " (fp.leq (seq.nth s k) (seq.nth s l)))))\n(check-sat)\n").c_str(), "sat\nunsat\n");
+}
+
 static void test_null_fp_arguments() {
     Z3_config cfg = Z3_mk_config();
     Z3_context ctx = Z3_mk_context(cfg);
@@ -635,6 +654,7 @@ void tst_fpa() {
     test_fma_small_significand();
     test_incremental_symbolic_to_fp_real();
     test_raw_nan_congruence();
+    test_elements_of_sequences();
     test_rem_subnormal_divisor();
     test_is_inf_large_significand();
     test_significand_out_of_range();
