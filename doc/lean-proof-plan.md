@@ -7039,6 +7039,11 @@ assume` (`respelled-argument`, `argument-spelled-two-ways`,
 spelling keeps the original branch nodes, and the proved congruence check
 compares full values, not just truth keys. The scripts route is unchanged.
 
+2026-12-28: An `ite` branch may also lose one double negation when the
+underlying node is a formula with zero numeric component. The checker
+proves that this preserves the full branch value and checks both negation
+references are backward.
+
 ### The normalizer reads a lemma of difference logic off a negative cycle (2026-12-27)
 
 Scale of the verified route, in the normalizer only (`lean/checker/z3cert.py`,

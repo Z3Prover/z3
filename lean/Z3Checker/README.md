@@ -57,9 +57,11 @@ uninterpreted function, with the argument equalities that no premise states deri
 steps (transitivity is a Farkas sum) over equality nodes it adds to the graph, and with the
 literals of the lemma that make two Bool arguments both true or both false (Z3's congruence
 closure merges an assigned Bool term with `true` or `false`). For `ite` arguments, congruence
-also checks that negating the guard and swapping the same branch nodes preserves the
-full argument value (`iteArgsEq`). Matching only the truth key would not check the numeric
-part of an `ite` with a term branch. Not covered: general `ite` equivalences, Bool arguments that
+also compares spellings that differ by negating the guard and swapping branches, or by removing
+one double negation from either branch. Both negation references in a branch must be backward
+and the underlying node must be a formula, so the full value is preserved (`iteArgsEq`).
+Matching only the truth key would not check the numeric part of an `ite` with a term branch.
+Not covered: general `ite` equivalences, Bool arguments that
 are equal by a congruence of their own while neither truth value is known (`f (= x 12)` against `f (= z 12)`
 under `x = z`), and Bool-valued functions, which `z3cert.py`
 refuses.

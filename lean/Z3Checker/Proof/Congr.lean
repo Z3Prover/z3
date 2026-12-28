@@ -55,6 +55,32 @@ theorem propsEq_sound {g : Array Node} {inf : Array Info} {tab : Tab} (hg : tab.
     exact Prod.ext ((isProp_fst hnx hpx ρ σ β φ).trans (isProp_fst hny hpy ρ σ β φ).symm) hh
   · simp at h
 
+theorem iteBranch_sound (g : Array Node) (n : Nat)
+    (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (φ : Funs) :
+    value g ρ σ β φ n = value g ρ σ β φ (iteBranch g n) := by
+  unfold iteBranch
+  split
+  · rename_i m hn
+    split
+    · rename_i p hm
+      split
+      · rename_i h
+        simp only [Bool.and_eq_true, decide_eq_true_eq] at h
+        obtain ⟨⟨hmn, hpm⟩, hp⟩ := h
+        cases he : g[p]? with
+        | none => simp [he] at hp
+        | some node =>
+          simp only [he, Option.any_some] at hp
+          have hnot (a b : Nat) (hab : b < a) (ha : g[a]? = some (.not b)) :
+              value g ρ σ β φ a = (0, !(value g ρ σ β φ b).2) := by
+            rw [value]
+            simp [ha, hab]
+          rw [hnot n m hmn hn, hnot m p hpm hm]
+          exact Prod.ext (isProp_fst he hp ρ σ β φ).symm (by simp)
+      · rfl
+    · rfl
+  · rfl
+
 /-- The spelling denotes the original `ite` value, including any numeric component. -/
 theorem iteSpelling_sound {g : Array Node} {n c a b : Nat}
     (h : iteSpelling g n = some (c, a, b))
@@ -78,11 +104,11 @@ theorem iteSpelling_sound {g : Array Node} {n c a b : Nat}
           have hnot : (value g ρ σ β φ guard).2 = !(value g ρ σ β φ c).2 := by
             rw [value]
             simp [hp, hpc]
-          rw [hnot]
+          rw [hnot, ← iteBranch_sound g yes ρ σ β φ, ← iteBranch_sound g no ρ σ β φ]
           cases (value g ρ σ β φ c).2 <;> rfl
         · simp at h
       · cases h
-        rfl
+        rw [← iteBranch_sound g yes ρ σ β φ, ← iteBranch_sound g no ρ σ β φ]
     · simp at h
   · simp at h
 

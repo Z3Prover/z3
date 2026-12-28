@@ -466,8 +466,7 @@ class RespelledArgumentTests(unittest.TestCase):
         and (= y x) have one key, and the congruence step takes two formula arguments with one
         key: the two spellings (k (= x y) (- x y)) and (k (= y x) (+ (- y) x)) are equal by one
         step. An `ite` has the full value of a branch, so matching its formula key is not enough.
-        The guard-swap check still requires the same branch nodes, so this log's rewritten
-        branch leaves an obligation, not a congruence step that z3check would refuse."""
+        A double negation of a formula branch, however, preserves that full value."""
         declarations = "(declare-const q Bool) (declare-const r Bool) (declare-fun k (Bool Int) Int)\n"
         source = declarations + source_of(["(>= z (+ 1 (k (= x y) (- x y))))", "(<= z (k (= y x) (+ (- y) x)))"])
         self.assertEqual(answer(source), "unsat")
@@ -479,10 +478,8 @@ class RespelledArgumentTests(unittest.TestCase):
                                            "(<= z (k (ite p q (not (not r))) (+ (- y) x)))"])
         self.assertEqual(answer(source), "unsat")
         result = verified(source, clause_log(source))
-        self.assertFalse(result["accepted"])
-        self.assertRegex(result["detail"], r"normalizer: empty clause derived, steps .*'o': 1")
-        derived, failed, obligations, summary = z3check(result["certificate"])
-        self.assertTrue(derived and failed == 0 and obligations == 1, summary)
+        self.assertTrue(result["accepted"], result["detail"])
+        self.assertTrue(reference(result["certificate"]))
 
     def test_a_search_that_fails_leaves_no_step(self):
         """A satisfiable input that spells one application in two ways, with the log of an

@@ -1157,8 +1157,8 @@ class Normalizer:
         congruence step of the checker compares arguments (refcheck.arguments_equal): the
         linear form of a term, constant included, over the representatives of the applications
         in it (nested applications are read bottom-up: an argument is below its application);
-        the key of a formula; an ite's guard and branch nodes up to a guard negation and
-        branch swap; of anything else the node."""
+        the key of a formula; an ite's spelling up to a guard swap and a double negation of
+        a formula branch; of anything else the node."""
         lin = self.k.lins[x]
         if lin is None:
             if self.g.nodes[x][0] in refcheck.PROPOSITIONS:
