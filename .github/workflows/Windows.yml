@@ -25,11 +25,12 @@ jobs:
             mingw-w64-ucrt-x86_64-gcc
             mingw-w64-ucrt-x86_64-cmake
             mingw-w64-ucrt-x86_64-ninja
-            python3
+            mingw-w64-ucrt-x86_64-python
       - name: Build Z3 with MinGW
         shell: msys2 {0}
         run: |
-          cmake -G Ninja -S . -B build -DCMAKE_BUILD_TYPE=Release
+          cmake -G Ninja -S . -B build -DCMAKE_BUILD_TYPE=Release \
+            -DPython3_EXECUTABLE="$(cygpath -m "$MINGW_PREFIX/bin/python.exe")"
           cmake --build build --target shell test-z3
       - name: Run unit tests
         shell: msys2 {0}

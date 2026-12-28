@@ -307,9 +307,10 @@ solver* tactic2solver::translate(ast_manager& m, params_ref const& p) {
     r->m_result = nullptr;
     ast_translation tr(m_assertions.get_manager(), m, false);
     
-    for (unsigned i = 0; i < get_num_assertions(); ++i) {
-        r->m_assertions.push_back(tr(get_assertion(i)));
-    }
+    // After a check that ended with unknown, get_assertion returns the simplified goal. Its model
+    // converter is not copied, so the copy starts from the assertions themselves.
+    for (expr* e : m_assertions)
+        r->m_assertions.push_back(tr(e));
     return r;
 }
 

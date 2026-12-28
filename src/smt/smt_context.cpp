@@ -3349,6 +3349,9 @@ namespace smt {
             // The exception is not passed on. This includes the memory limit; the next check reports it.
         }
         pop_scope(num_scopes);
+        // The rewriter caches unfoldings of recursive functions. A function defined in a popped
+        // scope can be defined again with the same name and signature but another body.
+        m_rewriter.reset();
     }
 
     /**
@@ -3378,7 +3381,9 @@ namespace smt {
     }
 
     void context::assert_expr_core(expr * e, proof * pr) {
-        if (get_cancel_flag()) return;
+        // The caller keeps track of e. It must not be lost here when the resource limit is
+        // reached or when an interrupt arrived after the last check.
+        scoped_suspend_rlimit _suspend_cancel(m.limit());
         SASSERT(is_well_sorted(m, e));
         TRACE(begin_assert_expr, tout << mk_pp(e, m) << " " << mk_pp(pr, m) << "\n";);
         TRACE(begin_assert_expr_ll, tout << mk_ll_pp(e, m) << "\n";);

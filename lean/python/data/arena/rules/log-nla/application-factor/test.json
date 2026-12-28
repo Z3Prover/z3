@@ -1,0 +1,9 @@
+{
+ "rule": "log nla",
+ "description": "7 is not a product of an integer and a function value, both between 1 and 7",
+ "expect": {
+  "verified": {
+   "Int, binary, with applications": "ACCEPT"
+  }
+ }
+}

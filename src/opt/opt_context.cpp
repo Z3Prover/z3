@@ -187,6 +187,11 @@ namespace opt {
         for (expr* e : m_scoped_state.m_hard) {
             result->add_hard_constraint(translator(e));
         }
+
+        // Translate the literals that enable tracked hard constraints
+        for (expr* e : m_scoped_state.m_asms) {
+            result->m_scoped_state.m_asms.push_back(translator(e));
+        }
         
         // Translate objectives
         for (auto const& obj : m_scoped_state.m_objectives) {
@@ -373,6 +378,8 @@ namespace opt {
             return l_false;
         }
         internalize();
+        // Before the first check: all checks have to treat the objectives alike.
+        m_opt_solver->set_has_objective(any_of(m_objectives, [](objective const& o) { return o.m_type != O_MAXSMT; }));
         update_solver();
         // A timeout or Ctrl-C during normalize: report unknown, as when
         // the first check below is canceled.

@@ -149,7 +149,8 @@ public:
             result->m_sat_mc = static_cast<sat2goal::mc*>(m_sat_mc->translate(tr));
         }
         result->m_has_uninterpreted = m_has_uninterpreted;
-        // copy m_bb_rewriter?
+        result->m_bb_rewriter->translate(*m_bb_rewriter, tr);
+        result->m_is_cnf = m_is_cnf;
         result->m_internalized_converted = m_internalized_converted;
         return result;
     }
@@ -270,17 +271,8 @@ public:
     }
 
     void push() override {
-        try {
-            internalize_formulas();
-        }
-        catch (...) {
-            push_internal();
-            throw;
-        }
-        push_internal();
-    }
-
-    void push_internal() {
+        // If this throws, the scope is not created.
+        internalize_formulas();
         m_goal2sat.user_push();
         m_solver.user_push();
         ++m_num_scopes;

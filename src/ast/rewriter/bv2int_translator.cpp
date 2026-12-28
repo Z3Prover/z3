@@ -227,6 +227,8 @@ void bv2int_translator::translate_bv(app* e) {
         return r;
         };
 
+    // umod, smod and amod may return a fresh term. if_eq and mul drop operands,
+    // so hold every term that is used again after such a call.
     expr* bv_expr = e;
     expr_ref r(m);
     auto const& args = m_args;
@@ -325,13 +327,13 @@ void bv2int_translator::translate_bv(app* e) {
     }
     case OP_BUREM:
     case OP_BUREM_I: {
-        expr* x = umod(e, 0), * y = umod(e, 1);
+        expr_ref x(umod(e, 0), m), y(umod(e, 1), m);
         r = if_eq(y, 0, x, a.mk_mod(x, y));
         break;
     }
     case OP_BUDIV:
     case OP_BUDIV_I: {
-        expr* x = umod(e, 0), * y = umod(e, 1);
+        expr_ref x(umod(e, 0), m), y(umod(e, 1), m);
         expr_ref minus_one(a.mk_int(-1), m);
         r = if_eq(y, 0, minus_one, a.mk_idiv(x, y));
         break;
@@ -366,7 +368,8 @@ void bv2int_translator::translate_bv(app* e) {
         if (!a.is_numeral(arg(0)) && !a.is_numeral(arg(1)))
             r = a.mk_shl(bv.get_bv_size(e), arg(0), arg(1));
         else {
-            expr* x = arg(0), * y = umod(e, 1);
+            expr* x = arg(0);
+            expr_ref y(umod(e, 1), m);
             r = a.mk_int(0);
             for (unsigned i = 0; i < bv.get_bv_size(e); ++i)
                 r = if_eq(y, i, mul(x, a.mk_int(rational::power_of_two(i))), r);
@@ -380,7 +383,9 @@ void bv2int_translator::translate_bv(app* e) {
         if (!m_is_plugin && !a.is_numeral(arg(0)) && !a.is_numeral(arg(1)))
             r = a.mk_lshr(bv.get_bv_size(e), arg(0), arg(1));
         else {
-            expr* x = arg(0), * y = umod(e, 1);
+            // The dividend must be reduced: (x div 2^i) mod 2^W differs from
+            // (x mod 2^W) div 2^i when x is outside [0, 2^W).
+            expr_ref x(umod(e, 0), m), y(umod(e, 1), m);
             r = a.mk_int(0);
             IF_VERBOSE(4, verbose_stream() << "lshr " << mk_bounded_pp(e, m) << " " << bv.get_bv_size(e) << "\n");
             for (unsigned i = 0; i < bv.get_bv_size(e); ++i)
@@ -399,8 +404,8 @@ void bv2int_translator::translate_bv(app* e) {
             //
             unsigned sz = bv.get_bv_size(e);
             rational N = bv_size(e);
-            expr* x = umod(e, 0), * y = umod(e, 1);
-            expr* signx = a.mk_ge(x, a.mk_int(N / 2));
+            expr_ref x(umod(e, 0), m), y(umod(e, 1), m);
+            expr_ref signx(a.mk_ge(x, a.mk_int(N / 2)), m);
             {
                 auto _seq367_0 = a.mk_int(-1);
                 auto _seq367_1 = a.mk_int(0);
@@ -489,13 +494,13 @@ void bv2int_translator::translate_bv(app* e) {
         break;
     case OP_BSMOD_I:
     case OP_BSMOD: {
-        expr* x = umod(e, 0), * y = umod(e, 1);
+        expr_ref x(umod(e, 0), m), y(umod(e, 1), m);
         rational N = bv_size(e);
-        expr* signx = a.mk_ge(x, a.mk_int(N / 2));
-        expr* signy = a.mk_ge(y, a.mk_int(N / 2));
+        expr_ref signx(a.mk_ge(x, a.mk_int(N / 2)), m);
+        expr_ref signy(a.mk_ge(y, a.mk_int(N / 2)), m);
         expr_ref absx(m.mk_ite(signx, a.mk_sub(a.mk_int(N), x), x), m);
         expr_ref absy(m.mk_ite(signy, a.mk_sub(a.mk_int(N), y), y), m);
-        expr* u = a.mk_mod(absx, absy);
+        expr_ref u(a.mk_mod(absx, absy), m);
         // u = 0 ->  0
         // y = 0 ->  x
         // x < 0, y < 0 ->  -u
@@ -532,13 +537,13 @@ void bv2int_translator::translate_bv(app* e) {
         // x < 0, y > 0 -> -d
         // x > 0, y > 0 -> d
         // x < 0, y < 0 -> d
-        expr* x = umod(e, 0), * y = umod(e, 1);
+        expr_ref x(umod(e, 0), m), y(umod(e, 1), m);
         rational N = bv_size(e);
-        expr* signx = a.mk_ge(x, a.mk_int(N / 2));
-        expr* signy = a.mk_ge(y, a.mk_int(N / 2));
+        expr_ref signx(a.mk_ge(x, a.mk_int(N / 2)), m);
+        expr_ref signy(a.mk_ge(y, a.mk_int(N / 2)), m);
         x = m.mk_ite(signx, a.mk_sub(a.mk_int(N), x), x);
         y = m.mk_ite(signy, a.mk_sub(a.mk_int(N), y), y);
-        expr* d = a.mk_idiv(x, y);
+        expr_ref d(a.mk_idiv(x, y), m);
         {
             auto _seq474_0 = m.mk_iff(signx, signy);
             auto _seq474_1 = a.mk_uminus(d);
@@ -555,13 +560,13 @@ void bv2int_translator::translate_bv(app* e) {
     case OP_BSREM: {
         // y = 0 -> x
         // else x - sdiv(x, y) * y
-        expr* x = umod(e, 0), * y = umod(e, 1);
+        expr_ref x(umod(e, 0), m), y(umod(e, 1), m);
         rational N = bv_size(e);
-        expr* signx = a.mk_ge(x, a.mk_int(N / 2));
-        expr* signy = a.mk_ge(y, a.mk_int(N / 2));
-        expr* absx = m.mk_ite(signx, a.mk_sub(a.mk_int(N), x), x);
-        expr* absy = m.mk_ite(signy, a.mk_sub(a.mk_int(N), y), y);
-        expr* d = a.mk_idiv(absx, absy);
+        expr_ref signx(a.mk_ge(x, a.mk_int(N / 2)), m);
+        expr_ref signy(a.mk_ge(y, a.mk_int(N / 2)), m);
+        expr_ref absx(m.mk_ite(signx, a.mk_sub(a.mk_int(N), x), x), m);
+        expr_ref absy(m.mk_ite(signy, a.mk_sub(a.mk_int(N), y), y), m);
+        expr_ref d(a.mk_idiv(absx, absy), m);
         {
             auto _seq489_0 = m.mk_iff(signx, signy);
             auto _seq489_1 = a.mk_uminus(d);
@@ -602,7 +607,7 @@ void bv2int_translator::translate_bv(app* e) {
     }
     case OP_REPEAT: {
         unsigned n = e->get_parameter(0).get_int();
-        expr* x = umod(e->get_arg(0), 0);
+        expr_ref x(umod(e->get_arg(0), 0), m);
         r = x;
         rational N = bv_size(e->get_arg(0));
         rational N0 = N;
@@ -654,7 +659,7 @@ void bv2int_translator::translate_bv(app* e) {
 expr_ref bv2int_translator::if_eq(expr* n, unsigned k, expr* th, expr* el) {
     rational r;
     expr_ref _th(th, m), _el(el, m);
-    if (bv.is_numeral(n, r)) {
+    if (a.is_numeral(n, r)) {
         if (r == k)
             return expr_ref(th, m);
         else
@@ -663,23 +668,27 @@ expr_ref bv2int_translator::if_eq(expr* n, unsigned k, expr* th, expr* el) {
     return expr_ref(m.mk_ite(m.mk_eq(n, a.mk_int(k)), th, el), m);
 }
 
+// Translate an equality between bit-vectors of the sort of bv_expr whose
+// translated sides are m_args[0] and m_args[1]. When a side is a numeral or
+// already in [0, 2^W), compare the residues directly; otherwise compare the
+// residue of the difference with 0.
+expr_ref bv2int_translator::mk_bv_eq(expr* bv_expr) {
+    rational N = rational::power_of_two(bv.get_bv_size(bv_expr));
+    if (a.is_numeral(arg(0)) || a.is_numeral(arg(1)) ||
+        is_bounded(arg(0), N) || is_bounded(arg(1), N)) {
+        expr_ref x(umod(bv_expr, 0), m);
+        return expr_ref(m.mk_eq(x, umod(bv_expr, 1)), m);
+    }
+    m_args[0] = a.mk_sub(arg(0), arg(1));
+    expr_ref normalized(umod(bv_expr, 0), m);
+    return expr_ref(m.mk_eq(normalized, a.mk_int(0)), m);
+}
+
 void bv2int_translator::translate_basic(app* e) {
     if (m.is_eq(e)) {
         bool has_bv_arg = any_of(*e, [&](expr* arg) { return bv.is_bv(arg); });
-        if (has_bv_arg) {
-            expr* bv_expr = e->get_arg(0);
-            rational N = rational::power_of_two(bv.get_bv_size(bv_expr));
-            if (a.is_numeral(arg(0)) || a.is_numeral(arg(1)) ||
-                is_bounded(arg(0), N) || is_bounded(arg(1), N)) {
-                expr_ref x(umod(bv_expr, 0), m);
-                set_translated(e, m.mk_eq(x, umod(bv_expr, 1)));
-            }
-            else {
-                m_args[0] = a.mk_sub(arg(0), arg(1));
-                expr_ref normalized(umod(bv_expr, 0), m);
-                set_translated(e, m.mk_eq(normalized, a.mk_int(0)));
-            }
-        }
+        if (has_bv_arg)
+            set_translated(e, mk_bv_eq(e->get_arg(0)));
         else
             set_translated(e, m.mk_eq(arg(0), arg(1)));
     }
@@ -775,8 +784,8 @@ expr* bv2int_translator::amod(expr* bv_expr, expr* x, rational const& N) {
         r = x;
     else if (a.is_mod(x, t, e) && a.is_numeral(t, v) && 0 <= v && v < N)
         r = x;
-    else if (a.is_mod(x, t, e) && a.is_numeral(e, v) && v == N)
-        // mod(t, N) is already in [0, N); no need to wrap it again.
+    else if (a.is_mod(x, t, e) && a.is_numeral(e, v) && 0 < v && v <= N)
+        // mod(t, v) is already in [0, v), a subset of [0, N); no need to wrap it again.
         r = x;
     else if (a.is_numeral(x, v))
         r = a.mk_int(mod(v, N));
@@ -795,9 +804,16 @@ void bv2int_translator::translate_eq(expr* e) {
         ensure_translated(x);
         ensure_translated(y);
         m_args.reset();
-        m_args.push_back(a.mk_sub(translated(x), translated(y)));
-        expr_ref normalized(umod(x, 0), m);
-        set_translated(e, m.mk_eq(normalized, a.mk_int(0)));
+        if (m_direct_eq) {
+            m_args.push_back(translated(x));
+            m_args.push_back(translated(y));
+            set_translated(e, mk_bv_eq(x));
+        }
+        else {
+            m_args.push_back(a.mk_sub(translated(x), translated(y)));
+            expr_ref normalized(umod(x, 0), m);
+            set_translated(e, m.mk_eq(normalized, a.mk_int(0)));
+        }
     }
     m_preds.push_back(e);
     TRACE(bv, tout << mk_pp(e, m) << " " << mk_pp(translated(e), m) << "\n");
