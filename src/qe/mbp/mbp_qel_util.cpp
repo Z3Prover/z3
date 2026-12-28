@@ -80,6 +80,8 @@ struct proc {
     obj_hashtable<app> &m_vars;
     array_util m_array_util;
     datatype_util m_dt_util;
+    // Shared by the scans of map operands, so that nested maps are not scanned again.
+    expr_mark m_map_visited;
     bool is_accessor(expr* e) const {
         return is_app(e) && m_dt_util.is_accessor(to_app(e)->get_decl());
     }
@@ -94,8 +96,9 @@ struct proc {
         } 
         // Map inputs constrain every index, so QEL cannot discard them as redundant.
         else if (m_array_util.is_map(n)) {
+            collect_uninterp_consts_ns::proc consts(m_vars);
             for (expr* arg : *n)
-                collect_uninterp_consts(arg, m_vars);
+                for_each_expr(consts, m_map_visited, arg);
         }
         else if (m_array_util.is_store(n)) {
             expr* elem = array_store_elem(n);
