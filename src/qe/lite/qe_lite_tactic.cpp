@@ -40,11 +40,12 @@ Revision History:
 
 namespace qel {
 
-    bool occurs_var(unsigned idx, expr* e) {
+    // mark: expressions known to not contain idx. Can be reused between calls with
+    // the same idx, provided that all the previous calls returned false.
+    bool occurs_var(unsigned idx, expr* e, ast_mark& mark) {
         if (is_ground(e)) return false;
         ptr_buffer<expr> todo;
         todo.push_back(e);
-        ast_mark mark;
         while (!todo.empty()) {
             expr* e = todo.back();
             todo.pop_back();
@@ -59,10 +60,16 @@ namespace qel {
             }
             else if (is_quantifier(e)) {
                 quantifier* q = to_quantifier(e);
-                if (occurs_var(idx + q->get_num_decls(), q->get_expr())) return true;
+                ast_mark body_mark; // idx is different inside the quantifier
+                if (occurs_var(idx + q->get_num_decls(), q->get_expr(), body_mark)) return true;
             }
         }
         return false;
+    }
+
+    bool occurs_var(unsigned idx, expr* e) {
+        ast_mark mark;
+        return occurs_var(idx, e, mark);
     }
 
     class eq_der {
@@ -2300,9 +2307,16 @@ private:
         return width >= 32 || num_forbidden < (1u << width);
     }
 
-    bool collect_negative_equalities(expr* e, unsigned index, bool positive, obj_hashtable<app>& equalities) {
+    bool collect_negative_equalities(expr* e, unsigned index, bool positive, obj_hashtable<app>& equalities,
+                                     ast_mark (&visited)[2], ast_mark& no_var) {
         if (is_ground(e))
             return true;
+        // e may be a DAG; visit each expression once per polarity.
+        // We stop as soon as a call returns false.
+        if (visited[positive].is_marked(e))
+            return true;
+        visited[positive].mark(e, true);
+        tactic::checkpoint(m);
         if (is_var(e))
             return to_var(e)->get_idx() != index;
         if (is_quantifier(e)) {
@@ -2314,10 +2328,10 @@ private:
         app* a = to_app(e);
         expr* arg = nullptr;
         if (m.is_not(a, arg))
-            return collect_negative_equalities(arg, index, !positive, equalities);
+            return collect_negative_equalities(arg, index, !positive, equalities, visited, no_var);
         if (m.is_and(a) || m.is_or(a)) {
             for (expr* arg : *a)
-                if (!collect_negative_equalities(arg, index, positive, equalities))
+                if (!collect_negative_equalities(arg, index, positive, equalities, visited, no_var))
                     return false;
             return true;
         }
@@ -2328,13 +2342,13 @@ private:
             bool rhs_is_var = is_var(rhs) && to_var(rhs)->get_idx() == index;
             if (lhs_is_var != rhs_is_var) {
                 expr* value = lhs_is_var ? rhs : lhs;
-                if (!positive && !qel::occurs_var(index, value)) {
-                    equalities.insert(a);
-                    return true;
-                }
+                if (positive || qel::occurs_var(index, value, no_var))
+                    return false;
+                equalities.insert(a);
+                return true;
             }
         }
-        return !qel::occurs_var(index, e);
+        return !qel::occurs_var(index, e, no_var);
     }
 
     bool eliminate_diseq_vars(quantifier* q, expr_ref& body) {
@@ -2342,7 +2356,8 @@ private:
         bool changed = false;
         for (unsigned i = 0; i < q->get_num_decls(); ++i) {
             obj_hashtable<app> equalities;
-            if (collect_negative_equalities(body, i, true, equalities) &&
+            ast_mark visited[2], no_var;
+            if (collect_negative_equalities(body, i, true, equalities, visited, no_var) &&
                 !equalities.empty() &&
                 has_fresh_value(q->get_decl_sort(q->get_num_decls() - i - 1), equalities.size())) {
                 for (app* eq : equalities)
