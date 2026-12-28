@@ -8,12 +8,11 @@ Module Name:
 Abstract:
 
     Simplifier for "blasting" bit-vectors of size n into bit-vectors of size 1.
-    This simplifier only supports concat and extract operators.
+    Numerals, equality, ite, concat, extract and bvxor are decomposed bit by bit.
+    Other bit-vector terms, including bound variables, are kept and split
+    into 1-bit extracts.
     This transformation is useful for handling benchmarks that contain
     many BV equalities.
-
-    Remark: other operators can be mapped into concat/extract by using
-    the simplifiers.
 
 Author:
 
@@ -27,9 +26,10 @@ Author:
 #include "ast/rewriter/rewriter_types.h"
 #include "util/common_msgs.h"
 
-bv1_blaster_simplifier::rw_cfg::rw_cfg(ast_manager& m, params_ref const& p) :
+bv1_blaster_simplifier::rw_cfg::rw_cfg(ast_manager& m, params_ref const& p, trail_stack& trail) :
     m_manager(m),
     m_util(m),
+    m_trail(trail),
     m_saved(m),
     m_bit1(m),
     m_bit0(m) {
@@ -47,6 +47,12 @@ bool bv1_blaster_simplifier::rw_cfg::max_steps_exceeded(unsigned num_steps) cons
     if (memory::get_allocation_size() > m_max_memory)
         throw rewriter_exception(Z3_MAX_MEMORY_MSG);
     return num_steps > m_max_steps;
+}
+
+void bv1_blaster_simplifier::rw_cfg::save(ast* a) {
+    m_saved.push_back(a);
+    if (m_trail.get_num_scopes() > 0)
+        m_trail.push(push_back_vector(m_saved));
 }
 
 void bv1_blaster_simplifier::rw_cfg::get_bits(expr* arg, bit_buffer& bits) {
@@ -82,16 +88,24 @@ void bv1_blaster_simplifier::rw_cfg::mk_const(func_decl* f, expr_ref& result) {
         return;
     }
     sort* b = butil().mk_sort(1);
+    bool scoped = m_trail.get_num_scopes() > 0;
     ptr_buffer<expr> bits;
     for (unsigned i = 0; i < bv_size; ++i) {
         bits.push_back(m().mk_fresh_const(nullptr, b));
         m_newbits.push_back(to_app(bits.back())->get_decl());
-        m_saved.push_back(m_newbits.back());
+        if (scoped)
+            m_trail.push(push_back_vector(m_newbits));
+        save(m_newbits.back());
     }
     r = butil().mk_concat(bits.size(), bits.data());
-    m_saved.push_back(r);
-    m_saved.push_back(f);
+    save(r);
+    save(f);
+    // The bits of a constant blasted inside a scope are forgotten by pop, together with
+    // the model definition of the constant. It gets fresh bits when it is used again.
     m_const2bits.insert(f, r);
+    if (scoped)
+        m_trail.push(insert_obj_map(m_const2bits, f));
+    m_new_consts.push_back(f);
     result = r;
 }
 
@@ -208,6 +222,15 @@ void bv1_blaster_simplifier::rw_cfg::reduce_xor(unsigned num_args, expr* const* 
         reduce_bin_xor(result, args[i], result);
 }
 
+// Bound bit-vector variables are not decomposed: split them into 1-bit extracts.
+bool bv1_blaster_simplifier::rw_cfg::reduce_var(var* v, expr_ref& result, proof_ref& result_pr) {
+    if (!butil().is_bv(v) || butil().get_bv_size(v) == 1)
+        return false;
+    blast_bv_term(v, result);
+    result_pr = nullptr;
+    return true;
+}
+
 br_status bv1_blaster_simplifier::rw_cfg::reduce_app(func_decl* f, unsigned num, expr* const* args,
                                                       expr_ref& result, proof_ref& result_pr) {
     result_pr = nullptr;
@@ -250,7 +273,10 @@ br_status bv1_blaster_simplifier::rw_cfg::reduce_app(func_decl* f, unsigned num,
             reduce_xor(num, args, result);
             return BR_DONE;
         default:
-            return BR_FAILED;
+            // Other bit-vector operators are not decomposed. A bit-vector valued
+            // application is split into 1-bit extracts below, so that get_bits
+            // never sees a multi-bit term that is not a concat.
+            break;
         }
     }
 
@@ -270,6 +296,7 @@ void bv1_blaster_simplifier::collect_param_descrs(param_descrs& r) {
 void bv1_blaster_simplifier::reduce() {
     auto& cfg = m_rw.cfg();
     unsigned prev_bits = cfg.m_newbits.size();
+    cfg.m_new_consts.reset();
 
     expr_ref   new_curr(m);
     proof_ref  new_pr(m);
@@ -281,24 +308,21 @@ void bv1_blaster_simplifier::reduce() {
             m_fmls.update(idx, dependent_expr(m, new_curr, mp(d.pr(), new_pr), d.dep()));
     }
 
-    if (prev_bits == cfg.m_newbits.size())
-        return;
-
     // Hide newly introduced bit variables in the model
     for (unsigned i = prev_bits; i < cfg.m_newbits.size(); ++i)
         m_fmls.model_trail().hide(cfg.m_newbits[i]);
 
-    // Push definitions for constants whose bits were just introduced
-    obj_hashtable<func_decl> new_bit_set;
-    for (unsigned i = prev_bits; i < cfg.m_newbits.size(); ++i)
-        new_bit_set.insert(cfg.m_newbits[i]);
+    // Define the constants that were blasted in this round by their bits
+    for (func_decl* f : cfg.m_new_consts)
+        m_fmls.model_trail().push(f, cfg.m_const2bits.find(f), nullptr, {});
+    cfg.m_new_consts.reset();
+}
 
-    for (auto const& [f, v] : cfg.m_const2bits) {
-        SASSERT(cfg.butil().is_concat(v));
-        func_decl* first = to_app(to_app(v)->get_arg(0))->get_decl();
-        if (new_bit_set.contains(first))
-            m_fmls.model_trail().push(f, v, nullptr, {});
-    }
+// The trail restores the blasted constants of the outer scopes; cached rewrites
+// can refer to bits of popped constants.
+void bv1_blaster_simplifier::pop(unsigned n) {
+    dependent_expr_simplifier::pop(n);
+    m_rw.reset();
 }
 
 void bv1_blaster_simplifier::translate(dependent_expr_simplifier const& src, ast_translation& tr) {

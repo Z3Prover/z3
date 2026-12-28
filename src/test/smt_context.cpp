@@ -3974,6 +3974,79 @@ static void check_bv1_blast_single_bits() {
     ENSURE(out.str().find("concat") == std::string::npos);
 }
 
+static std::string run_bv1_blast_commands(char const* script) {
+    ast_manager m;
+    reg_decl_plugins(m);
+    cmd_context cmd(false, &m);
+    cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+    std::ostringstream out;
+    cmd.set_regular_stream(out);
+    std::istringstream is(script);
+    ENSURE(parse_smt2_commands(cmd, is));
+    return out.str();
+}
+
+static void check_bv1_blast_scopes() {
+    // The bits of x blasted inside a scope must not be reused after pop,
+    // where x is no longer defined by them.
+    ENSURE(run_bv1_blast_commands(
+        "(set-option :model_validate true)\n"
+        "(set-simplifier bv1-blast)\n"
+        "(declare-const x (_ BitVec 2))\n"
+        "(push 1)\n"
+        "(assert (= x #b01))\n"
+        "(check-sat)\n"
+        "(pop 1)\n"
+        "(assert (= x #b10))\n"
+        "(check-sat-assuming ((= x #b01)))\n"
+        "(check-sat)\n"
+        "(get-value (x))\n") == "sat\nunsat\nsat\n((x #b10))\n");
+    // y is blasted at the base level and keeps its bits across the inner scopes.
+    ENSURE(run_bv1_blast_commands(
+        "(set-option :model_validate true)\n"
+        "(set-simplifier bv1-blast)\n"
+        "(declare-const x (_ BitVec 2))\n"
+        "(declare-const y (_ BitVec 2))\n"
+        "(assert (= y #b11))\n"
+        "(push 1)\n"
+        "(assert (= x y))\n"
+        "(push 1)\n"
+        "(assert (= ((_ extract 0 0) x) #b0))\n"
+        "(check-sat)\n"
+        "(pop 2)\n"
+        "(assert (= x #b00))\n"
+        "(check-sat)\n"
+        "(get-value (x y))\n") == "unsat\nsat\n((x #b00)\n (y #b11))\n");
+}
+
+static void check_bv1_blast_undecomposed_terms() {
+    // Extracts of terms that bv1-blast does not decompose used to take the whole
+    // term as a single bit, give wrong answers or read outside the bits.
+    ENSURE(run_bv1_blast_commands(
+        "(declare-const x (_ BitVec 2))\n"
+        "(declare-const y (_ BitVec 2))\n"
+        "(assert (= x #b01))\n"
+        "(assert (= y #b00))\n"
+        "(assert (= ((_ extract 0 0) (bvadd x x)) ((_ extract 0 0) (bvadd y y))))\n"
+        "(check-sat-using (then bv1-blast smt))\n") == "sat\n");
+    ENSURE(run_bv1_blast_commands(
+        "(set-option :model_validate true)\n"
+        "(declare-const z (_ BitVec 2))\n"
+        "(declare-const w (_ BitVec 2))\n"
+        "(assert (= z #b01))\n"
+        "(assert (= ((_ extract 1 1) (bvadd z w)) #b0))\n"
+        "(assert (= ((_ extract 0 0) (bvadd z w)) #b0))\n"
+        "(check-sat-using (then bv1-blast smt))\n"
+        "(get-value (w))\n") == "sat\n((w #b11))\n");
+    // Bound bit-vector variables are split into extracts as well.
+    ENSURE(run_bv1_blast_commands(
+        "(declare-const x (_ BitVec 2))\n"
+        "(assert (= x #b10))\n"
+        "(assert (exists ((z (_ BitVec 2))) (= ((_ extract 1 1) z) ((_ extract 0 0) x))))\n"
+        "(assert (forall ((z (_ BitVec 2))) (not (= ((_ extract 1 1) z) (bvnot ((_ extract 1 1) z))))))\n"
+        "(check-sat-using (then bv1-blast smt))\n") == "sat\n");
+}
+
 void tst_smt_context_long() {
     check_ematching_parent_rlimit();
     check_intblast_signed_mod();
@@ -4604,4 +4677,6 @@ void tst_smt_context()
     }
     check_unary_concat_rewrite();
     check_bv1_blast_single_bits();
+    check_bv1_blast_scopes();
+    check_bv1_blast_undecomposed_terms();
 }
