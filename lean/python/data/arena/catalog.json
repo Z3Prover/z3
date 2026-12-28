@@ -1,0 +1,629 @@
+[
+ {
+  "group": "Assertions and lemmas",
+  "rules": [
+   {
+    "key": "asserted",
+    "kind": "Z3_OP_PR_ASSERTED",
+    "hint": null,
+    "description": "an assertion of the input"
+   },
+   {
+    "key": "hypothesis",
+    "kind": "Z3_OP_PR_HYPOTHESIS",
+    "hint": null,
+    "description": "a local hypothesis; checked inside the subproofs of the lemma row"
+   },
+   {
+    "key": "lemma",
+    "kind": "Z3_OP_PR_LEMMA",
+    "hint": null,
+    "description": "discharges the hypotheses of a refutation; the unit test keeps its subproof"
+   },
+   {
+    "key": "true-axiom",
+    "kind": "Z3_OP_PR_TRUE",
+    "hint": null,
+    "description": "proves true"
+   },
+   {
+    "key": "goal",
+    "kind": "Z3_OP_PR_GOAL",
+    "hint": null,
+    "description": "a goal of a tactic"
+   }
+  ]
+ },
+ {
+  "group": "Propositional reasoning",
+  "rules": [
+   {
+    "key": "mp",
+    "kind": "Z3_OP_PR_MODUS_PONENS",
+    "hint": null,
+    "description": "from p and p = q (or p => q), q"
+   },
+   {
+    "key": "unit-resolution",
+    "kind": "Z3_OP_PR_UNIT_RESOLUTION",
+    "hint": null,
+    "description": "resolves a clause with unit literals"
+   },
+   {
+    "key": "and-elim",
+    "kind": "Z3_OP_PR_AND_ELIM",
+    "hint": null,
+    "description": "a conjunct of a proved conjunction"
+   },
+   {
+    "key": "not-or-elim",
+    "kind": "Z3_OP_PR_NOT_OR_ELIM",
+    "hint": null,
+    "description": "a negated disjunct of a denied disjunction"
+   },
+   {
+    "key": "def-axiom",
+    "kind": "Z3_OP_PR_DEF_AXIOM",
+    "hint": null,
+    "description": "a Tseitin clause of a Boolean connective"
+   },
+   {
+    "key": "iff-true",
+    "kind": "Z3_OP_PR_IFF_TRUE",
+    "hint": null,
+    "description": "from p, p = true"
+   },
+   {
+    "key": "iff-false",
+    "kind": "Z3_OP_PR_IFF_FALSE",
+    "hint": null,
+    "description": "from not p, p = false"
+   },
+   {
+    "key": "commutativity",
+    "kind": "Z3_OP_PR_COMMUTATIVITY",
+    "hint": null,
+    "description": "swaps the arguments of a commutative operator"
+   },
+   {
+    "key": "distributivity",
+    "kind": "Z3_OP_PR_DISTRIBUTIVITY",
+    "hint": null,
+    "description": "distributes one operator over another"
+   },
+   {
+    "key": "intro-def",
+    "kind": "Z3_OP_PR_DEF_INTRO",
+    "hint": null,
+    "description": "introduces a name for a term"
+   },
+   {
+    "key": "apply-def",
+    "kind": "Z3_OP_PR_APPLY_DEF",
+    "hint": null,
+    "description": "replaces a term by its introduced name"
+   },
+   {
+    "key": "hyper-res",
+    "kind": "Z3_OP_PR_HYPER_RESOLVE",
+    "hint": null,
+    "description": "hyper-resolution (Horn clause solving)"
+   }
+  ]
+ },
+ {
+  "group": "Equality",
+  "rules": [
+   {
+    "key": "refl",
+    "kind": "Z3_OP_PR_REFLEXIVITY",
+    "hint": null,
+    "description": "t = t"
+   },
+   {
+    "key": "symm",
+    "kind": "Z3_OP_PR_SYMMETRY",
+    "hint": null,
+    "description": "from s = t, t = s"
+   },
+   {
+    "key": "trans",
+    "kind": "Z3_OP_PR_TRANSITIVITY",
+    "hint": null,
+    "description": "from s = t and t = u, s = u"
+   },
+   {
+    "key": "trans*",
+    "kind": "Z3_OP_PR_TRANSITIVITY_STAR",
+    "hint": null,
+    "description": "transitivity along a chain of equalities"
+   },
+   {
+    "key": "monotonicity",
+    "kind": "Z3_OP_PR_MONOTONICITY",
+    "hint": null,
+    "description": "congruence: equal arguments give equal applications"
+   }
+  ]
+ },
+ {
+  "group": "Rewriting",
+  "rules": [
+   {
+    "key": "rewrite",
+    "kind": "Z3_OP_PR_REWRITE",
+    "hint": null,
+    "description": "one rewriter step; ArenaCertified.md breaks it down by rewrite (1,145 rows)"
+   },
+   {
+    "key": "rewrite*",
+    "kind": "Z3_OP_PR_REWRITE_STAR",
+    "hint": null,
+    "description": "several rewriter steps at once"
+   }
+  ]
+ },
+ {
+  "group": "Theory lemmas",
+  "rules": [
+   {
+    "key": "th-lemma arith farkas",
+    "kind": "Z3_OP_PR_TH_LEMMA",
+    "hint": [
+     "arith",
+     "farkas"
+    ],
+    "description": "linear arithmetic conflict with Farkas coefficients"
+   },
+   {
+    "key": "th-lemma arith bound",
+    "kind": "Z3_OP_PR_TH_LEMMA",
+    "hint": [
+     "arith",
+     "bound"
+    ],
+    "description": "a bound implied by other bounds"
+   },
+   {
+    "key": "th-lemma arith triangle-eq",
+    "kind": "Z3_OP_PR_TH_LEMMA",
+    "hint": [
+     "arith",
+     "triangle-eq"
+    ],
+    "description": "x = y from x <= y and x >= y"
+   },
+   {
+    "key": "th-lemma arith implied-eq",
+    "kind": "Z3_OP_PR_TH_LEMMA",
+    "hint": [
+     "arith",
+     "implied-eq"
+    ],
+    "description": "an equality implied by arithmetic, for congruence"
+   },
+   {
+    "key": "th-lemma arith",
+    "kind": "Z3_OP_PR_TH_LEMMA",
+    "hint": [
+     "arith"
+    ],
+    "description": "an arithmetic lemma without a hint"
+   },
+   {
+    "key": "th-lemma arith lp-input",
+    "kind": "Z3_OP_PR_TH_LEMMA",
+    "hint": [
+     "arith",
+     "lp-input"
+    ],
+    "description": "an input bound of the LP solver's explanation"
+   },
+   {
+    "key": "th-lemma arith lp-linear",
+    "kind": "Z3_OP_PR_TH_LEMMA",
+    "hint": [
+     "arith",
+     "lp-linear"
+    ],
+    "description": "a linear combination of the LP solver's explanation"
+   },
+   {
+    "key": "th-lemma array",
+    "kind": "Z3_OP_PR_TH_LEMMA",
+    "hint": [
+     "array"
+    ],
+    "description": "an array axiom: read over write, extensionality"
+   }
+  ]
+ },
+ {
+  "group": "Quantifiers",
+  "rules": [
+   {
+    "key": "nnf-pos",
+    "kind": "Z3_OP_PR_NNF_POS",
+    "hint": null,
+    "description": "negation normal form of a formula"
+   },
+   {
+    "key": "nnf-neg",
+    "kind": "Z3_OP_PR_NNF_NEG",
+    "hint": null,
+    "description": "negation normal form of a negated formula"
+   },
+   {
+    "key": "sk",
+    "kind": "Z3_OP_PR_SKOLEMIZE",
+    "hint": null,
+    "description": "Skolemization: an existential becomes a fresh function"
+   },
+   {
+    "key": "mp~",
+    "kind": "Z3_OP_PR_MODUS_PONENS_OEQ",
+    "hint": null,
+    "description": "modus ponens over equisatisfiability (~)"
+   },
+   {
+    "key": "iff~",
+    "kind": "Z3_OP_PR_IFF_OEQ",
+    "hint": null,
+    "description": "an equivalence is an equisatisfiability"
+   },
+   {
+    "key": "quant-intro",
+    "kind": "Z3_OP_PR_QUANT_INTRO",
+    "hint": null,
+    "description": "rewrites under a binder"
+   },
+   {
+    "key": "proof-bind",
+    "kind": "Z3_OP_PR_BIND",
+    "hint": null,
+    "description": "a proof abstracted over bound variables"
+   },
+   {
+    "key": "quant-inst",
+    "kind": "Z3_OP_PR_QUANT_INST",
+    "hint": null,
+    "description": "instantiates a universal formula"
+   },
+   {
+    "key": "pull-quant",
+    "kind": "Z3_OP_PR_PULL_QUANT",
+    "hint": null,
+    "description": "pulls a quantifier out of a connective"
+   },
+   {
+    "key": "push-quant",
+    "kind": "Z3_OP_PR_PUSH_QUANT",
+    "hint": null,
+    "description": "pushes a quantifier into a conjunction"
+   },
+   {
+    "key": "elim-unused",
+    "kind": "Z3_OP_PR_ELIM_UNUSED_VARS",
+    "hint": null,
+    "description": "drops unused bound variables"
+   },
+   {
+    "key": "der",
+    "kind": "Z3_OP_PR_DER",
+    "hint": null,
+    "description": "destructive equality resolution"
+   }
+  ]
+ },
+ {
+  "group": "Clause log (sat.smt)",
+  "rules": [
+   {
+    "key": "log assume",
+    "kind": null,
+    "hint": [
+     "log",
+     "assume"
+    ],
+    "description": "an input clause, implied by an assertion"
+   },
+   {
+    "key": "log rup",
+    "kind": null,
+    "hint": [
+     "log",
+     "rup"
+    ],
+    "description": "a clause that follows by unit propagation from earlier clauses"
+   },
+   {
+    "key": "log tseitin and",
+    "kind": null,
+    "hint": [
+     "log",
+     "tseitin"
+    ],
+    "description": "a Tseitin clause of a conjunction"
+   },
+   {
+    "key": "log tseitin or",
+    "kind": null,
+    "hint": [
+     "log",
+     "tseitin"
+    ],
+    "description": "a Tseitin clause of a disjunction"
+   },
+   {
+    "key": "log tseitin not",
+    "kind": null,
+    "hint": [
+     "log",
+     "tseitin"
+    ],
+    "description": "a Tseitin clause of a negation used as a term"
+   },
+   {
+    "key": "log tseitin =>",
+    "kind": null,
+    "hint": [
+     "log",
+     "tseitin"
+    ],
+    "description": "a Tseitin clause of an implication"
+   },
+   {
+    "key": "log tseitin xor",
+    "kind": null,
+    "hint": [
+     "log",
+     "tseitin"
+    ],
+    "description": "a Tseitin clause of an exclusive or"
+   },
+   {
+    "key": "log tseitin iff",
+    "kind": null,
+    "hint": [
+     "log",
+     "tseitin"
+    ],
+    "description": "a Tseitin clause of an equivalence (= over Bool)"
+   },
+   {
+    "key": "log tseitin ite",
+    "kind": null,
+    "hint": [
+     "log",
+     "tseitin"
+    ],
+    "description": "a Tseitin clause of a Boolean if-then-else"
+   },
+   {
+    "key": "log tseitin ite-term",
+    "kind": null,
+    "hint": [
+     "log",
+     "tseitin"
+    ],
+    "description": "a Tseitin clause of a term if-then-else: (= (ite c a b) t)"
+   },
+   {
+    "key": "log farkas",
+    "kind": null,
+    "hint": [
+     "log",
+     "farkas"
+    ],
+    "description": "a linear arithmetic lemma with Farkas coefficients"
+   },
+   {
+    "key": "log bound",
+    "kind": null,
+    "hint": [
+     "log",
+     "bound"
+    ],
+    "description": "a bound implied by other bounds"
+   },
+   {
+    "key": "log implied-eq",
+    "kind": null,
+    "hint": [
+     "log",
+     "implied-eq"
+    ],
+    "description": "an equality implied by arithmetic"
+   },
+   {
+    "key": "log cut",
+    "kind": null,
+    "hint": [
+     "log",
+     "cut"
+    ],
+    "description": "an integer cut"
+   },
+   {
+    "key": "log nla",
+    "kind": null,
+    "hint": [
+     "log",
+     "nla"
+    ],
+    "description": "a nonlinear arithmetic lemma"
+   },
+   {
+    "key": "log arith",
+    "kind": null,
+    "hint": [
+     "log",
+     "arith"
+    ],
+    "description": "an arithmetic lemma without a named hint"
+   },
+   {
+    "key": "log euf",
+    "kind": null,
+    "hint": [
+     "log",
+     "euf"
+    ],
+    "description": "an equality lemma by transitivity, without congruence"
+   },
+   {
+    "key": "log euf cc",
+    "kind": null,
+    "hint": [
+     "log",
+     "euf"
+    ],
+    "description": "an equality lemma that uses congruence (cc)"
+   },
+   {
+    "key": "log euf comm",
+    "kind": null,
+    "hint": [
+     "log",
+     "euf"
+    ],
+    "description": "an equality lemma that uses congruence up to commutativity (comm)"
+   },
+   {
+    "key": "log alldiff",
+    "kind": null,
+    "hint": [
+     "log",
+     "alldiff"
+    ],
+    "description": "a lemma of distinct: two of its arguments are equal"
+   },
+   {
+    "key": "log array",
+    "kind": null,
+    "hint": [
+     "log",
+     "array"
+    ],
+    "description": "an array axiom: read over write, extensionality"
+   },
+   {
+    "key": "log datatype",
+    "kind": null,
+    "hint": [
+     "log",
+     "datatype"
+    ],
+    "description": "a datatype axiom: constructors, accessors, acyclicity"
+   },
+   {
+    "key": "log inst",
+    "kind": null,
+    "hint": [
+     "log",
+     "inst"
+    ],
+    "description": "an instance of a universal formula"
+   },
+   {
+    "key": "log bv",
+    "kind": null,
+    "hint": [
+     "log",
+     "bv"
+    ],
+    "description": "a bit-vector lemma without a named hint"
+   },
+   {
+    "key": "log bit2eq",
+    "kind": null,
+    "hint": [
+     "log",
+     "bit2eq"
+    ],
+    "description": "equal bits give equal bit-vectors"
+   },
+   {
+    "key": "log bit2ne",
+    "kind": null,
+    "hint": [
+     "log",
+     "bit2ne"
+    ],
+    "description": "a differing bit gives different bit-vectors"
+   },
+   {
+    "key": "log eq2bit",
+    "kind": null,
+    "hint": [
+     "log",
+     "eq2bit"
+    ],
+    "description": "equal bit-vectors have equal bits"
+   },
+   {
+    "key": "log ne2bit",
+    "kind": null,
+    "hint": [
+     "log",
+     "ne2bit"
+    ],
+    "description": "different bit-vectors differ in a bit"
+   },
+   {
+    "key": "log bv2int",
+    "kind": null,
+    "hint": [
+     "log",
+     "bv2int"
+    ],
+    "description": "the integer value of a bit-vector"
+   },
+   {
+    "key": "log fpa",
+    "kind": null,
+    "hint": [
+     "log",
+     "fpa"
+    ],
+    "description": "a floating-point lemma"
+   },
+   {
+    "key": "log ff-pac",
+    "kind": null,
+    "hint": [
+     "log",
+     "ff-pac"
+    ],
+    "description": "a finite-field lemma"
+   },
+   {
+    "key": "log smt",
+    "kind": null,
+    "hint": [
+     "log",
+     "smt"
+    ],
+    "description": "a lemma justified by Z3's smt core"
+   },
+   {
+    "key": "log res",
+    "kind": null,
+    "hint": [
+     "log",
+     "res"
+    ],
+    "description": "a resolution step"
+   },
+   {
+    "key": "log cnf",
+    "kind": null,
+    "hint": [
+     "log",
+     "cnf"
+    ],
+    "description": "a clause of the input's CNF conversion"
+   }
+  ]
+ }
+]

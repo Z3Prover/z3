@@ -1,0 +1,9 @@
+{
+ "rule": "mp",
+ "description": "a predicate argument (* 2 3 x) is simplified by congruence",
+ "expect": {
+  "scripts": {
+   "via monotonicity": "ACCEPT"
+  }
+ }
+}

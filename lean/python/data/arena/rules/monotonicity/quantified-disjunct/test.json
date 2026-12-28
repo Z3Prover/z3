@@ -1,0 +1,5 @@
+{
+ "rule": "monotonicity",
+ "description": "congruence over a disjunction with a universally quantified disjunct",
+ "expect": {}
+}

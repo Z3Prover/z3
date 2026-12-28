@@ -24,6 +24,17 @@ namespace seq {
 
     class theory_nseq_ambient_context : public ambient_context_i<eq_tree::dep_tracker> {
         smt::theory_nseq& m_th;
+
+        // A bound read guards the SMT conflict clause. Its hypothesis is a
+        // source of the active rule, listed by steps whose dependency has
+        // the bound's leaf.
+        void add_bound_source(expr* bound, eq_tree::dep_tracker dep) {
+            if (!m.proofs_enabled())
+                return;
+            if (!m_th.m_proof_context.contains(bound))
+                m_th.m_proof_context.push_back(bound);
+            m_th.m_tree.dep_mgr().add_source(m.mk_hypothesis(bound), dep);
+        }
     public:
         explicit theory_nseq_ambient_context(smt::theory_nseq& th)
             : ambient_context_i<eq_tree::dep_tracker>(th.get_manager(), th.m_seq), m_th(th) {}
@@ -36,11 +47,8 @@ namespace seq {
                 return true;
             expr_ref value(m_th.m_autil.mk_int(lo), m);
             expr_ref bound(m_th.m_autil.mk_ge(e, value), m);
-            if (m.proofs_enabled() && !m_th.m_proof_context.contains(bound))
-                m_th.m_proof_context.push_back(bound);
-            if (m.proofs_enabled())
-                m_th.m_tree.dep_mgr().add_premise(m.mk_hypothesis(bound));
             dep = add_conditional_dep(bound, true);
+            add_bound_source(bound, dep);
             return true;
         }
 
@@ -52,11 +60,8 @@ namespace seq {
                 return true;
             expr_ref value(m_th.m_autil.mk_int(hi), m);
             expr_ref bound(m_th.m_autil.mk_le(e, value), m);
-            if (m.proofs_enabled() && !m_th.m_proof_context.contains(bound))
-                m_th.m_proof_context.push_back(bound);
-            if (m.proofs_enabled())
-                m_th.m_tree.dep_mgr().add_premise(m.mk_hypothesis(bound));
             dep = add_conditional_dep(bound, true);
+            add_bound_source(bound, dep);
             return true;
         }
 

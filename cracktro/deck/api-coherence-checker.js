@@ -40,42 +40,50 @@ window.CracktroDeck.slide({
     const pct = (k, n) => Math.round(100 * k / n);
     const X0 = 300, CW = 160, GAP = 8, cx = i => X0 + i * (CW + GAP), Y0 = 52, RH = 56, ry = r => Y0 + r * RH, CH = 48;
     const at = (f, b) => [cx(b), ry(R.findIndex(r => r[0] === f))];
-    let g = "";
-    [...B, "Rust"].forEach((b, i) => { g += `<text class="bn" x="${cx(i) + CW / 2}" y="34">${b}</text>`; });
+    const { s } = window.CracktroDeck;
+    const g = [];
+    [...B, "Rust"].forEach((b, i) => { g.push(s("text", { class: "bn", x: cx(i) + CW / 2, y: 34 }, b)); });
     // Each binding's weakest family (outlined at the peak).
     const weakest = B.map((_, b) => R.reduce((m, r, ri) => pct(r[2][b], r[1]) < pct(R[m][2][b], R[m][1]) ? ri : m, 0));
-    R.forEach(([f, n, ks, s], r) => {
-      let row = `<text class="fn" x="0" y="${ry(r) + 33}">${f}</text><text class="fc" x="${X0 - 14}" y="${ry(r) + 32}" text-anchor="end">${n}</text>`;
+    R.forEach(([f, n, ks, st], r) => {
+      const row = [s("text", { class: "fn", x: 0, y: ry(r) + 33 }, f), s("text", { class: "fc", x: X0 - 14, y: ry(r) + 32, "text-anchor": "end" }, String(n))];
       ks.forEach((k, b) => {
         const p = pct(k, n), mix = Math.max(6, Math.round((p - 40) * 1.2));
-        row += `<rect class="c" x="${cx(b)}" y="${ry(r)}" width="${CW}" height="${CH}" rx="8" style="fill: color-mix(in srgb, var(--ac) ${mix}%, #151b23)"/><text class="v" x="${cx(b) + CW / 2}" y="${ry(r) + 33}">${p}%</text>`;
+        row.push(
+          s("rect", { class: "c", x: cx(b), y: ry(r), width: CW, height: CH, rx: 8, style: `fill: color-mix(in srgb, var(--ac) ${mix}%, #151b23)` }),
+          s("text", { class: "v", x: cx(b) + CW / 2, y: ry(r) + 33 }, `${p}%`),
+        );
       });
-      row += `<rect class="u" x="${cx(7) + 2}" y="${ry(r) + 2}" width="${CW - 4}" height="${CH - 4}" rx="8"/><text class="uq" x="${cx(7) + CW / 2}" y="${ry(r) + 33}">?</text>`;
-      g += `<g data-step="${s}">${row}</g>`;
+      row.push(
+        s("rect", { class: "u", x: cx(7) + 2, y: ry(r) + 2, width: CW - 4, height: CH - 4, rx: 8 }),
+        s("text", { class: "uq", x: cx(7) + CW / 2, y: ry(r) + 33 }, "?"),
+      );
+      g.push(s("g", { "data-step": st }, row));
     });
-    const ring = (f, b, cls) => { const [x, y] = at(f, b); return `<rect class="${cls}" x="${x - 4}" y="${y - 4}" width="${CW + 8}" height="${CH + 8}" rx="11"/>`; };
-    g += ring("Datatypes", 4, "rg r1") + ring("Floating point", 4, "rg r2");
-    weakest.forEach((ri, b) => { g += ring(R[ri][0], b, `mn${ri === 6 && b === 2 ? " fp2" : ""}`); });
+    const ring = (f, b, cls) => { const [x, y] = at(f, b); return s("rect", { class: cls, x: x - 4, y: y - 4, width: CW + 8, height: CH + 8, rx: 11 }); };
+    g.push(ring("Datatypes", 4, "rg r1"), ring("Floating point", 4, "rg r2"));
+    weakest.forEach((ri, b) => { g.push(ring(R[ri][0], b, `mn${ri === 6 && b === 2 ? " fp2" : ""}`)); });
     const [sx, sy] = at("Floating point", 2);
-    g += `<line class="sk" x1="${sx + 14}" y1="${sy + CH / 2}" x2="${sx + CW - 14}" y2="${sy + CH / 2}"/>`;
+    g.push(s("line", { class: "sk", x1: sx + 14, y1: sy + CH / 2, x2: sx + CW - 14, y2: sy + CH / 2 }));
     const yB = ry(R.length) + 10;
-    g += `<text class="cap" x="0" y="${yB + 10}"><tspan class="il">MEASURED</tspan> · grep of src/api at 477eea1 · % of the family’s C functions (count at left) each binding calls · Rust not scanned</text>`;
+    const hi = text => s("tspan", { class: "hi" }, text);
+    g.push(s("text", { class: "cap", x: 0, y: yB + 10 }, s("tspan", { class: "il" }, "MEASURED"), " · grep of src/api at 477eea1 · % of the family’s C functions (count at left) each binding calls · Rust not scanned"));
     const all = 354, tot = 817;
     const msgs = [
-      `Core first: solver, bit-vectors, arrays. <tspan class="hi">Every binding calls over 80%.</tspan>`,
-      `Datatypes: high-level JS calls <tspan class="hi">11 of 17</tspan>; Python calls 13.`,
-      `Floating point: high-level JS calls <tspan class="hi">39 of 81</tspan>, with no fpa min, max or eq.`,
-      `<tspan class="hi">Every binding's weakest family is below 80%</tspan>; only ${all} of ${tot} C functions reach all seven.`,
-      `But C++ 53% is spelling: fpa_sort(e, s) covers fpa_sort_single. <tspan class="hi">So the agent verifies before it posts.</tspan>`,
+      ["Core first: solver, bit-vectors, arrays. ", hi("Every binding calls over 80%.")],
+      ["Datatypes: high-level JS calls ", hi("11 of 17"), "; Python calls 13."],
+      ["Floating point: high-level JS calls ", hi("39 of 81"), ", with no fpa min, max or eq."],
+      [hi("Every binding's weakest family is below 80%"), `; only ${all} of ${tot} C functions reach all seven.`],
+      ["But C++ 53% is spelling: fpa_sort(e, s) covers fpa_sort_single. ", hi("So the agent verifies before it posts.")],
     ];
-    msgs.forEach((m, i) => { g += `<text class="msg m${i}" x="0" y="${yB + 62}">${m}</text>`; });
+    msgs.forEach((m, i) => { g.push(s("text", { class: `msg m${i}`, x: 0, y: yB + 62 }, m)); });
     const label = [
       "Heat map, measured: share of each API family's C functions that each of seven bindings calls; Rust not scanned.",
       "Solver, bit-vectors and arrays are over 80% in every binding.",
       "Datatypes add a JS gap at 65%; floating point drops to 48% in JS and 53% in C++.",
       `Every binding's weakest family is below 80%, and only ${all} of ${tot} C functions are called by all seven. The C++ floating-point cell is a naming difference, not a missing feature, so the agent verifies each candidate gap.`,
     ];
-    const svg = aw.svg({ cls: "z3-hm", viewBox: `0 0 1640 ${yB + 80}`, label: label.join(" ") }, g);
+    const svg = aw.svg({ cls: "z3-hm", viewBox: `0 0 1640 ${yB + 80}`, label: label.join(" ") }, ...g);
     const F = ".github/workflows/api-coherence-checker.md";
     const ev = evidence({
       kind: "markdown", title: "Verify before reporting", file: F, first: 128, mark: [129, 131], href: blob(F, 128, 131),

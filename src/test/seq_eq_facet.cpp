@@ -196,6 +196,80 @@ namespace {
         ENSURE(count_seq_proofs(m, choice, symbol("test-choice")) == 1);
     }
 
+    // A step with a dependency lists its parents, the sources whose
+    // dependency its dependency covers, and a hypothesis for the fact of
+    // each external leaf. In a split, a step without parents is a choice
+    // whose hypothesis later steps list when they depend on the choice.
+    static void tst_projected_premises() {
+        ast_manager m(ast_config{PGM_ENABLED});
+        reg_decl_plugins(m);
+        seq::proof_manager dm;
+        dm.set_manager(m);
+        auto mk_fact = [&](char const* name) { return expr_ref(m.mk_const(name, m.mk_bool_sort()), m); };
+        expr_ref a = mk_fact("a"), b = mk_fact("b"), c = mk_fact("c"), d = mk_fact("d");
+        expr_ref g = mk_fact("g"), h = mk_fact("h"), ext = mk_fact("ext"), out = mk_fact("out");
+        expr_ref given = mk_fact("given"), choice = mk_fact("choice");
+        proof_ref pa(m.mk_hypothesis(a), m), pb(m.mk_hypothesis(b), m), pc(m.mk_hypothesis(c), m);
+        proof_ref pd(m.mk_hypothesis(d), m), pg(m.mk_hypothesis(g), m), pctx(m.mk_hypothesis(h), m);
+        proof_ref parent(m.mk_hypothesis(given), m);
+        auto* l1 = dm.mk_leaf(1);
+        auto* l3 = dm.mk_leaf(3);
+        auto* l4 = dm.mk_leaf(4);
+        auto* l6 = dm.mk_leaf(6);
+        dm.set_external_facts([&](unsigned v) -> expr* { return v == 4 ? ext.get() : nullptr; });
+        auto has = [&](proof* pr, proof* p) {
+            for (unsigned i = 0; i < m.get_num_parents(pr); ++i)
+                if (m.get_parent(pr, i) == p)
+                    return true;
+            return false;
+        };
+        auto has_hypothesis = [&](proof* pr, expr* fact) {
+            proof_ref hypothesis(m.mk_hypothesis(fact), m);
+            return has(pr, hypothesis);
+        };
+
+        dm.begin_rule(symbol("test-propagation"), false);
+        dm.add_source(pa, l1);
+        dm.add_source(pb, dm.mk_join(l1, l3));
+        dm.add_source(pc, l3);
+        dm.add_source(pd, l3);
+        dm.add_source(pd, dm.mk_join(l1, l4));
+        dm.add_source(pg, nullptr);
+        dm.add_context_source(pctx);
+        auto before = dm.get_stats();
+        proof_ref step(dm.mk_proof(symbol("test-step"), out, dm.mk_join(l1, l4), {parent, pa}), m);
+        ENSURE(m.get_num_parents(step) == 5);
+        ENSURE(has(step, parent) && has(step, pa) && has(step, pd) && has(step, pg) && has_hypothesis(step, ext));
+        ENSURE(!has(step, pb) && !has(step, pc) && !has(step, pctx));
+        auto after = dm.get_stats();
+        ENSURE(after.m_projected == before.m_projected + 1);
+        ENSURE(after.m_skipped_sources == before.m_skipped_sources + 2);
+        ENSURE(after.m_leaf_hypotheses == before.m_leaf_hypotheses + 1);
+        ENSURE(dm.cited_external_facts().size() == 1 && dm.cited_external_facts().get(0) == ext);
+        // Without a dependency, a step lists every source.
+        proof_ref full(dm.mk_proof(symbol("test-full"), out, {parent}), m);
+        for (unsigned i = 0; i < m.get_num_parents(step); ++i)
+            ENSURE(has(full, m.get_parent(step, i)) || m.get_fact(m.get_parent(step, i)) == ext);
+        ENSURE(has(full, pb) && has(full, pc) && has(full, pctx));
+        proof_ref joined(dm.mk_proof(symbol("test-joined"), out, dm.mk_join(l3, l1), {}), m);
+        ENSURE(has(joined, pa) && has(joined, pb) && has(joined, pc) && has(joined, pd) && has(joined, pg));
+        ENSURE(!has(joined, pctx) && m.get_num_parents(joined) == 5);
+        proof_ref unconditional(dm.mk_proof(symbol("test-unconditional"), out, nullptr, {parent}), m);
+        ENSURE(m.get_num_parents(unconditional) == 2 && has(unconditional, parent) && has(unconditional, pg));
+        dm.end_rule();
+        ENSURE(dm.cited_external_facts().empty());
+
+        dm.begin_rule(symbol("test-split"), true);
+        dm.add_source(pa, l1);
+        proof_ref chosen(dm.mk_proof(symbol("test-choice"), choice, l6, {}), m);
+        ENSURE(has_hypothesis(chosen, choice) && !has(chosen, pa));
+        proof_ref dependent(dm.mk_proof(symbol("test-dependent"), out, dm.mk_join(l6, l1), {nullptr}), m);
+        ENSURE(has_hypothesis(dependent, choice) && has(dependent, pa));
+        proof_ref independent(dm.mk_proof(symbol("test-independent"), out, l1, {nullptr}), m);
+        ENSURE(!has_hypothesis(independent, choice) && has(independent, pa));
+        dm.end_rule();
+    }
+
     static void tst_assumption_contexts() {
         for (bool external_first : {false, true}) {
             ast_manager m(ast_config{PGM_ENABLED});
@@ -705,14 +779,20 @@ namespace {
             todo.pop_back();
             if (seen.contains(pr)) continue;
             seen.insert(pr);
-            if (u.is_proof(pr) && pr->get_decl()->get_parameter(0).get_symbol() == symbol("seq-input")) {
-                ENSURE(m.get_num_parents(pr) > 0);
+            // A bridge to a core closure needs no premises.
+            if (u.is_proof(pr) && pr->get_decl()->get_parameter(0).get_symbol() == symbol("seq-input"))
                 connected_inputs = true;
-            }
             for (unsigned i = 0; i < m.get_num_parents(pr); ++i)
                 todo.push_back(m.get_parent(pr, i));
         }
         ENSURE(connected_inputs);
+        statistics st;
+        s->collect_statistics(st);
+        unsigned core_closures = 0;
+        for (unsigned i = 0; i < st.size(); ++i)
+            if (std::string(st.get_key(i)) == "nseq proof core closures")
+                core_closures = st.get_uint_value(i);
+        ENSURE(core_closures > 0);
         check_seq_proof_bridges(m, retained, "seq-input");
         check_seq_proof_bridges(m, retained, "seq-search", "seq");
         check_seq_proof_bridges(m, retained, "seq-split", "seq");
@@ -724,6 +804,130 @@ namespace {
         s->assert_expr(empty_length);
         ENSURE(s->check_sat(0, nullptr) == l_false);
         ENSURE(count_seq_proofs(m, s->get_proof(), symbol("seq-conflict")) > 0);
+    }
+
+    static bool has_repeated_argument(ast_manager& m, expr* fact) {
+        ptr_vector<expr> todo;
+        ast_mark visited;
+        todo.push_back(fact);
+        while (!todo.empty()) {
+            expr* e = todo.back();
+            todo.pop_back();
+            if (!is_app(e) || visited.is_marked(e))
+                continue;
+            visited.mark(e, true);
+            app* a = to_app(e);
+            if (m.is_and(a) || m.is_or(a)) {
+                obj_hashtable<expr> args;
+                for (expr* arg : *a) {
+                    if (args.contains(arg))
+                        return true;
+                    args.insert(arg);
+                }
+            }
+            for (expr* arg : *a)
+                todo.push_back(arg);
+        }
+        return false;
+    }
+
+    // In "a" ++ y = x, x = "b" ++ z, y != z, the literals of x = "b" ++ z
+    // and y = z reach the conflict clause twice, and y != z is in two
+    // facets. Conflict facts, their bridges and the search states list
+    // each literal or fact once.
+    static void tst_nseq_proof_repeats() {
+        ast_manager m(ast_config{PGM_ENABLED});
+        reg_decl_plugins(m);
+        seq_util u(m);
+        params_ref p;
+        p.set_sym("string_solver", symbol("nseq"));
+        solver_ref s = mk_smt_solver(m, p, symbol("QF_SLIA"));
+        expr_ref x(m.mk_const("repeats-x", u.mk_string_sort()), m);
+        expr_ref y(m.mk_const("repeats-y", u.mk_string_sort()), m);
+        expr_ref z(m.mk_const("repeats-z", u.mk_string_sort()), m);
+        expr_ref a(u.str.mk_string(zstring("a")), m);
+        expr_ref b(u.str.mk_string(zstring("b")), m);
+        expr_ref ay(u.str.mk_concat(a, y), m);
+        expr_ref bz(u.str.mk_concat(b, z), m);
+        expr_ref ay_x(m.mk_eq(ay, x), m);
+        expr_ref x_bz(m.mk_eq(x, bz), m);
+        expr_ref y_z(m.mk_eq(y, z), m);
+        expr_ref y_ne_z(m.mk_not(y_z), m);
+        s->assert_expr(ay_x);
+        s->assert_expr(x_bz);
+        s->assert_expr(y_ne_z);
+        ENSURE(s->check_sat(0, nullptr) == l_false);
+        proof_ref retained(s->get_proof(), m);
+        ENSURE(retained && m.is_false(m.get_fact(retained)));
+        ENSURE(count_seq_proofs(m, retained, symbol("seq-conflict")) > 0);
+        ENSURE(count_seq_proofs(m, retained, symbol("seq-search")) > 0);
+        ptr_vector<proof> todo;
+        obj_hashtable<proof> seen;
+        todo.push_back(retained);
+        while (!todo.empty()) {
+            proof* pr = todo.back();
+            todo.pop_back();
+            if (seen.contains(pr))
+                continue;
+            seen.insert(pr);
+            if (u.is_proof(pr))
+                ENSURE(!has_repeated_argument(m, m.get_fact(pr)));
+            for (unsigned i = 0; i < m.get_num_parents(pr); ++i)
+                todo.push_back(m.get_parent(pr, i));
+        }
+    }
+
+    // In the extract axiom of substr(x, 1, len(x)), the conditions
+    // |s| <= 0 and l <= 0 both become len(x) <= 0. The axiom instance
+    // keeps both copies; the normalized clause lists the literal once.
+    static void tst_nseq_axiom_repeats() {
+        ast_manager m(ast_config{PGM_ENABLED});
+        reg_decl_plugins(m);
+        seq_util u(m);
+        arith_util a(m);
+        params_ref p;
+        p.set_sym("string_solver", symbol("nseq"));
+        solver_ref s = mk_smt_solver(m, p, symbol("QF_SLIA"));
+        expr_ref x(m.mk_const("axiom-repeats-x", u.mk_string_sort()), m);
+        expr_ref y(m.mk_const("axiom-repeats-y", u.mk_string_sort()), m);
+        expr_ref one(a.mk_int(1), m);
+        expr_ref two(a.mk_int(2), m);
+        expr_ref len_x(u.str.mk_length(x), m);
+        expr_ref tail(u.str.mk_substr(x, one, len_x), m);
+        expr_ref empty(u.str.mk_empty(u.mk_string_sort()), m);
+        expr_ref y_tail(m.mk_eq(y, tail), m);
+        expr_ref y_empty(m.mk_eq(y, empty), m);
+        expr_ref len_ge_2(a.mk_ge(len_x, two), m);
+        s->assert_expr(y_tail);
+        s->assert_expr(y_empty);
+        s->assert_expr(len_ge_2);
+        ENSURE(s->check_sat(0, nullptr) == l_false);
+        proof_ref retained(s->get_proof(), m);
+        ENSURE(retained && m.is_false(m.get_fact(retained)));
+        unsigned repeated_instances = 0, normalized_repeats = 0;
+        ptr_vector<proof> todo;
+        obj_hashtable<proof> seen;
+        todo.push_back(retained);
+        while (!todo.empty()) {
+            proof* pr = todo.back();
+            todo.pop_back();
+            if (seen.contains(pr))
+                continue;
+            seen.insert(pr);
+            for (unsigned i = 0; i < m.get_num_parents(pr); ++i)
+                todo.push_back(m.get_parent(pr, i));
+            if (!u.is_proof(pr) || pr->get_decl()->get_parameter(0).get_symbol() != symbol("seq-axiom-normalize"))
+                continue;
+            proof* instance = m.get_parent(pr, 0);
+            if (u.is_proof(instance) && instance->get_decl()->get_parameter(0).get_symbol() == symbol("seq-extract") &&
+                has_repeated_argument(m, m.get_fact(instance))) {
+                ++repeated_instances;
+                if (has_repeated_argument(m, m.get_fact(pr)))
+                    ++normalized_repeats;
+            }
+        }
+        ENSURE(repeated_instances > 0);
+        ENSURE(normalized_repeats == 0);
     }
 
     static void tst_stoi_reentrant_axioms(bool proofs = false) {
@@ -2403,7 +2607,14 @@ namespace {
         check_nseq_unsat(R"(
             (declare-const n Int)
             (assert (str.prefixof "a" (str.from_int n)))
-        )", 1000000, {"seq-itos", "seq-itos-unfold", "seq-itos-coherence"});
+        )", 1000000, {"seq-itos", "seq-itos-unfold"});
+        // The bounds fix n, and the coherence clause gives its digits.
+        check_nseq_unsat(R"(
+            (declare-const n Int)
+            (assert (>= n 12))
+            (assert (<= n 12))
+            (assert (str.prefixof "2" (str.from_int n)))
+        )", 1000000, {"seq-itos-coherence"});
         check_nseq_unsat(R"(
             (declare-const b (_ BitVec 8))
             (assert (> (str.len (str.from_ubv b)) 3))
@@ -3550,12 +3761,15 @@ void tst_seq_proof() {
     tst_proof_source_growth();
     tst_seq_proof_checker();
     tst_constraint_proofs();
+    tst_projected_premises();
     tst_assumption_contexts();
     tst_split_coverage();
     tst_balanced_split_coverage();
     tst_diseq_split_coverage();
     tst_completion_fallback();
     tst_nseq_proof();
+    tst_nseq_proof_repeats();
+    tst_nseq_axiom_repeats();
     tst_branch_then_unsat(true);
 }
 

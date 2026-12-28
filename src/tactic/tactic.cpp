@@ -531,6 +531,16 @@ void exec(tactic & t, goal_ref const & in, goal_ref_buffer & result) {
         t.cleanup();
         throw ex;
     }
+    catch (z3_error &) {
+        // out of memory or a fatal error: cleanup() allocates, t is left as it is
+        throw;
+    }
+    catch (z3_exception &) {
+        // a canceled rewriter or solver throws its own exception, not a tactic_exception.
+        // t must not keep the state of this run for its next run
+        t.cleanup();
+        throw;
+    }
 }
 
 

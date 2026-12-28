@@ -1,0 +1,5 @@
+{
+ "rule": "mp~",
+ "description": "A universal under a disjunction is used after the other disjunct is refuted.",
+ "expect": {}
+}

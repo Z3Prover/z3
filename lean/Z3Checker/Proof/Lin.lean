@@ -134,6 +134,75 @@ theorem eval_int (ν : IVal) (l : Lin) (h : l.isInt = true) : ∃ z : Int, l.eva
   obtain ⟨z, hz⟩ := evalC_int ν l.coefs h
   exact ⟨z + l.const, by simp [eval, hz]⟩
 
+/-- The coefficients of an integer-valued form are `g` times a list with an integer value. -/
+theorem intContent_spec (ν : IVal) {l : Lin} {g : Int} {q : List (Nat × Int)}
+    (h : l.intContent = some (g, q)) :
+    0 < g ∧ ∃ z : Int, evalC ν q = z ∧ evalC ν l.coefs = (g : Rat) * z := by
+  unfold intContent at h
+  dsimp only at h
+  generalize ((l.coefs.foldl (fun g p => Nat.gcd g p.2.natAbs) 0 : Nat) : Int) = g' at h
+  split at h
+  · simp at h
+  · rename_i hg
+    split at h
+    · rename_i hq
+      simp only [Option.some.injEq, Prod.mk.injEq] at h
+      obtain ⟨rfl, rfl⟩ := h
+      simp only [Bool.or_eq_true, decide_eq_true_eq, Bool.not_eq_true', not_or, Bool.not_eq_false] at hg
+      have hint : (l.coefs.map (fun p => (p.1, p.2 / g'))).all (fun p => p.1 % 2 == 0) = true := by
+        rw [List.all_map]; exact hg.2
+      obtain ⟨z, hz⟩ := evalC_int ν _ hint
+      refine ⟨by omega, z, hz, ?_⟩
+      rw [← beq_iff_eq.mp hq, evalC_scaleC, hz]
+    · simp at h
+
+/-- Dividing `g * z + k ≤ 0` by `g > 0` over the integers: the constant is rounded up. -/
+theorem int_ceil_le {g c k z : Int} (hg : 0 < g) (h1 : g * (c - 1) < k) (h2 : k ≤ g * c) :
+    z + c ≤ 0 ↔ g * z + k ≤ 0 := by
+  rw [Int.mul_sub, Int.mul_one] at h1
+  constructor
+  · intro h
+    have := Int.mul_nonneg (Int.le_of_lt hg) (show 0 ≤ -(z + c) by omega)
+    rw [Int.mul_neg, Int.mul_add] at this
+    omega
+  · intro h
+    apply Classical.byContradiction
+    intro hn
+    have := Int.mul_nonneg (Int.le_of_lt hg) (show 0 ≤ z + c - 1 by omega)
+    rw [Int.mul_sub, Int.mul_add, Int.mul_one] at this
+    omega
+
+/-- Tightening keeps the sign of a form at every valuation whose even variables are integers. -/
+theorem tighten_le (ν : IVal) (l : Lin) : l.tighten.eval ν ≤ 0 ↔ l.eval ν ≤ 0 := by
+  unfold tighten
+  split
+  · exact Iff.rfl
+  · rename_i g q h
+    dsimp only
+    split
+    · rename_i hc
+      obtain ⟨hg, z, hz, hl⟩ := intContent_spec ν h
+      simp only [Bool.and_eq_true, decide_eq_true_eq] at hc
+      generalize -(-l.const / g) = c at hc
+      simp only [eval, hz, hl]
+      have := int_ceil_le (z := z) hg hc.1 hc.2
+      exact_mod_cast this
+    · exact Iff.rfl
+
+/-- A form the gcd test refutes is zero at no valuation whose even variables are integers. -/
+theorem noIntRoot_ne (ν : IVal) (l : Lin) (h : l.noIntRoot = true) : l.eval ν ≠ 0 := by
+  unfold noIntRoot at h
+  split at h
+  · simp at h
+  · rename_i g q hc
+    obtain ⟨_, z, _, hl⟩ := intContent_spec ν hc
+    intro e
+    simp only [eval, hl] at e
+    have e' : g * z + l.const = 0 := by exact_mod_cast e
+    have : l.const = g * (-z) := by rw [Int.mul_neg]; omega
+    rw [this, Int.mul_emod_right] at h
+    simp at h
+
 end Lin
 
 /-! ## Fractions -/
@@ -229,14 +298,14 @@ end Frac
 
 /-! ## Normal forms of comparisons -/
 
-theorem normLe_eval (ν : Nat → Rat) (β nv s : Nat → Bool) (t : Lin) :
+theorem normLe_eval (ν : IVal) (β nv s : Nat → Bool) (t : Lin) :
     (normLe t).evalWith ν β nv s = decide (t.eval ν ≤ 0) := by
   unfold normLe
   split
   · rename_i h
     simp [KNode.evalWith, Lin.eval_of_coefs_nil ν t (by simpa using h)]
     exact ⟨fun h => by exact_mod_cast h, fun h => by exact_mod_cast h⟩
-  · simp [KNode.evalWith, Lin.reduce_le]
+  · simp [KNode.evalWith, Lin.reduce_le, Lin.tighten_le]
 
 theorem normLt_eval (ν : IVal) (β nv s : Nat → Bool) (t : Lin) :
     (normLt t).evalWith ν β nv s = decide (t.eval ν < 0) := by
@@ -248,20 +317,23 @@ theorem normLt_eval (ν : IVal) (β nv s : Nat → Bool) (t : Lin) :
   · split
     · rename_i hi
       obtain ⟨z, hz⟩ := Lin.eval_int ν t hi
-      simp only [KNode.evalWith, Lin.reduce_le, Lin.eval_addConst, hz]
+      simp only [KNode.evalWith, Lin.reduce_le, Lin.tighten_le, Lin.eval_addConst, hz]
       simp [intCast_lt_iff_add_one_le]
     · simp [KNode.evalWith, Lin.reduce_lt]
 
-theorem normEq_eval (ν : Nat → Rat) (β nv s : Nat → Bool) (t : Lin) (p : Bool) :
+theorem normEq_eval (ν : IVal) (β nv s : Nat → Bool) (t : Lin) (p : Bool) :
     (normEq t p).evalWith ν β nv s = (decide (t.eval ν = 0) == p) := by
   unfold normEq
   split
   · rename_i h
     simp [KNode.evalWith, Lin.eval_of_coefs_nil ν t h]
   · split
-    · simp [KNode.evalWith, Lin.reduce_eq]
-      by_cases hz : Lin.eval ν t = 0 <;> simp [hz] <;> grind
-    · simp [KNode.evalWith, Lin.reduce_eq]
+    · rename_i h
+      simp [KNode.evalWith, Lin.noIntRoot_ne ν t h]
+    · split
+      · simp [KNode.evalWith, Lin.reduce_eq]
+        by_cases hz : Lin.eval ν t = 0 <;> simp [hz] <;> grind
+      · simp [KNode.evalWith, Lin.reduce_eq]
 
 /-- A key node holds, its members valued somehow. -/
 def KNode.holds (ν : Nat → Rat) (β : Nat → Bool) (nodeVal : Nat → Bool) (k : KNode) : Prop :=

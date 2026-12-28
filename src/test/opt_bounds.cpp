@@ -2559,6 +2559,43 @@ static void tst_maxsmt_lp_relaxation() {
     }
 }
 
+// The hard clauses force a2 and a1 to false, so they form a mutex and all
+// three soft constraints are violated: the optimum is 2 + 1 + 3 = 6.
+// Preprocessing replaces the mutex softs a2 (weight 2) and a1 (weight 1) by
+// (or a2 a1) and (or a2), each with weight 1, and raises the lower bound by 1.
+// The new (or a2 a1) is the same term as the user's soft (or a2 a1), whose
+// weight 3 must be added to, not overwritten. Creating a2 before a1 keeps the
+// user's disjunction unchanged until preprocessing, so the two terms meet.
+static void tst_maxsmt_mutex_existing_disjunction() {
+    for (char const* engine : {"maxres", "wmax", "rc2", "pd-maxres"}) {
+        opt_fixture f;
+        Z3_params p = Z3_mk_params(f.ctx);
+        Z3_params_inc_ref(f.ctx, p);
+        Z3_params_set_symbol(f.ctx, p, f.symbol("maxsat_engine"), f.symbol(engine));
+        Z3_optimize_set_params(f.ctx, f.opt, p);
+        ENSURE(Z3_get_error_code(f.ctx) == Z3_OK);
+        Z3_params_dec_ref(f.ctx, p);
+
+        Z3_sort bools = Z3_mk_bool_sort(f.ctx);
+        Z3_ast a = Z3_mk_const(f.ctx, f.symbol("a"), bools);
+        Z3_ast a2 = Z3_mk_const(f.ctx, f.symbol("a2"), bools);
+        Z3_ast a1 = Z3_mk_const(f.ctx, f.symbol("a1"), bools);
+        Z3_ast c1[] = {Z3_mk_not(f.ctx, a), Z3_mk_not(f.ctx, a2)};
+        Z3_ast c2[] = {a, Z3_mk_not(f.ctx, a2)};
+        Z3_ast c3[] = {a2, Z3_mk_not(f.ctx, a1)};
+        f.add(Z3_mk_or(f.ctx, 2, c1));
+        f.add(Z3_mk_or(f.ctx, 2, c2));
+        f.add(Z3_mk_or(f.ctx, 2, c3));
+        Z3_ast either[] = {a2, a1};
+        unsigned cost = Z3_optimize_assert_soft(f.ctx, f.opt, a2, "2", f.symbol("cost"));
+        Z3_optimize_assert_soft(f.ctx, f.opt, a1, "1", f.symbol("cost"));
+        Z3_optimize_assert_soft(f.ctx, f.opt, Z3_mk_or(f.ctx, 2, either), "3", f.symbol("cost"));
+        ENSURE(cost == 0);
+        ENSURE(f.check() == Z3_L_TRUE);
+        ensure_finite_bounds(f, cost, f.num(6), Z3_INT_SORT);
+    }
+}
+
 static void tst_symba_bounds() {
     // An integer slack selects theory_inf_arith instead of the pure-LRA
     // shortcut, so these cases exercise SYMBA's vector-bound updates.
@@ -2678,6 +2715,7 @@ void tst_opt_bounds() {
     std::cout << "opt_bounds: linear relaxation bounds for MaxSMT\n";
     tst_maxsmt_lp_relaxation();
     tst_bounded_integer_ite();
+    tst_maxsmt_mutex_existing_disjunction();
     tst_min_max_ite_sums();
     std::cout << "opt_bounds: finite open bounds and polynomial objectives\n";
     tst_open_bounds();

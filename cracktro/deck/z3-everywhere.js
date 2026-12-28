@@ -73,50 +73,65 @@
       @media (prefers-reduced-motion: reduce) { .ze-svg .t, .ze-svg [data-from], .ze-say > p { transition: none; } }
     `,
     build: ({ h, head, em, steps, stepped }) => {
-      const { aw } = window.CracktroDeck;
-      const e = aw.esc;
-      const d = k => `style="--d:${D[k]}s"`;
+      const { aw, s } = window.CracktroDeck;
+      const d = k => ({ "--d": `${D[k]}s` });
       // Geometry (viewBox units): tools 0–112, bus 158, bindings 206–326, C API 388–452, core 498–566.
       const TY = 8, TH = 104, BUS = 158, BY = 206, BH = 120, AY = 388, AH = 64, CY = 498, CH = 68;
-      const status = (x, y, ok, bad, fix) =>
-        `<text class="st ok t" ${d("tool")} x="${x}" y="${y}" text-anchor="middle">${e(ok)}</text>` +
-        `<text class="st bad t" ${d("tool")} x="${x}" y="${y}" text-anchor="middle">${e(bad)}</text>` +
-        `<text class="st fix t" ${d("tool")} x="${x}" y="${y}" text-anchor="middle">${e(fix)}</text>`;
-      const tools = TOOLS.map((t, i) => {
+      const status = (x, y, ok, bad, fix) => [
+        s("text", { class: "st ok t", ...d("tool"), x, y, "text-anchor": "middle" }, ok),
+        s("text", { class: "st bad t", ...d("tool"), x, y, "text-anchor": "middle" }, bad),
+        s("text", { class: "st fix t", ...d("tool"), x, y, "text-anchor": "middle" }, fix),
+      ];
+      const tools = TOOLS.flatMap((t, i) => {
         const x = tx(i);
-        return `<path class="wire t" ${d("tool")} d="M${x} ${TY + TH} V${BUS}"/>` +
-          `<rect class="box t" ${d("tool")} x="${x - TW / 2}" y="${TY}" width="${TW}" height="${TH}" rx="14"/>` +
-          `<text class="nm" x="${x}" y="${TY + 44}" text-anchor="middle">${e(t)}</text>` +
-          status(x, TY + 82, "trusts the answer", "✕ wrong verdict", "✓ right verdict");
-      }).join("");
-      const bus = `<path class="wire t" ${d("tool")} d="M${cx(0)} ${BUS} H${cx(7)}"/>`;
-      const badge = (x, y, cls, t, k) => `<g class="badge ${cls} t" ${d(k)}><circle cx="${x}" cy="${y}" r="19"/><text x="${x}" y="${y + 8}" text-anchor="middle">${t}</text></g>`;
-      const binds = BIND.map(([name, a, b], i) => {
+        return [
+          s("path", { class: "wire t", ...d("tool"), d: `M${x} ${TY + TH} V${BUS}` }),
+          s("rect", { class: "box t", ...d("tool"), x: x - TW / 2, y: TY, width: TW, height: TH, rx: 14 }),
+          s("text", { class: "nm", x, y: TY + 44, "text-anchor": "middle" }, t),
+          ...status(x, TY + 82, "trusts the answer", "✕ wrong verdict", "✓ right verdict"),
+        ];
+      });
+      const bus = s("path", { class: "wire t", ...d("tool"), d: `M${cx(0)} ${BUS} H${cx(7)}` });
+      const badge = (x, y, cls, t, k) => s("g", { class: `badge ${cls} t`, ...d(k) },
+        s("circle", { cx: x, cy: y, r: 19 }),
+        s("text", { x, y: y + 8, "text-anchor": "middle" }, t));
+      const binds = BIND.flatMap(([name, a, b], i) => {
         const x = cx(i);
-        return `<path class="wire t" ${d("bind")} d="M${x} ${BUS} V${BY}"/>` +
-          `<path class="wire t" ${d("bind")} d="M${x} ${BY + BH} V${AY}"/>` +
-          `<rect class="box t" ${d("bind")} x="${x - CW / 2}" y="${BY}" width="${CW}" height="${BH}" rx="14"/>` +
-          `<text class="nm sm" x="${x}" y="${BY + 42}" text-anchor="middle">${e(name)}</text>` +
-          `<text class="call" x="${x}" y="${BY + 76}" text-anchor="middle">${e(a)}</text>` +
-          (b ? `<text class="call" x="${x}" y="${BY + 100}" text-anchor="middle">${e(b)}</text>` : "") +
-          badge(x + CW / 2 - 6, BY + 6, "bad", "✕", "bind") + badge(x + CW / 2 - 6, BY + 6, "fix", "✓", "bind");
-      }).join("");
-      const api = `<rect class="box t" ${d("api")} x="${CG}" y="${AY}" width="${W - 2 * CG}" height="${AH}" rx="14"/>` +
-        `<text class="k" x="${CG + 24}" y="${AY + 40}">C API</text>` +
-        `<text class="api" x="${W / 2 + 40}" y="${AY + 41}" text-anchor="middle">src/api/z3_api.h  ·  Z3_lbool <tspan class="acc">Z3_solver_check</tspan>(Z3_context c, Z3_solver s)</text>` +
-        badge(W - CG - 6, AY + 6, "bad", "✕", "api") + badge(W - CG - 6, AY + 6, "fix", "✓", "api") +
-        `<path class="wire t" ${d("api")} d="M${W / 2} ${AY + AH} V${CY}"/>`;
+        return [
+          s("path", { class: "wire t", ...d("bind"), d: `M${x} ${BUS} V${BY}` }),
+          s("path", { class: "wire t", ...d("bind"), d: `M${x} ${BY + BH} V${AY}` }),
+          s("rect", { class: "box t", ...d("bind"), x: x - CW / 2, y: BY, width: CW, height: BH, rx: 14 }),
+          s("text", { class: "nm sm", x, y: BY + 42, "text-anchor": "middle" }, name),
+          s("text", { class: "call", x, y: BY + 76, "text-anchor": "middle" }, a),
+          ...(b ? [s("text", { class: "call", x, y: BY + 100, "text-anchor": "middle" }, b)] : []),
+          badge(x + CW / 2 - 6, BY + 6, "bad", "✕", "bind"), badge(x + CW / 2 - 6, BY + 6, "fix", "✓", "bind"),
+        ];
+      });
+      const api = [
+        s("rect", { class: "box t", ...d("api"), x: CG, y: AY, width: W - 2 * CG, height: AH, rx: 14 }),
+        s("text", { class: "k", x: CG + 24, y: AY + 40 }, "C API"),
+        s("text", { class: "api", x: W / 2 + 40, y: AY + 41, "text-anchor": "middle" },
+          "src/api/z3_api.h  ·  Z3_lbool ", s("tspan", { class: "acc" }, "Z3_solver_check"), "(Z3_context c, Z3_solver s)"),
+        badge(W - CG - 6, AY + 6, "bad", "✕", "api"), badge(W - CG - 6, AY + 6, "fix", "✓", "api"),
+        s("path", { class: "wire t", ...d("api"), d: `M${W / 2} ${AY + AH} V${CY}` }),
+      ];
       const coreW = 760, cx0 = W / 2 - coreW / 2;
-      const core = `<rect class="core t" ${d("core")} x="${cx0}" y="${CY}" width="${coreW}" height="${CH}" rx="16"/>` +
-        `<text class="k" x="${cx0 + 24}" y="${CY + 42}">CORE</text>` +
-        `<text class="api" x="${cx0 + coreW / 2 + 40}" y="${CY + 43}" text-anchor="middle">one solver: src/smt, src/sat, theories</text>` +
-        `<g class="bug t" ${d("core")}><rect x="${cx0 + coreW + 28}" y="${CY + 4}" width="${W - CG - cx0 - coreW - 28}" height="${CH - 8}" rx="12"/>` +
-        `<text x="${cx0 + coreW + 48}" y="${CY + 30}">✕ says sat where unsat is right</text><text x="${cx0 + coreW + 48}" y="${CY + 54}">illustrative bug</text></g>` +
-        `<g class="fixed t" ${d("core")}><rect x="${cx0 + coreW + 28}" y="${CY + 4}" width="${W - CG - cx0 - coreW - 28}" height="${CH - 8}" rx="12"/>` +
-        `<text x="${cx0 + coreW + 48}" y="${CY + 30}">✓ fixed once, in the core</text><text x="${cx0 + coreW + 48}" y="${CY + 54}">one commit, one release</text></g>`;
+      const core = [
+        s("rect", { class: "core t", ...d("core"), x: cx0, y: CY, width: coreW, height: CH, rx: 16 }),
+        s("text", { class: "k", x: cx0 + 24, y: CY + 42 }, "CORE"),
+        s("text", { class: "api", x: cx0 + coreW / 2 + 40, y: CY + 43, "text-anchor": "middle" }, "one solver: src/smt, src/sat, theories"),
+        s("g", { class: "bug t", ...d("core") },
+          s("rect", { x: cx0 + coreW + 28, y: CY + 4, width: W - CG - cx0 - coreW - 28, height: CH - 8, rx: 12 }),
+          s("text", { x: cx0 + coreW + 48, y: CY + 30 }, "✕ says sat where unsat is right"),
+          s("text", { x: cx0 + coreW + 48, y: CY + 54 }, "illustrative bug")),
+        s("g", { class: "fixed t", ...d("core") },
+          s("rect", { x: cx0 + coreW + 28, y: CY + 4, width: W - CG - cx0 - coreW - 28, height: CH - 8, rx: 12 }),
+          s("text", { x: cx0 + coreW + 48, y: CY + 30 }, "✓ fixed once, in the core"),
+          s("text", { x: cx0 + coreW + 48, y: CY + 54 }, "one commit, one release")),
+      ];
       const svg = aw.svg({ cls: "ze-svg", viewBox: `0 0 ${W} ${CY + CH + 6}`,
         label: "Layered diagram: one solver core at the bottom, the C API function Z3_solver_check above it, eight language bindings (C++, Python, .NET, Java, JavaScript, OCaml, Go, Julia) that each call it, and program verifiers, symbolic execution, test generators and type checkers on top. An illustrative wrong answer in the core climbs every layer; the fix climbs the same path." },
-        `<g data-from="2">${tools}${bus}</g><g data-from="1">${binds}</g>${api}${core}`);
+        s("g", { "data-from": 2 }, ...tools, bus), s("g", { "data-from": 1 }, ...binds), ...api, ...core);
       const say = (n, ...t) => h("p", { "data-only": String(n) }, ...t);
       const el = h("section", { class: "slide ct product ze" },
         head("Bindings", ["One wrong answer in the core becomes ", em("a wrong verdict in every tool")]),

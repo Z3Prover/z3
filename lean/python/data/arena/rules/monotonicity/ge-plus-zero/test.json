@@ -1,0 +1,10 @@
+{
+ "rule": "monotonicity",
+ "description": "Rewriting the left side of an Int >=.",
+ "expect": {
+  "scripts": {
+   ">= over Int": "ACCEPT",
+   "not": "ACCEPT"
+  }
+ }
+}

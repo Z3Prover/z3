@@ -880,6 +880,8 @@ jobs:
     permissions:
       contents: read
     uses: ./.github/workflows/lean-proofs.yml
+    secrets:
+      Z3_CI_APP_PRIVATE_KEY: ${{ secrets.Z3_CI_APP_PRIVATE_KEY }}
 
   # ============================================================================
   # DEPLOYMENT STAGE

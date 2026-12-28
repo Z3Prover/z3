@@ -11,10 +11,12 @@ window.CracktroDeck.slide({
   `,
   build: ({ h, letters, resetIndex }) => {
     resetIndex();
-    const mona = window.CracktroDeck.aw.icons.github.map(d => `<path d="${d}"/>`).join("");
+    const mona = window.CracktroDeck.s("svg", { viewBox: "0 0 24 24", "aria-hidden": "true", focusable: "false" },
+      window.CracktroDeck.aw.icons.github.map(d => window.CracktroDeck.s("path", { d })));
     const repo = h(
       "a",
-      { class: "ct-title-repo", href: "https://github.com/Z3Prover/z3", target: "_blank", rel: "noopener noreferrer", "aria-label": "Z3Prover/z3 on GitHub", innerHTML: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">${mona}</svg>` },
+      { class: "ct-title-repo", href: "https://github.com/Z3Prover/z3", target: "_blank", rel: "noopener noreferrer", "aria-label": "Z3Prover/z3 on GitHub" },
+      mona,
       "Z3Prover/z3"
     );
     return {

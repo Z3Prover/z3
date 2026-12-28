@@ -44,7 +44,7 @@ namespace seq {
     void req_facet::remove(unsigned idx, symbol rule) {
         if (m_dm.proofs_enabled()) {
             m_trail.push(vector_field_trail<str_req, proof_ref>(m_reqs, idx, &str_req::m_proof));
-            m_reqs[idx].m_proof = m_dm.mk_proof(rule, m.mk_true(), { m_reqs[idx].m_proof.get() });
+            m_reqs[idx].m_proof = m_dm.mk_proof(rule, m.mk_true(), nullptr, { m_reqs[idx].m_proof.get() });
         }
         m_trail.push(vector_erase_trail<str_req>(m_reqs, idx));
         m_reqs.erase(m_reqs.begin() + idx);

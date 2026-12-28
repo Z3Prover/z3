@@ -138,7 +138,7 @@ class TestPulseCheckerWorkflows(unittest.TestCase):
                 self.assertIn(_NIGHTLY_GUARD, job)
                 source_ref = (
                     "(github.event_name == 'workflow_run' || github.event_name == 'workflow_dispatch') && "
-                    "'feat/fstar-independent-proof-checker'"
+                    "'arena'"
                     if name == "pulse-checker-build.yml" else "github.event.workflow_run.head_sha")
                 self.assertIn(f"ref: ${{{{ {source_ref} || "
                               "github.event.pull_request.head.sha || github.sha }}", job)

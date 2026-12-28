@@ -1,0 +1,12 @@
+{
+ "rule": "log euf cc",
+ "description": "x = y and y = z give f(x) = f(z): the arguments are equal by transitivity, through no literal of the lemma",
+ "expect": {
+  "scripts": {
+   "with applications": "ACCEPT"
+  },
+  "verified": {
+   "with applications": "ACCEPT"
+  }
+ }
+}

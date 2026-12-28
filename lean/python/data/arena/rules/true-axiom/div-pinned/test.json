@@ -1,0 +1,9 @@
+{
+ "rule": "true-axiom",
+ "description": "an integer division pinned to 1 with a zero dividend",
+ "expect": {
+  "scripts": {
+   "all": "ACCEPT"
+  }
+ }
+}

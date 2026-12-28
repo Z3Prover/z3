@@ -56,6 +56,7 @@ class statistics;
 
 namespace smt {
     class context;
+    class model_checker;
     
     namespace mf {
         class quantifier_info;
@@ -75,6 +76,7 @@ namespace smt {
 
         ast_manager &                          m;
         context *                              m_context;
+        model_checker *                        m_model_checker = nullptr;
         scoped_ptr<quantifier_analyzer>        m_analyzer;
         scoped_ptr<auf_solver>                 m_auf_solver;
         obj_map<quantifier, quantifier_info *> m_q2info;
@@ -96,6 +98,9 @@ namespace smt {
         void process_simple_macros(ptr_vector<quantifier> & qs, ptr_vector<quantifier> & residue, proto_model * m);
         void process_hint_macros(ptr_vector<quantifier> & qs, ptr_vector<quantifier> & residue, proto_model * m);
         void process_non_auf_macros(ptr_vector<quantifier> & qs, ptr_vector<quantifier> & residue, proto_model * m);
+        void process_macros(ptr_vector<quantifier> & qs, ptr_vector<quantifier> & residue, proto_model * mdl, func_decl_set const & specrels);
+        void get_extensible_specrels(ptr_vector<quantifier> const & qs, func_decl_set & extensible);
+        void get_inexact_specrels(func_decl_set const & extended, proto_model & mdl, func_decl_set & inexact);
         void process_auf(ptr_vector<quantifier> const & qs, proto_model * m);
         instantiation_set const * get_uvar_inst_set(quantifier * q, unsigned i);
         void checkpoint();
@@ -105,13 +110,16 @@ namespace smt {
         model_finder(ast_manager & m);
         ~model_finder() override;
         void set_context(context * ctx);
+        // With a model checker, fix_model can run a check of the auxiliary context of the model checker,
+        // see get_inexact_specrels. Without one, no special relation is defined by a macro.
+        void set_model_checker(model_checker * mc) { m_model_checker = mc; }
         
         void register_quantifier(quantifier * q);
         void push_scope();
         void pop_scope(unsigned num_scopes);
         void reset();
         void init_search_eh();
-        void fix_model(proto_model * m);
+        void fix_model(proto_model * mdl);
 
         quantifier * get_flat_quantifier(quantifier * q);
         expr * get_inv(quantifier * q, unsigned i, expr * val, model& m, unsigned & generation);

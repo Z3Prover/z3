@@ -85,11 +85,13 @@
     X(qfbv_default_params) \
     X(bv_canonical_sums) \
     X(tactic_scope) \
+    X(tactic_cleanup) \
     X(timeout) \
     X(proof_checker) \
     X(proof_replay) \
     X(simplifier) \
     X(elim_uncnstr) \
+    X(intblast) \
     X(bit_blaster) \
     X(var_subst) \
     X(simple_parser) \
@@ -105,6 +107,7 @@
     X(api_polynomial) \
     X(api_pb) \
     X(api_datalog) \
+    X(api_interrupt) \
     X(api_qbmc_recursive) \
     X(spacer) \
     X(parametric_datatype) \
@@ -158,6 +161,7 @@
     X(sat_config) \
     X(sat_unsat_core) \
     X(sat_stale_lowest) \
+    X(sat_allocator) \
     X(sat_smt_proof_reinit) \
     X(theory_dl) \
     X(model_retrieval) \
@@ -166,7 +170,9 @@
     X(factor_rewriter) \
     X(smt2print_parse) \
     X(substitution) \
+    X(inc_sat_solver_interrupt) \
     X(inc_sat_solver_pop) \
+    X(inc_sat_solver_translate) \
     X(ff_domain) \
     X(ff_solver) \
     X(ff_euf) \
@@ -256,6 +262,7 @@
     X(pdd_solver) \
     X(scoped_timer) \
     X(solver_pool) \
+    X(solver_translate) \
     X(finder) \
     X(totalizer) \
     X(distribution) \
