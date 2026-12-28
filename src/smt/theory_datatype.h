@@ -118,8 +118,42 @@ namespace smt {
 
         void oc_push_stack(enode * n);
         ptr_vector<enode> m_args;
+
+        /**
+           \brief What the occurs check takes as arguments of an array that is connected by
+           stores to a constant array (const v), see get_const_array_args.
+        */
+        struct oc_args {
+            enum mode {
+                NONE,      // v is not an argument of the array
+                DEFINITE,  // v is an argument if the stores leave an index of the array untouched
+                POSSIBLE   // v is also an argument if model construction can use v for the array
+            };
+            mode             m_mode;
+            expr_ref_vector* m_selects;         // POSSIBLE: collects the selects that make v unused
+            bool             m_skipped = false; // there is a value v that is not an argument in this mode
+            oc_args(mode md, expr_ref_vector* selects = nullptr) : m_mode(md), m_selects(selects) {}
+            // a cycle through a possible argument is not a conflict
+            bool is_conflict() const { return m_mode != POSSIBLE; }
+        };
+
+        // occurs_check_const_arrays asks for the second level of the final check
+        bool     m_oc_second_level = false;
+        // Every theory accepted a state of this search with a cycle through the value of a
+        // constant array, see occurs_check_const_arrays. It is reset at the start of a search,
+        // so that every search begins as it does without the values of constant arrays. The
+        // reset is a choice, it is not needed for soundness: a cycle through a definite
+        // argument is a conflict in every state.
+        bool     m_oc_const_arrays = false;
+        // The classes of the arrays that are not connected by stores to a constant array, as
+        // far as get_const_array_args has found them in the current final check. It is emptied
+        // where a term can become relevant.
+        obj_hashtable<enode> m_oc_no_const_arrays;
         bool has_nested_datatype(sort* s) const;
-        ptr_vector<enode> const& get_nested_args(enode* n, enode_pair_vector* used_eqs = nullptr,
+        bool has_unknown_domain(sort* s) const;
+        final_check_status occurs_check_const_arrays(unsigned level);
+        void get_const_array_args(enode* n, oc_args& oc, ptr_vector<enode>& result, enode_pair_vector* used_eqs);
+        ptr_vector<enode> const& get_nested_args(enode* n, oc_args& oc, enode_pair_vector* used_eqs = nullptr,
                                                literal_vector* used_lits = nullptr);
 
         // class for managing state of final_check
@@ -131,10 +165,10 @@ namespace smt {
         };
 
         enode * oc_get_cstor(enode * n);
-        bool occurs_check(enode * n);
-        bool occurs_check_enter(enode * n);
-        void occurs_check_explain(enode * top, enode * root);
-        void explain_is_child(enode* parent, enode* child);
+        bool occurs_check(enode * n, oc_args& oc);
+        bool occurs_check_enter(enode * n, oc_args& oc);
+        void occurs_check_explain(enode * top, enode * root, oc_args& oc);
+        void explain_is_child(enode* parent, enode* child, oc_args& oc);
 
         void mk_split(theory_var v);
 
@@ -154,8 +188,11 @@ namespace smt {
         void push_scope_eh() override;
         void pop_scope_eh(unsigned num_scopes) override;
         final_check_status final_check_eh(unsigned) override;
+        // The second level is used only when the first level asks for it, see occurs_check_const_arrays.
+        unsigned num_final_check_levels() const override { return m_oc_second_level ? 2 : 1; }
         void reset_eh() override;
         void restart_eh() override { m_util.reset(); }
+        void init_search_eh() override { m_oc_const_arrays = false; }
         bool is_shared(theory_var v) const override;
         theory_datatype_params const& params() const;
         struct iterator_factory;
