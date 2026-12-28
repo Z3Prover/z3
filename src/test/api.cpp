@@ -324,6 +324,30 @@ void test_optimize_translate() {
     Z3_del_context(ctx1);
 }
 
+// A tracked constraint has no effect in a copy that does not know its literal.
+static void test_optimize_translate_tracked() {
+    Z3_config cfg = Z3_mk_config();
+    Z3_context ctx = Z3_mk_context(cfg);
+    Z3_context other = Z3_mk_context(cfg);
+    Z3_del_config(cfg);
+    Z3_optimize opt = Z3_mk_optimize(ctx);
+    Z3_optimize_inc_ref(ctx, opt);
+    Z3_sort int_sort = Z3_mk_int_sort(ctx), bool_sort = Z3_mk_bool_sort(ctx);
+    Z3_ast x = Z3_mk_const(ctx, Z3_mk_string_symbol(ctx, "x"), int_sort);
+    Z3_ast p = Z3_mk_const(ctx, Z3_mk_string_symbol(ctx, "p"), bool_sort);
+    Z3_ast q = Z3_mk_const(ctx, Z3_mk_string_symbol(ctx, "q"), bool_sort);
+    Z3_optimize_assert_and_track(ctx, opt, Z3_mk_gt(ctx, x, Z3_mk_int(ctx, 5, int_sort)), p);
+    Z3_optimize_assert_and_track(ctx, opt, Z3_mk_lt(ctx, x, Z3_mk_int(ctx, 3, int_sort)), q);
+    Z3_optimize copy = Z3_optimize_translate(ctx, opt, other);
+    Z3_optimize_inc_ref(other, copy);
+    ENSURE(Z3_optimize_check(other, copy, 0, nullptr) == Z3_L_FALSE);
+    ENSURE(Z3_ast_vector_size(other, Z3_optimize_get_unsat_core(other, copy)) == 2);
+    Z3_optimize_dec_ref(other, copy);
+    Z3_optimize_dec_ref(ctx, opt);
+    Z3_del_context(other);
+    Z3_del_context(ctx);
+}
+
 static void test_optimize_arith_params();
 
 void test_strict_real_maximize() {
@@ -882,6 +906,16 @@ static void test_zero_frequency_params() {
         ENSURE(ok);
         Z3_del_context(ctx);
     }
+}
+
+static void test_bv_bounds2_propagate_eq() {
+    Z3_config cfg = Z3_mk_config();
+    Z3_context ctx = Z3_mk_context(cfg);
+    Z3_del_config(cfg);
+    std::string response = Z3_eval_smtlib2_string(ctx,
+        "(check-sat-using (using-params propagate-bv-bounds2 :propagate_eq true))\n");
+    ENSURE(response == "sat\n");
+    Z3_del_context(ctx);
 }
 
 static void test_eq2bv_recursive_definitions() {
@@ -1667,6 +1701,7 @@ void tst_api() {
     test_intblast_final_check_term_lifetime();
     test_intblast_repeated_tactic_checks();
     test_intblast_bit_operators();
+    test_bv_bounds2_propagate_eq();
     test_eq2bv_recursive_definitions();
     test_dt2bv_under_qf_dt();
     test_solver_model_completion();
@@ -1677,6 +1712,7 @@ void tst_api() {
     test_static_features_arith_eq();
     test_mk_distinct();
     test_optimize_translate();
+    test_optimize_translate_tracked();
     test_optimize_arith_params();
     test_get_objectives_after_pop();
     test_invalid_string_solver();

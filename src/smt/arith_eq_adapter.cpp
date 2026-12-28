@@ -93,7 +93,7 @@ namespace smt {
             expr_ref eq(m.mk_eq(t1, t2), m);
             ctx.internalize(eq, true);
             literal lit(ctx.get_bool_var(eq));
-            ctx.assign(~lit, nullptr, false);
+            ctx.mk_th_axiom(m_owner.get_id(), ~lit);
             return;
         }
         if (m.is_value(t1) && m.is_value(t2)) {

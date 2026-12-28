@@ -271,17 +271,8 @@ public:
     }
 
     void push() override {
-        try {
-            internalize_formulas();
-        }
-        catch (...) {
-            push_internal();
-            throw;
-        }
-        push_internal();
-    }
-
-    void push_internal() {
+        // If this throws, the scope is not created.
+        internalize_formulas();
         m_goal2sat.user_push();
         m_solver.user_push();
         ++m_num_scopes;

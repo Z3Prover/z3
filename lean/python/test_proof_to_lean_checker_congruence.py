@@ -31,9 +31,10 @@ What the tests assert, on whole inputs:
   they are here for the step the fix adds.
 
 The inputs are over Int and Real arguments and values. Out of this module's reach, and not
-asserted: arguments that Z3 rewrites ((+ y 1) of the input is (+ 1 y) in the log), Bool-valued
-functions and uninterpreted sorts, which z3cert.py refuses. Bool arguments that are two nodes
-(`comm` terms, arguments with one truth value) are in test_proof_to_lean_checker_bool_arguments.
+asserted: Bool-valued functions and uninterpreted sorts, which z3cert.py refuses. Bool arguments
+that are two nodes (`comm` terms, arguments with one truth value) are in
+test_proof_to_lean_checker_bool_arguments; arguments that Z3 rewrites ((+ y 1) of the input is
+(+ 1 y) in the log) in test_proof_to_lean_checker_respelled_arguments (iteration 188).
 """
 
 import re
@@ -532,9 +533,11 @@ class CheckerCongruenceStepTests(unittest.TestCase):
                 result = verified(source, clause_log(source))
                 self.assertNotIn("Error", result["detail"])
                 # the search ends and the euf lemma is a congruence step. (Not asserted: whether
-                # the input clause over the rewritten application is justified; it was an
-                # obligation when this test was written.)
-                self.assertRegex(result["detail"], r"empty clause derived, steps ")
+                # the input clause over the rewritten application is justified. It was an
+                # obligation when this test was written, and the detail the normalizer's; since
+                # iteration 188 the application is read as the input's and the detail is
+                # z3check's: test_proof_to_lean_checker_respelled_arguments.)
+                self.assertRegex(result["detail"], r"empty clause derived[,;] steps ")
                 self.assertRegex(result["certificate"], r"(?m)^c \d+ ")
                 self.assertNotRegex(result["certificate"], r"(?m)^x ")
 
