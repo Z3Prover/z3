@@ -6936,6 +6936,14 @@ of 20 lemmas), five arena tests (`log-cut/sum-of-equalities`,
 `sum-of-strict-bounds`, `even-term-equals-odd-application`,
 `equality-and-loose-bounds`, `log-euf/equality-without-integer-root`).
 
+### The verified route recovers reads of stores simplified before logging (2026-12-27)
+
+For `log assume`, `z3cert.py` can now recover a read-over-write rewrite from
+the source assertion even when the log contains no array lemma. For indices
+that are equal or provably distinct without premises, it emits an existing
+`w` step and uses checked congruence and linear reasoning to recover the
+logged clause. The original assertions and the Lean checker are unchanged.
+
 ### The verified route reads an application the log spells another way as the input's (2026-12-27)
 
 Coverage of the verified route, in the normalizer only (`lean/checker/z3cert.py`,

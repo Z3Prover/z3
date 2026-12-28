@@ -570,5 +570,27 @@
    "UNSOUND": 0
   },
   "note": "The verified route reads an application that Z3's log spells another way ((f (+ 1 y)) for (f (+ y 1))) as the input's, and makes two spellings of one application in the input equal by a congruence step (log assume, the classes with applications: three new tests)"
+ },
+ {
+  "round": "189",
+  "timestamp": "2026-12-28T01:52:06.307310+00:00",
+  "revision": "a03ef3a65d6fd62f6bdef9d5539dd750e004b510",
+  "counts": {
+   "ACCEPT": 31,
+   "PARTIAL": 8,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 18,
+   "PARTIAL": 0,
+   "FAIL": 0,
+   "UNSUPPORTED": 6,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "Recover logged assumptions simplified by read-over-write with checked array and congruence steps"
  }
 ]

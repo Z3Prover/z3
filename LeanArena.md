@@ -129,7 +129,7 @@ parallel campaign, run by id it checks only that test's input.
 
 <!-- lean-rules:start -->
 
-Measured 2026-12-27 22:40 UTC on revision `cea27935b` with Z3 5.5.0 and Lean 4.34.0.
+Measured 2026-12-28 01:52 UTC on revision `a03ef3a65` with Z3 5.5.0 and Lean 4.34.0.
 
 [![Z3 proof rules checked in Lean](doc/lean-arena/progress.svg)](doc/lean-arena/progress.html)
 
@@ -147,7 +147,7 @@ Each rule's unit tests are directories of their own, `lean/python/data/arena/rul
 
 Status: **ACCEPT**: every unit test of the rule checks and every mutant is rejected. **PARTIAL**: some unit tests check. **FAIL**: the route rejects them. **UNSUPPORTED**: the route does not handle the formulas or the rule yet (for example quantifiers, or bit-vectors and constant arrays in the verified checker). **NO CASE**: no test makes Z3 use the rule yet, a gap of the catalog. **UNSOUND**: a mutant was accepted. The verified checker reads clause logs only, so it does not apply to the rules of the legacy proof object.
 
-Coverage of the catalog: 57 of 78 inference rules have a unit test (183 tests: 147 aimed at their rule, 36 with an input shared by several rules); the scripts accept 31 of the rules, the verified checker 18 of the 34 clause-log rules.
+Coverage of the catalog: 57 of 78 inference rules have a unit test (185 tests: 149 aimed at their rule, 36 with an input shared by several rules); the scripts accept 31 of the rules, the verified checker 18 of the 34 clause-log rules.
 
 Rules without a unit test (add one to `lean/python/data/arena/rules/SLUG/TEST/`): `goal` (`goal`), `iff-true` (`iff-true`), `iff-false` (`iff-false`), `distributivity` (`distributivity`), `intro-def` (`intro-def`), `apply-def` (`apply-def`), `hyper-res` (`hyper-res`), `rewrite*` (`rewrite-star`), `iff~` (`iff-oeq`), `pull-quant` (`pull-quant`), `push-quant` (`push-quant`), `log tseitin =>` (`log-tseitin-implies`), `log tseitin xor` (`log-tseitin-xor`), `log alldiff` (`log-alldiff`), `log bit2ne` (`log-bit2ne`), `log ne2bit` (`log-ne2bit`), `log bv2int` (`log-bv2int`), `log ff-pac` (`log-ff-pac`), `log smt` (`log-smt`), `log res` (`log-res`), `log cnf` (`log-cnf`).
 
@@ -389,7 +389,7 @@ Unit tests that do not meet their `test.json`: none.
 
 | Rule | What it proves | Classes accepted | Scripts | Verified checker | Unit tests, scripts | Unit tests, verified | Tests |
 |---|---|---:|---|---|---|---|---|
-| `log assume` | an input clause, implied by an assertion | 11/11 | ACCEPT | ACCEPT | 29/29 (mutants rejected 29/29) | 29/29 (mutants rejected 29/29) | application-unit-resolved-disjunct, argument-spelled-two-ways, bool-or, int-application, int-or, or-of-and, real-application, real-or, respelled-argument, respelled-real-argument, unit-resolved-disjunct |
+| `log assume` | an input clause, implied by an assertion | 11/11 | ACCEPT | ACCEPT | 33/33 (mutants rejected 33/33) | 33/33 (mutants rejected 33/33) | application-unit-resolved-disjunct, argument-spelled-two-ways, bool-or, int-application, int-or, or-of-and, read-at-unwritten-index, read-at-written-index, real-application, real-or, respelled-argument, respelled-real-argument, unit-resolved-disjunct |
 | `log rup` | a clause that follows by unit propagation from earlier clauses | 5/5 | ACCEPT | ACCEPT | 12/12 (mutants rejected 12/12) | 12/12 (mutants rejected 12/12) | application-cases, bool-cases, int-cases, int-cube, real-cases |
 | `log tseitin and` | a Tseitin clause of a conjunction | 2/2 | ACCEPT | ACCEPT | 3/3 (mutants rejected 0/0) | 3/3 (mutants rejected 0/0) | under-predicate |
 | `log tseitin or` | a Tseitin clause of a disjunction | 2/2 | ACCEPT | ACCEPT | 3/3 (mutants rejected 0/0) | 3/3 (mutants rejected 0/0) | under-predicate |
@@ -435,7 +435,7 @@ Unit tests that do not meet their `test.json`: none.
 | `log assume` | Bool, unit, with applications | ACCEPT | ACCEPT | 2 | application-unit-resolved-disjunct |
 | `log assume` | Int, binary | ACCEPT | ACCEPT | 1 | int-or |
 | `log assume` | Int, unit | ACCEPT | ACCEPT | 3 | int-or, respelled-argument |
-| `log assume` | Int, unit, with applications | ACCEPT | ACCEPT | 5 | argument-spelled-two-ways, int-application, respelled-argument |
+| `log assume` | Int, unit, with applications | ACCEPT | ACCEPT | 9 | argument-spelled-two-ways, int-application, read-at-unwritten-index, read-at-written-index, respelled-argument |
 | `log assume` | Real, binary | ACCEPT | ACCEPT | 1 | real-or |
 | `log assume` | Real, binary, with applications | ACCEPT | ACCEPT | 1 | respelled-real-argument |
 | `log assume` | Real, unit | ACCEPT | ACCEPT | 2 | real-or |
@@ -496,7 +496,7 @@ Unit tests that do not meet their `test.json`: none.
 </details>
 
 <details>
-<summary>183 unit tests</summary>
+<summary>185 unit tests</summary>
 
 One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of the rule's steps in the test's input that reach ACCEPT, of those observed. `test.json`: the classes it expects, and whether the test meets them.
 
@@ -614,6 +614,8 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 | `log-assume/int-application` | `log assume` | contradictory Int bounds on an application f(x) | aimed | 1/1 | 1/1 | 2 classes, meets |
 | `log-assume/int-or` | `log assume` | a disjunction of Int bounds refuted by opposite Int bounds | aimed | 2/2 | 2/2 | 4 classes, meets |
 | `log-assume/or-of-and` | `log assume` | an input clause of (or p (and q r)) that no single assertion implies after CNF | aimed | 1/1 | 1/1 | 2 classes, meets |
+| `log-assume/read-at-unwritten-index` | `log assume` | Z3 removes a store under a function argument that reads a provably different index | aimed | 1/1 | 1/1 | 2 classes, meets |
+| `log-assume/read-at-written-index` | `log assume` | Z3 replaces a function argument that reads the written index with the stored value | aimed | 1/1 | 1/1 | 2 classes, meets |
 | `log-assume/real-application` | `log assume` | contradictory Real bounds on an application f(x) | aimed | 1/1 | 1/1 | 2 classes, meets |
 | `log-assume/real-or` | `log assume` | a disjunction of Real bounds refuted by opposite Real bounds | aimed | 2/2 | 2/2 | 4 classes, meets |
 | `log-assume/respelled-argument` | `log assume` | the input says f(y + 1) and Z3's input clause says f(1 + y): the argument of an application spelled another way | aimed | 2/2 | 2/2 | 4 classes, meets |
@@ -758,5 +760,6 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 | 186 | 2026-12-23 | `f1e831b88` | 31 | 8 | 1 | 17 | 21 | 18 | 0 | The verified route derives Z3's congruence of two equality atoms, (not (= a b)) or (= (= c a) (= c b)), from two linear lemmas, two tautologies and unit propagation, also when Z3 logged it without a premise that is true at level 0 (log euf cc: three new tests) |
 | 187 | 2026-12-27 | `942e6d77b` | 31 | 8 | 1 | 17 | 21 | 18 | 0 | Lemmas of difference logic are justified by a negative cycle of their bounds, without a z3 solver each (the normalizer of the verified route; no change to z3check) |
 | 188 | 2026-12-27 | `cea27935b` | 31 | 8 | 1 | 17 | 21 | 18 | 0 | The verified route reads an application that Z3's log spells another way ((f (+ 1 y)) for (f (+ y 1))) as the input's, and makes two spellings of one application in the input equal by a congruence step (log assume, the classes with applications: three new tests) |
+| 189 | 2026-12-28 | `a03ef3a65` | 31 | 8 | 1 | 17 | 21 | 18 | 0 | Recover logged assumptions simplified by read-over-write with checked array and congruence steps |
 
 <!-- lean-rules:end -->

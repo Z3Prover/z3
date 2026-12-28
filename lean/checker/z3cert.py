@@ -1209,7 +1209,7 @@ class Normalizer:
             self.take_back(start, first)
         return None
 
-    def equal_to_representative(self, m, known):
+    def equal_to_representative(self, m, known, replacements=None):
         """The ids of clauses from which (= M R) follows by unit propagation, R the
         representative of the respelled application M; emitted and indexed unless an earlier
         clause kept them (`_equal_steps`) or `known` has them (application -> ids, extended
@@ -1219,13 +1219,15 @@ class Normalizer:
         stand ((- x y) and (+ (- y) x)). Two arguments that have one form only over the
         representatives of the applications in them ((+ 2 (f (- x y))) and (+ (f (+ (- y) x))
         2)) are equal by a linear step from the equalities of those applications, derived
-        first, and that equality is the premise."""
-        if m in self._equal_steps:
+        first, and that equality is the premise. A caller supplying `replacements` uses
+        its own map and cache, possibly seeded with steps other than congruence."""
+        if replacements is None and m in self._equal_steps:
             return self._equal_steps[m]
         if m in known:
             return known[m]
         g = self.g
-        r = self._respelled[m]
+        mapping = self._respelled if replacements is None else replacements
+        r = mapping[m]
         guard, ids = [], []
         for x, y in zip(g.nodes[m][1][1:], g.nodes[r][1][1:]):
             lx, ly = self.k.lin(x), self.k.lin(y)
@@ -1234,12 +1236,12 @@ class Normalizer:
                 continue  # one node, one key (`spelling_form`) or one linear form
             premises = []
             for n in dict.fromkeys(v >> 1 for form in (lx, ly) for v, _ in form[0][0]):
-                if n in self._respelled:
-                    below = self.equal_to_representative(n, known)
+                if n in mapping and n != m:
+                    below = self.equal_to_representative(n, known) if replacements is None else known.get(n)
                     if below is None:
                         return None
                     ids.extend(below)
-                    premises.append(-(g.node("=", [n, self._respelled[n]], "Bool") + 1))
+                    premises.append(-(g.node("=", [n, mapping[n]], "Bool") + 1))
             stated = g.node("=", [x, y], "Bool") + 1
             cid = self.theory(premises + [stated], trim=True)
             if cid is None:
@@ -1251,6 +1253,123 @@ class Normalizer:
         self.index(cid)
         known[m] = list(dict.fromkeys(ids + [cid]))
         return known[m]
+
+    def store_read(self, m):
+        """The array axiom and read-over-write operands of m, if any."""
+        g = self.g
+        kind, args = g.nodes[m]
+        if kind not in refcheck.APPLICATIONS or len(args) < 2:
+            return None
+        axiom = g.axioms.get(g.sorts[args[1]])
+        if axiom is None:
+            return None
+        select, store, _ = axiom
+        parts = refcheck.read_of_store(g.nodes, select, store, m)
+        return (axiom, parts) if parts is not None else None
+
+    def read_replacement(self, m):
+        """A checked unit read-over-write instance, if the index relationship needs no premises."""
+        read = self.store_read(m)
+        if read is None:
+            return None
+        g = self.g
+        (select, store, node), parts = read
+        _, s, js, a, indices, value = parts
+        if refcheck.arguments_differ(self.k, (), s, m, indices, js):
+            value = g.select([a, *js])
+        elif not refcheck.arguments_equal(g.nodes, self.k, (), (), s, m, indices, js):
+            return None
+        if self.k.lin(value) is None:
+            return None
+        lit = g.node("=", [m, value], "Bool") + 1
+        self.k.extend()
+        if not refcheck.store_ok(g.nodes, self.k, (), (), select, store, lit):
+            return None
+        cid = self.emit("w", [lit], prefix="%d " % (len(self.assertions) + g.added[node]))
+        self.index(cid)
+        return value, cid
+
+    def read_over_write_candidates(self, lits):
+        candidates = self.candidates(lits)
+        yield from candidates
+        if len(candidates) == len(self.assertions):
+            return
+        # A rewrite can erase every shared leaf, even when another assertion still matches.
+        if not hasattr(self, "_store_read_assertions"):
+            self._store_read_assertions = sorted({
+                i for leaf, indices in self._occ.items() if self.store_read(leaf) is not None
+                for i in indices
+            })
+        tried = set(candidates)
+        yield from (i for i in self._store_read_assertions if i not in tried)
+
+    def read_over_write_assumption(self, lits):
+        """Recover a logged clause whose source contains a read simplified before logging.
+
+        Walk the source applications inside-out. A read axiom gives a replacement for the
+        read itself; an enclosing application can be matched against one in the logged clause
+        using the linear forms of its arguments after those replacements. These forms only
+        guide the search: the corresponding congruence and arithmetic steps must still check.
+        """
+        g = self.g
+        self.k.extend()
+
+        def application_key(m, replacements):
+            kind, (fun, *args) = g.nodes[m]
+            forms = []
+            for a in args:
+                lin = self.k.lin(a)
+                if lin is None:
+                    forms.append(self.k.pos[a] if g.nodes[a][0] in refcheck.PROPOSITIONS else -1 - a)
+                    continue
+                (pairs, constant), den = lin
+                total, offset = {}, Fraction(constant, den)
+                for v, c in pairs:
+                    replacement = replacements.get(v >> 1)
+                    if replacement is None:
+                        total[v] = total.get(v, 0) + Fraction(c, den)
+                        continue
+                    # A read may be replaced by a sum, not just another variable.
+                    (terms, const), divisor = self.k.lin(replacement)
+                    scale = Fraction(c, den * divisor)
+                    offset += scale * const
+                    for w, d in terms:
+                        total[w] = total.get(w, 0) + scale * d
+                forms.append((tuple(sorted((v, c) for v, c in total.items() if c)), offset))
+            return kind, fun, tuple(forms)
+
+        targets = {}
+        for l in lits:
+            for m in sorted(self.k.leaves(abs(l) - 1)):
+                if g.nodes[m][0] in refcheck.APPLICATIONS:
+                    targets.setdefault(application_key(m, {}), m)
+        for i in self.read_over_write_candidates(lits):
+            start, first = len(self.out), self.next_id
+            replacements, known = {}, {}
+            leaves = set().union(*(self.k.leaves(p) for p in self.assertion_parts(i, lits)))
+            for m in sorted(leaves):
+                if g.nodes[m][0] not in refcheck.APPLICATIONS:
+                    continue
+                read = self.read_replacement(m)
+                if read is not None:
+                    replacements[m], cid = read
+                    known[m] = [cid]
+                elif replacements:
+                    key = application_key(m, replacements)
+                    target = targets.get(key)
+                    if target is None or key == application_key(m, {}):
+                        continue
+                    replacements[m] = target
+                    if self.equal_to_representative(m, known, replacements) is None:
+                        break
+            else:
+                if known:
+                    given = list(dict.fromkeys(cid for ids in known.values() for cid in ids))
+                    cid = self.by_cases(lits, conflict_limit=500, assertion=i, theory=50, given=given)
+                    if cid is not None:
+                        return cid
+            self.take_back(start, first)
+        return None
 
     def refute(self, key):
         """Emit steps deriving the unit clause [not key] from input facts; its id, or None."""
@@ -1588,6 +1707,8 @@ class Normalizer:
                         cid = self.respelled_assumption(lits)
                         if cid is not None:
                             self.respelled_assumptions += 1
+                    if cid is None and self.g.axioms:
+                        cid = self.read_over_write_assumption(lits)
                     if cid is None:
                         # Simplified by Z3 in a context the log does not record: an obligation,
                         # proved outside the checker (the hybrid route).
