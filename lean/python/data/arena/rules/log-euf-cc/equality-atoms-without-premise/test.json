@@ -1,0 +1,12 @@
+{
+ "rule": "log euf cc",
+ "description": "a congruence of = over two equality atoms logged without its premise: f(x0) = f(x1) is asserted, so Z3 leaves (not (= (f x0) (f x1))) out of the clause and keeps it in the hint (eight applications, two asserted equal to a third, cannot take seven distinct values)",
+ "expect": {
+  "scripts": {
+   "with applications": "ACCEPT"
+  },
+  "verified": {
+   "with applications": "ACCEPT"
+  }
+ }
+}

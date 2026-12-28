@@ -8,14 +8,23 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/rewriter/seq_rewriter.h"
 #include "ast/reg_decl_plugins.h"
 #include "ast/simplifiers/elim_unconstrained.h"
+#include "ast/simplifiers/solve_eqs.h"
+#include "ast/simplifiers/then_simplifier.h"
 #include "cmd_context/cmd_context.h"
 #include "parsers/smt2/smt2parser.h"
 #include "smt/smt_solver.h"
 #include "solver/simplifier_solver.h"
 #include "solver/solver.h"
+#include "tactic/core/elim_uncnstr2_tactic.h"
 #include "tactic/core/elim_uncnstr_tactic.h"
+#include "tactic/core/elim_uncnstr2_tactic.h"
+#include "smt/tactic/smt_tactic_core.h"
+#include "tactic/tactical.h"
 #include "tactic/portfolio/default_tactic.h"
+#include "tactic/smtlogics/smt_tactic.h"
+#include "tactic/tactical.h"
 #include <sstream>
+#include <string>
 
 namespace {
     void check_regex_budget() {
@@ -87,6 +96,123 @@ namespace {
         }
     }
 
+    // An assertion constrains its term: a constant that is asserted, and the fresh constant
+    // that replaces an asserted term, are not unconstrained in their other occurrence.
+    // The input is checked three ways: the simplifier alone, where the result has the same
+    // satisfiability and the model trail turns its model into a model of the input,
+    // elim-unconstrained followed by solve-eqs in a solver, and the elim-uncnstr2 tactic.
+    void check_top_level(std::string const& input, lbool expected) {
+        ast_manager m;
+        reg_decl_plugins(m);
+        cmd_context ctx(false, &m);
+        std::istringstream stream(input);
+        ENSURE(parse_smt2_commands(ctx, stream));
+        auto check_model = [&](model_ref& md) {
+            ENSURE(md);
+            md->set_model_completion(true);
+            for (expr* f : ctx.assertions())
+                ENSURE(md->is_true(f));
+        };
+        {
+            base_dependent_expr_state state(m);
+            for (expr* f : ctx.assertions())
+                state.add(dependent_expr(m, f, nullptr, nullptr));
+            elim_unconstrained simp(m, state);
+            simp.reduce();
+            solver_ref s(mk_smt_solver(m, params_ref(), symbol()));
+            for (unsigned i = 0; i < state.qtail(); ++i)
+                s->assert_expr(state[i].fml());
+            ENSURE(s->check_sat() == expected);
+            if (expected == l_true) {
+                model_ref md;
+                s->get_model(md);
+                ENSURE(md);
+                (*state.model_trail().get_model_converter())(md);
+                check_model(md);
+            }
+        }
+        {
+            simplifier_factory factory = [](ast_manager& m, params_ref const& p, dependent_expr_state& state) {
+                auto* s = alloc(then_simplifier, m, p, state);
+                s->add_simplifier(alloc(elim_unconstrained, m, state));
+                s->add_simplifier(alloc(euf::solve_eqs, m, state));
+                return s;
+            };
+            solver_ref s(mk_simplifier_solver(mk_smt_solver(m, params_ref(), symbol()), &factory));
+            for (expr* f : ctx.assertions())
+                s->assert_expr(f);
+            ENSURE(s->check_sat() == expected);
+            if (expected == l_true) {
+                model_ref md;
+                s->get_model(md);
+                check_model(md);
+            }
+        }
+        {
+            goal_ref g = alloc(goal, m, false, true, false);
+            for (expr* f : ctx.assertions())
+                g->assert_expr(f);
+            tactic_ref t = and_then(mk_elim_uncnstr2_tactic(m), mk_smt_tactic(m));
+            model_ref md;
+            labels_vec labels;
+            proof_ref pr(m);
+            expr_dependency_ref core(m);
+            std::string reason;
+            ENSURE(check_sat(*t, g, md, labels, pr, core, reason) == expected);
+            if (expected == l_true)
+                check_model(md);
+        }
+    }
+
+    void check_top_level() {
+        std::string decls = "(declare-const q Bool)(declare-const r Bool)(declare-const z Int)(declare-const w Int)";
+        char const* terms[][2] = {
+            {"(declare-const X String)", "(str.in_re X (re.* (re.union (str.to_re \"1\") (str.to_re \"0\"))))"},
+            {"(declare-const x Int)", "(<= x 5)"},
+            {"(declare-const x (_ BitVec 8))", "(= x #x05)"},
+            {"(declare-const a (Array Int Bool))", "(select a 0)"}
+        };
+        for (auto const& term : terms) {
+            std::string t = term[1];
+            std::string pre = term[0] + decls + "(assert " + t + ")";
+            // the constant that replaces the asserted term is not eliminated through its other parent
+            check_top_level(pre + "(assert (not " + t + "))", l_false);
+            check_top_level(pre + "(assert (=> q (not " + t + ")))(assert q)", l_false);
+            check_top_level(pre + "(assert (= " + t + " q))(assert (not q))", l_false);
+            // and it is not an unconstrained argument next to another one
+            check_top_level(pre + "(assert (not (or " + t + " q)))", l_false);
+            check_top_level(pre + "(assert (= 2 (ite " + t + " 1 (+ z w))))", l_false);
+            check_top_level(pre + "(assert (not (ite q " + t + " r)))(assert q)", l_false);
+            check_top_level(pre + "(assert (not (and " + t + " (<= z 3))))", l_true);
+        }
+        // an asserted constant
+        std::string pre = "(declare-const b Bool)" + decls + "(assert b)";
+        check_top_level(pre + "(assert (not (or b q)))", l_false);
+        check_top_level(pre + "(assert (= 2 (ite b 1 z)))", l_false);
+        check_top_level(pre + "(assert (not (ite q b r)))(assert q)", l_false);
+        check_top_level(pre + "(assert (= b q))", l_true);
+        // the inverter of store defines the stored value
+        check_top_level("(declare-const a (Array Int Bool))" + pre + "(assert (not (select (store a 0 b) 0)))", l_false);
+    }
+
+    // The default simplifier pipeline of a solver: solve-eqs makes the asserted literal and the
+    // negated one the same term, elim-unconstrained sees it asserted and under a negation, and the
+    // bound simplifier runs propagate-values and solve-eqs once more afterwards.
+    void check_default_pipeline() {
+        ast_manager m;
+        reg_decl_plugins(m);
+        cmd_context ctx(false, &m);
+        std::istringstream stream(
+            "(declare-const x Int)(declare-const y Int)(declare-const z Int)(declare-const w Bool)"
+            "(assert (<= x 5))(assert (not (<= y 5)))(assert (= x y))"
+            "(assert (<= z 3))(assert (or (<= z 5) w))");
+        ENSURE(parse_smt2_commands(ctx, stream));
+        solver_ref s(mk_simplifier_solver(mk_smt_solver(m, params_ref(), symbol()), nullptr));
+        for (expr* f : ctx.assertions())
+            s->assert_expr(f);
+        ENSURE(s->check_sat() == l_false);
+    }
+
     void check_rewrite(char const* input, bool changed, bool freeze = false, bool translate = false) {
         ast_manager m;
         ast_manager other;
@@ -124,7 +250,7 @@ namespace {
                 ENSURE(before[i] == result[0]->form(i));
     }
 
-    void check_model(char const* input, bool proofs = false) {
+    void check_model(char const* input, bool proofs = false, bool elim2 = false) {
         ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
         reg_decl_plugins(m);
         cmd_context ctx(false, &m);
@@ -133,7 +259,7 @@ namespace {
         goal_ref g = alloc(goal, m, proofs, true, false);
         for (expr* f : ctx.assertions())
             g->assert_expr(f);
-        tactic_ref t = mk_default_tactic(m);
+        tactic_ref t = elim2 ? and_then(mk_elim_uncnstr2_tactic(m), mk_smt_tactic_core(m)) : mk_default_tactic(m);
         model_ref md;
         labels_vec labels;
         proof_ref pr(m);
@@ -154,6 +280,8 @@ namespace {
 
 void tst_elim_uncnstr() {
     check_regex_budget();
+    check_top_level();
+    check_default_pipeline();
     check_contains_model(R"(
         (declare-const x String)
         (assert (str.in_re x (str.to_re "a")))
@@ -250,4 +378,29 @@ void tst_elim_uncnstr() {
         (assert (= (str.++ a b) "a"))
         (assert (= (str.++ a b) "b"))
     )", true);
+    // x * K for even K = J * 2^sh: x is defined as J^-1 * fresh, not J^-1 * (fresh << sh).
+    check_model(R"(
+        (declare-const a (_ BitVec 8))
+        (declare-const b (_ BitVec 8))
+        (assert (= (bvmul #x04 a) b))
+        (assert (= b #x10))
+    )", false, true);
+    check_model(R"(
+        (declare-const a (_ BitVec 8))
+        (declare-const b (_ BitVec 8))
+        (assert (= (bvmul #x0c a) b))
+        (assert (= b #x24))
+    )", false, true);
+    // (bvule t a) is replaced by (or k (= t #x00)), which is as deep as its parent
+    // (not (bvule t a)). reconstruct_terms visits the parent first, which already
+    // reconstructs the or, and then reaches the or itself, no longer a root. Debug
+    // builds failed SASSERT(n.is_root()) in reconstruct_term. From the command line:
+    //   (assert (bvult a (bvand b (bvmul #x80 c)))) with
+    //   tactic.default_tactic=smt sat.smt=true
+    check_contains_model(R"(
+        (declare-const a (_ BitVec 8))
+        (declare-const b (_ BitVec 8))
+        (declare-const c (_ BitVec 8))
+        (assert (not (bvule (bvnot (bvor (bvnot b) (bvnot (bvmul #x80 c)))) a)))
+    )");
 }

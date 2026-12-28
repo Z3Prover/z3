@@ -27,7 +27,8 @@ Abstract:
   BOOL_(bv_not_simpl,     "bv_not_simpl",     false,  "apply simplifications for bvnot") \
   BOOL_(bv_ite2id,        "bv_ite2id",        false,  "rewrite ite that can be simplified to identity") \
   BOOL_(bv_le_extra,      "bv_le_extra",      false,  "additional bu_(u/s)le simplifications") \
-  BOOL_(bv_le2extract,    "bv_le2extract",    true,   "disassemble bvule to extract")
+  BOOL_(bv_le2extract,    "bv_le2extract",    true,   "disassemble bvule to extract") \
+  BOOL_(bv_int2bv,        "bv_int2bv",        true,   "allow rewrites that move integer atoms into bit-vector vocabulary, e.g., (= (ubv_to_int x) (ubv_to_int y)) to (= x y)")
 
 Z3_DEFINE_MODULE_PARAMS(bv_rewriter_params, "rewriter", BV_REWRITER_PARAMS_LIST, nullptr);
 
