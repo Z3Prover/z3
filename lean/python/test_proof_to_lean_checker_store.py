@@ -77,10 +77,9 @@ for what the fix adds.
 
 Out of this module's reach, and not asserted: arrays with Real indices or elements, with two
 indices, arrays of arrays (the prototype of the step certified them, state/iter-180); constant
-arrays, extensionality (Z3's `(_ array-ext 0)`), `map` and lambdas; arrays with Bool elements; a
-read that Z3's simplifier decides before anything is logged (`(select (store A x 1) x)` as an
-asserted term: the log is `(assume false)`); an index or a value Z3 rewrites (an obligation for
-the input clause).
+arrays, `map` and lambdas (extensionality, Z3's `(_ array-ext 0)`, is read since iteration 185:
+test_proof_to_lean_checker_extensionality); arrays with Bool elements. An index or a value Z3
+rewrites is read as the input's since iteration 188: test_proof_to_lean_checker_respelled_arguments.
 """
 
 import re
@@ -579,6 +578,33 @@ class CheckerStoreTests(unittest.TestCase):
         self.assertEqual(sorted(certificates), sorted(BELOW), "reads of a store at another index are not certified")
         self.changed_certificates(certificates, CHANGED_BELOW)
         self.hand_written(GENUINE_BELOW, FORGED_BELOW)
+
+    def test_a_read_simplified_before_logging(self):
+        declarations = DECLARATIONS + "(declare-fun f (Int) Int)\n"
+        lower = "(>= k (+ 1 (f (f (+ 2 (select (store A x (+ v w)) x))))))"
+        upper = "(<= k (f (f (+ 2 v w))))"
+        source = source_of([lower, upper], declarations)
+        log = clause_log(source)
+        self.assertNotIn("Proof (array ", log)
+        certificate = self.certified(source, log)
+        self.assertRegex(certificate, r"(?m)^w ")
+        self.assertRegex(certificate, r"(?m)^c ")
+
+        unknown_index = source_of([lower.replace("(+ v w)) x)", "(+ v w)) y)"), upper], declarations)
+        self.assertTrue(satisfiable(unknown_index))
+        result = verified(unknown_index, log)
+        self.assertFalse(result["accepted"], result["detail"])
+        self.assertIsNotNone(result["certificate"], result["detail"])
+        self.assertNotRegex(result["certificate"], r"(?m)^w ")
+
+    def test_a_read_simplified_without_shared_leaves(self):
+        declarations = "(declare-const A (Array Int Int))\n(declare-const x Int)\n(declare-fun f (Int) Int)\n"
+        source = source_of(["(>= (f (select (store A x 3) x)) 1)", "(<= (f 3) 0)"], declarations)
+        log = clause_log(source)
+        self.assertNotIn("Proof (array ", log)
+        certificate = self.certified(source, log)
+        self.assertRegex(certificate, r"(?m)^w ")
+        self.assertRegex(certificate, r"(?m)^c ")
 
     def test_benchmarks_over_stores_certify(self):
         for name, axioms, changed_text, model in BENCHMARKS:

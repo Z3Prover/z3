@@ -1,0 +1,7 @@
+(declare-const p Bool)
+(declare-const q Bool)
+(declare-const r Bool)
+(declare-fun k (Bool) Int)
+(assert (= (k (ite (not p) q r)) 0))
+(assert (not (= (k (ite p r q)) 0)))
+(check-sat)

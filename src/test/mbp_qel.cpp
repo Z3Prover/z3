@@ -27,7 +27,10 @@ Author:
 #include "ast/ast_pp.h"
 #include "smt/smt_context.h"
 #include "params/smt_params.h"
+#include "cmd_context/cmd_context.h"
+#include "parsers/smt2/smt2parser.h"
 #include <iostream>
+#include <sstream>
 
 // Test that MBP with QEL does not return false for a satisfiable formula
 // involving datatype accessors applied past the end of a list.
@@ -422,7 +425,31 @@ static void test_frobenius_qe_keeps_satisfying_bound() {
     VERIFY(ctx.check() == l_true);
 }
 
+// Regression: Spacer's fallback to classic MBP must not recursively
+// re-enter QEL when projecting nested multidimensional array stores.
+static void test_spacer_qel_fallback_recursion() {
+    cmd_context commands;
+    std::ostringstream output;
+    commands.set_regular_stream(output);
+    commands.set_solver_factory(mk_smt_strategic_solver_factory());
+    std::istringstream script(R"(
+(set-logic HORN)
+(declare-fun P ((Array Int Int Int)) Bool)
+(declare-fun Q ((Array Int Int Int)) Bool)
+(assert (forall ((a (Array Int Int Int))) (=> (= (select a 0 0) 0) (P a))))
+(assert (forall ((a (Array Int Int Int)) (b (Array Int Int Int)) (i Int))
+  (=> (and (P a) (= (store (store a i 1 42) 0 0 99) b)
+           (distinct i 0) (= (select b (+ (select a 0 0) i) 1) 42))
+      (Q b))))
+(assert (forall ((b (Array Int Int Int))) (=> (and (Q b) (= (select b 0 0) 99)) false)))
+(check-sat)
+)");
+    ENSURE(parse_smt2_commands(commands, script));
+    ENSURE(output.str() == "unsat\n");
+}
+
 void tst_mbp_qel() {
+    test_spacer_qel_fallback_recursion();
     test_dt_accessor_past_end();
     test_dt_accessor_past_end_depth2();
     test_dt_multiple_vars();
