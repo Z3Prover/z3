@@ -3285,6 +3285,70 @@ a2r9 leaves arena2 at 1.33-1.41x sea on QF_BV_small files of 5-50 ms (0.65x belo
 - Extraction `fstar_n9_1`: 1,144 PASS, artifacts identical to `fstar_n8_9`.
 - Remaining in the band: the trials that remain (`apply` scans every list for each pair, then rolls back): 1.225 to 1.130. Then bruttomesso solve-eqs (25 ms of 27 ms per goal, 640 substitutions).
 
+### 19.11 N10: importing legacy array rules into `arena2_array_rewriter`
+
+Order from section 19.10 ("If we keep `arena2_array_rewriter`, import from legacy"); one rule group per round, each with a rule symbol.
+
+**N10.1 `squash_store` (DONE 2026-12-28).** t84 0523941E. Rule `arena.array.squash-store`.
+- `store(store(...store(store(a,i,v),j1,w1)...,jk,wk),i,u) -> store(store(...store(a,j1,w1)...,jk,wk),i,u)` when every `jm` is provably different from `i`; at most 10 stores inspected, any unknown index comparison stops it (as legacy). Tried after `sort_store`.
+- Sharing guard (not in legacy): every store that is rebuilt or dropped must pass `b.can_flatten`. The first unguarded build grew 3 pipeline outputs (QF_ABV dwp try5 +8%, stp 610dd9dc +0.25%, bmc ex40 +0.16%) because squashing below a shared chain copies it.
+- Tests: `array_rules` (squash and the blocked symbolic-index case) and `test_squash_store_keeps_shared_chain` (shared 9-store chain: DAG-aware result at least 8 nodes smaller); the latter fails with the guard removed. test-arena2 14 PASS (PID 40512).
+- Exact output, 1,924 array-logic corpus files (QF_AX, QF_ABV, QF_AUFBV, QF_AUFLIA, QF_ALIA, QF_ANIA, QF_AUFNIA):
+  - `arena2-simplify`: 0 diffs (squash patterns arise only after solve-eqs substitution).
+  - `arena2-pipeline` (`:arena_solve_eqs_drop_defs true :arena_linear true`, `a2n10_1_exact_pipe.json`): 24 diffs, all smaller; printed size 0.982 in total, per file 0.927-0.999 (median 0.986); s3_srvr files 0.93-0.95, storecomm 0.95-0.97. Time ratio 1.03 (per logic 0.97-1.05; the unguarded build measured 0.995 on the same set, so this is within load noise).
+- Gate t83 vs t84 (`gate101.py`, 113.9 s, `a2n10_1_gate_a2t29.json`): default 1166/1175, cert84==cert83 1167/1175. Diffs: the known five, plus squash firing on storecomm 007, diskperf c_2, diskperf-1 c_0 and parport c_6. Accepted cert errors picorv32 mutAX/mutBX. cert84/cert83 0.999.
+- Extraction `fstar_n10_1`: 1,144 PASS, artifacts identical to `fstar_n9_1`; no pulse replay needed.
+- Certified producer: no signature yet. Under `arena_certified` the native rule still applies after the certified array plugin declines (cert storecomm 007 changes too).
+
+**N10.2 value-index `select` expansion (DONE 2026-12-28).** t85 118E565F. Rule `arena.array.select-store-values`.
+- `select(store(a,I,v),J)` with an undecided index comparison expands to `ite(I=J, v, select(a,J))` when every index on both sides is a settled value node (`m.is_value` of its expression), like legacy's `are_values`. Kept behind `arena_private_store` like the other expansions.
+- arena2's `distinct` already separates numerals, nullary values, constructors, seq/finite-set empty vs unit and const arrays, so this fires only for compound values it cannot separate (e.g. `seq.++` of units vs `seq.unit`).
+- Test: `select(store(a, [1,2], v), [3])` over `(Array (Seq Int) Int)` reduces to `select(a, [3])`; t84 leaves it unchanged (checked in the shell). test-arena2 14 PASS (PID 65872).
+- Exact output t84 vs t85 on 3,601 files (array logics plus QF_S, QF_SLIA, QF_DT, QF_UFDT): 0 diffs in `arena2-simplify` and in the pipeline; pipeline time 0.985.
+- Gate t84 vs t85 (`gate102.py`, 184 s under load): known diffs plus load flips (63058, picorv mutAX). Extraction `fstar_n10_2` identical to `fstar_n10_1`.
+
+**N10.3 `map` rules (DONE 2026-12-28).** t86 C3996D97. `reduce_map`/`reduce_junction` in `arena2_array_rewriter.cpp`.
+- `arena.array.map-store`: `map_f(store(a1,I,v1),...,const(c),...) -> store(map_f(a1,...,const(c),...), I, f(v1,...,c,...))` when all stores share the indices (`b.equal`); all-constant maps still become `const(f(...))`.
+- `arena.array.map-lambda`: maps over lambdas and constant arrays become one lambda (constant values shifted by the binder count).
+- `arena.array.map-not-not`: `map_not(map_not(a)) -> a`.
+- `arena.array.map-and-flatten` / `map-or-flatten`: nested maps of the same operator are flattened only when private (`b.can_flatten`; legacy always flattens), duplicates are dropped (`identity_index`), operand order kept (legacy sorts by id).
+- `arena.array.map-and-complement` / `map-or-complement`: an operand and its complement give const false/true.
+- `a & !(a & b) -> a & !b` when both the negation and its conjunction are private; all conjuncts removed gives const false.
+- Tests in `array_rules`: each rule plus a mixed-index map that stays. test-arena2 14 PASS (PID 64388).
+- Exact output t85 vs t86, 1,924 array-logic files: 0 diffs in both modes (the corpus has no `map` terms); time 0.995.
+- Gate t85 vs t86 (`gate103.py`): default 1168/1175, cert 1168/1175, known diffs; cert86/cert85 0.989. Extraction `fstar_n10_3` identical (replay map rows take the certified route).
+
+**N10.4 equality rules (DONE 2026-12-28).** t87 8BCB7EC4. In `reduce_eq`, after `store(a,I,v) = a`:
+- `arena.array.eq-lambda`: `const(v) = lambda X. t` and `lambda X. s = lambda X. t` (same binder sorts) become `forall X.` equalities with skolem id `generated`, as legacy.
+- `arena.array.eq-store-const`: store chains over constant arrays split pointwise (every stored index of either side, plus `c = d`) when `domain_is_larger_than` the number of stores; under `expand_store_eq` also with legacy's `has_large_domain`.
+- `arena.array.eq-store-lambda`: with constant bases and an uninterpreted index domain, both sides expand to lambdas, unless every store index on both sides is a value (`has_value_indices`).
+- `arena.array.eq-nested-stores`: under `expand_nested_stores` (default off, now read by the native plugin), chains of depth >= 3 whose bases have at most 2*depth query uses expand to lambdas (legacy counts reference counts).
+- Tests: each rule in `array_rules`, including a false pointwise split and the `expand_nested_stores` parameter. test-arena2 14 PASS (PID 58372).
+- Exact output t86 vs t87, 1,924 array-logic files: 0 diffs in both modes (time 0.954 / 0.959). Gate (`gate104.py`): default 1170/1175, the five known diffs; cert87/cert86 1.002. Extraction `fstar_n10_4` identical.
+
+**N10.5 sharing-dependent `select` rules (DONE 2026-12-28).** Final t94 E765535A (t93 DD530448 identical outputs; the lookahead moved to member functions).
+- `arena.array.select-store-private`: under `expand_select_store`, a select also expands over a store whose base store has one private query use (`private_use`: `query_uses == 1` and `can_flatten`), legacy's `get_ref_count() == 1`. Outside a query nothing is private.
+- `arena.array.select-ite-progress`: select pushes into an ite when both arms resolve (bounded lookahead, 16 nodes, through constant arrays, stores with decided indices and ites), or when the ite is private and a private arm resolves. Both gated by `arena_private_store`.
+- Legacy's condition (any arm with reference count 1) and variants, pipeline exact check vs t87 on 1,924 array-logic files:
+
+| binary | condition | diffs | total printed size | larger | notes |
+|---|---|---|---|---|---|
+| t88 B9CD64E5 | legacy: a private arm | 40 | 0.964 | 29 | ex40 0.31, fifo32ia06k07 0.13, no_init_bubble_sort 0.35; pp-* +67%; 2 new timeouts (fifo32in10k08/k10); QF_ABV time 1.19 |
+| t89 6B1E38B2 | private ite and private arm | 23 | 0.986 | 12 | unconstrained05/09 +20% |
+| t90 F7CC223F | arm resolves directly | 4 | 1.000 | 1 | |
+| t91 A565CAB7 | bounded lookahead (kept) | 3 | 0.983 | 0 | ex9_prime 0.965, pp-bloaddata 0.994 |
+| t92 1BAD7C7E | lookahead counting skipped stores to a leaf as progress | 8 | 1.177 | 6 | fifo32bc +30-39% |
+
+- The t88 wins come from pushing into shared ites whose indices become decidable only after later simplification; no local lookahead found them without the losses. Open: a cost model or trial (like the sharing trials) for this rule.
+- Tests: `test_select_private_expansion` (query roots: private ite resolving at the stored index moves; shared ite with an unresolved arm stays; undecided index stays; private-base `expand_select_store` removes select-over-store). test-arena2 14 PASS (PID 61204).
+- Final: exact t87 vs t93 simplify 0 diffs; pipeline 3 diffs, all smaller; t93 vs t94 pipeline 0 diffs (time 0.969). Gate t87 vs t93 (`gate105.py`): default 1170/1175 known diffs; cert93/cert87 1.003. Extraction `fstar_n10_5` identical.
+
+**N10.6 lambda eta (already present, test added 2026-12-28).** arena2 already applies legacy `mk_lambda_core`: `der::reduce_lambda` (`arena2_der_rewriter.cpp`), called from `reduce_quantifier`, rewrites `lambda X. a[X] -> a` when `a` does not capture `X` (shifting its free variables) and a ground-body lambda to `const`. The comparison table above ("Other: none") missed it. Added a `native_quantifier_rules` test for eta and the captured case. No binary change.
+
+**N10.7 PEQ rules (not imported).** Partial equalities are an uninterpreted `PARTIAL_EQ` predicate used only by spacer/QE model-based projection; arena2 does not rewrite null-family applications, and neither tactic uses arena2. Legacy's two nontrivial PEQ rules (`array_rewriter::mk_app_core`) also look wrong: `mk_select(vindex.size(), vindex.data())` omits the array argument, and `vindex.size() == num_args + 2` cannot hold for a PEQ whose `num_args - 2` indices match the store's. Only `t peq t -> true` is sound as written. Left for a legacy fix rather than an import.
+
+N10 summary: imports 1-5 landed with rule symbols; three of them changed no corpus output (the corpus has few maps, lambdas or value-indexed compound stores). `squash_store` and the progress-gated select-over-ite shrink pipeline outputs (N10.1: 24 files, total 0.982; N10.5: 3 files). Open: a cost model for legacy's select-over-shared-ite, which shrinks the bmc/fifo families by up to 8x but grows most other changed files.
+
 ### 19.6 Objective 6: retire arena1
 
 Keep every file under `src\ast\arena`. Remove only build and test wiring.
@@ -3820,18 +3884,18 @@ Compared files: `src/ast/rewriter/array_rewriter.cpp` (1,051 lines) and
 `arena2_theory_rewriters=legacy` still selects the legacy array rules.
 
 **If we keep `arena2_array_rewriter`, import from legacy, in priority order:**
-1. `squash_store`: normalizes store chains and directly reduces size.
-2. Value-index `select` expansion (legacy's `are_values` test).
+1. `squash_store`: normalizes store chains and directly reduces size. (DONE N10.1, with a `can_flatten` guard.)
+2. Value-index `select` expansion (legacy's `are_values` test). (DONE N10.2.)
 3. `map` rules: stores at the same index, lambdas, `not(not)`, AND/OR flattening and deduplication,
-   complement detection, `a & !(a & b) -> a & !b`.
+   complement detection, `a & !(a & b) -> a & !b`. (DONE N10.3, flattening only private maps.)
 4. Equality rules: extensionality for const/lambda; pointwise splitting of store chains over
    constant arrays, keeping legacy's `domain_is_larger_than`, `has_large_domain` and
    `has_value_indices` guards; lambda expansion for uninterpreted index domains;
-   `expand_nested_stores`.
+   `expand_nested_stores`. (DONE N10.4.)
 5. Sharing-dependent rules (`expand_select_store`, `select` over `ite`), rewritten with
-   `b.can_flatten(n)` / `query_uses` instead of reference counts and gated by `private_store`.
-6. Lambda eta, in `arena2_quantifier_rewriter` rather than the array plugin.
-7. PEQ rules: low priority, since partial equalities appear only inside spacer/QE.
+   `b.can_flatten(n)` / `query_uses` instead of reference counts and gated by `private_store`. (DONE N10.5; select-over-ite uses a bounded progress lookahead instead.)
+6. Lambda eta, in `arena2_quantifier_rewriter` rather than the array plugin. (Already present: `der::reduce_lambda`; N10.6 added a test.)
+7. PEQ rules: low priority, since partial equalities appear only inside spacer/QE. (N10.7: not imported; legacy rules look wrong.)
 
 Do not import legacy's `subset = (difference = empty)` form: the intersection form is arena2's
 certified normal form. Each import needs a rule symbol and, where certified, a certified-producer

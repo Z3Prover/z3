@@ -1915,6 +1915,30 @@ static void array_rules() {
     expr_ref multi_expected(arrays.mk_select(3, indices), m);
     check(m, multi_read, multi_expected);
 
+    // squash_store (N10.1): a store under provably different indices is overwritten.
+    expr_ref u(arith.mk_int(11), m);
+    expr_ref layered = store(store(saved, one, w), zero, u);
+    check(m, layered, store(store(base, one, w), zero, u));
+    expr_ref blocked = store(store(saved, i, w), zero, u);
+    check(m, blocked, blocked);
+
+    // Value indices (N10.2): a concatenation and a unit are values that are neither
+    // identical nor separated by distinct(), so the select expands like legacy's are_values.
+    {
+        seq_util sq(m);
+        sort_ref seq_sort(sq.str.mk_seq(arith.mk_int()), m);
+        sort_ref seq_array_sort(arrays.mk_array_sort(seq_sort, arith.mk_int()), m);
+        expr_ref seq_array(m.mk_const(symbol("seq_array"), seq_array_sort), m);
+        expr_ref unit1(sq.str.mk_unit(arith.mk_int(1)), m);
+        expr_ref unit2(sq.str.mk_unit(arith.mk_int(2)), m);
+        expr_ref pair(sq.str.mk_concat(unit1, unit2), m);
+        expr_ref three(sq.str.mk_unit(arith.mk_int(3)), m);
+        expr* value_store_args[] = {seq_array, pair, v};
+        expr_ref value_store(arrays.mk_store(3, value_store_args), m);
+        expr_ref value_read(arrays.mk_select(value_store, three), m);
+        check(m, value_read, arrays.mk_select(seq_array, three));
+    }
+
     params_ref order;
     order.set_bool("sort_store", true);
     expr_ref different = store(saved, one, w);
@@ -1951,6 +1975,88 @@ static void array_rules() {
     check(m, m.mk_app(arrays.get_family_id(), OP_SET_UNION, full.get()), full);
     expr* set_args[] = {empty, full, empty};
     check(m, m.mk_app(arrays.get_family_id(), OP_SET_UNION, 0, nullptr, 3, set_args), full);
+
+    // map rules (N10.3).
+    {
+        auto fid = arrays.get_family_id();
+        expr_ref sa(m.mk_const(symbol("set_a"), set_sort), m), sb(m.mk_const(symbol("set_b"), set_sort), m);
+        auto map2 = [&](func_decl* f, expr* x, expr* y) {
+            parameter p(f);
+            expr* xs[] = {x, y};
+            return expr_ref(m.mk_app(fid, OP_ARRAY_MAP, 1, &p, 2, xs), m);
+        };
+        auto map_not = [&](expr* x) {
+            parameter p(m.mk_not_decl());
+            return expr_ref(m.mk_app(fid, OP_ARRAY_MAP, 1, &p, 1, &x), m);
+        };
+        check(m, map_not(map_not(sa)), sa);
+        expr_ref not_a = map_not(sa);
+        check(m, map2(m.mk_and_decl(), sa, not_a), empty);
+        check(m, map2(m.mk_or_decl(), not_a, sa), full);
+        expr_ref ab = map2(m.mk_and_decl(), sa, sb);
+        check(m, map2(m.mk_and_decl(), sa, ab), ab);
+        check(m, map2(m.mk_or_decl(), sa, sa), sa);
+        expr_ref not_ab = map_not(ab), not_b = map_not(sb);
+        check(m, map2(m.mk_and_decl(), sa, not_ab), map2(m.mk_and_decl(), sa, not_b));
+        expr_ref p(m.mk_const(symbol("map_p"), m.mk_bool_sort()), m), q(m.mk_const(symbol("map_q"), m.mk_bool_sort()), m);
+        expr_ref store_a = store(sa, i, p), store_b = store(sb, i, q);
+        expr_ref pq(m.mk_and(p, q), m);
+        check(m, map2(m.mk_and_decl(), store_a, store_b), store(ab, i, pq));
+        expr_ref store_j = store(sb, j, q);
+        expr_ref mixed = map2(m.mk_and_decl(), store_a, store_j);
+        check(m, mixed, mixed);
+        sort* int_sort = arith.mk_int();
+        symbol x_name("x");
+        expr_ref positive(arith.mk_gt(m.mk_var(0, int_sort), zero), m);
+        expr_ref lambda(m.mk_lambda(1, &int_sort, &x_name, positive), m);
+        expr_ref constant_p(arrays.mk_const_array(set_sort, p), m);
+        expr_ref mapped_lambda = map2(m.mk_and_decl(), lambda, constant_p), reduced(m);
+        arena_rewriter lambda_rw(m, params_ref());
+        lambda_rw(mapped_lambda, reduced);
+        ENSURE(is_lambda(reduced));
+        check(m, mapped_lambda);
+    }
+
+    // Equality rules (N10.4).
+    {
+        sort* int_sort = arith.mk_int();
+        symbol x_name("x");
+        expr_ref x0(m.mk_var(0, int_sort), m);
+        auto changes = [&](expr* e, params_ref const& ps = params_ref()) {
+            expr_ref source(e, m);
+            arena_rewriter rw(m, ps);
+            expr_ref r(m);
+            rw(source, r);
+            ENSURE(r != source);
+            check(m, source, nullptr, ps);
+            return r;
+        };
+        expr_ref seven_lambda(m.mk_lambda(1, &int_sort, &x_name, v), m);
+        check(m, m.mk_eq(constant, seven_lambda), m.mk_true());
+        expr_ref succ1(arith.mk_add(x0, one), m), succ2(arith.mk_add(one, x0), m);
+        expr_ref lambda1(m.mk_lambda(1, &int_sort, &x_name, succ1), m), lambda2(m.mk_lambda(1, &int_sort, &x_name, succ2), m);
+        check(m, m.mk_eq(lambda1, lambda2), m.mk_true());
+        expr_ref plus_x(arith.mk_add(x0, x0), m);
+        expr_ref lambda3(m.mk_lambda(1, &int_sort, &x_name, plus_x), m);
+        changes(m.mk_eq(lambda1, lambda3));
+        // Stores over constant arrays on an infinite index domain split pointwise.
+        expr_ref at_zero = store(constant, zero, w), at_one = store(constant, one, w);
+        check(m, m.mk_eq(at_zero, at_one), m.mk_false());
+        expr_ref at_i = store(constant, i, w), at_j = store(constant, j, w);
+        changes(m.mk_eq(at_i, at_j));
+        // An uninterpreted index domain may be covered by the stores: expand to lambdas.
+        sort_ref u(m.mk_uninterpreted_sort(symbol("index_u")), m);
+        sort_ref us(arrays.mk_array_sort(u, arith.mk_int()), m);
+        expr_ref cu(arrays.mk_const_array(us, v), m);
+        expr_ref ua(m.mk_const(symbol("index_a"), u), m), ub(m.mk_const(symbol("index_b"), u), m);
+        expr_ref ustore_a = store(cu, ua, w), ustore_b = store(cu, ub, w);
+        changes(m.mk_eq(ustore_a, ustore_b));
+        // Nested stores expand under expand_nested_stores.
+        params_ref nested;
+        nested.set_bool("expand_nested_stores", true);
+        expr_ref deep = store(store(store(base, i, v), j, w), zero, v);
+        changes(m.mk_eq(deep, symbolic), nested);
+    }
 }
 
 static void native_quantifier_rules() {
@@ -1972,6 +2078,20 @@ static void native_quantifier_rules() {
     expr_ref dependent(m.mk_app(f, x.get()), m), cyclic(m.mk_eq(x, dependent), m);
     quantifier_ref occurs(m.mk_exists(1, &sort, &name, cyclic), m);
     check(m, occurs, occurs);
+    // Lambda eta (legacy mk_lambda_core, N10.6): lambda x. a[x] = a, unless a captures x.
+    {
+        array_util arrays(m);
+        sort_ref array_sort(arrays.mk_array_sort(s, s), m);
+        expr_ref eta_array(m.mk_const(symbol("eta_a"), array_sort), m);
+        expr_ref eta_read(arrays.mk_select(eta_array, x), m);
+        quantifier_ref eta(m.mk_lambda(1, &sort, &name, eta_read), m);
+        check(m, eta, eta_array);
+        func_decl_ref g(m.mk_func_decl(symbol("eta_g"), s, array_sort), m);
+        expr_ref captured_array(m.mk_app(g, x.get()), m);
+        expr_ref captured_read(arrays.mk_select(captured_array, x), m);
+        quantifier_ref captured(m.mk_lambda(1, &sort, &name, captured_read), m);
+        check(m, captured, captured);
+    }
     quantifier_ref singleton_sensitive(m.mk_forall(1, &sort, &name, equality), m);
     check(m, singleton_sensitive, singleton_sensitive);
 }
@@ -6135,6 +6255,89 @@ static void test_extract_keeps_shared_ite() {
     ENSURE(3 * shared < pushed);
 }
 
+// squash_store (N10.1) rebuilds the stores above an overwritten one. When that chain is
+// also read elsewhere, squashing copies it, so DAG-aware rewriting keeps the shared chain.
+static void test_squash_store_keeps_shared_chain() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    arith_util arith(m);
+    array_util arrays(m);
+    sort_ref int_sort(arith.mk_int(), m);
+    sort_ref array_sort(arrays.mk_array_sort(int_sort, int_sort), m);
+    expr_ref chain(m.mk_const(symbol("squash_base"), array_sort), m);
+    auto store = [&](expr* a, unsigned i, expr* v) {
+        expr* args[] = {a, arith.mk_int(i), v};
+        return expr_ref(arrays.mk_store(3, args), m);
+    };
+    chain = store(chain, 0, m.mk_const(symbol("squash_v"), int_sort));
+    for (unsigned i = 1; i <= 8; ++i)
+        chain = store(chain, i, m.mk_const(symbol(("squash_w" + std::to_string(i)).c_str()), int_sort));
+    expr_ref overwrite = store(chain, 0, m.mk_const(symbol("squash_u"), int_sort));
+    expr* read_args[] = {chain, m.mk_const(symbol("squash_k"), int_sort)};
+    expr_ref read(arrays.mk_select(2, read_args), m);
+    expr_ref formula(m.mk_and(m.mk_eq(m.mk_const(symbol("squash_y"), array_sort), overwrite),
+                              m.mk_eq(m.mk_const(symbol("squash_x"), int_sort), read)), m);
+    unsigned shared = dag_aware_size(m, formula, true), squashed = dag_aware_size(m, formula, false);
+    ENSURE(shared + 8 <= squashed);
+}
+
+// N10.5: select over ite expands when a bounded lookahead shows progress; over a store chain only through a private base.
+static void test_select_private_expansion() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    arith_util arith(m);
+    array_util arrays(m);
+    sort_ref int_sort(arith.mk_int(), m);
+    sort_ref array_sort(arrays.mk_array_sort(int_sort, int_sort), m);
+    expr_ref a(m.mk_const(symbol("private_a"), array_sort), m), other(m.mk_const(symbol("private_b"), array_sort), m);
+    expr_ref c(m.mk_const(symbol("private_c"), m.mk_bool_sort()), m);
+    expr_ref i(m.mk_const(symbol("private_i"), int_sort), m), j(m.mk_const(symbol("private_j"), int_sort), m);
+    expr_ref k(m.mk_const(symbol("private_k"), int_sort), m), x(m.mk_const(symbol("private_x"), int_sort), m);
+    expr_ref v(arith.mk_int(5), m), w(arith.mk_int(6), m);
+    expr* inner_args[] = {a, i, v};
+    expr_ref inner(arrays.mk_store(3, inner_args), m);
+    auto rewrite = [&](expr* f, params_ref const& p) {
+        expr_ref formula(f, m), r(m);
+        arena_rewriter rw(m, p);
+        expr* root = formula.get();
+        rw.set_query_roots(1, &root);
+        rw(formula, r);
+        valid(m, m.mk_eq(formula, r));
+        return r;
+    };
+    auto has_array_ite = [&](expr* e) {
+        for (expr* s : subterms::all(expr_ref(e, m)))
+            if (m.is_ite(s) && arrays.is_array(s)) return true;
+        return false;
+    };
+    // The store branch is read only by the ite and resolves at i: the select moves into the branches.
+    expr_ref choice(m.mk_ite(c, inner, other), m);
+    expr_ref read(arrays.mk_select(choice, i), m);
+    ENSURE(!has_array_ite(rewrite(m.mk_eq(x, read), params_ref())));
+    // The ite is also read elsewhere and its other arm does not resolve: the ite stays.
+    expr_ref other_read(arrays.mk_select(choice, j), m);
+    expr_ref shared(m.mk_and(m.mk_eq(x, read), m.mk_eq(x, other_read)), m);
+    ENSURE(has_array_ite(rewrite(shared, params_ref())));
+    // An undecided index blocks the lookahead: the ite stays.
+    expr_ref undecided(arrays.mk_select(choice, k), m);
+    ENSURE(has_array_ite(rewrite(m.mk_eq(x, undecided), params_ref())));
+    // expand_select_store over a store chain whose base store is private.
+    params_ref expand;
+    expand.set_bool("expand_select_store", true);
+    expr* outer_args[] = {inner, j, w};
+    expr_ref outer(arrays.mk_store(3, outer_args), m);
+    expr_ref chain_read(arrays.mk_select(outer, k), m);
+    expr_ref expanded = rewrite(m.mk_eq(x, chain_read), expand);
+    auto has_select_store = [&](expr* e) {
+        for (expr* s : subterms::all(expr_ref(e, m)))
+            if (arrays.is_select(s) && arrays.is_store(to_app(s)->get_arg(0))) return true;
+        return false;
+    };
+    ENSURE(!has_select_store(expanded));
+    expr_ref kept = rewrite(m.mk_eq(x, chain_read), params_ref());
+    ENSURE(kept != expanded);
+}
+
 // A shared 1-bit disjunction chain f(k) = f(k-1) | b(k), each prefix also read by
 // (= #b1 f(k)) in its own goal formula. The Boolean projection of a shared prefix
 // inherits its sharing, so a later prefix does not flatten every earlier disjunction.
@@ -6858,6 +7061,8 @@ void tst_arena2_rewriter() {
     test_batch_keeps_shared_marks();
     test_bit_conjunction_chain_stays_shared();
     test_extract_keeps_shared_ite();
+    test_squash_store_keeps_shared_chain();
+    test_select_private_expansion();
     test_bit_projection_inherits_sharing();
     test_bit_projection_keeps_shared_bitwise();
     test_concat_run_fusion();

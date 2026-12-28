@@ -3887,6 +3887,18 @@ Found by SEA_MLIR_COMPARE a2r8: on QF_BV_small files under 5 ms, arena2 was 2.4x
 
 `compress_bv` now prices a trial from the classes it changes instead of measuring the whole query. The result is exact: 0 mismatches against `measure()` in 5,709 VERIFY runs. On the 601 QF_BV_small files of 5-50 ms (Windows, per `apply`), t83/t81 is 0.950 and t83/sea 1.225 (t81 1.290); fft goes from 37 to 15 ms. Gate t81 vs t83: known diffs, cert 0.999. Exact check: no deterministic output difference. Extraction identical. See ARENA2_PLAN.md N9.1.
 
+### a2n10.1: `squash_store` imported from legacy (2026-12-28)
+
+t84 adds legacy's `squash_store` to `arena2_array_rewriter` (rule `arena.array.squash-store`), guarded by `can_flatten` so a shared store chain is never copied. On 1,924 array-logic corpus files `arena2-simplify` is unchanged; `arena2-pipeline` changes 24 outputs, all smaller (total 0.982, best 0.927), time within noise (1.03). Gate t83 vs t84: known diffs plus four squash diffs, cert 0.999. Extraction identical. See ARENA2_PLAN.md N10.1.
+
+### a2n10.2 and a2n10.3: value-index selects and `map` rules (2026-12-28)
+
+t85 expands `select` over `store` when both indices are values that `distinct` cannot separate; t86 imports legacy's `map` rules (store/lambda/not-not/flattening/dedup/complement/`a & !(a & b)`), flattening only private maps. Neither changes any output on the corpus (3,601 and 1,924 files), times 0.985 and 0.995; gates show only known diffs; extraction identical. See ARENA2_PLAN.md N10.2/N10.3.
+
+### a2n10.4 and a2n10.5: array equality and sharing-dependent select rules (2026-12-28)
+
+t87 imports legacy's array equality rules (extensionality for const/lambda, pointwise store splitting over constant arrays with the domain guards, lambda expansion for uninterpreted index domains, `expand_nested_stores`): no corpus output changes. t94 imports `expand_select_store` over a private base and pushes select into an ite only after a bounded lookahead shows progress: 3 pipeline outputs change, all smaller. Legacy's own condition (t88) shrank ex40 to 0.31 and fifo32ia06k07 to 0.13 but grew 29 of 40 changed outputs and added two timeouts. Gates show known diffs only; extraction identical. See ARENA2_PLAN.md N10.4/N10.5.
+
 ### Profiles behind the plan (r1 binary, ARM64 RelWithDebInfo)
 
 Sampled with VSDiagnostics/xperf on files at the median of each

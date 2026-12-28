@@ -23066,3 +23066,39 @@ Hotspots and improvements:
 - N8.9 removed a fixed cost on wide bit-vector files (solve-eqs coefficients modulo 2^w). N9.1 makes sharing trials incremental (band 0.950x, fft 2.5x).
 - Exact checks at 10-14 workers create timeout flips (57-67 per 4-6k runs) that must be rerun alone. Fewer workers, or rerunning only flips at a longer limit (done here), keeps the checks exact without a full rerun.
 - Opportunities: the `apply` scan per sharing trial (about 8% of the band), bruttomesso solve-eqs cost, and an exact-check harness that measures `apply` time instead of process wall time.
+
+## arena2 N10 legacy array-rule imports: 2026-12-28 (on top of 70caacc0b)
+
+Source identity: branch `arena`, parent 70caacc0b (= origin/arena). Windows ARM64 Release, Ninja, `-j 8`; staged binaries t84-t94 in `C:\smtlib-benchmarks\tools`. Changed cone: `src/ast/arena2/arena2_array_rewriter.{h,cpp}` and `src/test/arena2_rewriter.cpp` only. No F*/Pulse verification ran: every round's `run.py extract` (fstar_n10_1..fstar_n10_5, 1,144 PASS) produced artifacts identical to the replayed set apart from `extracted.json`/`native.tsv` metadata, so the retained replay stands.
+
+Command wall times were not captured with sidecars this round and are not invented here. The measured quantity below is the summed per-run arena2-pipeline preprocessing time over the array logics (QF_AX/ABV/AUFBV/AUFLIA/ALIA/ANIA/AUFNIA) from each exact-check receipt in `C:\smtlib-benchmarks\compare`; runs overlap across parallel workers, so these are aggregate seconds, not elapsed time. Receipt mtimes give the round cadence (12:32-13:36).
+
+| round | receipt | runs | A s | B s | B/A | output diffs |
+|---|---|---:|---:|---:|---:|---:|
+| N10.1 squash_store (t83->t84) | a2n10_1_exact_pipe | 1,913 | 76.9 | 79.2 | 1.030 | 24 (all smaller, size 0.982) |
+| N10.2 value-index select (t84->t85) | a2n10_2_exact_pipe | 3,589 | 310.7 | 306.2 | 0.985 | 0 |
+| N10.3 map rules (t85->t86) | a2n10_3_exact_pipe | 1,912 | 78.3 | 77.9 | 0.995 | 0 |
+| N10.4 equality rules (t86->t87) | a2n10_4_exact_pipe | 1,913 | 80.4 | 77.0 | 0.959 | 0 |
+| N10.5 legacy select-ite (t87->t88) | a2n10_5_exact_pipe | 1,911 | 78.1 | 83.7 | 1.071 | 40 (29 larger) rejected |
+| N10.5 private ite+arm (t89) | a2n10_5b_exact_pipe | 1,913 | 78.5 | 78.2 | 0.995 | 23 (12 larger) rejected |
+| N10.5 direct resolve (t90) | a2n10_5c_exact_pipe | 1,913 | 76.6 | 80.2 | 1.048 | 4 |
+| N10.5 bounded lookahead (t91) | a2n10_5d_exact_pipe | 1,913 | 76.4 | 78.6 | 1.029 | 3 (0 larger) kept |
+| N10.5 skipped-store progress (t92) | a2n10_5e_exact_pipe | 1,913 | 77.3 | 80.0 | 1.034 | 8 (size 1.177) rejected |
+| N10.5 final (t94) | a2n10_5_final_exact_pipe | 1,913 | 77.3 | 81.0 | 1.047 | 3 |
+
+Timing visualization (B/A aggregate preprocessing ratio, one `#` per 0.01 above 0.95):
+
+```
+N10.1  ########        1.030
+N10.2  ###             0.985
+N10.3  #####           0.995
+N10.4  #               0.959
+N10.5  ############    1.071  (rejected)
+N10.5b #####           0.995  (rejected)
+N10.5d ########        1.029  (kept logic)
+N10.5f ##########      1.047  (final t94)
+```
+
+Observed hotspots: the A/B differences are within the run-to-run noise of this aggregate (the unchanged t83 baseline itself ranges 76.4-80.4 s across receipts); QF_AUFBV (68 files, about 50 s of the about 78 s) dominates every receipt. The only real growth risk was in output size, not time: legacy select-over-shared-ite grew 29 outputs (ex40 0.31x shrink but others larger, two new timeouts), so it is gated by a private ite plus a bounded (16-node) resolve lookahead.
+
+Implemented improvements: `can_flatten` guards on squash_store prevent duplication of shared store chains; select-ite expansion only when an arm provably resolves (bounded lookahead) avoids the legacy size blowups. Gates (`gate10N.py`) report only the known diffs plus 4 squash diffs (cert 0.999); `test-arena2` 14 PASS.
