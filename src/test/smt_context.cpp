@@ -2437,6 +2437,27 @@ static void check_nseq_generic_contains_regex() {
     }
 }
 
+// The first check stops at the limit, and the second one goes on with the state that it leaves behind.
+static void check_nla_propagation_rlimits() {
+    std::string result;
+    for (unsigned limit = 1; result != "sat\nsat\n"; ++limit) {
+        ast_manager m;
+        reg_decl_plugins(m);
+        cmd_context cmd(false, &m);
+        cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+        std::ostringstream out;
+        cmd.set_regular_stream(out);
+        std::istringstream is(
+            "(declare-const x Int) (declare-const y Int) (push 1)\n"
+            "(assert (> (mod y 7) (* x (+ y 1)))) (assert (> x 5)) (assert (> y (- 2)))\n"
+            "(set-option :rlimit " + std::to_string(limit) + ") (check-sat)\n"
+            "(set-option :rlimit 0) (check-sat)\n");
+        VERIFY(parse_smt2_commands(cmd, is));
+        result = out.str();
+        ENSURE(result == "unknown\nsat\n" || result == "sat\nsat\n");
+    }
+}
+
 static void check_nonlinear_to_int() {
     for (char const* input : {
             "(declare-fun N () Int)\n"
@@ -3933,6 +3954,7 @@ void tst_smt_context()
     check_mbqi_division_by_zero();
     check_mbqi_lambda_arrays();
     check_special_relation_logic();
+    check_nla_propagation_rlimits();
     check_nonlinear_to_int();
     check_nonlinear_to_int_nra_model();
     check_qe2_false_answer();
