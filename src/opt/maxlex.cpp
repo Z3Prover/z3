@@ -136,6 +136,9 @@ namespace opt {
             s().get_model(mdl);            
             if (mdl) {
                 TRACE(opt, tout << *mdl << "\n";);
+                // keep this model, the solver drops it when a soft constraint is asserted
+                m_model = mdl;
+                m_c.model_updated(mdl.get());
                 for (auto & soft : m_soft) {
                     if (!mdl->is_true(soft.s)) {
                         update_bounds();
@@ -144,7 +147,7 @@ namespace opt {
                     soft.set_value(l_true);
                     assert_value(soft);
                 }
-                update_assignment();
+                update_bounds();
             }
         }
 

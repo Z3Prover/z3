@@ -1,78 +1,268 @@
-load("@rules_foreign_cc//foreign_cc:defs.bzl", "cmake")
-load("@rules_license//rules:license.bzl", "license")
+load("@bazel_skylib//lib:selects.bzl", "selects")
+load("@bazel_skylib//rules:expand_template.bzl", "expand_template")
+load("@bazel_skylib//rules:write_file.bzl", "write_file")
+load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library", "cc_shared_library")
+load(":bazel/defs.bzl", "run_generator", "shared_library")
 
-package(default_applicable_licenses = [":license"])
-
-license(
-    name = "license",
-    license_kinds = ["@rules_license//licenses/spdx:MIT"],
-    license_text = "LICENSE.txt",
-)
-
-exports_files(["LICENSE.txt"])
-
-filegroup(
-    name = "all_files",
-    srcs = glob(["**"]),
-)
-
-# The full version that CMake reads from scripts/VERSION.txt.
-# Kept in sync by scripts/update_version.py; do not edit by hand.
+# Kept in sync with scripts/VERSION.txt by scripts/update_version.py.
 _Z3_VERSION = "5.5.0.0"
 
-# Matches SOVERSION in src/CMakeLists.txt (major.minor).
-_Z3_SOVERSION = ".".join(_Z3_VERSION.split(".")[:2])
+_MAJOR, _MINOR, _PATCH, _TWEAK = _Z3_VERSION.split(".")
 
-# rules_foreign_cc declares these names verbatim, so spell out the .exe suffix.
-_Z3_BINARIES = select({
-    "@platforms//os:windows": ["z3.exe"],
-    "//conditions:default": ["z3"],
-})
-
-_DEFAULT_CMAKE_GENERATE_ARGS = [
-    "-G Ninja",
-    "-D CMAKE_INSTALL_LIBDIR=lib",  # Matches rules_foreign_cc's default out_lib_dir.
-]
-
-cmake(
-    name = "z3_dynamic",
-    generate_args = _DEFAULT_CMAKE_GENERATE_ARGS + [
-        "-D Z3_EXPORTED_TARGETS=",  # prevents installation, leaving symlinks between dylibs intact on copy
-    ],
-    lib_source = ":all_files",
-    out_binaries = _Z3_BINARIES,
-    out_shared_libs = select({
-        "@platforms//os:linux": [
-            "libz3.so",
-            "libz3.so." + _Z3_SOVERSION,
-            "libz3.so." + _Z3_VERSION,
-        ],
-        "@platforms//os:osx": [
-            "libz3.dylib",
-            "libz3.%s.dylib" % _Z3_SOVERSION,
-            "libz3.%s.dylib" % _Z3_VERSION,
-        ],
-        "@platforms//os:windows": ["libz3.dll"],
-        "//conditions:default": ["@platforms//:incompatible"],
-    }),
-    visibility = ["//visibility:public"],
+expand_template(
+    name = "version_header",
+    out = "src/util/z3_version.h",
+    substitutions = {
+        "@Z3_VERSION_MAJOR@": _MAJOR,
+        "@Z3_VERSION_MINOR@": _MINOR,
+        "@Z3_VERSION_PATCH@": _PATCH,
+        "@Z3_VERSION_TWEAK@": _TWEAK,
+        "@Z3_FULL_VERSION@": '"%s"' % _Z3_VERSION,
+        "#cmakedefine Z3GITHASH @Z3GITHASH@": "/* #undef Z3GITHASH */",
+    },
+    template = "src/util/z3_version.h.cmake.in",
 )
 
-cmake(
-    name = "z3_static",
-    generate_args = _DEFAULT_CMAKE_GENERATE_ARGS + [
-        "-D BUILD_SHARED_LIBS=OFF",
+# update_api.py assigns replay command IDs in header order. Match
+# Z3_API_HEADER_FILES_TO_SCAN in CMakeLists.txt.
+_API_HEADERS = [
+    "src/api/z3_api.h",
+    "src/api/z3_ast_containers.h",
+    "src/api/z3_algebraic.h",
+    "src/api/z3_polynomial.h",
+    "src/api/z3_rcf.h",
+    "src/api/z3_fixedpoint.h",
+    "src/api/z3_optimization.h",
+    "src/api/z3_fpa.h",
+    "src/api/z3_spacer.h",
+]
+
+_API_HEADER_ARGS = ["$(location %s)" % h for h in _API_HEADERS]
+
+_API_SOURCES = [
+    "src/api/api_commands.cpp",
+    "src/api/api_log_macros.cpp",
+]
+
+run_generator(
+    name = "api_logging",
+    srcs = _API_HEADERS,
+    outs = _API_SOURCES + ["src/api/api_log_macros.h"],
+    args = ["$(location src/api/api_log_macros.h)"] + _API_HEADER_ARGS,
+    main = "bazel/mk_api_logging.py",
+    py_srcs = ["scripts/update_api.py"],
+)
+
+run_generator(
+    name = "pattern_database",
+    srcs = ["src/ast/pattern/database.smt2"],
+    outs = ["src/ast/pattern/database.h"],
+    args = [
+        "$(location src/ast/pattern/database.smt2)",
+        "$(location src/ast/pattern/database.h)",
     ],
-    lib_source = ":all_files",
-    out_binaries = _Z3_BINARIES,
-    out_static_libs = select({
-        "@platforms//os:linux": ["libz3.a"],
-        "@platforms//os:osx": ["libz3.a"],
-        # src/CMakeLists.txt renames the static MSVC archive so it can sit next to
-        # the shared build's libz3.lib import library.
-        "@platforms//os:windows": ["libz3-static.lib"],  # MSVC with Control Flow Guard enabled by default
-        "//conditions:default": ["@platforms//:incompatible"],
+    main = "scripts/mk_pat_db.py",
+    py_srcs = ["scripts/mk_genfile_common.py"],
+)
+
+_HEADERS = glob(
+    ["src/**/*.h"],
+    exclude = [
+        "src/shell/**",
+        "src/test/**",
+    ],
+)
+
+# A manifest keeps the command line within Windows limits.
+write_file(
+    name = "registration_headers",
+    out = "registration_headers.txt",
+    content = [h.removeprefix("src/") for h in _HEADERS],
+)
+
+run_generator(
+    name = "registrations",
+    srcs = _HEADERS + [
+        "src/CMakeLists.txt",
+        ":registration_headers",
+    ],
+    outs = ["src/cmd_context/z3_registrations.cpp"],
+    args = [
+        "$(location src/CMakeLists.txt)",
+        "$(location :registration_headers)",
+        "$(location src/cmd_context/z3_registrations.cpp)",
+    ],
+    main = "bazel/mk_registrations.py",
+)
+
+cc_library(
+    name = "c_headers",
+    hdrs = _API_HEADERS + [
+        "src/api/z3.h",
+        "src/api/z3_macros.h",
+        "src/api/z3_v1.h",
+    ],
+    strip_include_prefix = "src/api",
+)
+
+cc_library(
+    name = "cxx_header",
+    hdrs = ["src/api/c++/z3++.h"],
+    strip_include_prefix = "src/api/c++",
+    deps = [":c_headers"],
+)
+
+cc_library(
+    name = "version",
+    hdrs = [":version_header"],
+    strip_include_prefix = "src/util",
+)
+
+cc_library(
+    name = "internal_headers",
+    hdrs = _HEADERS + glob(["src/**/*.hpp"]) + [
+        "src/api/api_log_macros.h",
+        ":pattern_database",
+    ],
+    includes = ["src"],
+    textual_hdrs = ["src/util/trace_tags.def"],
+)
+
+selects.config_setting_group(
+    name = "msvc",
+    match_any = [
+        "@rules_cc//cc/compiler:msvc-cl",
+        "@rules_cc//cc/compiler:clang-cl",
+    ],
+)
+
+config_setting(
+    name = "debug",
+    values = {"compilation_mode": "dbg"},
+)
+
+selects.config_setting_group(
+    name = "gnu_driver",
+    match_any = [
+        "@rules_cc//cc/compiler:clang",
+        "@rules_cc//cc/compiler:gcc",
+        "@rules_cc//cc/compiler:mingw-gcc",
+    ],
+)
+
+selects.config_setting_group(
+    name = "windows_gnu",
+    match_all = [
+        ":gnu_driver",
+        "@platforms//os:windows",
+    ],
+)
+
+selects.config_setting_group(
+    name = "x86_32_gnu",
+    match_all = [
+        ":gnu_driver",
+        "@platforms//cpu:x86_32",
+    ],
+)
+
+_COPTS = select({
+    ":msvc": [
+        "/std:c++20",
+        "/EHsc",
+        "/bigobj",
+    ],
+    "//conditions:default": [
+        "-std=c++20",
+        "-fvisibility=hidden",
+        "-fvisibility-inlines-hidden",
+    ],
+}) + select({
+    ":x86_32_gnu": [
+        "-msse2",
+        "-mfpmath=sse",
+    ],
+    "//conditions:default": [],
+})
+
+_DEFINES = ["_MP_INTERNAL"] + select({
+    ":debug": [
+        "Z3DEBUG",
+        "_TRACE",
+    ],
+    "//conditions:default": ["_EXTERNAL_RELEASE"],
+}) + select({
+    "@platforms//os:windows": [
+        "_WINDOWS",
+        "_DISABLE_CONSTEXPR_MUTEX_CONSTRUCTOR",
+        "UNICODE",
+        "_UNICODE",
+    ],
+    "//conditions:default": [],
+})
+
+cc_library(
+    name = "z3_static",
+    srcs = glob(
+        ["src/**/*.cpp"],
+        exclude = [
+            "src/api/julia/**",
+            # These two files are not part of their CMake components.
+            "src/math/lp/nla_throttle_example.cpp",
+            "src/sat/smt/xor_solver.cpp",
+            "src/shell/**",
+            "src/test/**",
+        ],
+    ) + _API_SOURCES + [":registrations"],
+    copts = _COPTS,
+    implementation_deps = [":internal_headers"],
+    linkopts = select({
+        ":msvc": ["dbghelp.lib"],
+        ":windows_gnu": ["-ldbghelp"],
+        "//conditions:default": ["-pthread"],
     }),
+    linkstatic = True,
+    local_defines = _DEFINES,
+    visibility = ["//visibility:public"],
+    deps = [
+        ":c_headers",
+        ":cxx_header",
+        ":version",
+    ],
+)
+
+run_generator(
+    name = "windows_exports",
+    srcs = _API_HEADERS,
+    outs = ["z3.def"],
+    args = [
+        "$(location z3.def)",
+        "libz3",
+    ] + _API_HEADER_ARGS,
+    main = "scripts/mk_def_file.py",
+    py_srcs = ["scripts/mk_genfile_common.py"],
+)
+
+_SOVERSION = _MAJOR + "." + _MINOR
+
+cc_shared_library(
+    name = "z3_shared",
+    shared_lib_name = select({
+        "@platforms//os:osx": "libz3.%s.dylib" % _SOVERSION,
+        "@platforms//os:windows": "libz3.dll",
+        "//conditions:default": "libz3.so." + _SOVERSION,
+    }),
+    win_def_file = select({
+        "@platforms//os:windows": ":windows_exports",
+        "//conditions:default": None,
+    }),
+    deps = [":z3_static"],
+)
+
+shared_library(
+    name = "z3_dynamic",
+    library = ":z3_static",
+    shared = ":z3_shared",
     visibility = ["//visibility:public"],
 )
 
@@ -80,4 +270,20 @@ alias(
     name = "z3",
     actual = ":z3_dynamic",
     visibility = ["//visibility:public"],
+)
+
+cc_binary(
+    name = "z3_bin",
+    srcs = glob([
+        "src/shell/*.cpp",
+        "src/shell/*.h",
+    ]),
+    copts = _COPTS,
+    linkstatic = True,
+    local_defines = _DEFINES,
+    visibility = ["//visibility:public"],
+    deps = [
+        ":internal_headers",
+        ":z3_static",
+    ],
 )

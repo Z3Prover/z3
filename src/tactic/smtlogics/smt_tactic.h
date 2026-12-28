@@ -26,6 +26,10 @@ tactic * mk_smt_tactic(ast_manager & m, params_ref const & p = params_ref());
 
 tactic * mk_smt_tactic_using(ast_manager& m, bool auto_config = true, params_ref const& p = params_ref());
 
+// Preprocessing without bit-blasting steps, followed by mk_smt_tactic. For bit-vector
+// goals when intblast is selected (theory_bv_params::is_intblast).
+tactic * mk_intblast_tactic(ast_manager & m, params_ref const & p = params_ref());
+
 Z3_ADD_TACTIC(smt, "smt", "apply a SAT based SMT solver.", mk_smt_tactic(m, p));
 
 

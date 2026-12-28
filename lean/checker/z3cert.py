@@ -11,7 +11,8 @@ and writes one line-based text certificate:
 
     z3cert 1
     n ID KIND ARG...          a node of the shared term/formula graph (see NODE KINDS)
-    A NODE                    an input assertion, in order
+    A NODE                    an input assertion, in order; after them what the reading of arrays
+                              adds: the `arr` nodes and the instances of extensionality (below)
     a ID ASSERTION LIT...     an input clause: the assertion implies the clause
     d ID NODE LIT...          a definitional clause of the arithmetic ite NODE (c ? a : b): its
                               definition (c -> ite = a) and (not c -> ite = b) implies the clause;
@@ -32,33 +33,87 @@ and writes one line-based text certificate:
                               or two formulas other than ite with one truth value: one key
                               ((= x y) and (= y x)), or both true by the premises (each a
                               premise or the constant), or both false
+    w ID ASSERTION LIT...     a read-over-write axiom of arrays: the assertion is a node
+                              `arr SEL STO`, and one LIT is the positive literal of a node
+                              (= X Y), in either order, X = SEL [S, J..] a read of S = STO [A,
+                              I.., V], and either every J is the I at its place and Y is V (as
+                              a congruence step compares arguments; an Int-valued read needs an
+                              integer-valued Y), or Y = SEL [A, J..] and for some place the
+                              disequality of I and J is true by its key (two numerals) or is a
+                              premise (the complement of another LIT)
+    m ID LIT... ; T W...      a product: an equality P = 0 that is a premise (the complement of
+                              a LIT), multiplied by the term node T, is a LIT up to the key:
+                              P * T = 0, where for each term C * A of P, in the order of its
+                              key, the next W is the node of A * T (the factors of W are those
+                              of A and those of T, in any order; a node that is no prod is its
+                              own one factor), and the constant of P is multiplied by the
+                              linear form of T. (not (= x 2)) or (= (* x y) (* 2 y)): T is y
+                              and W the node of (* x y)
     o ID LIT... ; REASON      an obligation: the checker takes the clause as a hypothesis, and the
                               final theorem assumes that the assertions imply it
     x ID LIT... ; REASON      a step the normalizer could not justify (the checker rejects it)
 
 A literal of node n is n + 1 (true) or -(n + 1) (false). Clause ids are those of earlier steps.
 
-NODE KINDS: iv NAME, rv NAME, bv NAME, fi F A.. ; NAME, fr F A.. ; NAME, k Q, + A.., - A.., ~ A,
-* Q A, div A K, mod A K D, T, F, ! A, & A.., | A.., => A B, <=> A B, xor A B, ite C A B, <= A B,
-< A B, >= A B, > A B, = A B, distinct A..
+NODE KINDS: iv NAME, iv NAME SORT, rv NAME, bv NAME, fi F A.. ; NAME, fr F A.. ; NAME, k Q,
++ A.., - A.., ~ A, * Q A, prod A B.., div A K, mod A K D, T, F, ! A, & A.., | A.., => A B, <=> A B, xor A B,
+ite C A B, <= A B, < A B, >= A B, > A B, = A B, distinct A.., arr SEL STO
 (iv, rv: an integer or real variable; Q: a rational constant, written P or P/Q; fi, fr: the
 application of the uninterpreted function number F, Int- or Real-valued, to the nodes A.., with
 the function's name after ` ; ` for the reader. The checker gives an application a value that
 depends on F and on the values of A.. only; one number F is one name and signature, and the
-checker refuses a certificate that gives one number two names. div, mod: the integer quotient
+checker refuses a certificate that gives one number two names. iv NAME SORT: the constant NAME
+of the uninterpreted sort SORT, a node for each name and sort. The checker has no sorts and
+reads no text after iv: an element of a sort is an integer variable to it, and a function to a
+sort is integer-valued (fi). Only =, distinct, ite and uninterpreted functions take an element,
+so an input with a model has one in which the elements are integers. An array sort is read as
+such a sort, one for each array sort, with the parts of the sort after the name (iv A (Array Int
+Int)), and (select A I..) as the application of a function `select` of that sort of which
+nothing is known (fi or fr): the arrays of a model are functions and its select applies them,
+so the model is one of this reading. (store A I.. V) is the application of a function `store`
+of that sort (fi: an array is an element). For each array sort with a store the graph has the
+node `arr SEL STO`, SEL and STO the numbers of the sort's select and store, and the certificate
+asserts it after the input's assertions: the formula that the two functions satisfy the
+read-over-write axioms, (select (store a i v) i) = v and (select (store a i v) j) = (select a
+j) for j other than i. It is true of the arrays of a model, so asserting it is part of the
+reading, as the node of an input assertion is; what follows from it is the checker's to decide
+(the `w` step). ((_ array-ext I) A B), Z3's name for the index number I of an index tuple at
+which the arrays A and B differ if they are not equal, is the application of a function of
+that array sort and place (fi or fr), and for two array terms of the input the certificate may
+assert the instance (or (= A B) (not (= (select A K..) (select B K..)))), K.. the terms of A
+and B in this order: extensionality, of which the checker has no rule. It is true of the
+arrays of a model with the terms K as Z3 documents them (Z3_OP_ARRAY_EXT) and as the core
+that writes the clause log takes them, so it is part of the reading too, and an `a` step
+derives the lemma Z3 logs from it. (Z3's default solver leaves a term K that an input states
+free until it decides whether A and B differ, and may answer sat where this reading has no
+model: lean/Z3Checker/README.md.) Only for terms of the input: a clause log is not
+trusted and its terms are not sort-checked, and an instance over (store A 1/2 5), A an array
+over Int, contradicts read-over-write. No other array operator is read: an input with a
+constant array, map or a lambda is refused, and so is one over arrays with Bool elements.
+div, mod: the integer quotient
 and remainder of the node A by the integer K, which is not 0: SMT-LIB's div and mod by a
 numeral, Euclidean division, so A = K * (div A K) + (mod A K) and 0 <= (mod A K) < |K|. D is
 the node `div A K`: the checker reads the remainder as A - K * D after checking that D is that
-node, and as a term it knows nothing about otherwise.)
+node, and as a term it knows nothing about otherwise.
+prod: the product of the term nodes A B.., two or more, each integer-valued: a product of Int
+terms, valued by the product of the values of its factors and an integer term of its own in
+the linear forms. The factors are sorted by node, with no numeral, no scaled term and no
+product among them (`mul_node`), so that the ways Z3 writes one product are one node. Nothing
+relates the node to its factors but the `m` step. A product with a factor that is not
+integer-valued is no node: the checker refuses a certificate that has one, and this program
+an input or a log with a product of Real terms. The checker's theorem is about rational values
+of the Real terms, which is enough for linear constraints only.)
 """
 import argparse
 import heapq
 import math
 import sys
 import time
+from collections import Counter
 from fractions import Fraction
 
 import z3
+from z3 import z3core as core
 
 import refcheck
 
@@ -70,6 +125,72 @@ class Graph:
         self.nodes, self.index, self.sorts = [], {}, []
         self.functions, self.function_index = [], {}
         self.quotients = False  # whether there is a div node
+        self.products = set()  # the prod nodes
+        self.usorts = {}  # the uninterpreted sorts by name: the z3 sort of the input, None for the log's
+        self.arrays = set()  # the array sorts: tuples ("Array", index sort.., value sort)
+        self.printed = set()  # how z3 prints the array sorts of the input
+        self.read = {}  # the array sorts of the input by z3's id: (the z3 sort, its tuple)
+        self.declared = {}  # the functions of the input by z3's id: (the z3 one, (name, parameter sorts, sort))
+        self.axioms = {}  # the array sorts with a store: (select number, store number, the `arr` node)
+        # the numbers of the functions `(_ array-ext I)` of the array sorts (the place I of an index
+        # term is never asked for: an instance has its own terms, each made at its place)
+        self.indices = set()
+        # the nodes asserted after the input's assertions, in the order they were made, each with
+        # its place: the `arr` nodes (store) and the instances of extensionality (extensionality)
+        self.added = {}
+        self.input = 0  # the nodes below this number are those of the input's terms (from_z3)
+
+    def uninterpreted(self, name, sort=None):
+        """Note the uninterpreted sort `name` (sort: the z3 sort, for a sort of the input) and
+        return the name. One name is one sort here. Z3 gives the instances of a parametric sort
+        one name ((P Int) and (P Real) are both P), and nothing over a sort that takes parameters
+        is read: a sort of the input whose name another sort of the input has is refused, and a
+        name of the checker's own sorts, were Z3 to accept it, too."""
+        if name in VAR_KIND or name == "Proof":
+            raise ValueError("unsupported sort: an uninterpreted sort named %s" % name)
+        if name in self.printed:
+            raise ValueError("unsupported sort: %s is the name of two sorts" % name)
+        known = self.usorts.setdefault(name, sort)
+        if sort is not None and known is not None and not z3.eq(known, sort):
+            raise ValueError("unsupported sort: %s is the name of two sorts" % name)
+        if sort is not None:
+            self.usorts[name] = sort
+        return name
+
+    def array(self, indices, value, printed=None):
+        """Note the array sort from the sorts `indices` to the sort `value` (sorts of this graph)
+        and return it: the tuple ("Array", index.., value). An array sort is read as a sort of
+        its own, known only through its `select` and its `store` (see there). It is a tuple of
+        its parts and an uninterpreted sort is a string, so no name an input may give a sort
+        (`(Array Int Int)`) is an array sort, and two array sorts are one tuple only when their
+        parts are the same sorts in the same places. printed: how z3 prints a sort of the input,
+        `Array(Int, Int)`; a declared sort of that name beside the array sort stays refused, as
+        it was before arrays were read."""
+        parts = tuple(indices) + (value,)
+        if not indices or not all(self.known(part) for part in parts):
+            raise ValueError("unsupported sort: an array over %s" % " ".join(map(sort_text, parts)))
+        if printed is not None:
+            if printed in self.usorts:
+                raise ValueError("unsupported sort: %s is the name of two sorts" % printed)
+            self.printed.add(printed)
+        self.arrays.add(("Array",) + parts)
+        return ("Array",) + parts
+
+    def known(self, sort):
+        """Whether `sort` is a sort of this graph: Bool, Int, Real, a noted uninterpreted sort
+        (a string) or a noted array sort (a tuple)."""
+        if isinstance(sort, tuple):
+            return sort in self.arrays
+        return isinstance(sort, str) and (sort in VAR_KIND or sort in self.usorts)
+
+    def element(self, name, sort):
+        """Node of the constant `name` of the uninterpreted sort `sort`: a variable of its own,
+        one for each name and sort (SMT-LIB lets one name be a constant of several sorts, and of
+        a sort and Int). The checker has no sorts: it reads the node as an integer variable (kind
+        iv, the sort after the name for the reader), which is enough for a refutation, since a
+        model over a sort gives one over the integers (lean/Z3Checker/README.md). `sort` may be
+        an array sort, which is read as a sort of its own (see `array`)."""
+        return self.node("iv", [name, sort], sort)
 
     def node(self, kind, args, sort):
         key = (kind, tuple(args))
@@ -81,22 +202,138 @@ class Graph:
         self.index[key] = len(self.nodes) - 1
         return len(self.nodes) - 1
 
-    def application(self, name, params, sort, args):
-        """Node of an uninterpreted function applied to the nodes args: kind fi or fr, the number
-        of the function (one per name and signature), then args. It stays an application in the
-        certificate, so that the checker's theorem is about the function."""
-        if sort not in ("Int", "Real"):
-            raise ValueError("unsupported sort of the function %s: %s" % (name, sort))
-        for param in params:
-            if not isinstance(param, str) or param not in VAR_KIND:
-                raise ValueError("unsupported sort of an argument of %s: %s" % (name, param))
-        if len(args) != len(params):
-            raise ValueError("%s takes %d arguments, not %d" % (name, len(params), len(args)))
-        signature = (name, tuple(params), sort)
+    def select(self, args):
+        """Node of (select A I..), A of an array sort with as many index sorts as there are
+        nodes I: the application of a function `select` of that array sort, from the array sort
+        and its index sorts to its value sort, of which nothing is known. The arrays of a model
+        of the input are functions and its `select` applies them, which is one way to read a
+        sort and a function over it: an input with a model has a model of this reading. That
+        holds beside `store` (see `store`); constant arrays and the other array operators are
+        not read (from_z3 and Log.term refuse them)."""
+        array = self.sorts[args[0]] if args else None
+        if not isinstance(array, tuple) or len(array) != len(args) + 1:
+            raise ValueError("unsupported select of %d arguments" % len(args))
+        return self.application("select", *self.reads(array), args, builtin=True)
+
+    @staticmethod
+    def reads(array):
+        """The (parameter sorts, sort) of the `select` of the array sort `array`: the one place
+        that says which function reads a sort, for a select node and for the pair of an `arr`
+        node (`store`)."""
+        return (array,) + array[1:-1], array[-1]
+
+    def store(self, args):
+        """Node of (store A I.. V), A of an array sort with as many index sorts as there are
+        nodes I: the application of a function `store` of that array sort, from the array sort,
+        its index sorts and its value sort to the array sort (an element of a sort: fi). The
+        first store of an array sort adds the node `arr SEL STO` for the sort (`axioms`), which
+        the certificate asserts: the sort's `select` and `store` satisfy the two read-over-write
+        axioms. That is true of the arrays of a model of the input, which are functions with
+        `store` writing one cell, so the model is one of this reading; and it is all that is
+        said of `store`. Arrays with Bool elements are refused: an application has a number
+        for its value, and the checker's axioms are about the number written."""
+        array = self.sorts[args[0]] if args else None
+        if not isinstance(array, tuple) or len(array) != len(args):
+            raise ValueError("unsupported store of %d arguments" % len(args))
+        if array[-1] == "Bool":
+            raise ValueError("unsupported sort of the elements of a store: Bool")
+        node = self.application("store", (array,) + array[1:], array, args, builtin=True)
+        if array not in self.axioms:
+            numbers = self.function("select", *self.reads(array), builtin=True), self.nodes[node][1][0]
+            self.axioms[array] = numbers + (self.node("arr", list(numbers), "Bool"),)
+            self.added[self.axioms[array][2]] = len(self.added)
+        return node
+
+    def ext(self, place, args):
+        """Node of ((_ array-ext PLACE) A B), A and B of one array sort with more than PLACE
+        index sorts: Z3's name for the index number PLACE of an index tuple at which A and B
+        differ if they are not equal. It is the application of a function of that array sort
+        and place, of its own kind as `select` and `store` are (builtin: no declared function,
+        whatever an input names `(_ array-ext 0)`), from two arrays to the index sort. Of the
+        function nothing is said but the instances that `extensionality` makes. The two orders
+        of A and B are two nodes (to Z3 they are one index; nothing here rests on that)."""
+        array = self.sorts[args[0]] if len(args) == 2 else None
+        if not isinstance(array, tuple) or self.sorts[args[1]] != array or not 0 <= place < len(array) - 2:
+            raise ValueError("unsupported array-ext %d of %d arguments" % (place, len(args)))
+        node = self.application("(_ array-ext %d)" % place, (array, array), array[1 + place], args, builtin=True)
+        self.indices.add(self.nodes[node][1][0])
+        return node
+
+    def extensionality(self, a, b):
+        """The instance of extensionality for the nodes A and B, two array terms of the input of
+        one sort, made here from the two nodes alone and asserted by the certificate after the
+        input's assertions: (the node, its place among `added`, the node (= A B), the node of
+        the equality of the two reads); None for any other two nodes. The instance is
+
+            (or (= A B) (not (= (select A K..) (select B K..))))    K = ((_ array-ext 0) A B), ..
+
+        with the index terms of this pair in this order, one for each place. It is true of the
+        arrays of a model: two functions that are not equal differ at an index tuple, and that
+        tuple is what the terms K are by Z3's documentation (Z3_OP_ARRAY_EXT) and to the core
+        that writes the clause log. An input that states them is read with that meaning, which
+        is not always the default solver's: it leaves a stated term free until it decides
+        whether A and B differ, and answers sat on (= (select A 0) 1), (= (select B 0) 2),
+        (= (select A K) (select B K)), which has no model as read here. For any other input a
+        model is extended by such a function. So asserting it is part of the reading, as `arr
+        SEL STO` is, and loses no model of the input (lean/Z3Checker/README.md); what follows
+        from it is the checker's to decide (an `a` step). Which pairs to take is the
+        normalizer's choice, from a log that is not trusted, so what is true of every pair it
+        may ask for has to be seen here:
+
+        - only terms of the input (`input`). Z3 has checked their sorts, so each is an array of
+          a model. A term of the log may be (store A 1/2 5) with A an array over Int (the graph
+          compares no sorts: 1 and 1.0 are one node): read-over-write, which the checker has at
+          every index, makes it another element than A that reads as A does at every integer,
+          and the instance for the two is false. (Z3 does parse (store A 0.5 5) in an input, as
+          (store A (to_int 0.5) 5). `from_z3` refuses `to_int`, and this rests on its never
+          reading a coercion as its argument: that would make the store at 1/2 a term of the
+          input);
+        - only instances, never an axiom for all arrays of a sort: that two elements with the
+          same reads at every index tuple are one contradicts read-over-write in the same way,
+          at index lists of another length."""
+        array = self.sorts[a]
+        if not isinstance(array, tuple) or self.sorts[b] != array or max(a, b) >= self.input:
+            return None
+        indices = [self.ext(place, [a, b]) for place in range(len(array) - 2)]
+        equal = self.node("=", [a, b], "Bool")
+        reads = self.node("=", [self.select([a] + indices), self.select([b] + indices)], "Bool")
+        instance = self.node("|", [equal, self.node("!", [reads], "Bool")], "Bool")
+        return instance, self.added.setdefault(instance, len(self.added)), equal, reads
+
+    def unused(self, instance):
+        """Take back the instance that `extensionality` has just added and that no step names:
+        it is the node added last, so the places of the others stay. A certificate then asserts
+        an instance only where a step rests on it, whatever pairs a log asks for."""
+        if self.added.pop(instance) != len(self.added):
+            raise ValueError("an instance that is not the node added last is taken back")
+
+    def function(self, name, params, sort, builtin=False):
+        """The number of the function `name` from the sorts params to `sort`: one for each name
+        and signature, and for the `select` and the `store` of an array sort (builtin) one of
+        their own kind."""
+        signature = (name, tuple(params), sort, builtin)
         if signature not in self.function_index:
             self.function_index[signature] = len(self.functions)
             self.functions.append(name)
-        return self.node("fi" if sort == "Int" else "fr", [self.function_index[signature]] + list(args), sort)
+        return self.function_index[signature]
+
+    def application(self, name, params, sort, args, builtin=False):
+        """Node of an uninterpreted function applied to the nodes args: kind fi or fr, the number
+        of the function (one per name and signature), then args. It stays an application in the
+        certificate, so that the checker's theorem is about the function. A parameter or the
+        value may be of an uninterpreted sort, by its name in the signature: f from U to U and f
+        from V to V are two functions. A value of such a sort is read as an integer (fi). The
+        same holds of an array sort. builtin: the function is the `select` or the `store` of
+        an array sort, which is no declared function, whatever an input declares."""
+        if not self.known(sort) or sort == "Bool":
+            raise ValueError("unsupported sort of the function %s: %s" % (name, sort_text(sort)))
+        for param in params:
+            if not self.known(param):
+                raise ValueError("unsupported sort of an argument of %s: %s" % (name, sort_text(param)))
+        if len(args) != len(params):
+            raise ValueError("%s takes %d arguments, not %d" % (name, len(params), len(args)))
+        number = self.function(name, params, sort, builtin)
+        return self.node("fr" if sort == "Real" else "fi", [number] + list(args), sort)
 
 
 _Z3_KINDS = {
@@ -107,55 +344,150 @@ _Z3_KINDS = {
 }
 
 
+# The operators of _Z3_KINDS whose node is a formula whatever its arguments are: its sort is not
+# asked for. (The others, ite and the sums, have the sort of an argument.)
+_Z3_FORMULAS = frozenset(op for op, kind in _Z3_KINDS.items() if kind not in ("ite", "+", "-", "~"))
+
+
 def from_z3(graph, expr, memo):
-    """Node of a z3 expression, iteratively (inputs nest deeply)."""
-    stack = [(expr, False)]
+    """Node of a z3 expression, iteratively (inputs nest deeply). memo: the node of every
+    subterm read so far, by z3's id; the caller keeps the expressions alive, so an id is one
+    term.
+
+    A large input is read here node by node, so a node is read from its handle by z3's C
+    functions (z3.z3core), with no z3.ExprRef made for it: its id, whether it is an
+    application, its arguments and their ids once (kept on the stack until they are read), the
+    kind of its declaration once. Its sort is asked for only where the operator does not give
+    it, and the name and the sorts of a declared function once (`signature`). Nothing is read
+    from how z3 prints a term, a sort or a declaration."""
+    context, ctx = expr.ctx, expr.ctx_ref()
+    ast_id, ast_kind, get_sort, sort_kind = (core.Z3_get_ast_id, core.Z3_get_ast_kind, core.Z3_get_sort,
+                                             core.Z3_get_sort_kind)
+    num_args, app_arg, app_decl, decl_kind = (core.Z3_get_app_num_args, core.Z3_get_app_arg, core.Z3_get_app_decl,
+                                              core.Z3_get_decl_kind)
+
+    def sort_of(a):
+        """The sort of the graph for the sort of the term `a`."""
+        sort = _Z3_SORTS.get(sort_kind(ctx, get_sort(ctx, a)))
+        return sort if sort is not None else sort_name(graph, z3.ExprRef(a, context).sort())
+
+    def signature(declaration):
+        """The (name, sorts of the parameters, sort) of a declared function, read once: every
+        application of it comes here. (The z3 declaration is kept with what was read, so that
+        its id is that of no other declaration.)"""
+        number = core.Z3_get_func_decl_id(ctx, declaration)
+        found = graph.declared.get(number)
+        if found is None:
+            decl = z3.FuncDeclRef(declaration, context)
+            params = tuple([sort_name(graph, decl.domain(i)) for i in range(decl.arity())])
+            found = graph.declared[number] = decl, (decl.name(), params, sort_name(graph, decl.range()))
+        return found[1]
+
+    root = expr.as_ast()
+    root_key = ast_id(ctx, root)
+    stack = [(root, root_key, None)]
     while stack:
-        e, expanded = stack.pop()
-        key = e.get_id()
+        a, key, ids = stack.pop()
         if key in memo:
             continue
-        children = e.children()
-        if not expanded:
-            stack.append((e, True))
-            stack.extend((c, False) for c in children if c.get_id() not in memo)
-            continue
-        sort = "Bool" if z3.is_bool(e) else ("Real" if z3.is_real(e) else "Int")
-        if z3.is_int_value(e):
-            memo[key] = graph.node("k", [Fraction(e.as_long())], sort)
-        elif z3.is_rational_value(e):
-            memo[key] = graph.node("k", [Fraction(e.numerator_as_long(), e.denominator_as_long())], sort)
-        elif z3.is_const(e) and e.decl().kind() == z3.Z3_OP_UNINTERPRETED:
-            if not (z3.is_bool(e) or z3.is_int(e) or z3.is_real(e)):
-                raise ValueError("unsupported sort: %s" % e.sort())
-            memo[key] = graph.node(VAR_KIND[sort], [e.decl().name()], sort)
-        elif e.decl().kind() == z3.Z3_OP_UNINTERPRETED:
-            decl = e.decl()
-            memo[key] = graph.application(decl.name(), [str(decl.domain(i)) for i in range(decl.arity())],
-                                          str(decl.range()), [memo[c.get_id()] for c in children])
-        elif e.decl().kind() == z3.Z3_OP_MUL:
-            args = [memo[c.get_id()] for c in children]
-            memo[key] = mul_node(graph, args, sort)
-        elif e.decl().kind() == z3.Z3_OP_DIV:
-            args = [memo[c.get_id()] for c in children]
-            memo[key] = div_node(graph, args)
-        elif e.decl().kind() in _Z3_DIVISIONS:
-            args = [memo[c.get_id()] for c in children]
-            memo[key] = division_node(graph, _Z3_DIVISIONS[e.decl().kind()], args)
-        elif e.decl().kind() in _Z3_KINDS:
-            kind = _Z3_KINDS[e.decl().kind()]
-            args = [memo[c.get_id()] for c in children]
-            if kind == "=" and z3.is_bool(children[0]):
+        if ids is None:
+            if ast_kind(ctx, a) not in _Z3_APPLICATIONS:
+                raise ValueError("unsupported term: %s" % not_an_application(ctx, a))
+            arguments = [app_arg(ctx, a, i) for i in range(num_args(ctx, a))]
+            ids = [ast_id(ctx, c) for c in arguments]
+            pending = [(c, k, None) for c, k in zip(arguments, ids) if k not in memo]
+            if pending:
+                stack.append((a, key, ids))
+                stack.extend(pending)
+                continue
+        declaration = app_decl(ctx, a)
+        op = decl_kind(ctx, declaration)
+        args = [memo[k] for k in ids]
+        if op in _Z3_KINDS:
+            kind = _Z3_KINDS[op]
+            if op == z3.Z3_OP_EQ and sort_kind(ctx, get_sort(ctx, app_arg(ctx, a, 0))) == z3.Z3_BOOL_SORT:
                 kind = "<=>"
                 if len(args) != 2:
                     raise ValueError("Bool equality of more than two arguments")
-            memo[key] = graph.node(kind, args, sort)
+            memo[key] = graph.node(kind, args, "Bool" if op in _Z3_FORMULAS else sort_of(a))
+        elif op == z3.Z3_OP_ANUM:  # an integer or a rational numeral; its value as z3 writes it, P or P/Q
+            sort = "Int" if sort_kind(ctx, get_sort(ctx, a)) == z3.Z3_INT_SORT else "Real"
+            memo[key] = graph.node("k", [Fraction(core.Z3_get_numeral_string(ctx, a))], sort)
+        elif op == z3.Z3_OP_UNINTERPRETED and args:
+            memo[key] = graph.application(*signature(declaration), args)
+        elif op == z3.Z3_OP_UNINTERPRETED:  # a constant: read once (the memo), so nothing of it is kept
+            name, sort = z3.FuncDeclRef(declaration, context).name(), sort_of(a)
+            if sort in VAR_KIND:
+                memo[key] = graph.node(VAR_KIND[sort], [name], sort)
+            else:  # sort_name gives nothing else than an uninterpreted sort or an array sort
+                memo[key] = graph.element(name, sort)
+        elif op == z3.Z3_OP_MUL:
+            memo[key] = mul_node(graph, args, sort_of(a))
+        elif op == z3.Z3_OP_DIV:
+            memo[key] = div_node(graph, args)
+        elif op in _Z3_DIVISIONS:
+            memo[key] = division_node(graph, _Z3_DIVISIONS[op], args)
+        elif op == z3.Z3_OP_SELECT:  # the array sort was read with the array, the first argument
+            memo[key] = graph.select(args)
+        elif op == z3.Z3_OP_STORE:
+            memo[key] = graph.store(args)
+        elif op == z3.Z3_OP_ARRAY_EXT:  # ((_ array-ext I) A B): I is the declaration's one parameter
+            if core.Z3_get_decl_num_parameters(ctx, declaration) != 1 or \
+                    core.Z3_get_decl_parameter_kind(ctx, declaration, 0) != z3.Z3_PARAMETER_INT:
+                raise ValueError("unsupported operator: %s" % z3.FuncDeclRef(declaration, context))
+            memo[key] = graph.ext(core.Z3_get_decl_int_parameter(ctx, declaration, 0), args)
         else:
-            raise ValueError("unsupported operator: %s" % e.decl())
-    return memo[expr.get_id()]
+            sort_of(a)  # a term of a sort that is not read is refused for its sort
+            raise ValueError("unsupported operator: %s" % z3.FuncDeclRef(declaration, context))
+    return memo[root_key]
 
 
 VAR_KIND = {"Bool": "bv", "Int": "iv", "Real": "rv"}
+_Z3_SORTS = {z3.Z3_BOOL_SORT: "Bool", z3.Z3_INT_SORT: "Int", z3.Z3_REAL_SORT: "Real"}
+_Z3_APPLICATIONS = (z3.Z3_APP_AST, z3.Z3_NUMERAL_AST)  # the kinds of the terms with a declaration and arguments
+
+
+def not_an_application(ctx, a):
+    """What a term with no declaration and no arguments is, for its refusal. It is refused
+    where it is met: nothing under a quantifier or a lambda is looked at."""
+    kind = core.Z3_get_ast_kind(ctx, a)
+    if kind == z3.Z3_QUANTIFIER_AST:
+        return "a lambda" if core.Z3_is_lambda(ctx, a) else "a quantifier"
+    return "a bound variable" if kind == z3.Z3_VAR_AST else "not an application"
+
+
+def sort_name(graph, sort):
+    """The sort of the graph for a z3 sort: Bool, Int, Real, the name of an uninterpreted sort
+    or the tuple of an array sort (both noted in the graph). A sort is read by its kind, an
+    array sort part by part, and never by how z3 prints it: z3 prints (Array Int Int) as
+    `Array(Int, Int)`, which an input may declare as the name of a sort of its own, and one
+    name for both would make one node of two constants of the input."""
+    kind = sort.kind()
+    if kind in _Z3_SORTS:
+        return _Z3_SORTS[kind]
+    if kind == z3.Z3_UNINTERPRETED_SORT:
+        return graph.uninterpreted(sort.name(), sort)
+    if kind == z3.Z3_ARRAY_SORT:
+        # taken apart, noted and printed once: every term and parameter of the sort comes here.
+        # (The z3 sort is kept with its tuple, so that its id is that of no other sort.)
+        key = sort.get_id()
+        if key not in graph.read:
+            arity = z3.Z3_get_array_arity(sort.ctx_ref(), sort.ast)
+            graph.read[key] = sort, graph.array([sort_name(graph, sort.domain_n(i)) for i in range(arity)],
+                                                sort_name(graph, sort.range()), printed=str(sort))
+        return graph.read[key][1]
+    raise ValueError("unsupported sort: %s" % sort)
+
+
+def sort_text(sort):
+    """A sort of the graph for the reader (a node line, a message): an array sort as SMT-LIB
+    writes it, a part that is not a plain word between bars. Nothing is identified by this
+    text."""
+    if isinstance(sort, tuple):
+        return "(%s)" % " ".join(["Array"] + [sort_text(part) for part in sort[1:]])
+    if isinstance(sort, str) and (not sort or any(c.isspace() or c in "()|" for c in sort)):
+        return "|%s|" % sort
+    return str(sort)
 
 
 def numeral_of(graph, n):
@@ -168,8 +500,25 @@ def numeral_of(graph, n):
     return None
 
 
-def mul_node(graph, args, sort):
-    """Linear products only: all factors but one are numerals."""
+def mul_node(graph, args, sort, of=None):
+    """Node of a product of the nodes args, of the sort `sort`. The numeral factors are
+    multiplied into one scale, and a product with at most one other factor is linear: the
+    numeral, or the node `* Q A`. A product of two or more terms is a node of its own, `prod
+    A B..`, in one form for the ways Z3 writes it (the input and the log order the factors
+    differently, and the log takes a numeral out and flattens a product of products): the
+    scale of a factor `* Q A` or `~ A` goes to the front, the factors of a factor that is a
+    product are spliced in, the factors are sorted by node, and the scale is a `* Q` around
+    the product. A factor that is a sum stays one factor.
+
+    Only a product of Int terms is read. The checker's theorem is about rational values of
+    the Real terms, which loses nothing for linear constraints and is not enough for a product
+    of two Real terms: u * u = 2 has a real solution and no rational one. (The checker
+    refuses a product node with a factor that is not integer-valued as well.)
+
+    Which of the two a product is, its own sort says: `sort` for a term of the input (z3's sort
+    of the term, and the factors of an Int product are Int terms), `of` for a term of the log
+    (`Log.term`). The sorts that the graph keeps for the factors do not: a node has the sort of
+    the first term that made it, and (ite p 1 2) and (ite p 1.0 2.0) are one node."""
     scale, rest = Fraction(1), []
     for a in args:
         value = numeral_of(graph, a)
@@ -178,7 +527,19 @@ def mul_node(graph, args, sort):
         else:
             scale *= value
     if len(rest) > 1:
-        raise ValueError("nonlinear product")
+        if (of or sort) != "Int":
+            raise ValueError("unsupported product of Real terms")
+        parts = []
+        for a in rest:
+            kind, inner = graph.nodes[a]
+            while kind in ("*", "~"):
+                scale *= Fraction(inner[0]) if kind == "*" else -1
+                a = inner[-1]
+                kind, inner = graph.nodes[a]
+            parts.extend(inner if kind == "prod" else [a])
+        product = graph.node("prod", sorted(parts), "Int")
+        graph.products.add(product)
+        return product if scale == 1 else graph.node("*", [scale, product], "Int")
     if not rest:
         return graph.node("k", [scale], sort)
     return graph.node("*", [scale, rest[0]], sort)
@@ -249,6 +610,8 @@ class Log:
         self.graph, self.names, self.sorts, self.proofs, self.functions = graph, {}, {}, {}, {}
         # the node to take for the argument of a quotient by the node `divisor`
         self.argument = lambda node, divisor: node
+        # the node to take for an application that the log spells (Normalizer.representative)
+        self.spelled = lambda node: node
         self.commands = sexpressions(text)
 
     def term(self, s, declared=None):
@@ -266,9 +629,19 @@ class Log:
                 return g.node("T" if s == "true" else "F", [], "Bool")
             raise ValueError("unknown symbol in the log: %s" % s)
         head, args = s[0], [self.term(a) for a in s[1:]]
+        if not isinstance(head, str):  # an indexed operator, ((_ array-ext 0) A B) of an array lemma
+            # (a function that an input names `(_ array-ext 0)` is a head between bars, a string)
+            if len(head) == 3 and head[:2] == ["_", "array-ext"] and isinstance(head[2], str) \
+                    and head[2].isascii() and head[2].isdigit():
+                return self.spelled(g.ext(int(head[2]), args))
+            raise ValueError("unsupported log operator: %s" % " ".join(map(str, head)))
+        if head == "select" and self.selects(s[1:], args):
+            return self.spelled(g.select(args))
+        if head == "store" and self.stores(s[1:], args):
+            return self.spelled(g.store(args))
         signature = self.signature(head, s[1:], args, declared)
         if signature is not None:
-            return g.application(head, *signature, args)
+            return self.spelled(g.application(head, *signature, args))
         sort = "Real" if any(g.sorts[a] == "Real" for a in args) else "Int"
         if head == "-" and len(args) == 1:
             value = numeral_of(g, args[0])
@@ -276,7 +649,12 @@ class Log:
         if head == "-":
             return g.node("-", args, sort)
         if head == "*":
-            return mul_node(g, args, sort)
+            # Whether it is a product of Int terms: by the sort the log declares for it (Z3
+            # defines every product as a constant of its sort), or else by its factors as the
+            # log writes them (`sort`: a name by its declaration, a numeral by its spelling).
+            # `sort` above is from the nodes of the factors, and a node an Int and a Real term
+            # share has the sort of whichever came first
+            return mul_node(g, args, sort, declared if declared in ("Int", "Real") else self.sort(s, None))
         if head == "/":
             return div_node(g, args)
         if head in refcheck.DIVISIONS:
@@ -291,6 +669,32 @@ class Log:
             kind = _LOG_KINDS[head]
             return g.node(kind, args, sort if kind == "+" else ("Bool" if kind != "ite" else g.sorts[args[1]]))
         raise ValueError("unsupported log operator: %s" % head)
+
+    def selects(self, terms, args):
+        """Whether (select TERMS) of the log (nodes args) is the select of an array sort, which
+        the log does not declare: the first argument is of an array sort with that many
+        indices, and the others are of its index sorts. Z3 lets no input declare a function
+        `select` with those argument sorts, and lets one declare it with others (over (Array
+        Int Int) and Bool): when an index is of another sort, the application is one of a
+        declared function `select` of that many parameters, if the log declares one."""
+        array = self.graph.sorts[args[0]] if args else None
+        if not isinstance(array, tuple) or len(array) != len(args) + 1:
+            return False
+        if tuple(self.sort(t, a) for t, a in zip(terms[1:], args[1:])) == array[1:-1]:
+            return True
+        return not any(len(f[0]) == len(args) for f in self.functions.get("select", ()))
+
+    def stores(self, terms, args):
+        """Whether (store TERMS) of the log (nodes args) is the store of an array sort, which
+        the log does not declare: the first argument is of an array sort with that many indices,
+        and the others are of its index sorts and its value sort. As for `select` (`selects`),
+        Z3 lets an input declare a function `store` with other argument sorts only."""
+        array = self.graph.sorts[args[0]] if args else None
+        if not isinstance(array, tuple) or len(array) != len(args):
+            return False
+        if tuple(self.sort(t, a) for t, a in zip(terms[1:], args[1:])) == array[1:]:
+            return True
+        return not any(len(f[0]) == len(args) for f in self.functions.get("store", ()))
 
     def signature(self, name, terms, args, sort):
         """The declared (parameter sorts, sort) of the function `name` applied to the log terms
@@ -322,6 +726,13 @@ class Log:
             return "Real" if any(self.sort(a, self.term(a)) == "Real" for a in s[1:]) else "Int"
         return self.graph.sorts[node]
 
+    def sort_of(self, s):
+        """The graph's sort for a sort of the log: (Array I.. V) is the array sort of its parts,
+        anything else is left as the log writes it."""
+        if isinstance(s, list) and len(s) >= 3 and s[0] == "Array":
+            return self.graph.array([self.sort_of(part) for part in s[1:-1]], self.sort_of(s[-1]))
+        return s
+
     def literal(self, s):
         if isinstance(s, list) and s[0] == "not":
             return -self.literal(s[1])
@@ -331,23 +742,39 @@ class Log:
         """Yield (command, literals, hint, dependencies) for assume and infer."""
         for c in self.commands:
             head = c[0]
-            if head == "declare-fun":
+            if head == "declare-sort":
+                if len(c) != 3 or not isinstance(c[1], str) or c[2] != "0":
+                    raise ValueError("unsupported sort declaration in the log: %s" % c[1:])
+                self.graph.uninterpreted(c[1])
+            elif head == "declare-fun":
                 name, params, sort = c[1], c[2], c[3]
                 if sort == "Proof":
                     continue
+                params, sort = [self.sort_of(param) for param in params], self.sort_of(sort)
                 if params:
                     overloads = self.functions.setdefault(name, [])
                     if (tuple(params), sort) not in overloads:
                         overloads.append((tuple(params), sort))
                     continue
-                if sort not in VAR_KIND:
-                    raise ValueError("unsupported sort in the log: %s" % sort)
-                self.names[name], self.sorts[name] = self.graph.node(VAR_KIND[sort], [name], sort), sort
+                if not self.graph.known(sort):
+                    raise ValueError("unsupported sort in the log: %s" % sort_text(sort))
+                known = self.sorts.get(name, sort)
+                if known != sort and not (isinstance(known, str) and known in VAR_KIND and sort in VAR_KIND):
+                    # The log writes a constant by its name alone: which of the two is meant is
+                    # not known. (Of a Bool, an Int and a Real constant of one name the later
+                    # declaration is taken, as before sorts were read: Z3's log declares a
+                    # constant before the first step that uses it.)
+                    raise ValueError("unsupported: the log declares %s with the sorts %s and %s"
+                                     % (name, sort_text(known), sort_text(sort)))
+                node = self.graph.node(VAR_KIND[sort], [name], sort) if sort in VAR_KIND \
+                    else self.graph.element(name, sort)
+                self.names[name], self.sorts[name] = node, sort
             elif head == "define-const":
                 name, sort, body = c[1], c[2], c[3]
                 if sort == "Proof":
                     self.proofs[name] = body
                 else:
+                    sort = self.sort_of(sort)
                     self.names[name], self.sorts[name] = self.term(body, sort), sort
             elif head in ("assume", "infer", "del"):
                 parts, hint, deps = list(c[1:]), None, None
@@ -380,10 +807,24 @@ class Normalizer:
         self.out, self.clauses, self.next_id = [], {}, 0
         self.by_dep = {}
         self.stats = {}
+        self._assertion_keys = None  # find_assertion
         self.unrefuted = 0  # atoms of `rounded` spent on lemmas it did not refute
         self._arguments, self._scanned = {}, 0  # quotient_argument
         self._quotient_bounds = {}
+        self._unit_ids, self._units_seen = {}, 0  # unit_clauses
+        # unit_resolved_assumption: whether it is tried, and the clauses it justified
+        self.unit_resolution, self.unit_resolved = True, 0
+        # representative: the first application of each (function, argument forms), the
+        # applications that are not the first of theirs, the nodes read so far
+        self._spellings, self._respelled, self._spelled = {}, {}, 0
+        # whether the log is read so, and how many of its applications were read as another node
+        self.reading, self.read_as_another = True, 0
+        self.respelled_assumptions = 0
+        # respelled_assumption: the respelled applications under a node of the input, and for
+        # a respelled application the clauses that make it equal to its representative
+        self._respelled_under, self._equal_steps = {}, {}
         log.argument = self.quotient_argument
+        log.spelled = self.representative
 
     def graph_view(self):
         return self.g.nodes
@@ -402,11 +843,65 @@ class Normalizer:
 
     # assumed clauses
     def find_assertion(self, lits):
-        keys = self.k.target([self.k.lit_key(l) for l in lits])
-        for i in self.candidates(lits):
-            if self.k.implies(self.k.key(self.assertions[i], True), keys):
-                return i
+        """An assertion that implies the clause by its keys (`Keys.implies`: what z3check checks
+        of an `a` step), or None when there is none. The keys that imply the clause are marked
+        upward from the clause's own through the keys of the assertions: a conjunction once one
+        member is marked, a disjunction once all are. It costs the keys marked and the keys
+        they are members of, not the assertions over the clause's variables: an assertion that
+        does not imply the clause is not walked."""
+        parents, root_of = self.assertion_keys()
+        kn = self.k.kn
+        marked = self.k.target([self.k.lit_key(l) for l in lits])
+        false = self.k.kidx.get(("const", False))
+        if false in root_of:
+            marked.add(false)
+        # the keys with the fewest parents first (popped from the end): a key of many
+        # assertions is reached only when the others did not lead to one
+        work = sorted(marked, key=lambda x: (-len(parents.get(x, ())), x))
+        for x in reversed(work):
+            if x in root_of:
+                return root_of[x]
+        waiting = {}  # disjunction -> the position of its first member that is not marked
+        while work:
+            for p in parents.get(work.pop(), ()):
+                if p in marked:
+                    continue
+                members = kn[p][1]
+                if kn[p][0] == "or":
+                    j = waiting.get(p, 0)
+                    while j < len(members) and members[j] in marked:
+                        j += 1
+                    if j < len(members):
+                        waiting[p] = j
+                        continue
+                marked.add(p)
+                if p in root_of:
+                    return root_of[p]
+                work.append(p)
         return None
+
+    def assertion_keys(self):
+        """(key -> the conjunctions and disjunctions it is a member of, key -> the first
+        assertion it is the key of), over the keys under the assertions. A key is entered once,
+        however many assertions share it."""
+        if self._assertion_keys is None:
+            kn = self.k.kn
+            parents, root_of, reached = {}, {}, []
+            for i, a in enumerate(self.assertions):
+                root = self.k.key(a, True)
+                if root not in root_of:
+                    root_of[root] = i
+                    reached.append(root)
+            seen = set(reached)
+            for x in reached:  # grows: the assertions in the order of the input, then their members
+                if kn[x][0] in ("and", "or"):
+                    for m in dict.fromkeys(kn[x][1]):
+                        parents.setdefault(m, []).append(x)
+                        if m not in seen:
+                            seen.add(m)
+                            reached.append(m)
+            self._assertion_keys = parents, root_of
+        return self._assertion_keys
 
     def candidates(self, lits):
         if not hasattr(self, "_occ"):
@@ -424,10 +919,12 @@ class Normalizer:
 
     # assumptions Z3 simplified in context: a disjunct of an input disjunction dropped as false
     def input_literals(self):
-        """Key -> (signed literal, assertion) for every input node, and the top-level facts."""
+        """Key -> (signed literal, assertion) for every input node, the top-level facts that are
+        atoms (`_facts`: what `refute` sums), and key -> (signed literal, assertion) for every
+        conjunct of an assertion that is no conjunction (`_fact_of`)."""
         if hasattr(self, "_lit_of"):
             return
-        self._lit_of, self._facts = {}, []
+        self._lit_of, self._facts, self._fact_of = {}, [], {}
         for i, a in enumerate(self.assertions):
             stack, seen = [a], set()
             while stack:
@@ -449,6 +946,104 @@ class Normalizer:
             for member in (kn[root][1] if kn[root][0] == "and" else (root,)):
                 if kn[member][0] in ("le", "lt", "eq", "b") and member in self._lit_of:
                     self._facts.append((member, self._lit_of[member][0], i))
+            stack, seen = [root], set()
+            while stack:  # the conjuncts of the assertion, through nested conjunctions
+                member = stack.pop()
+                if member in seen:
+                    continue
+                seen.add(member)
+                if kn[member][0] == "and":
+                    stack.extend(kn[member][1])
+                elif member in self._lit_of:
+                    self._fact_of.setdefault(member, (self._lit_of[member][0], i))
+
+    def unit_clauses(self):
+        """Key -> the id of a unit clause of the certificate with that key. Called between the
+        steps of the log only: every clause emitted by then stays (a search takes back only
+        what it emitted itself), so the table is brought up to date from the clauses added
+        since the last call."""
+        for cid in range(self._units_seen, self.next_id):
+            clause = self.clauses[cid]
+            if len(clause) == 1:
+                self._unit_ids.setdefault(self.k.lit_key(clause[0]), cid)
+        self._units_seen = self.next_id
+        return self._unit_ids
+
+    def unit_resolved_assumption(self, lits):
+        """An input clause that Z3 added without the literals that were false by then: its
+        sat.smt core leaves a literal out of a clause when a unit it already has refutes it,
+        and the log has what is left (p, then (or (not p) q r), is logged as p and (or q r)).
+        No single assertion implies such a clause. One implies the clause with the left-out
+        literals put back (an `a` step), and each of those is the complement of a unit clause
+        that the certificate has, or of a conjunct of an assertion (an `a` step of its own: a
+        trimmed log, or one cut out of a log, need not have the unit); resolving them away is
+        an `r` step. The literals to put back are looked for by key, as the checker reads an
+        `a` step: through the conjunctions and disjunctions of a candidate assertion, a member
+        of the clause as it is, a member that a unit refutes to be put back, the fewest of
+        them. Nothing is taken on trust: a unit that is not there gives no step, and the
+        checker checks the three kinds of step as it does any other.
+        Returns the id of the clause's step, or None with nothing emitted."""
+        units = self.unit_clauses()
+        self.input_literals()
+        kn, neg, facts = self.k.kn, self.k.neg, self._fact_of
+        keys = self.k.target([self.k.lit_key(l) for l in lits])
+        memo = {}
+
+        def refuted(x):
+            """The keys to put back for key x to imply the clause (a tuple), or None."""
+            if x in memo:
+                return memo[x]
+            t = kn[x]
+            found = None
+            if x in keys or t == ("const", False):
+                found = ()
+            elif neg(x) in units or neg(x) in facts:
+                found = (x,)
+            elif t[0] == "and":
+                for m in t[1]:
+                    got = refuted(m)
+                    if got is not None and (found is None or len(got) < len(found)):
+                        found = got
+                        if not found:
+                            break
+            elif t[0] == "or":
+                found = {}
+                for m in t[1]:
+                    got = refuted(m)
+                    if got is None:
+                        found = None
+                        break
+                    found.update(dict.fromkeys(got))
+                found = None if found is None else tuple(found)
+            memo[x] = found
+            return found
+
+        best = None
+        for i in self.candidates(lits):
+            got = refuted(self.k.key(self.assertions[i], True))
+            if got is not None and (best is None or len(got) < len(best[1])):
+                best = (i, got)
+                if len(got) <= 1:
+                    break
+        if best is None:
+            return None
+        assertion, back = best
+        ids = []
+        for x in back:
+            cid = units.get(neg(x))
+            if cid is None:
+                lit, i = facts[neg(x)]
+                cid = self.emit("a", [lit], prefix="%d " % i)
+                self.index(cid)
+            ids.append(cid)
+        whole = list(dict.fromkeys(lits + [-self.clauses[cid][0] for cid in ids]))
+        wid = self.emit("a", whole, prefix="%d " % assertion)
+        self.unit_resolved += 1
+        if not ids:
+            return wid
+        self.index(wid)
+        hint = propagate(self.clauses, lits, ids + [wid], self.occurrences)
+        return self.emit("r", lits, " ; " + " ".join(map(str, hint)))
 
     def simplified_assumption(self, lits):
         self.input_literals()
@@ -472,12 +1067,12 @@ class Normalizer:
         extra = [m for m in disjunction[1] if m not in set(keys)]
         if any(m not in self._lit_of for m in disjunction[1]):
             return None
-        mark = (len(self.out), self.next_id, dict(self.clauses))
+        start, first = len(self.out), self.next_id
         refuted = []
         for m in extra:
             cid = self.refute(m)
             if cid is None:
-                self.out[:], self.next_id, self.clauses = self.out[:mark[0]], mark[1], mark[2]
+                self.take_back(start, first)
                 return None
             refuted.append(cid)
         whole = [self._lit_of[m][0] for m in disjunction[1]]
@@ -487,19 +1082,310 @@ class Normalizer:
             self.index(c)
         h = propagate(self.clauses, lits, [wid] + refuted, self.occurrences)
         if h is None:
-            self.out[:], self.next_id, self.clauses = self.out[:mark[0]], mark[1], mark[2]
+            self.take_back(start, first)
             return None
         return self.emit("r", lits, " ; " + " ".join(map(str, h)))
+
+    def take_back(self, start, first):
+        """Take back the steps emitted since `start` steps, the clauses from id `first` on, with
+        their occurrences (indexed once, twice or not at all: `refute` indexes what it emits).
+        Nothing else was indexed since, so they are the last entries of their lists. Left in
+        `occurrences`, an id that is taken back names no clause, or a later one that lacks the
+        literal, and unit propagation over all clauses raised KeyError on the first kind."""
+        for cid in range(first, self.next_id):
+            for l in self.clauses.pop(cid):
+                found = self.occurrences.get(-l)
+                while found and found[-1] >= first:
+                    found.pop()
+        for line in self.out[start:]:
+            self.stats[line[0]] -= 1
+            if not self.stats[line[0]]:
+                del self.stats[line[0]]
+        del self.out[start:]
+        self.next_id = first
+
+    # applications that the log, or the input itself, spells in more than one way
+    def representative(self, node):
+        """The node to take for the application `node` that the log spells: the first
+        application of the same function whose arguments have the same linear forms. Z3
+        rewrites the terms of the input before its sat.smt core sees them ((f (+ y 1)) of the
+        input is (f (+ 1 y)) in the log, (- x y) is (+ x (* (- 1) y))), and to the checker an
+        application is a node, known by its function number and its argument nodes: a variable
+        of the linear forms, and another one for another spelling. Read as the node that the
+        input has, the log's clause is the assertion by its key. The input's nodes come first,
+        so an input spelling wins. What is compared of the arguments is `spelling_form`.
+
+        The log is not trusted and neither is this reading of it: the checker checks every
+        step over the nodes that the step names. The assertions are read before there is a
+        normalizer (from_z3) and stay as the input spells them: two spellings of one
+        application in the input are two nodes, equal by a congruence step where a step needs
+        it (`respelled_assumption`).
+
+        Not every log is better read so. Z3 keeps some spellings apart ((f (+ x y)) and
+        (f (+ y x)), (f (mod x 3)) and (f (+ x (* (- 3) (div x 3))))) and relates the two
+        applications by lemmas of its own (`comm` and `cc` hints, the definition of mod). Read
+        as one node, such a lemma is (= A A) and says nothing, and a later congruence, array or
+        input-clause step that rested on it over the input's other spelling is not justified.
+        So the reading can be turned off (`reading`), and `certificate` runs the normalizer
+        once more without it when a run that read an application as another node
+        (`read_as_another`) is not justified."""
+        if not self.reading:
+            return node
+        self.read_spellings()
+        found = self._respelled.get(node, node)
+        if found != node:
+            self.read_as_another += 1
+        return found
+
+    def read_spellings(self):
+        """Bring the table of spellings (`_spellings`, `_respelled`) up to date with the nodes
+        of the graph: the input's when first called, then what the log added since."""
+        self.k.extend()
+        nodes, first, respelled = self.g.nodes, self._spellings, self._respelled
+        while self._spelled < len(nodes):
+            n = self._spelled
+            self._spelled += 1
+            kind, args = nodes[n]
+            if kind in refcheck.APPLICATIONS:
+                # a function number is one name and signature, so one kind
+                found = first.setdefault((args[0],) + tuple(map(self.spelling_form, args[1:])), n)
+                if found != n:
+                    respelled[n] = found
+
+    def spelling_form(self, x):
+        """What two spellings of an application have in common at the argument node x, as a
+        congruence step of the checker compares arguments (refcheck.arguments_equal): the
+        linear form of a term, constant included, over the representatives of the applications
+        in it (nested applications are read bottom-up: an argument is below its application);
+        the key of a formula; an ite's guard and branch nodes up to a guard negation and
+        branch swap; of anything else the node."""
+        lin = self.k.lins[x]
+        if lin is None:
+            if self.g.nodes[x][0] in refcheck.PROPOSITIONS:
+                return self.k.pos[x]
+            spelling = refcheck.ite_spelling(self.g.nodes, x)
+            return ("ite", *spelling) if spelling is not None else -1 - x
+        (pairs, constant), den = lin
+        respelled = self._respelled
+        if den == 1 and not (respelled and any(v >> 1 in respelled for v, _ in pairs)):
+            return lin[0]
+        total = {}
+        for v, c in pairs:
+            v = 2 * respelled.get(v >> 1, v >> 1) + (v & 1)
+            total[v] = total.get(v, 0) + Fraction(c, den)
+        return tuple(sorted((v, c) for v, c in total.items() if c)), Fraction(constant, den)
+
+    def respelled_assumption(self, lits):
+        """An input clause over an application that the input itself spells in two ways, in
+        two assertions ((f (- x y)) and (f (+ (- y) x))). The log has one spelling for both,
+        read as the first of the two (`representative`): the clause is over the first, and the
+        assertion it comes from is over the second. For each application under a candidate
+        assertion that is not the first of its spelling, the clauses that make it equal to the
+        first are emitted (`equal_to_representative`: congruence steps), and with those among
+        its clauses the case search with linear lemmas, as `run` tried it before, derives the
+        clause from the assertion. Of a wide conjunction the search assumes only the conjuncts
+        connected to the clause (`assertion_parts`), and only the applications under those are
+        made equal: the equalities of a thousand other conjuncts are a thousand clauses that
+        each search would carry. Returns the id of the clause's step, or None with nothing
+        emitted."""
+        self.read_spellings()
+        under = self._respelled_under
+        for i in self.candidates(lits):
+            respelled = set()
+            for part in self.assertion_parts(i, lits):
+                if part not in under:  # nodes of the input: read once, whatever the log adds
+                    under[part] = [m for m in self.k.leaves(part) if m in self._respelled]
+                respelled.update(under[part])
+            if not respelled:
+                continue
+            start, first, known, given = len(self.out), self.next_id, {}, []
+            for m in sorted(respelled):
+                ids = self.equal_to_representative(m, known)
+                if ids is None:
+                    break
+                given.extend(ids)
+            else:
+                cid = self.by_cases(lits, conflict_limit=500, assertion=i, theory=50,
+                                    given=list(dict.fromkeys(given)))
+                if cid is not None:
+                    self._equal_steps.update(known)
+                    return cid
+            self.take_back(start, first)
+        return None
+
+    def equal_to_representative(self, m, known, replacements=None):
+        """The ids of clauses from which (= M R) follows by unit propagation, R the
+        representative of the respelled application M; emitted and indexed unless an earlier
+        clause kept them (`_equal_steps`) or `known` has them (application -> ids, extended
+        here: what this search emitted, kept by the caller when the search succeeds). None
+        when a step fails (the caller takes back what was emitted). The last is a congruence
+        step for (= M R). It needs no premise for two arguments with one linear form as they
+        stand ((- x y) and (+ (- y) x)). Two arguments that have one form only over the
+        representatives of the applications in them ((+ 2 (f (- x y))) and (+ (f (+ (- y) x))
+        2)) are equal by a linear step from the equalities of those applications, derived
+        first, and that equality is the premise. A caller supplying `replacements` uses
+        its own map and cache, possibly seeded with steps other than congruence."""
+        if replacements is None and m in self._equal_steps:
+            return self._equal_steps[m]
+        if m in known:
+            return known[m]
+        g = self.g
+        mapping = self._respelled if replacements is None else replacements
+        r = mapping[m]
+        guard, ids = [], []
+        for x, y in zip(g.nodes[m][1][1:], g.nodes[r][1][1:]):
+            lx, ly = self.k.lin(x), self.k.lin(y)
+            if x == y or lx is None or ly is None \
+                    or refcheck.norm_eq(refcheck.frac_diff(lx, ly), True) == ("const", True):
+                continue  # one node, one formula/ite spelling, or one linear form
+            premises = []
+            for n in dict.fromkeys(v >> 1 for form in (lx, ly) for v, _ in form[0][0]):
+                if n in mapping and n != m:
+                    below = self.equal_to_representative(n, known) if replacements is None else known.get(n)
+                    if below is None:
+                        return None
+                    ids.extend(below)
+                    premises.append(-(g.node("=", [n, mapping[n]], "Bool") + 1))
+            stated = g.node("=", [x, y], "Bool") + 1
+            cid = self.theory(premises + [stated], trim=True)
+            if cid is None:
+                return None
+            self.index(cid)
+            ids.append(cid)
+            guard.append(-stated)
+        cid = self.emit("c", list(dict.fromkeys(guard)) + [g.node("=", [m, r], "Bool") + 1])
+        self.index(cid)
+        known[m] = list(dict.fromkeys(ids + [cid]))
+        return known[m]
+
+    def store_read(self, m):
+        """The array axiom and read-over-write operands of m, if any."""
+        g = self.g
+        kind, args = g.nodes[m]
+        if kind not in refcheck.APPLICATIONS or len(args) < 2:
+            return None
+        axiom = g.axioms.get(g.sorts[args[1]])
+        if axiom is None:
+            return None
+        select, store, _ = axiom
+        parts = refcheck.read_of_store(g.nodes, select, store, m)
+        return (axiom, parts) if parts is not None else None
+
+    def read_replacement(self, m):
+        """A checked unit read-over-write instance, if the index relationship needs no premises."""
+        read = self.store_read(m)
+        if read is None:
+            return None
+        g = self.g
+        (select, store, node), parts = read
+        _, s, js, a, indices, value = parts
+        if refcheck.arguments_differ(self.k, (), s, m, indices, js):
+            value = g.select([a, *js])
+        elif not refcheck.arguments_equal(g.nodes, self.k, (), (), s, m, indices, js):
+            return None
+        if self.k.lin(value) is None:
+            return None
+        lit = g.node("=", [m, value], "Bool") + 1
+        self.k.extend()
+        if not refcheck.store_ok(g.nodes, self.k, (), (), select, store, lit):
+            return None
+        cid = self.emit("w", [lit], prefix="%d " % (len(self.assertions) + g.added[node]))
+        self.index(cid)
+        return value, cid
+
+    def read_over_write_candidates(self, lits):
+        candidates = self.candidates(lits)
+        yield from candidates
+        if len(candidates) == len(self.assertions):
+            return
+        # A rewrite can erase every shared leaf, even when another assertion still matches.
+        if not hasattr(self, "_store_read_assertions"):
+            self._store_read_assertions = sorted({
+                i for leaf, indices in self._occ.items() if self.store_read(leaf) is not None
+                for i in indices
+            })
+        tried = set(candidates)
+        yield from (i for i in self._store_read_assertions if i not in tried)
+
+    def read_over_write_assumption(self, lits):
+        """Recover a logged clause whose source contains a read simplified before logging.
+
+        Walk the source applications inside-out. A read axiom gives a replacement for the
+        read itself; an enclosing application can be matched against one in the logged clause
+        using the linear forms of its arguments after those replacements. These forms only
+        guide the search: the corresponding congruence and arithmetic steps must still check.
+        """
+        g = self.g
+        self.k.extend()
+
+        def application_key(m, replacements):
+            kind, (fun, *args) = g.nodes[m]
+            forms = []
+            for a in args:
+                lin = self.k.lin(a)
+                if lin is None:
+                    forms.append(self.k.pos[a] if g.nodes[a][0] in refcheck.PROPOSITIONS else -1 - a)
+                    continue
+                (pairs, constant), den = lin
+                total, offset = {}, Fraction(constant, den)
+                for v, c in pairs:
+                    replacement = replacements.get(v >> 1)
+                    if replacement is None:
+                        total[v] = total.get(v, 0) + Fraction(c, den)
+                        continue
+                    # A read may be replaced by a sum, not just another variable.
+                    (terms, const), divisor = self.k.lin(replacement)
+                    scale = Fraction(c, den * divisor)
+                    offset += scale * const
+                    for w, d in terms:
+                        total[w] = total.get(w, 0) + scale * d
+                forms.append((tuple(sorted((v, c) for v, c in total.items() if c)), offset))
+            return kind, fun, tuple(forms)
+
+        targets = {}
+        for l in lits:
+            for m in sorted(self.k.leaves(abs(l) - 1)):
+                if g.nodes[m][0] in refcheck.APPLICATIONS:
+                    targets.setdefault(application_key(m, {}), m)
+        for i in self.read_over_write_candidates(lits):
+            start, first = len(self.out), self.next_id
+            replacements, known = {}, {}
+            leaves = set().union(*(self.k.leaves(p) for p in self.assertion_parts(i, lits)))
+            for m in sorted(leaves):
+                if g.nodes[m][0] not in refcheck.APPLICATIONS:
+                    continue
+                read = self.read_replacement(m)
+                if read is not None:
+                    replacements[m], cid = read
+                    known[m] = [cid]
+                elif replacements:
+                    key = application_key(m, replacements)
+                    target = targets.get(key)
+                    if target is None or key == application_key(m, {}):
+                        continue
+                    replacements[m] = target
+                    if self.equal_to_representative(m, known, replacements) is None:
+                        break
+            else:
+                if known:
+                    given = list(dict.fromkeys(cid for ids in known.values() for cid in ids))
+                    cid = self.by_cases(lits, conflict_limit=500, assertion=i, theory=50, given=given)
+                    if cid is not None:
+                        return cid
+            self.take_back(start, first)
+        return None
 
     def refute(self, key):
         """Emit steps deriving the unit clause [not key] from input facts; its id, or None."""
         kn = self.k.kn
         lit = self._lit_of[key][0]
         members = kn[key][1] if kn[key][0] == "and" else (key,)
+        # a Farkas sum is over bounds and equalities: a disequality is no premise of one
+        summed = lambda k: kn[k][0] in ("le", "lt") or (kn[k][0] == "eq" and kn[k][2])
         for m in members:
-            if kn[m][0] not in ("le", "lt", "eq") or m not in self._lit_of:
+            if not summed(m) or m not in self._lit_of:
                 continue
-            facts = [f for f in self._facts if kn[f[0]][0] in ("le", "lt", "eq")]
+            facts = [f for f in self._facts if summed(f[0])]
             premises = [kn[m]] + [kn[f[0]] for f in facts]
             coeffs = farkas(premises)
             if coeffs is None:
@@ -683,11 +1569,12 @@ class Normalizer:
         self.next_id, self.clauses, self.occurrences = mark[1:]
         return None
 
-    def by_cases(self, lits, conflict_limit=5000, assertion=None, radius=None, theory=0):
+    def by_cases(self, lits, conflict_limit=5000, assertion=None, radius=None, theory=0, given=()):
         """Derive the propositional consequence `lits` from the gate clauses of its subformulas
         (tautology steps) and leaf equivalences, and, with `assertion`, from that input
         assertion as a unit clause: CDCL under the complement of `lits`, each learned clause
-        (with `lits` added) a RUP step. Returns the id of the step for `lits`, or None."""
+        (with `lits` added) a RUP step. given: ids of clauses of the certificate to search
+        with as well. Returns the id of the step for `lits`, or None."""
         if not hasattr(self, "_gate_ids"):
             self._gate_ids, self._leaf_of_key, self._leaf_ids, self._ite_ids = {}, {}, {}, {}
         if any(-l in lits for l in lits):
@@ -701,7 +1588,7 @@ class Normalizer:
              self._ite_ids) = mark[1:]
             return None
 
-        local = []
+        local = list(given)
         cone, order, stack = set(), [], [abs(l) - 1 for l in lits]
         for a in ([] if assertion is None else assertion if isinstance(assertion, list) else [assertion]):
             for c in self.assertion_parts(a, lits, radius):
@@ -798,7 +1685,9 @@ class Normalizer:
                     # true by its keys, whatever is asserted: `2x != 2y + 1` over the integers
                     cid = self.emit("t", lits)
                 else:
-                    cid = self.simplified_assumption(lits)
+                    cid = self.unit_resolved_assumption(lits) if self.unit_resolution else None
+                    if cid is None:
+                        cid = self.simplified_assumption(lits)
                     for i in (self.candidates(lits) if cid is None else ()):
                         for radius in (1, 2, 4, None):  # widen only when the derivation fails
                             cid = self.by_cases(lits, conflict_limit=2000, assertion=i, radius=radius)
@@ -817,6 +1706,13 @@ class Normalizer:
                         cid = self.by_cases(lits, conflict_limit=500, assertion=i, theory=50)
                         if cid is not None:
                             break
+                    if cid is None and self.reading:
+                        # over an application that another assertion spells another way
+                        cid = self.respelled_assumption(lits)
+                        if cid is not None:
+                            self.respelled_assumptions += 1
+                    if cid is None and self.g.axioms:
+                        cid = self.read_over_write_assumption(lits)
                     if cid is None:
                         # Simplified by Z3 in a context the log does not record: an obligation,
                         # proved outside the checker (the hybrid route).
@@ -835,6 +1731,22 @@ class Normalizer:
             self.occurrences.setdefault(-l, []).append(cid)
 
     def infer(self, lits, hint, deps, dep_ids):
+        """The step of an inferred clause `lits` with the hint `hint`; its id. A clause with no
+        hint or the hint `rup` is derived by unit propagation. A theory lemma is tried by the
+        step of its hint (euf: congruence, arith: a quotient's definition, array:
+        read-over-write, nla: a product), then as a linear lemma: the logged clause, then the
+        literals the hint lists when they are another clause, from which the logged one is to
+        follow by unit propagation. An euf lemma that is neither is tried as Z3's congruence of
+        two equality atoms (`equality_atoms`): the logged clause, and last, when nothing else
+        justified it, the hint's clause (Z3 leaves a premise that is true at level 0 out of the
+        logged clause and keeps it in the hint). The hint's clause is derived like any other,
+        so nothing the hint says is taken on trust.
+
+        The hint `nla` is the one whose literals are not read (`hint_literals` is not called for
+        it): it carries a polynomial refutation, which says what Z3 did and is not checked, and
+        no step here uses the premises of the other lemmas of the nonlinear solver (a product
+        of two bounds, a sign). Only the logged clause is tried, as a product step and as a
+        linear lemma, so such a lemma ends at `nla lemma not justified`."""
         preferred = [dep_ids[d] for d in (deps[1:] if deps else []) if d in dep_ids]
         name = hint[0] if isinstance(hint, list) else hint
         if name in (None, "rup"):
@@ -849,12 +1761,36 @@ class Normalizer:
             got = self.quotient_definition(lits)
             if got is not None:
                 return got
+        if name == "array" and isinstance(hint, list):
+            got = self.read_over_write(lits, hint, preferred)
+            if got is None:
+                got = self.extensionality(lits, hint, preferred)
+            if got is not None:
+                return got
+        if name == "nla":
+            # a lemma of the nonlinear solver: an equality multiplied by a term, or nothing.
+            # The hint's polynomial refutation says what Z3 did; nothing of it is read
+            got = self.product(lits)
+            if got is None:
+                got = self.theory(lits)
+            return self.fail(lits, "nla lemma not justified") if got is None else got
         premises = [p for p in hint_literals(self.log, hint)]
         lemma = list(dict.fromkeys([-self.lit(p) for p in premises]))
         got = self.theory(lits)  # the logged clause itself, when it is the whole lemma
         if got is not None:
             return got
         got = self.theory(lemma) if premises and sorted(lemma) != sorted(lits) else None
+        if got is None and name == "euf":
+            # no linear lemma and no tautology: a congruence of `=` over two equality atoms
+            got = self.equality_atoms(lits)
+            if got is not None:
+                return got
+        if got is None and name == "euf" and self.g.products:
+            # a congruence of `*`: the equality of two factors multiplied by the others
+            got = self.product(lits)
+            if got is not None:
+                return got
+            got = self.product(lemma) if premises and sorted(lemma) != sorted(lits) else None
         if got is None and name == "tseitin":
             got = self.by_cases(lits)
             if got is not None:
@@ -871,12 +1807,129 @@ class Normalizer:
             if got is not None:
                 return got
             got = self.rounded(lemma) if premises and sorted(lemma) != sorted(lits) else None
+        if got is None and name == "euf" and premises and sorted(lemma) != sorted(lits):
+            # the congruence of two equality atoms, logged without a premise that is true at
+            # level 0: the hint lists the whole lemma, and the logged clause follows from it
+            got = self.equality_atoms(lemma)
         if got is None:
             return self.fail(lits, "%s lemma not justified" % name)
         self.index(got)
         h = self.rup_hint(lits, [got] + preferred)
         return self.fail(lits, "clause does not follow from its %s lemma" % name) if h is None else \
             self.emit("r", lits, " ; " + " ".join(map(str, h)))
+
+    def read_over_write(self, lits, hint, preferred):
+        """The steps of a lemma with the hint `array` that is an instance of a read-over-write
+        axiom: a `w` step for the instance, then the lemma. Returns the id of the lemma's step,
+        or None with nothing emitted. Z3 writes (select (store a i v) i) = v as a unit clause,
+        the hint the equality with its sides exchanged; and i = j or (select (store a i v) j) =
+        (select a j) with the two literals negated in the hint, the first left out of the
+        clause when it is false at level 0. So the instance is the logged clause, or the
+        negated literals of the hint, or the hint's literals: the first of the three that the
+        checker's own test (refcheck.store_ok) takes for an axiom of an array sort, and the
+        logged clause follows from it by unit propagation."""
+        stated = [self.lit(p) for p in hint_literals(self.log, hint)]
+        for clause in (lits, [-l for l in stated], stated):
+            clause = list(dict.fromkeys(clause))
+            truths = [self.k.neg(self.k.lit_key(l)) for l in clause]
+            premises = [self.k.kn[k] for k in truths]
+            for select, store, node in self.g.axioms.values():
+                if not any(refcheck.store_ok(self.g.nodes, self.k, premises, truths, select, store, l)
+                           for l in clause):
+                    continue
+                cid = self.emit("w", clause, prefix="%d " % (len(self.assertions) + self.g.added[node]))
+                if sorted(clause) == sorted(lits):
+                    return cid
+                self.index(cid)
+                h = self.rup_hint(lits, [cid] + preferred)
+                if h is None:
+                    self.retract(len(self.out) - 1, {cid})
+                    return None
+                return self.emit("r", lits, " ; " + " ".join(map(str, h)))
+        return None
+
+    def extensionality(self, lits, hint, preferred):
+        """The steps of a lemma with the hint `array` that is an instance of extensionality:
+        an `a` step for the instance, which the graph makes and the certificate asserts
+        (`Graph.extensionality`), then the lemma. Returns the id of the lemma's step, or None
+        with no step emitted. Z3 writes a = b or (select a k..) != (select b k..), k.. the
+        terms ((_ array-ext I) a b), with the two literals negated in the hint and a = b left
+        out of the clause when it is false at level 0. The hint only says which two arrays to
+        take: the first index of the two reads it states equal is an `array-ext` term, and the
+        instance is that of the term's two arrays, which the graph makes for terms of the
+        input only. Whether the reads are those of the instance is compared here, and that the
+        clause follows from it is the checker's to decide."""
+        g = self.g
+        stated = [self.lit(p) for p in hint_literals(self.log, hint)]
+        for l in stated:
+            if l <= 0 or g.nodes[l - 1][0] != "=":
+                continue
+            sides = [g.nodes[side] for side in g.nodes[l - 1][1]]
+            if any(kind not in refcheck.APPLICATIONS or len(args) < 3 for kind, args in sides):
+                continue  # a read is (the number of select, the array, an index..)
+            kind, args = g.nodes[sides[0][1][2]]
+            if kind not in refcheck.APPLICATIONS or args[0] not in g.indices:
+                continue
+            asserted = len(g.added)
+            made = g.extensionality(*args[1:])
+            if made is None:
+                continue
+            fresh = made[1] == asserted  # added for this lemma: no earlier step names it
+            if sorted(g.nodes[made[3]][1]) != sorted(g.nodes[l - 1][1]):
+                if fresh:
+                    g.unused(made[0])  # an instance that is not the lemma's is not asserted
+                continue
+            place, equal = made[1:3]
+            # the equality of the arrays as the lemma writes it, which is the instance's by its key
+            equal = next((abs(s) - 1 for s in stated if s < 0 and g.nodes[abs(s) - 1][0] == "="
+                          and sorted(g.nodes[abs(s) - 1][1]) == sorted(args[1:])), equal)
+            clause = [equal + 1, -l]
+            cid = self.emit("a", clause, prefix="%d " % (len(self.assertions) + place))
+            if sorted(clause) == sorted(lits):
+                return cid
+            self.index(cid)
+            h = self.rup_hint(lits, [cid] + preferred)
+            if h is None:
+                self.retract(len(self.out) - 1, {cid})
+                if fresh:
+                    g.unused(made[0])
+                return None
+            return self.emit("r", lits, " ; " + " ".join(map(str, h)))
+        return None
+
+    def product(self, lits):
+        """A product step (`m`) for the clause `lits`: its id, or None with nothing emitted.
+        The clause has an equality P = 0 as a premise (the complement of a literal) and a
+        literal with the key of P * T = 0 for a term node T, each term c * a of P times T the
+        product node of the factors of a and of T, the constant of P times T's linear form. Z3
+        logs it with the hint `nla` when its search gives a factor a value ((not (= x 2)) or
+        (= (+ (* x y) (* (- 2) y)) 0)), and as a congruence of `*` with the hint `euf` ((not
+        (= x z)) or (= (* x y) (* z y))). T is looked for among the terms of the clause's
+        equalities, their factors, and the products of some of the factors of one; the checker's
+        own test (refcheck.product_ok) decides, and the step names T and the product nodes."""
+        g, k = self.g, self.k
+        k.extend()
+        keys = [k.lit_key(l) for l in lits]
+        clause = [k.kn[key] for key in keys]
+        used = {v // 2 for key in clause if key[0] == "eq" and key[2] for v, _ in key[1][0]}
+        terms = set(used)
+        for n in used:
+            mine = refcheck.factors(g.nodes, n)
+            terms.update(mine)
+            if len(mine) > 2:
+                terms.update(m for m in g.products
+                             if len(g.nodes[m][1]) < len(mine) and not Counter(g.nodes[m][1]) - Counter(mine))
+        for key in keys:
+            p = k.kn[k.neg(key)]
+            if p[0] != "eq" or not p[2]:
+                continue
+            for t in sorted(terms):
+                rest = refcheck.factors(g.nodes, t)
+                products = [g.index.get(("prod", tuple(sorted(refcheck.factors(g.nodes, v // 2) + rest))))
+                            for v, _ in p[1][0]]
+                if None not in products and refcheck.product_ok(g.nodes, k, [p], clause, t, products):
+                    return self.emit("m", lits, " ; " + " ".join(map(str, [t] + products)))
+        return None
 
     def quotient_definition(self, lits):
         """A lemma with the hint `arith` over quotients, from their definitions; its id, or None
@@ -988,8 +2041,10 @@ class Normalizer:
         premises and the cc equalities so far by a linear step (transitivity is a Farkas sum). A
         hint need not list its cc terms in dependency order: those whose arguments do not follow
         yet are tried again after the others. Last, the lemma follows from the premises and the
-        cc equalities by a linear step and unit propagation. A cc over an interpreted head (`=`
-        on Bool terms, `+`) needs no step: equal terms have equal keys or linear forms.
+        cc equalities by a linear step and unit propagation. A cc over an interpreted head needs
+        no congruence step: equal sums have equal linear forms, and a cc over `=` (two equality
+        atoms with equal arguments) is either an intermediate fact of a linear lemma or the
+        lemma's conclusion, which `equality_atoms` derives.
 
         A pair of Bool arguments (two formula nodes, no linear forms) needs nothing when the two
         have one key ((= x y) and (= y x), which Z3 justifies with a `comm` term). Otherwise Z3's
@@ -1046,8 +2101,11 @@ class Normalizer:
 
         def one_truth_value(x, y):
             """The literals of the lemma that give the formula nodes x and y one truth value
-            (none when they have one key), or None: not two formulas, or the lemma's complement
-            does not make both true or both false (Lean: Z3Checker.propsEq)."""
+            (none when they have one key or are equivalent ites), or None when no case applies
+            (Lean: Z3Checker.propsEq, iteArgsEq)."""
+            spelling = refcheck.ite_spelling(g.nodes, x)
+            if spelling is not None and spelling == refcheck.ite_spelling(g.nodes, y):
+                return []
             if g.nodes[x][0] not in refcheck.PROPOSITIONS or g.nodes[y][0] not in refcheck.PROPOSITIONS:
                 return None
             kx, ky = self.k.key(x, True), self.k.key(y, True)
@@ -1138,7 +2196,61 @@ class Normalizer:
             return None
         return self.emit("r", lits, " ; " + " ".join(map(str, h)))
 
+    def equality_atoms(self, lits):
+        """The steps of an euf lemma that concludes an equivalence of two equality atoms: Z3's
+        congruence of `=` itself, (not (= a b)) or (= (= c a) (= c b)), which it states as a
+        clause once a refutation has used it often (dynamic Ackermannization; the hint is
+        (euf (= a b) (not I) (cc I)) for the conclusion I). Returns the id of the lemma's step,
+        or None with nothing emitted.
+
+        The lemma is derived, not assumed: with P the other literals and E, F the two atoms,
+        the clauses P or (not E) or F and P or E or (not F) are linear lemmas (transitivity is a
+        Farkas sum; the false atom is a disequality, so each is a step with a split), the
+        clauses I or E or F and I or (not E) or (not F) are tautologies by the key of the
+        equivalence, and two unit propagations give the lemma: the first over the case that E
+        is false, the second from its result. Only the clause `lits` is read: a clause that is
+        no congruence has no such linear lemmas, whatever its hint says. (`infer` calls this
+        for the logged clause and, when Z3 left a premise that is true at level 0 out of it,
+        for the clause its hint lists, from which the logged one is then to follow by unit
+        propagation.) Atoms over formulas (an equality of two equivalences) are not read."""
+        g = self.g
+        for conclusion in lits:
+            if conclusion <= 0 or g.nodes[conclusion - 1][0] != "<=>":
+                continue
+            sides = [strip(g, a + 1) for a in g.nodes[conclusion - 1][1]]
+            if not all(positive and g.nodes[node][0] == "=" for node, positive in sides):
+                continue
+            first, second = (node + 1 for node, _ in sides)
+            rest = [l for l in lits if l != conclusion]
+            start, steps = len(self.out), []
+            for clause in (rest + [-first, second], rest + [first, -second]):
+                steps.append(self.theory(list(dict.fromkeys(clause))))
+                if steps[-1] is None:
+                    break
+            else:
+                for clause in ([conclusion, first, second], [conclusion, -first, -second]):
+                    clause = list(dict.fromkeys(clause))
+                    if self.k.valid([self.k.lit_key(l) for l in clause]):
+                        steps.append(self.emit("t", clause))
+            if len(steps) == 4:
+                # the four are this lemma's reasons only and are not indexed: later steps use
+                # the lemma. A lemma that has E or its complement among its literals needs no
+                # case
+                h = propagate(self.clauses, lits, steps, self.occurrences)
+                if h is None:
+                    case = lits + [first]
+                    h = propagate(self.clauses, case, steps, self.occurrences)
+                    if h is not None:
+                        steps.append(self.emit("r", case, " ; " + " ".join(map(str, h))))
+                        h = propagate(self.clauses, lits, steps[::-1], self.occurrences)
+                if h is not None:
+                    return self.emit("r", lits, " ; " + " ".join(map(str, h)))
+            self.retract(start, ())
+        return None
+
     def fail(self, lits, reason):
+        # the reason may hold a hint's name from the log: joined on whitespace, as a name of a node is
+        reason = " ".join(reason.split())
         self.stats.setdefault("fail_reasons", {}).setdefault(reason, 0)
         self.stats["fail_reasons"][reason] += 1
         return self.emit("x", lits, " ; " + reason)
@@ -1368,40 +2480,66 @@ def propagate(clauses, lits, pool, occurrences, values=None):
         value[-l] = True
         value[l] = False
     reason, order = {}, []
-    candidates = list(pool) if pool is not None else None
-    queue = [-l for l in lits]
+    watches = {} if pool is not None else None
+    queue = [] if pool is not None else [-l for l in lits]
     conflict = None
+
+    def assign(l, cid):
+        value[l], value[-l] = True, False
+        reason[l] = cid
+        order.append(cid)
+        queue.append(l)
 
     def visit(cid):
         nonlocal conflict
         open_lit = None
-        for l in clauses[cid]:
+        clause = clauses[cid]
+        remaining = iter(clause) if watches is not None else clause
+        for l in remaining:
             v = value.get(l)
             if v is True:
                 return False
             if v is None:
                 if open_lit is not None and open_lit != l:
+                    if watches is not None:
+                        watch = [open_lit, l, remaining, cid]
+                        watches.setdefault(open_lit, []).append(watch)
+                        watches.setdefault(l, []).append(watch)
                     return False
                 open_lit = l
         if open_lit is None:
             conflict = cid
             return True
-        value[open_lit], value[-open_lit] = True, False
-        reason[open_lit] = cid
-        order.append(cid)
-        queue.append(open_lit)
+        assign(open_lit, cid)
         return False
 
-    if candidates is not None:
-        changed = True
-        while changed and conflict is None:
-            changed = False
-            for cid in candidates:
-                if cid in clauses and all(value.get(l) is not True for l in clauses[cid]):
-                    before = len(order)
-                    if visit(cid):
+    if watches is not None:
+        # Seed in pool order. After that only a falsified watch can make a clause unit.
+        for cid in dict.fromkeys(pool):
+            if cid in clauses and visit(cid):
+                break
+        while conflict is None and queue:
+            false_lit = -queue.pop()
+            for watch in watches.pop(false_lit, ()):
+                a, b, remaining, cid = watch
+                other = b if a == false_lit else a
+                v = value.get(other)
+                if v is True:
+                    continue
+                # Earlier literals are false or are the other watch: resume the scan.
+                for l in remaining:
+                    w = value.get(l)
+                    if l != other and w is not False:
+                        watch[0], watch[1] = other, l
+                        # A true literal needs no wakeup, but still blocks the other watch.
+                        if w is None:
+                            watches.setdefault(l, []).append(watch)
                         break
-                    changed = changed or len(order) > before
+                else:
+                    if v is False:
+                        conflict = cid
+                        break
+                    assign(other, cid)
     else:
         for cid, c in clauses.items():
             if len(c) <= 1 and visit(cid):
@@ -1497,18 +2635,295 @@ def lp_values(model, positions):
     return [Fraction(str(model.eval(z3.Real("y%d" % i), model_completion=True).as_fraction())) for i in positions]
 
 
+class Equalities:
+    """The equalities t = 0 among premises (key tuples), solved by exact elimination: what
+    `farkas` asks when at most one premise is a bound. With no second bound nothing is
+    optimized: the equalities contradict one another, or the bound's form is a sum of them and
+    a constant on the wrong side, or there are no multipliers. No z3 solver is made for that
+    (the solver around an LP of a few rows was most of the normalizer's time on lemmas over
+    equalities: the two sides of every `s` step).
+
+    `rows` takes a variable v to an equality v + others + constant = 0 whose other variables
+    are all larger: (others, constant, sum). A row is made from each equality that the rows
+    before it do not imply, with their variables eliminated from it; a later row's variable
+    is eliminated from an earlier row only when that row is used (`settled`), so a chain of
+    equalities x0 = x1 = ... = xn costs about its length in any order. `sums` says what each
+    row is a sum of: (position, scale, [(sum, factor)]) is scale * (the premise at `position`,
+    if any, + factor * an earlier sum, ...). The multipliers of the premises are read off
+    that at the end (`multipliers`): kept by row they would be the square of a chain's length.
+    Numbers are integers until a coefficient other than 1 or -1 is divided by (Fractions
+    then). Premises that are no equalities are passed over: the caller sees to them."""
+
+    def __init__(self, premises):
+        self.premises = premises
+        self.rows = {}
+        self.sums = []
+        self.contradiction = None  # multipliers that sum the equalities to a positive constant
+        for i, p in enumerate(premises):
+            if p[0] != "eq" or not p[2]:
+                continue
+            form, constant, used = self.reduced(p[1])
+            if not form:
+                if constant:
+                    self.contradiction = self.multipliers([i], used, 1 if constant > 0 else -1)
+                    return
+                continue
+            v = min(form)
+            f = form.pop(v)
+            scale = f if f == 1 or f == -1 else 1 / Fraction(f)
+            self.sums.append((i, scale, used))
+            self.rows[v] = ({w: c * scale for w, c in form.items()}, constant * scale, len(self.sums) - 1)
+
+    def settled(self, v):
+        """The row of v with no variable of another row in it: the rows of such variables are
+        settled first and then subtracted, and the row is kept that way. Without recursion: a
+        chain is as deep as it is long."""
+        rows, todo = self.rows, [v]
+        while todo:
+            u = todo[-1]
+            others, constant, total = rows[u]
+            inner = [w for w in others if w in rows]
+            unsettled = [w for w in inner if any(x in rows for x in rows[w][0])]
+            if unsettled:
+                todo.extend(unsettled)
+                continue
+            todo.pop()
+            if inner:
+                form, used = dict(others), [(total, 1)]
+                for w in inner:
+                    constant = self.subtract(form, constant, used, w)
+                self.sums.append((None, 1, used))
+                rows[u] = (form, constant, len(self.sums) - 1)
+        return rows[v]
+
+    def subtract(self, form, constant, used, v):
+        """Eliminate v from the form (variable -> coefficient, changed in place) by the row of
+        v, which is settled; the new constant. `used` gets the row's sum and its factor."""
+        others, shift, total = self.rows[v]
+        f = form.pop(v)
+        for w, c in others.items():
+            c = form.get(w, 0) - f * c
+            if c:
+                form[w] = c
+            else:
+                del form[w]
+        used.append((total, -f))
+        return constant - f * shift
+
+    def reduced(self, linear):
+        """The linear form (refcheck's: sorted (variable, coefficient) pairs and a constant) with
+        the rows' variables eliminated: variable -> coefficient, the constant, and the sums
+        subtracted, [(sum, factor)]."""
+        form, constant, used = {v: c for v, c in linear[0] if c}, linear[1], []
+        for v in [v for v in form if v in self.rows]:  # a settled row brings in no such variable
+            self.settled(v)
+            constant = self.subtract(form, constant, used, v)
+        return form, constant, used
+
+    def multipliers(self, positions, used, sign=1):
+        """Integer multipliers, one per premise, of sign * (the premises at `positions` + factor
+        * sum, ... over `used`): each sum is replaced by what it is a sum of, the latest first,
+        and the result is scaled by its least common denominator."""
+        weights = [0] * len(self.sums)
+        for j, c in used:
+            weights[j] += sign * c
+        found = dict.fromkeys(positions, sign)
+        for k in range(len(weights) - 1, -1, -1):
+            weight = weights[k]
+            if weight:
+                i, scale, parts = self.sums[k]
+                weight *= scale
+                if i is not None:
+                    found[i] = weight  # one row at most is made from a premise
+                for j, c in parts:
+                    weights[j] += weight * c
+        scale = 1
+        for c in found.values():
+            scale = scale * c.denominator // math.gcd(scale, c.denominator)
+        return [int(found.get(j, 0) * scale) for j in range(len(self.premises))]
+
+    def refutation(self, position=None):
+        """Multipliers as `farkas` returns them for the equalities and the premise at
+        `position`, a bound t <= 0 or t < 0 (None: the equalities alone). None when the
+        equalities have a solution where the bound holds."""
+        if self.contradiction is not None or position is None:
+            return self.contradiction
+        bound = self.premises[position]
+        form, constant, used = self.reduced(bound[1])
+        if form or constant < 0 or (constant == 0 and bound[0] != "lt"):
+            return None
+        return self.multipliers([position], used)
+
+
+def difference_form(pairs):
+    """Whether the (variable, coefficient) pairs of a linear form are those of a difference
+    bound: x - y, x or -x alone, or no variable."""
+    if len(pairs) == 2:
+        return pairs[0][1] in (1, -1) and pairs[0][1] + pairs[1][1] == 0
+    return not pairs or (len(pairs) == 1 and pairs[0][1] in (1, -1))
+
+
+def parent_cycle(parent, nodes):
+    """The links of a cycle among `parent` (node -> the link (tail, ...) that last lowered the
+    node's distance, or None), or None when there is no cycle. `nodes` has every node with a
+    link in `parent`, and the search costs their number."""
+    walk = {}
+    for start in nodes:
+        v = start
+        while parent[v] is not None and v not in walk:
+            walk[v] = start
+            v = parent[v][0]
+        if parent[v] is not None and walk[v] == start:  # this walk came back to v
+            cycle, u = [parent[v]], parent[v][0]
+            while u != v:
+                cycle.append(parent[u])
+                u = parent[u][0]
+            return cycle
+    return None
+
+
+def negative_cycle(premises, bounds):
+    """Multipliers as `farkas` returns them, or None, for premises that are all difference
+    bounds (`difference_form`): the bounds x - y + c <= 0 or < 0 at the positions `bounds`,
+    equalities x - y + c = 0, true constants. No z3 solver is made (a lemma of difference
+    logic is such a query, and a solver for each was most of the normalizer's time on QF_IDL
+    files).
+
+    The equalities are eliminated from each bound (`Equalities`: a difference equality puts a
+    variable and a constant in the place of another variable, so a bound stays a difference
+    bound). A bound with no variable left is a contradiction by itself or holds. Any other is
+    an edge of a graph over the variables and one node for zero: x - y + c <= 0 goes from y to
+    x with the weight (-c, 0), a strict bound with (-c, -1), pairs that are compared and added
+    as such. The bounds have a solution exactly when no cycle has a weight below (0, 0), and
+    the bounds of such a cycle sum to a contradiction with the multiplier 1 each (the
+    multipliers of the equalities used in them are `Equalities.multipliers`).
+
+    The cycle is looked for in three steps, so that a query costs about its size unless many
+    cycles cross one another:
+    - nodes with no edge in or no edge out are on no cycle and are left out, again and again
+      (a chain of bounds beside the cycle goes that way);
+    - a node left with one edge in and one out is passed through: the edges from one node
+      with another count of edges (a hub) to the next are one link, with their weights added.
+      A cycle with no hub on it, or with one, is tested by itself (a lemma is such a cycle);
+    - over the hubs and the links between them, Bellman-Ford from the distance (0, 0)
+      everywhere: a round lowers the distances over the links out of the nodes that the round
+      before lowered, and the search ends when a round lowers none (a solution) or when the
+      links that last lowered each node (`parent`) have a cycle among them, which then has a
+      negative weight. The cycle is looked for when a round has passed as many links as there
+      are hubs since the last look, and after every round from the round with the number of
+      the hubs on: a distance lowered in that round means there is such a cycle then. A look
+      walks the hubs only (`parent_cycle`), so the looks cost no more than the rounds between
+      them, whatever the number of nodes passed through."""
+    solved = Equalities(premises)
+    if solved.contradiction is not None:
+        return solved.contradiction
+    answer = lambda edges: solved.multipliers([e[3] for e in edges], [u for e in edges for u in e[4]])
+    nodes, edges = {}, []  # (tail, head, weight, position, the sums of equalities subtracted)
+    for i in bounds:
+        form, constant, used = solved.reduced(premises[i][1])
+        weight = (-constant, -1 if premises[i][0] == "lt" else 0)
+        if not form:
+            if weight < (0, 0):
+                return answer([(None, None, weight, i, used)])
+            continue
+        ends = [None, None]  # the variable with -1, the one with 1; None is the node for zero
+        for v, c in form.items():
+            ends[c == 1] = v
+        edges.append((nodes.setdefault(ends[0], len(nodes)), nodes.setdefault(ends[1], len(nodes)), weight, i, used))
+    count = len(nodes)
+    leaving, entering = [[] for _ in range(count)], [[] for _ in range(count)]
+    for e in edges:
+        leaving[e[0]].append(e)
+        entering[e[1]].append(e)
+    outs, ins = [len(found) for found in leaving], [len(found) for found in entering]
+    dead, todo = [False] * count, [v for v in range(count) if not outs[v] or not ins[v]]
+    while todo:
+        v = todo.pop()
+        if dead[v]:
+            continue
+        dead[v] = True
+        for e in leaving[v]:
+            if not dead[e[1]]:
+                ins[e[1]] -= 1
+                if not ins[e[1]]:
+                    todo.append(e[1])
+        for e in entering[v]:
+            if not dead[e[0]]:
+                outs[e[0]] -= 1
+                if not outs[e[0]]:
+                    todo.append(e[0])
+    live = [v for v in range(count) if not dead[v]]
+    for v in live:
+        if len(leaving[v]) != outs[v]:
+            leaving[v] = [e for e in leaving[v] if not dead[e[1]]]
+    hub = [not dead[v] and (outs[v] != 1 or ins[v] != 1) for v in range(count)]
+    links = [[] for _ in range(count)]  # of a hub: (the hub, the next hub, weight, edges)
+    passed = [False] * count
+    for start in [v for v in live if hub[v]] + [v for v in live if not hub[v]]:
+        if passed[start]:
+            continue
+        hub[start] = True  # or a node of a cycle without a hub: the cycle is a link to itself
+        for e in leaving[start]:
+            chain, v = [e], e[1]
+            while not hub[v]:
+                passed[v] = True
+                chain.append(leaving[v][0])
+                v = leaving[v][0][1]
+            weight = (sum(e[2][0] for e in chain), sum(e[2][1] for e in chain)) if len(chain) > 1 else chain[0][2]
+            if v != start:
+                links[start].append((start, v, weight, chain))
+            elif weight < (0, 0):
+                return answer(chain)
+    active = [v for v in live if links[v]]
+    hubs = [v for v in live if hub[v]]  # the nodes a link ends at are among them
+    distance, parent, listed = [(0, 0)] * count, [None] * count, [False] * count
+    rounds = scanned = 0
+    while active:
+        rounds += 1
+        lowered = []
+        for v in active:
+            d = distance[v]
+            for link in links[v]:
+                new = (d[0] + link[2][0], d[1] + link[2][1])
+                if new < distance[link[1]]:
+                    if not listed[link[1]]:
+                        listed[link[1]] = True
+                        lowered.append(link[1])
+                    distance[link[1]], parent[link[1]] = new, link
+            scanned += len(links[v])
+        for v in lowered:
+            listed[v] = False
+        active = lowered
+        if active and (scanned >= len(hubs) or rounds >= len(hubs)):
+            scanned = 0
+            cycle = parent_cycle(parent, hubs)
+            if cycle is not None:
+                return answer([e for link in cycle for e in link[3]])
+    return None
+
+
 def farkas(premises):
     """Nonnegative integer multipliers (any sign on equalities) that sum the premises t_i <= 0,
     t_i < 0 and t_i = 0 to a contradiction (no variable left, and a positive constant, or zero with
-    a strict premise used), or None. Exact rational LP through z3, one equation per variable
-    over the premises that mention it."""
+    a strict premise used), or None. Equalities and at most one bound are solved by elimination
+    (`Equalities`), difference bounds by a cycle of negative weight (`negative_cycle`);
+    anything else is an exact rational LP through z3, one equation per variable over the
+    premises that mention it. A disequality t_i != 0 among the premises is no part of a sum:
+    its multiplier is 0 (and the query is an LP)."""
     for i, p in enumerate(premises):  # a false constant premise alone suffices
         if p[0] == "const" and not p[1]:
             return [1 if j == i else 0 for j in range(len(premises))]
+    bounds = [i for i, p in enumerate(premises) if p[0] in ("le", "lt")]
+    if all(p[0] in ("le", "lt", "const") or (p[0] == "eq" and p[2]) for p in premises):
+        if len(bounds) <= 1:
+            return Equalities(premises).refutation(bounds[0] if bounds else None)
+        if all(p[0] == "const" or difference_form(p[1][0]) for p in premises):
+            return negative_cycle(premises, bounds)
     columns, constants = lp_columns(premises)
     strict = [i for i, p in enumerate(premises) if p[0] == "lt"]
     rows = ["(>= y%d 0.0)" % i for i, p in enumerate(premises) if p[0] in ("le", "lt")]
-    rows += ["(= y%d 0.0)" % i for i, p in enumerate(premises) if p[0] == "const"]
+    # no multiplier on a true constant, nor on a disequality (the sum of two is no equality)
+    rows += ["(= y%d 0.0)" % i for i, p in enumerate(premises) if p[0] == "const" or (p[0] == "eq" and not p[2])]
     rows += ["(= %s 0.0)" % lp_sum(columns[v]) for v in sorted(columns)]
     const = lp_sum(constants)
     for use_strict in ([False, True] if strict else [False]):
@@ -1714,6 +3129,54 @@ def rounded_sum(equalities):
 
 
 def certificate(source, log_text):
+    """(certificate text, steps by kind, whether the empty clause was derived). An input clause
+    that `unit_resolved_assumption` justifies is three steps, where the case searches derived it
+    with clauses of their own (parts of assertions, gate clauses) that stay in the certificate,
+    and a later step that the normalizer cannot justify by itself (a Tseitin lemma that Z3
+    logged without a literal a unit refutes) may have followed from those. So a log that is not
+    justified with such clauses in it is normalized once more without that step, and the second
+    certificate is taken when every step of it is justified. The cost is a second run for an
+    input that is rejected either way, when the step was used.
+
+    The same for the reading of the log's applications (`Normalizer.representative`): where
+    Z3's log keeps two spellings of an application apart and relates them by lemmas of its own,
+    a step that rested on such a lemma is not justified once both are read as one node. So a
+    log that is not justified after using either respelling mechanism is normalized without
+    both (first with unit resolution and, when used there, without it). This is the normalization
+    that ran before respelling. The first certificate with every step justified is taken;
+    an input that is rejected either way costs up to four runs."""
+    def justified(run):
+        return run[2] and not run[1].get("x") and not run[1].get("o")
+
+    first = normalized(source, log_text, True)
+    if justified(first):
+        return first[:3]
+    # (unit_resolution, reading) of the runs to try yet
+    pending = [(False, True)] if first[3] else []
+    if first[4] or first[5]:
+        pending.append((True, False))
+    while pending:
+        unit_resolution, reading = pending.pop(0)
+        try:
+            again = normalized(source, log_text, unit_resolution, reading)
+        except Exception:  # noqa: BLE001 -- the first run stands, unless a later one is justified
+            continue
+        if justified(again):
+            return again[:3]
+        if reading and (again[4] or again[5]) and (True, False) not in pending:
+            pending.append((True, False))
+        if unit_resolution and not reading and again[3]:
+            pending.append((False, False))
+    return first[:3]
+
+
+def normalized(source, log_text, unit_resolution, reading=True):
+    """One run of the normalizer, with `unit_resolved_assumption` or without, the applications
+    of the log read as the first of their spelling (`Normalizer.representative`) or as the log
+    has them: the certificate text, its steps by kind, whether the empty clause was derived,
+    how many input clauses that step justified, how many applications of the log were read
+    as another node, and how many clauses the respelled-assumption search justified. A run
+    without the log reading also skips that search."""
     graph = Graph()
     context = z3.Context()
     sys.setrecursionlimit(100000)
@@ -1722,23 +3185,32 @@ def certificate(source, log_text):
     parsed = z3.parse_smt2_string(commands, ctx=context)
     memo = {}
     assertions = [from_z3(graph, a, memo) for a in parsed]
+    graph.input = len(graph.nodes)  # what the log adds from here on is no term of the input
     log = Log(graph, log_text)
     norm = Normalizer(graph, assertions, log)
+    norm.unit_resolution, norm.reading = unit_resolution, reading
     done = norm.run()
     lines = ["z3cert 1"]
     for i, (kind, args) in enumerate(graph.nodes):
-        line = "n %d %s %s" % (i, kind, " ".join(map(str, args))) if args else "n %d %s" % (i, kind)
+        # a name is joined on whitespace: a quoted symbol with a line break is not to end the line
+        words = " ".join(sort_text(a) if isinstance(a, tuple) else str(a) for a in args).split()
+        line = "n %d %s %s" % (i, kind, " ".join(words)) if args else "n %d %s" % (i, kind)
         if kind in refcheck.APPLICATIONS:
             line += " ; " + " ".join(graph.functions[args[0]].split())
         lines.append(line)
     lines.extend("A %d" % a for a in assertions)
+    # what the reading adds to the input's assertions, in the order it was made: for each array
+    # sort with a store, that its select and store satisfy read-over-write (Graph.store), and the
+    # instances of extensionality (Graph.extensionality)
+    lines.extend("A %d" % node for node in graph.added)
     lines.extend(norm.out)
     stats = {}
     for line in norm.out:
         stats[line[0]] = stats.get(line[0], 0) + 1
     if "fail_reasons" in norm.stats:
         stats["fail_reasons"] = norm.stats["fail_reasons"]
-    return "\n".join(lines) + "\n", stats, done
+    return ("\n".join(lines) + "\n", stats, done, norm.unit_resolved,
+            norm.read_as_another, norm.respelled_assumptions)
 
 
 def main():

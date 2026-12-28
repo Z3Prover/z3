@@ -67,6 +67,11 @@ import sys
 import tempfile
 import time
 
+try:
+    import fcntl
+except ImportError:  # Windows: no advisory locks
+    fcntl = None
+
 import z3
 
 import lean_test_support
@@ -143,12 +148,21 @@ Z3CHECK = ROOT / "lean" / ".lake" / "build" / "bin" / "z3check"
 def build_z3check(target="z3check"):
     """Build the verified checker from the checkout's Lean sources (incremental: under a second
     when it is up to date), so that no stale or missing binary is ever measured. With the target
-    `Z3Checker.Proof`, build its soundness proof, which the executable does not need."""
+    `Z3Checker.Proof`, build its soundness proof, which the executable does not need.
+    Processes that test at once (ci_lean_proofs.sh --jobs) build one at a time, under a lock on
+    lean/.lake/z3check.lock: two lake builds in one project directory overwrite each other's
+    outputs (`no such file or directory` on a Z3Checker module), and the project's default
+    targets, which those scripts build once up front, do not include the checker."""
     lean_dir = ROOT / "lean"
     toolchain = (lean_dir / "lean-toolchain").read_text(encoding="utf-8").strip()
     elan = shutil.which("elan") or str(Path.home() / ".elan" / "bin" / "elan")
-    result = subprocess.run([elan, "run", toolchain, "lake", "build", target], cwd=lean_dir,
-                            capture_output=True, text=True, start_new_session=True)
+    lock_path = lean_dir / ".lake" / "z3check.lock"
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    with open(lock_path, "w") as lock:
+        if fcntl is not None:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+        result = subprocess.run([elan, "run", toolchain, "lake", "build", target], cwd=lean_dir,
+                                capture_output=True, text=True, start_new_session=True)
     if result.returncode != 0 or not Z3CHECK.exists():
         raise RuntimeError("lake build %s failed:\n" % target + (result.stdout + result.stderr)[-3000:])
 
@@ -840,24 +854,61 @@ def isolate_log(source, entries, definitions, index, mutant=False):
 
     if kind == "assume":
         # The one assertion of the case that implies the clause justifies it; all of them
-        # together would be unsatisfiable and justify anything.
+        # together would be unsatisfiable and justify anything. Z3 leaves a literal out of an
+        # input clause when a unit it already has refutes it (p, then (or (not p) q r), is
+        # logged as p and (or q r)): no single assertion implies such a clause, and the test
+        # states assertions that imply it together, none of which can be left out. They are
+        # chosen for the clause of the log, so a mutant is stated with the same ones (a mutant
+        # they imply is skipped: `_follows`). They have a model: a contradiction among the
+        # assertions that has nothing to do with the clause would imply it too, and its mutant.
         context = z3.Context()
-        assertions = z3.parse_smt2_string(source, ctx=context)
+        assertions = list(z3.parse_smt2_string(source, ctx=context))
         declarations = _declarations_of(source)
         negation = z3.parse_smt2_string(declarations + "".join(
             "(assert %s)" % _sexpr_text(expand(claim)) for claim in [_negate(l) for l in entries[index][1:]]),
             ctx=context)
-        justifying = None
-        for assertion in assertions:
+
+        def implied(given):
             solver = z3.Solver(ctx=context)
             solver.set("timeout", 10000)
-            solver.add(assertion, *negation)
-            if solver.check() == z3.unsat:
-                justifying = assertion
-                break
+            solver.add(*given, *negation)
+            return solver.check() == z3.unsat
+
+        def satisfiable(given):
+            solver = z3.Solver(ctx=context)
+            solver.set("timeout", 10000)
+            solver.add(*given)
+            return solver.check() == z3.sat
+
+        def needed(positions):
+            """The assertions at `positions` less each one the others imply the clause without."""
+            for position in list(positions):
+                rest = [other for other in positions if other != position]
+                if implied([assertions[other] for other in rest]):
+                    positions = rest
+            return [assertions[position] for position in positions]
+
+        justifying = next(([assertion] for assertion in assertions if implied([assertion])), None)
         if justifying is None:
-            raise Unsupported("no single assertion implies the input clause")
-        stated = [declarations, "(assert %s)" % justifying.sexpr()]
+            everything = list(range(len(assertions)))
+            if not implied(assertions):
+                raise Unsupported("the assertions do not imply the input clause")
+            justifying = needed(everything)
+            if not satisfiable(justifying):
+                # What is left refutes itself. Start again from assertions that have a model
+                # together: each one that the ones kept before it leave satisfiable, in the
+                # order of the input and then in the reverse order.
+                for order in (everything, everything[::-1]):
+                    kept = []
+                    for position in order:
+                        if satisfiable([assertions[other] for other in kept + [position]]):
+                            kept.append(position)
+                    if implied([assertions[position] for position in kept]):
+                        justifying = needed(sorted(kept))
+                        break
+                else:
+                    raise Unsupported("no satisfiable set of assertions was found that implies the input clause")
+        stated = [declarations] + ["(assert %s)" % assertion.sexpr() for assertion in justifying]
     else:
         stated = [_sexpr_text(entry) for entry in header if entry[0] in ("declare-sort", "define-sort")
                   or (entry[0] in ("declare-fun", "declare-const") and entry[-1] != "Proof")]
@@ -878,8 +929,11 @@ def isolate_log(source, entries, definitions, index, mutant=False):
     claim = _readable_smt([clause[0] if len(clause) == 1 else "(or %s)" % " ".join(clause)], declarations)[0] \
         if clause else "false"
     if kind == "assume":
-        why = "an input clause of Z3's CNF; the test derives it from one assertion of the case"
-        given = [_readable(justifying)]
+        why = "an input clause of Z3's CNF; the test derives it from %s" % (
+            "one assertion of the case" if len(justifying) == 1 else
+            "the %d assertions of the case that imply it together (Z3 left out the literals that "
+            "its units refute)" % len(justifying))
+        given = [_readable(assertion) for assertion in justifying]
     elif step[-1] == "rup":
         why = "rup: the clause follows by unit propagation from earlier clauses of the log"
         given = _readable_smt([_sexpr_text(formula(clause)) for clause in premises], declarations)
@@ -1619,7 +1673,8 @@ def section(data, rounds):
               "", "Status: **ACCEPT**: every unit test of the rule checks and every mutant is rejected. "
               "**PARTIAL**: some unit tests check. **FAIL**: the route rejects them. **UNSUPPORTED**: the "
               "route does not handle the formulas or the rule yet (for example quantifiers, or bit-vectors "
-              "and arrays in the verified checker). **NO CASE**: no test makes Z3 use the rule yet, a gap of "
+              "and constant arrays in the verified checker). **NO CASE**: no test makes Z3 use the "
+              "rule yet, a gap of "
               "the catalog. "
               "**UNSOUND**: a mutant was accepted. The verified checker reads clause logs only, so it does not "
               "apply to the rules of the legacy proof object.", "",

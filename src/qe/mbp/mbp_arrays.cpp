@@ -270,7 +270,7 @@ namespace mbp {
                     app* a_lhs = to_app (lhs);
                     expr* arr0 = a_lhs->get_arg (0);
                     idxs.append(a_lhs->get_num_args() - 2, a_lhs->get_args() + 1);
-                    expr* x = a_lhs->get_arg (2);
+                    expr* x = a_lhs->get_arg (a_lhs->get_num_args() - 1);
                     expr* arr1 = rhs;
                     // check if (idx \in I) in M
                     bool idx_in_I = false;
