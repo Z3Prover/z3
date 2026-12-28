@@ -592,5 +592,27 @@
    "UNSOUND": 0
   },
   "note": "Recover logged assumptions simplified by read-over-write with checked array and congruence steps"
+ },
+ {
+  "round": "191",
+  "timestamp": "2026-12-28T06:26:12.132006+00:00",
+  "revision": "5b35967a8897fd3a967858b87e12c561ea68be31",
+  "counts": {
+   "ACCEPT": 31,
+   "PARTIAL": 8,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 18,
+   "PARTIAL": 0,
+   "FAIL": 0,
+   "UNSUPPORTED": 6,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "Verify assumptions with swapped Boolean ite arguments"
  }
 ]

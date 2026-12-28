@@ -7034,6 +7034,11 @@ given to the search of a wide conjunction), three arena tests of `log
 assume` (`respelled-argument`, `argument-spelled-two-ways`,
 `respelled-real-argument`).
 
+2026-12-27: The verified route now reconnects logged assumptions over
+`k(ite p r q)` to input assertions over `k(ite (not p) q r)`. The guard-swap
+spelling keeps the original branch nodes, and the proved congruence check
+compares full values, not just truth keys. The scripts route is unchanged.
+
 ### The normalizer reads a lemma of difference logic off a negative cycle (2026-12-27)
 
 Scale of the verified route, in the normalizer only (`lean/checker/z3cert.py`,

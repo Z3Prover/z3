@@ -465,9 +465,9 @@ class RespelledArgumentTests(unittest.TestCase):
         """A function with a Bool argument (declared here: the tables above have none). (= x y)
         and (= y x) have one key, and the congruence step takes two formula arguments with one
         key: the two spellings (k (= x y) (- x y)) and (k (= y x) (+ (- y) x)) are equal by one
-        step. A Bool `ite` is no formula to the checker (it has the value of a branch), so two
-        applications over two `ite` nodes with one key are not made equal: the input clause
-        stays an obligation, and no step is written that z3check would refuse."""
+        step. An `ite` has the full value of a branch, so matching its formula key is not enough.
+        The guard-swap check still requires the same branch nodes, so this log's rewritten
+        branch leaves an obligation, not a congruence step that z3check would refuse."""
         declarations = "(declare-const q Bool) (declare-const r Bool) (declare-fun k (Bool Int) Int)\n"
         source = declarations + source_of(["(>= z (+ 1 (k (= x y) (- x y))))", "(<= z (k (= y x) (+ (- y) x)))"])
         self.assertEqual(answer(source), "unsat")

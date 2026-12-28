@@ -56,9 +56,11 @@ per congruence; `z3cert.py` (`Normalizer.congruence`) writes a `c` step for each
 uninterpreted function, with the argument equalities that no premise states derived by linear
 steps (transitivity is a Farkas sum) over equality nodes it adds to the graph, and with the
 literals of the lemma that make two Bool arguments both true or both false (Z3's congruence
-closure merges an assigned Bool term with `true` or `false`). Not covered:
-Bool arguments that are an `ite` (`f (ite r p q)`), Bool arguments that are equal by a
-congruence of their own while neither truth value is known (`f (= x 12)` against `f (= z 12)`
+closure merges an assigned Bool term with `true` or `false`). For `ite` arguments, congruence
+also checks that negating the guard and swapping the same branch nodes preserves the
+full argument value (`iteArgsEq`). Matching only the truth key would not check the numeric
+part of an `ite` with a term branch. Not covered: general `ite` equivalences, Bool arguments that
+are equal by a congruence of their own while neither truth value is known (`f (= x 12)` against `f (= z 12)`
 under `x = z`), and Bool-valued functions, which `z3cert.py`
 refuses.
 

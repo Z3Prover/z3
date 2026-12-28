@@ -55,6 +55,47 @@ theorem propsEq_sound {g : Array Node} {inf : Array Info} {tab : Tab} (hg : tab.
     exact Prod.ext ((isProp_fst hnx hpx ρ σ β φ).trans (isProp_fst hny hpy ρ σ β φ).symm) hh
   · simp at h
 
+/-- The spelling denotes the original `ite` value, including any numeric component. -/
+theorem iteSpelling_sound {g : Array Node} {n c a b : Nat}
+    (h : iteSpelling g n = some (c, a, b))
+    (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (φ : Funs) :
+    value g ρ σ β φ n =
+      if (value g ρ σ β φ c).2 = true then value g ρ σ β φ a else value g ρ σ β φ b := by
+  unfold iteSpelling at h
+  split at h
+  · rename_i guard yes no hn
+    split at h
+    · rename_i hb
+      simp only [Bool.and_eq_true, decide_eq_true_eq] at hb
+      obtain ⟨⟨hc, ha⟩, hb⟩ := hb
+      rw [value_ite hn]
+      simp only [hc, ha, hb, ↓reduceIte]
+      split at h
+      · rename_i p hp
+        split at h
+        · rename_i hpc
+          cases h
+          have hnot : (value g ρ σ β φ guard).2 = !(value g ρ σ β φ c).2 := by
+            rw [value]
+            simp [hp, hpc]
+          rw [hnot]
+          cases (value g ρ σ β φ c).2 <;> rfl
+        · simp at h
+      · cases h
+        rfl
+    · simp at h
+  · simp at h
+
+theorem iteArgsEq_sound {g : Array Node} {x y : Nat} (h : iteArgsEq g x y = true)
+    (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (φ : Funs) :
+    value g ρ σ β φ x = value g ρ σ β φ y := by
+  unfold iteArgsEq at h
+  split at h
+  · rename_i s hx
+    obtain ⟨c, a, b⟩ := s
+    rw [iteSpelling_sound hx ρ σ β φ, iteSpelling_sound (beq_iff_eq.mp h) ρ σ β φ]
+  · simp at h
+
 /-- Arguments that `argsEq` accepts have equal values, as the two applications read them, in
 every model of the premises. -/
 theorem argsEq_sound {g : Array Node} {inf : Array Info} {tab : Tab} (hg : tab.Good)
@@ -100,7 +141,9 @@ theorem argsEq_sound {g : Array Node} {inf : Array Info} {tab : Tab} (hg : tab.G
             (Frac.cmp_signs rx ry).2.2.1.mp (by simpa using hev)
           exact Prod.ext h1 ((hi.lin_snd x hxs lx (by rw [(Array.getElem?_eq_some_iff.mp hix).2]; exact hlx) ρ σ β φ).trans
             (hi.lin_snd y hys ly (by rw [(Array.getElem?_eq_some_iff.mp hiy).2]; exact hly) ρ σ β φ).symm)
-        · exact propsEq_sound hg hi ρ σ β φ hts hm
+        · rcases Bool.or_eq_true_iff.mp hm with hp | hs
+          · exact propsEq_sound hg hi ρ σ β φ hts hp
+          · exact iteArgsEq_sound hs ρ σ β φ
 
 /-- A conclusion that `congrLit` accepts holds in every model of the premises. -/
 theorem congrLit_sound {g : Array Node} {inf : Array Info} {tab : Tab} (hg : tab.Good)

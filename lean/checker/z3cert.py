@@ -1157,10 +1157,14 @@ class Normalizer:
         congruence step of the checker compares arguments (refcheck.arguments_equal): the
         linear form of a term, constant included, over the representatives of the applications
         in it (nested applications are read bottom-up: an argument is below its application);
-        the key of a formula; of anything else the node."""
+        the key of a formula; an ite's guard and branch nodes up to a guard negation and
+        branch swap; of anything else the node."""
         lin = self.k.lins[x]
         if lin is None:
-            return self.k.pos[x] if self.g.nodes[x][0] in refcheck.PROPOSITIONS else -1 - x
+            if self.g.nodes[x][0] in refcheck.PROPOSITIONS:
+                return self.k.pos[x]
+            spelling = refcheck.ite_spelling(self.g.nodes, x)
+            return ("ite", *spelling) if spelling is not None else -1 - x
         (pairs, constant), den = lin
         respelled = self._respelled
         if den == 1 and not (respelled and any(v >> 1 in respelled for v, _ in pairs)):
@@ -1233,7 +1237,7 @@ class Normalizer:
             lx, ly = self.k.lin(x), self.k.lin(y)
             if x == y or lx is None or ly is None \
                     or refcheck.norm_eq(refcheck.frac_diff(lx, ly), True) == ("const", True):
-                continue  # one node, one key (`spelling_form`) or one linear form
+                continue  # one node, one formula/ite spelling, or one linear form
             premises = []
             for n in dict.fromkeys(v >> 1 for form in (lx, ly) for v, _ in form[0][0]):
                 if n in mapping and n != m:
@@ -2097,8 +2101,11 @@ class Normalizer:
 
         def one_truth_value(x, y):
             """The literals of the lemma that give the formula nodes x and y one truth value
-            (none when they have one key), or None: not two formulas, or the lemma's complement
-            does not make both true or both false (Lean: Z3Checker.propsEq)."""
+            (none when they have one key or are equivalent ites), or None when no case applies
+            (Lean: Z3Checker.propsEq, iteArgsEq)."""
+            spelling = refcheck.ite_spelling(g.nodes, x)
+            if spelling is not None and spelling == refcheck.ite_spelling(g.nodes, y):
+                return []
             if g.nodes[x][0] not in refcheck.PROPOSITIONS or g.nodes[y][0] not in refcheck.PROPOSITIONS:
                 return None
             kx, ky = self.k.key(x, True), self.k.key(y, True)
