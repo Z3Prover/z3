@@ -25,7 +25,9 @@ Revision History:
 #include "model/datatype_factory.h"
 #include "model/model_core.h"
 #include "model/model_evaluator.h"
+#include "ast/array_decl_plugin.h"
 #include "ast/ast_pp.h"
+#include "ast/for_each_expr.h"
 
 datatype_factory::datatype_factory(ast_manager & m, model_core & md):
     struct_factory(m, m.mk_family_id("datatype"), md),
@@ -67,7 +69,25 @@ bool datatype_factory::is_used(expr * e) {
         nf->set.insert(v);
         nf->values.push_back(v);
     }
-    return nf->set.contains(normal_form(e));
+    expr_ref n = normal_form(e);
+    if (nf->set.contains(n))
+        return true;
+    // Equal arrays over a finite index sort can have different normal forms.
+    array_util a(m_manager);
+    auto has_finite_index = [&](expr * t) { return a.is_array(t) && !get_array_domain(t->get_sort(), 0)->is_infinite(); };
+    if (!any_of(subterms::all(n), has_finite_index))
+        return false;
+    model_evaluator ev(m_model);
+    auto may_be_equal = [&](expr * v) {
+        app * x = to_app(n), * y = to_app(v);
+        if (x->get_decl() != y->get_decl())
+            return false;
+        for (unsigned i = 0; i < x->get_num_args(); ++i)
+            if (m_manager.are_distinct(x->get_arg(i), y->get_arg(i)))
+                return false;
+        return true;
+    };
+    return any_of(nf->values, [&](expr * v) { return may_be_equal(v) && ev.is_true(m_manager.mk_eq(n, v)); });
 }
 
 /**

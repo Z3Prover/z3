@@ -204,6 +204,14 @@ static void test_fresh_datatype_value_of_fields() {
     // the second constructor gives an unused value, the array for the first one can be equal to the used one
     test_fresh_datatype_model("(declare-datatype D ((mka (r RoundingMode) (a (Array RoundingMode Bool))) (mkb (i Int))))\n"
         "(declare-const x D)(declare-const y D)(assert (not (= x y)))\n");
+    // equal arrays over a finite index sort can be written differently
+    test_fresh_datatype_model("(declare-datatype E ((e1) (e2)))(declare-datatype R ((mk (a (Array E Bool)) (i Int))))\n"
+        "(define-fun t () (Array E Bool) ((as const (Array E Bool)) true))\n"
+        "(declare-const x R)(declare-const y R)(assert (not (= x y)))\n"
+        "(assert (not (= x (mk (store t e2 false) 0))))\n"
+        "(assert (not (= x (mk (store (store t e2 false) e1 false) 0))))\n"
+        "(assert (not (= x (mk (store ((as const (Array E Bool)) false) e2 true) 2))))\n"
+        "(assert (not (= y (mk (store (store t e2 false) e2 true) 2))))\n");
     // the search for an unused value is not repeated at every level
     std::string text = "(declare-datatype D0 ((mk0 (a0 (Array Int RoundingMode)) (b0 (Array Int RoundingMode)))))\n"
         "(define-fun u () (Array Int RoundingMode) ((as const (Array Int RoundingMode)) RNE))\n(define-fun v0 () D0 (mk0 u u))\n";
