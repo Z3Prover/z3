@@ -83,6 +83,7 @@ namespace smt {
             auto set = n->get_arg(1);
             auto v = set->get_root()->get_th_var(get_id());
             SASSERT(v != null_theory_var);
+            v = find(v); // merge_eh collects the data of a class in its union-find root
             m_var_data[v]->m_parent_in.push_back(n);
             ctx.push_trail(push_back_trail(m_var_data[v]->m_parent_in));
             add_in_axioms(n, m_var_data[v]);  // add axioms x in S x S ~ T, T := setop, or T is arg of setop.
@@ -103,6 +104,7 @@ namespace smt {
                     continue;
                 auto v = arg->get_root()->get_th_var(get_id());
                 SASSERT(v != null_theory_var);
+                v = find(v); // merge_eh collects the data of a class in its union-find root
                 // add axioms for x in S, e := setop S T ...
                 for (auto in : m_var_data[v]->m_parent_in)
                     add_membership_axioms(in->get_arg(0)->get_expr(), n->get_expr());

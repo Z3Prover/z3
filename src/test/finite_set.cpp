@@ -280,6 +280,24 @@ static void tst_finite_set_sort_size() {
     ENSURE(bv4_set_sz.size() == 65536); // 2^16 = 65536
 }
 
+// The merge of two sets and the memberships created after it must use the same class data.
+static void tst_finite_set_merged_members() {
+    char const* cases[] = {
+        "(assert (= (set.difference s (set.union u s)) (set.singleton z)))",
+        "(assert (= (set.intersect (set.difference s u) u) (set.singleton z)))",
+    };
+    for (char const* c : cases) {
+        Z3_config cfg = Z3_mk_config();
+        Z3_context ctx = Z3_mk_context(cfg);
+        Z3_del_config(cfg);
+        std::string spec = "(declare-const s (FiniteSet Int))(declare-const u (FiniteSet Int))(declare-const z Int)";
+        spec += c;
+        spec += "(check-sat)";
+        ENSURE(std::string(Z3_eval_smtlib2_string(ctx, spec.c_str())) == "unsat\n");
+        Z3_del_context(ctx);
+    }
+}
+
 static void tst_finite_set_size_domain_bound() {
     Z3_config cfg = Z3_mk_config();
     Z3_context ctx = Z3_mk_context(cfg);
@@ -992,6 +1010,7 @@ void tst_finite_set() {
     tst_finite_set_is_value();
     tst_finite_set_is_fully_interp();
     tst_finite_set_sort_size();
+    tst_finite_set_merged_members();
     tst_finite_set_size_domain_bound();
     tst_finite_set_size_members();
     tst_finite_set_size_three_members();
