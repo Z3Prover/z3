@@ -38,6 +38,7 @@ void bv_rewriter::updt_local_params(params_ref const & _p) {
     m_ite2id = p.bv_ite2id();
     m_le_extra = p.bv_le_extra();
     m_le2extract = p.bv_le2extract();
+    m_int2bv = p.bv_int2bv();
     set_sort_sums(p.bv_sort_ac());
 }
 
@@ -2999,6 +3000,9 @@ bool bv_rewriter::is_urem_any(expr * e, expr * & dividend,  expr * & divisor) {
 }
 
 br_status bv_rewriter::mk_eq_bv2int(expr* lhs, expr* rhs, expr_ref& result) {
+    // These rewrites turn an integer atom into a bit-vector atom.
+    if (!m_int2bv)
+        return BR_FAILED;
     rational r;
     expr* x, *y;
     if (m_autil.is_numeral(lhs))
