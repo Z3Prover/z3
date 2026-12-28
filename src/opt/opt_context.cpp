@@ -187,6 +187,11 @@ namespace opt {
         for (expr* e : m_scoped_state.m_hard) {
             result->add_hard_constraint(translator(e));
         }
+
+        // Translate the literals that enable tracked hard constraints
+        for (expr* e : m_scoped_state.m_asms) {
+            result->m_scoped_state.m_asms.push_back(translator(e));
+        }
         
         // Translate objectives
         for (auto const& obj : m_scoped_state.m_objectives) {
