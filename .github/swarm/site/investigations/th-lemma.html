@@ -14,9 +14,9 @@ That shape suggests checking definition/extension evidence first; it does not es
 Classify ordinary arithmetic validity separately from equations that introduce division or other
 fresh symbols. A fresh-function equation is not valid for an arbitrary fixed model just because
 the producer calls it a theory lemma. Inspect dispatch in
-<a href="https://github.com/Z3Prover/z3/blob/2330c93b7647feac4955824644114c0920fba521/fstar/Z3SortedProof.fst">Z3SortedProof</a>
+<a href="https://github.com/Z3Prover/z3/blob/2330c93b7647feac4955824644114c0920fba521/fstar/glue/proof/Z3.Proof.Checker.fst">Z3.Proof.Checker</a>
 and, for division extensions,
-<a href="https://github.com/Z3Prover/z3/blob/2330c93b7647feac4955824644114c0920fba521/fstar/Z3SortedDivisionExtension.fst">Z3SortedDivisionExtension</a>.</p>
+<a href="https://github.com/Z3Prover/z3/blob/2330c93b7647feac4955824644114c0920fba521/fstar/theories/arith/integer/Z3.Arith.Integer.DivisionExtension.fst">Z3.Arith.Integer.DivisionExtension</a>.</p>
 <h2>Concrete next experiment</h2>
 <p>For a division equation, print the admitted defining constraints, nonzero/zero-denominator
 branches, fresh declaration's complete domain/range and ambient scope. For an arithmetic clause,

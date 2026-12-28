@@ -1,5 +1,5 @@
-module I = Z3IndependentProofIndex
-module T = Z3ProofIndex
+module I = Z3_Checker_ProofIndex
+module T = Z3_Proof_Index
 
 let zi = Z.of_int
 
