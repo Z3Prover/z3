@@ -713,6 +713,44 @@ static void check_smt_recfun_user_pop_enabled_guards() {
         "sat\nunsat\nsat\n");
 }
 
+// A recursive function that is popped and then defined again with the same name and
+// signature but another body was still unfolded with the popped body: the rewriter of the
+// context caches unfoldings and a user pop did not reset it (issue #12201).
+static void check_recfun_redefined_after_user_pop() {
+    // After the pop f(3) = 6, so the second query is sat.
+    check_recfun_output(
+        "(set-logic ALL)\n"
+        "(declare-fun g (Int) Int)\n"
+        "(push 1)\n"
+        "(define-fun-rec f ((x Int)) Int (ite (<= x 0) 0 (+ 1 (f (- x 1)))))\n"
+        "(assert (forall ((x Int)) (= (g x) (f x))))\n"
+        "(assert (= (g 3) 3))\n"
+        "(check-sat)\n"
+        "(pop 1)\n"
+        "(define-fun-rec f ((x Int)) Int (ite (<= x 0) 0 (+ 2 (f (- x 1)))))\n"
+        "(assert (forall ((x Int)) (= (g x) (f x))))\n"
+        "(assert (= (g 3) 6))\n"
+        "(check-sat)\n",
+        "sat\nsat\n");
+    // Ground variant. After the pop f(3) = 6 and k = 1, so h(k) = 36 and not 9.
+    check_recfun_output(
+        "(set-logic ALL)\n"
+        "(declare-const k Int)\n"
+        "(push 1)\n"
+        "(define-fun-rec f ((x Int)) Int (ite (<= x 0) 0 (+ 1 (f (- x 1)))))\n"
+        "(define-fun-rec h ((x Int)) Int (ite (<= x 0) (* (f 3) (f 3)) (h (- x 1))))\n"
+        "(assert (and (> k 0) (< k 2)))\n"
+        "(assert (= (h k) 9))\n"
+        "(check-sat)\n"
+        "(pop 1)\n"
+        "(define-fun-rec f ((x Int)) Int (ite (<= x 0) 0 (+ 2 (f (- x 1)))))\n"
+        "(define-fun-rec h ((x Int)) Int (ite (<= x 0) (* (f 3) (f 3)) (h (- x 1))))\n"
+        "(assert (and (> k 0) (< k 2)))\n"
+        "(assert (= (h k) 9))\n"
+        "(check-sat)\n",
+        "sat\nunsat\n");
+}
+
 static void check_euf_completion_canonical() {
     for (char const* term : {"(cos 0.0)", "(^ 2.0 0.0)"}) {
         for (char const* prefix : {
@@ -3833,8 +3871,38 @@ void tst_smt_context_long() {
     check_issue_12066_negated_divisor();
 }
 
+// #12354: Spacer needs a proof of x != x + 1 to rule out a spurious model.
+static void check_spacer_arith_distinct_proof() {
+    cmd_context cmd;
+    std::ostringstream out;
+    cmd.set_regular_stream(out);
+    cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+    std::istringstream is(R"(
+(set-logic HORN)
+(declare-fun P ((Array Int Int) Int Bool Int) Bool)
+
+(assert (forall ((a (Array Int Int)) (x Int) (b Bool) (c Int))
+  (=> (= c 0) (P a x b c))))
+
+(assert (forall ((a (Array Int Int)) (x Int) (b Bool) (c Int))
+  (=> (and (P a x b c)
+           (= x (select a 0))
+           (= b (distinct a (store a 0 (+ x 1)))))
+      (P a x b (+ c 1)))))
+
+(assert (forall ((a (Array Int Int)) (x Int) (b Bool) (c Int))
+  (=> (and (P a x b c) (>= c 1) (or (not b) (= x 0)))
+      false)))
+
+(check-sat)
+)");
+    ENSURE(parse_smt2_commands(cmd, is));
+    ENSURE(out.str() == "unsat\n");
+}
+
 void tst_smt_context()
 {
+    check_spacer_arith_distinct_proof();
     check_nseq_bounded_replace_search();
     check_const_array_store_chain(false);
     check_const_array_store_chain(true);
@@ -4207,6 +4275,7 @@ void tst_smt_context()
 
     check_sat_core_recfun_user_pop();
     check_smt_recfun_user_pop_enabled_guards();
+    check_recfun_redefined_after_user_pop();
 
     check_sat_smt_model(
         "(declare-sort H 0)\n"
