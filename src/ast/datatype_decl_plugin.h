@@ -137,6 +137,7 @@ namespace datatype {
             
             virtual size* subst(obj_map<sort, size*>& S) = 0;
             virtual sort_size eval(obj_map<sort, sort_size> const& S) = 0;
+            virtual bool depends_on(sort* p) const = 0;
             
         };
         struct offset : public size {
@@ -144,6 +145,7 @@ namespace datatype {
             offset(sort_size const& s): m_offset(s) {}
             size* subst(obj_map<sort,size*>& S) override { return this; }
             sort_size eval(obj_map<sort, sort_size> const& S) override { return m_offset; }
+            bool depends_on(sort* p) const override { return false; }
         };
         struct plus : public size {
             size* m_arg1, *m_arg2;
@@ -151,6 +153,7 @@ namespace datatype {
             ~plus() override { m_arg1->dec_ref(); m_arg2->dec_ref(); }
             size* subst(obj_map<sort,size*>& S) override;
             sort_size eval(obj_map<sort, sort_size> const& S) override;
+            bool depends_on(sort* p) const override { return m_arg1->depends_on(p) || m_arg2->depends_on(p); }
         };
         struct times : public size {
             size* m_arg1, *m_arg2;
@@ -158,6 +161,7 @@ namespace datatype {
             ~times() override { m_arg1->dec_ref(); m_arg2->dec_ref(); }
             size* subst(obj_map<sort,size*>& S) override;
             sort_size eval(obj_map<sort, sort_size> const& S) override;
+            bool depends_on(sort* p) const override { return m_arg1->depends_on(p) || m_arg2->depends_on(p); }
         };
         struct power : public size {
             size* m_arg1, *m_arg2;
@@ -165,12 +169,14 @@ namespace datatype {
             ~power() override { m_arg1->dec_ref(); m_arg2->dec_ref(); }
             size* subst(obj_map<sort,size*>& S) override;
             sort_size eval(obj_map<sort, sort_size> const& S) override;
+            bool depends_on(sort* p) const override { return m_arg1->depends_on(p) || m_arg2->depends_on(p); }
         };
         struct sparam : public size {
             sort_ref m_param;
             sparam(sort_ref& p): m_param(p) {}
             size* subst(obj_map<sort, size*>& S) override;
             sort_size eval(obj_map<sort, sort_size> const& S) override { return S[m_param]; }
+            bool depends_on(sort* p) const override { return m_param.get() == p; }
         };
     }
 
@@ -392,6 +398,8 @@ namespace datatype {
         sort_size get_datatype_size(sort* s0);
         void compute_datatype_size_functions(svector<symbol> const& names);
         param_size::size* get_sort_size(sort_ref_vector const& params, sort* s);
+        void get_size_subsorts(sort* s, ptr_vector<sort>& sorts);
+        void update_sort_size(sort* s);
         bool is_well_founded(unsigned num_types, sort* const* sorts);
         bool is_covariant(unsigned num_types, sort* const* sorts) const;
         bool is_covariant(ast_mark& mark, ptr_vector<sort>& subsorts, sort* s) const;

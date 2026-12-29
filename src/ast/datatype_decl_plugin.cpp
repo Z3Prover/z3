@@ -885,6 +885,9 @@ namespace datatype {
                 d.set_sort_size(param_size::size::mk_offset(sort_size::mk_infinite()));
                 ss = d.sort_size();
             }
+            // without parameters the size is a number, so do not copy the expression
+            if (params.empty())
+                return param_size::size::mk_offset(s->get_num_elements());
             return ss->subst(S);
         }
         array_util autil(m);
@@ -915,12 +918,47 @@ namespace datatype {
         return plugin().is_declared(n);
     }
     
+    /**
+       \brief Collect the sorts inside of s that the size of s depends on.
+       The size of a datatype does not have to depend on all of its parameters.
+    */
+    void util::get_size_subsorts(sort* s, ptr_vector<sort>& sorts) {
+        if (!is_datatype(s)) {
+            for (parameter const& p : s->parameters())
+                if (p.is_ast() && is_sort(p.get_ast()))
+                    sorts.push_back(to_sort(p.get_ast()));
+            return;
+        }
+        if (!is_declared(s))
+            return;
+        def& d = get_def(s->get_name());
+        if (!d.sort_size() || d.params().size() != get_datatype_num_parameter_sorts(s))
+            return;
+        for (unsigned i = 0; i < d.params().size(); ++i)
+            if (d.sort_size()->depends_on(d.params().get(i)))
+                sorts.push_back(get_datatype_parameter_sort(s, i));
+    }
+
+    /**
+       \brief Update the size of s and of the sorts inside of it.
+       They can have been created before the size of a datatype in them was known.
+    */
+    void util::update_sort_size(sort* s) {
+        for (parameter const& p : s->parameters())
+            if (p.is_ast() && is_sort(p.get_ast()))
+                update_sort_size(to_sort(p.get_ast()));
+        // mk_sort sets the size of a sort that exists already
+        if (is_datatype(s) || array_util(m).is_array(s) || finite_set_util(m).is_finite_set(s))
+            sort_ref r(m.mk_sort(s->get_family_id(), s->get_decl_kind(), s->get_num_parameters(), s->get_parameters()), m);
+    }
+
     void util::compute_datatype_size_functions(svector<symbol> const& names) {
         map<symbol, status, symbol_hash_proc, symbol_eq_proc> already_found;
         map<symbol, param_size::size*, symbol_hash_proc, symbol_eq_proc> szs;
 
         TRACE(datatype, for (auto const& s : names) tout << s << " "; tout << "\n";);
         svector<symbol> todo(names);
+        ptr_vector<sort> subsorts;
         status st;
         while (!todo.empty()) {
             symbol s = todo.back();
@@ -936,19 +974,24 @@ namespace datatype {
             def& d = get_def(s);
             for (constructor const* c : d) {
                 for (accessor const* a : *c) {
-                    sort* r = a->range();
-                    if (is_datatype(r)) {
-                        symbol s2 = r->get_name();
-                        if (already_found.find(s2, st)) {
-                            // type is infinite
-                            if (st == GRAY) {
-                                is_infinite = true;
+                    subsorts.reset();
+                    subsorts.push_back(a->range());
+                    for (unsigned i = 0; i < subsorts.size(); ++i) {
+                        sort* r = subsorts[i];
+                        if (is_datatype(r)) {
+                            symbol s2 = r->get_name();
+                            if (already_found.find(s2, st)) {
+                                // type is infinite
+                                if (st == GRAY) {
+                                    is_infinite = true;
+                                }
+                            }
+                            else if (names.contains(s2)) {
+                                todo.push_back(s2);
+                                can_process = false;
                             }
                         }
-                        else if (names.contains(s2)) {
-                            todo.push_back(s2);
-                            can_process = false;
-                        }
+                        get_size_subsorts(r, subsorts);
                     }
                 }
             }
@@ -967,6 +1010,7 @@ namespace datatype {
             for (constructor const* c : d) {
                 ptr_vector<param_size::size> s_mul;
                 for (accessor const* a : *c) {
+                    update_sort_size(a->range());
                     auto* sz = get_sort_size(d.params(), a->range());
                     if (sz) s_mul.push_back(sz);
                 }
@@ -976,6 +1020,11 @@ namespace datatype {
             d.set_sort_size(param_size::size::mk_plus(s_add));
             plugin().m_refs.reset();
         }
+        // update all sorts of fields again, now that the sizes of all datatypes are known
+        for (symbol const& s : names)
+            for (constructor const* c : get_def(s))
+                for (accessor const* a : *c)
+                    update_sort_size(a->range());
     }
     
 

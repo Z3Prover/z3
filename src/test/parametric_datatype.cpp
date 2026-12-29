@@ -16,6 +16,7 @@ Author:
 --*/
 
 #include "api/z3.h"
+#include "ast/ast_translation.h"
 #include "cmd_context/cmd_context.h"
 #include "parsers/smt2/smt2parser.h"
 #include "smt/smt_context.h"
@@ -428,6 +429,122 @@ static void test_scoped_sort_alias_datatype() {
             smt_ctx.assert_expr(a);
         ENSURE(l_false == smt_ctx.check());
     }
+}
+
+static void check_sort_size(sort* s, sort_size const& expected) {
+    sort_size const& actual = s->get_num_elements();
+    ENSURE(actual.is_finite() == expected.is_finite());
+    ENSURE(actual.is_infinite() == expected.is_infinite());
+    ENSURE(actual.is_very_big() == expected.is_very_big());
+    if (expected.is_finite())
+        ENSURE(actual.size() == expected.size());
+}
+
+// Check the sizes of the sort of a field and of the datatype that has the field.
+static void check_field_size(std::string const& input, char const* field, sort_size const& field_size, sort_size const& datatype_size) {
+    cmd_context cmd;
+    std::istringstream is(input);
+    ENSURE(parse_smt2_commands(cmd, is));
+    func_decl* f = cmd.find_func_decl(symbol(field));
+    check_sort_size(f->get_range(), field_size);
+    check_sort_size(f->get_domain(0), datatype_size);
+}
+
+static char const* const option_datatype =
+    "(declare-datatypes ((Option 1)) ((par (T) ((none) (some (val T))))))\n";
+// The size of a pointer does not depend on T.
+static char const* const pointer_datatype =
+    "(declare-datatypes ((Ptr 1)) ((par (T) ((ptr (addr Bool))))))\n";
+
+// The sort of a field is created before the datatypes that are declared with it have a size.
+static void test_datatype_block_cardinality() {
+    struct test_case {
+        char const* field;
+        sort_size expected;
+    };
+    test_case cases[] = {
+        {"(Option E)", sort_size(3)},
+        {"(Array Bool E)", sort_size(4)},
+        {"(Array Bool (Option E))", sort_size(9)},
+        {"(Array (_ BitVec 64) E)", sort_size::mk_very_big()},
+        {"(FiniteSet E)", sort_size(4)},
+        {"(FiniteSet (Array Bool E))", sort_size(16)},
+        {"(Option P)", sort_size::mk_infinite()},
+        {"(Array Bool P)", sort_size::mk_infinite()},
+        {"(Ptr P)", sort_size(2)}
+    };
+    std::string prelude = std::string(option_datatype) + pointer_datatype;
+    std::string e = "((e1) (e2))";
+    for (auto const& test : cases) {
+        std::string p = "((nil) (p (g " + std::string(test.field) + ")))";
+        // P has one more value, nil
+        sort_size p_size = test.expected.is_finite() ? sort_size(test.expected.size() + 1) : test.expected;
+        for (std::string const& block : {"((E 0) (P 0)) (" + e + " " + p + ")", "((P 0) (E 0)) (" + p + " " + e + ")"})
+            check_field_size(prelude + "(declare-datatypes " + block + ")\n", "g", test.expected, p_size);
+    }
+
+    // Node and Edge refer to each other, but only through a pointer.
+    for (char const* block : {
+            "((Node 0) (Edge 0)) (((node (out Edge))) ((edge (to (Ptr Node)))))",
+            "((Edge 0) (Node 0)) (((edge (to (Ptr Node)))) ((node (out Edge))))"})
+        check_field_size(prelude + "(declare-datatypes " + block + ")\n", "out", sort_size(2), sort_size(2));
+}
+
+static void test_datatype_block_check_sat() {
+    // P has three values
+    std::string input = std::string(option_datatype) +
+        "(declare-datatypes ((E 0) (P 0)) (((e1) (e2)) ((p (g (Option E))))))\n"
+        "(declare-const a P)\n"
+        "(declare-const b P)\n"
+        "(declare-const c P)\n"
+        "(declare-const d P)\n"
+        "(assert (distinct a b c d))\n"
+        "(check-sat)\n";
+    check_datatype_commands(input.c_str(), "unsat\n");
+
+    // (Array Bool U) has one value
+    check_datatype_commands(
+        "(declare-datatypes ((U 0) (P 0)) (((u)) ((p (g (Array Bool U))))))\n"
+        "(define-sort A () (Array (Array Bool U) Int))\n"
+        "(assert (= (store ((as const A) 1) ((as const (Array Bool U)) u) 2) ((as const A) 2)))\n"
+        "(check-sat)\n",
+        "sat\n");
+}
+
+// A sort can still exist with the size that it had before a pop.
+static void test_datatype_cardinality_after_pop() {
+    check_datatype_commands(
+        "(push)\n"
+        "(declare-datatypes ((E 0)) (((e1))))\n"
+        "(declare-const a (Array Bool E))\n"
+        "(pop)\n"
+        "(declare-datatypes ((E 0)) (((e1) (e2))))\n"
+        "(define-sort A () (Array (Array Bool E) Int))\n"
+        "(assert (= (store ((as const A) 1) ((as const (Array Bool E)) e1) 2) ((as const A) 2)))\n"
+        "(check-sat)\n",
+        "unsat\n");
+
+    check_field_size(
+        "(push)\n"
+        "(declare-datatypes ((P 0)) (((p1) (p2))))\n"
+        "(declare-const a (Array Bool P))\n"
+        "(pop)\n"
+        "(declare-datatypes ((P 0)) (((nil) (p (g (Array Bool P))))))\n",
+        "g", sort_size::mk_infinite(), sort_size::mk_infinite());
+}
+
+// A copy of a manager declares all datatypes together, in the order of a hash table.
+static void test_datatype_cardinality_in_copy(std::string const& e, std::string const& p) {
+    cmd_context cmd;
+    std::istringstream is(option_datatype +
+        ("(declare-datatypes ((" + e + " 0)) (((e1) (e2))))\n") +
+        "(declare-datatypes ((" + p + " 0)) (((p (g (Option " + e + "))))))\n");
+    ENSURE(parse_smt2_commands(cmd, is));
+    ast_manager m;
+    ast_translation tr(cmd.m(), m);
+    sort* s = tr(cmd.find_func_decl(symbol("g"))->get_domain(0));
+    // the copied sort has the original size, create it again to get the size from the copied declaration
+    check_sort_size(m.mk_sort(s->get_family_id(), s->get_decl_kind(), s->get_num_parameters(), s->get_parameters()), sort_size(3));
 }
 
 static void test_inferred_match_constructor() {
@@ -873,5 +990,10 @@ void tst_parametric_datatype() {
     test_nested_datatype_declaration_printing();
     test_smt2_parametric_datatype_is_constructor();
     test_subterm_declarations();
+    test_datatype_block_cardinality();
+    test_datatype_block_check_sat();
+    test_datatype_cardinality_after_pop();
+    test_datatype_cardinality_in_copy("E", "P");
+    test_datatype_cardinality_in_copy("P", "E");
     test_array_field_cardinality();
 }
