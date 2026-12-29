@@ -846,9 +846,9 @@ namespace smt {
         // collect only what leads to the child. The other elements of a container are no
         // reason, and each combination of them would be a conflict of its own.
         for (enode * arg : enode::args(parentc)) {
-            for (enode* aarg : get_nested_args(arg, child)) {
-                if (aarg != child)
-                    m_used_eqs.push_back(enode_pair(aarg, child));
+            if (enode* witness = traverse_nested_args(arg, child)) {
+                if (witness != child)
+                    m_used_eqs.push_back(enode_pair(witness, child));
                 return;
             }
         }
@@ -914,7 +914,8 @@ namespace smt {
         };
         
         for (enode * arg : enode::args(parent)) {
-            for (enode* aarg : get_nested_args(arg))
+            traverse_nested_args(arg);
+            for (enode* aarg : m_args)
                 if (process_arg(aarg))
                     return true;
         }
@@ -934,10 +935,11 @@ namespace smt {
         return true;
     }
 
-    // The datatype terms in n and in the containers below it. With child, only the first one that is
-    // equal to child, and the equalities and literals on the way to it are added to the conflict.
-    ptr_vector<enode> const& theory_datatype::get_nested_args(enode* n, enode* child) {
-        m_args.reset();
+    // Collect datatype descendants in m_args, or return one witness equal to child and explain its path.
+    enode* theory_datatype::traverse_nested_args(enode* n, enode* child) {
+        if (!child)
+            m_args.reset();
+        enode* witness = nullptr;
         // todo[i] is below todo[from], if the equality and the literal hold
         struct edge { unsigned from; enode_pair eq; literal lit; };
         ptr_vector<enode> todo;
@@ -955,27 +957,29 @@ namespace smt {
             }
         };
         auto add_todo = [&](enode* n, unsigned from, enode_pair const& eq, literal lit = null_literal) {
-            if (!has_nested_datatype(n->get_sort()))
+            if (witness || !has_nested_datatype(n->get_sort()))
                 return;
             if (m_util.is_datatype(n->get_sort())) {
-                if (child && (!m_args.empty() || n->get_root() != child->get_root()))
-                    return;
-                if (child)
+                if (!child)
+                    m_args.push_back(n);
+                else if (n->get_root() == child->get_root()) {
+                    witness = n;
                     explain({ from, eq, lit });
-                m_args.push_back(n);
+                }
             }
             else if (!visited.contains(n->get_root())) {
                 visited.insert(n->get_root());
                 todo.push_back(n);
-                edges.push_back({ from, eq, lit });
+                if (child)
+                    edges.push_back({ from, eq, lit });
             }
         };
         add_todo(n, UINT_MAX, enode_pair(n, n));
 
-        for (unsigned i = 0; i < todo.size(); ++i) {
-            enode* n = todo[i];
-            if (child ? !m_args.empty() : !m.inc())
+        for (unsigned i = 0; i < todo.size() && !witness; ++i) {
+            if (!child && !m.inc())
                 break;
+            enode* n = todo[i];
             if (m_autil.is_array(n->get_sort())) {
                 app_ref def(m_autil.mk_default(n->get_expr()), m);
                 if (!ctx.e_internalized(def))
@@ -1019,7 +1023,7 @@ namespace smt {
                 }
             }
         }
-        return m_args;
+        return witness;
     }
 
     /**

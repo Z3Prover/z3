@@ -119,7 +119,7 @@ namespace smt {
         void oc_push_stack(enode * n);
         ptr_vector<enode> m_args;
         bool has_nested_datatype(sort* s) const;
-        ptr_vector<enode> const& get_nested_args(enode* n, enode* child = nullptr);
+        enode* traverse_nested_args(enode* n, enode* child = nullptr);
 
         // class for managing state of final_check
         class final_check_st {

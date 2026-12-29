@@ -23,6 +23,7 @@ Author:
 #include "tactic/smtlogics/smt_tactic.h"
 #include "util/util.h"
 #include <iostream>
+#include <set>
 #include <sstream>
 #include <string>
 
@@ -339,7 +340,7 @@ static void test_array_field_cardinality() {
     }
 }
 
-static void check_datatype_commands(char const* input, char const* expected, char const* string_solver = nullptr) {
+static std::string eval_datatype_commands(char const* input, char const* string_solver) {
     Z3_config cfg = Z3_mk_config();
     Z3_context ctx = Z3_mk_context(cfg);
     Z3_del_config(cfg);
@@ -348,10 +349,15 @@ static void check_datatype_commands(char const* input, char const* expected, cha
         commands = "(set-option :smt.string_solver " + std::string(string_solver) + ")\n";
     commands += input;
     std::string actual = Z3_eval_smtlib2_string(ctx, commands.c_str());
-    if (actual != expected)
-        std::cout << commands << "\n" << actual;
-    ENSURE(actual == expected);
     Z3_del_context(ctx);
+    return actual;
+}
+
+static void check_datatype_commands(char const* input, char const* expected, char const* string_solver = nullptr) {
+    std::string actual = eval_datatype_commands(input, string_solver);
+    if (actual != expected)
+        std::cout << (string_solver ? string_solver : "default") << "\n" << input << "\n" << actual;
+    ENSURE(actual == expected);
 }
 
 static void test_scoped_sort_alias_datatype() {
@@ -684,6 +690,44 @@ static void test_sequence_relation_occurs_check(char const* solver) {
     }
 }
 
+static void test_later_field_occurs_check_core(char const* solver) {
+    // The first field is acyclic. The second reaches t through an equality and two predicates.
+    std::istringstream out(eval_datatype_commands(R"(
+(set-option :produce-unsat-cores true)
+(set-option :model_validate true)
+(declare-datatype Tree ((leaf (val Int)) (node (other Tree) (kids (Seq Tree)))))
+(declare-const t Tree)
+(declare-const a (Seq Tree))
+(declare-const b (Seq Tree))
+(declare-const c (Seq Tree))
+(declare-const g_node Bool)
+(declare-const g_alias Bool)
+(declare-const g_contains Bool)
+(declare-const g_suffix Bool)
+(assert (=> g_node (= t (node (leaf 0) a))))
+(assert (seq.contains a (seq.unit (leaf 1))))
+(assert (=> g_alias (= a b)))
+(assert (=> g_contains (seq.contains b c)))
+(assert (=> g_suffix (seq.suffixof (seq.unit t) c)))
+(check-sat-assuming (g_node g_alias g_contains g_suffix))
+(get-unsat-core)
+(check-sat-assuming ((not g_node) g_alias g_contains g_suffix))
+(check-sat-assuming (g_node (not g_alias) g_contains g_suffix))
+(check-sat-assuming (g_node g_alias (not g_contains) g_suffix))
+(check-sat-assuming (g_node g_alias g_contains (not g_suffix)))
+)", solver));
+    std::string line;
+    ENSURE(std::getline(out, line) && line == "unsat");
+    ENSURE(std::getline(out, line) && line.starts_with('(') && line.ends_with(')'));
+    std::istringstream core(line.substr(1, line.size() - 2));
+    std::set<std::string> guards;
+    for (std::string guard; core >> guard;)
+        guards.insert(guard);
+    ENSURE((guards == std::set<std::string>{"g_node", "g_alias", "g_contains", "g_suffix"}));
+    for (unsigned i = 0; i < 4; ++i)
+        ENSURE(std::getline(out, line) && line == "sat");
+}
+
 static void test_mixed_container_occurs_check(char const* solver) {
     for (char const* schema : {"SS", "AA", "FF", "SA", "AS", "SF", "FS", "AF", "FA", "SAFAS"}) {
         std::string field = "Tree", cycle = "t", control = "leaf", declarations, cycles, controls;
@@ -1012,6 +1056,7 @@ void tst_parametric_datatype() {
         test_sequence_field_occurs_check_terminates(solver);
         test_nested_sequence_field_occurs_check(solver);
         test_sequence_relation_occurs_check(solver);
+        test_later_field_occurs_check_core(solver);
         test_mixed_container_occurs_check(solver);
     }
     test_nested_container_covariance();
