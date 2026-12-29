@@ -23,6 +23,7 @@ Revision History:
 #include "ast/ast_smt2_pp.h"
 #include "smt/smt_model_finder.h"
 #include "ast/for_each_expr.h"
+#include "ast/array_decl_plugin.h"
 #include "ast/rewriter/var_subst.h"
 
 #include <iostream>
@@ -705,6 +706,47 @@ namespace smt {
                     TRACE(context, tout << "not a beta redex " << enode_pp(p, *this) << "\n");
                     return true;
                 }
+        }
+        return false;
+    }
+
+    /**
+       \brief A lambda passed as an argument, to an uninterpreted function or
+       as an index of a select, is observed through its whole graph. Array
+       models only fix lambdas at selected points and a default, so such a
+       model may assign the lambda a value that differs from its definition
+       (e.g. a constant array for lambda x. x). Satisfiability claims are not
+       trusted then; final checks still complete so that MBQI can instantiate.
+    */
+    bool context::has_lambda_argument() {
+        // MBQI's auxiliary context searches counterexample candidates with
+        // fake array support; its models are checked by the main context.
+        if (m_fparams.m_array_fake_support)
+            return false;
+        array_util au(m);
+        for (enode* n : m_enodes) {
+            if (!is_lambda(n->get_expr()) || !is_relevant(n))
+                continue;
+            enode* root = n->get_root();
+            for (enode* p : enode::parents(root)) {
+                if (!is_relevant(p))
+                    continue;
+                if (au.is_select(p->get_expr())) {
+                    for (unsigned i = 1; i < p->get_num_args(); ++i)
+                        if (p->get_arg(i)->get_root() == root) {
+                            IF_VERBOSE(10, verbose_stream() << "(smt.lambda-argument " << mk_bounded_pp(p->get_expr(), m, 2) << ")\n");
+                            return true;
+                        }
+                    continue;
+                }
+                family_id fid = p->get_family_id();
+                if (fid == au.get_family_id() || fid == m.get_basic_family_id())
+                    continue;
+                if (!is_beta_redex(p, n)) {
+                    IF_VERBOSE(10, verbose_stream() << "(smt.lambda-argument " << mk_bounded_pp(p->get_expr(), m, 2) << ")\n");
+                    return true;
+                }
+            }
         }
         return false;
     }
