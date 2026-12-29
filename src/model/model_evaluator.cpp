@@ -530,14 +530,18 @@ struct evaluator_cfg : public default_rewriter_cfg {
         return num_steps > m_max_steps;
     }
 
+    bool has_uninterpreted_sort(sort* s) const {
+        for (unsigned i = 0; i < m_model.get_num_uninterpreted_sorts(); ++i)
+            if (m_model.get_uninterpreted_sort(i) == s)
+                return true;
+        return false;
+    }
+
     br_status mk_array_eq(expr* a, expr* b, expr_ref& result) {
 
         if (a == b) {
             result = m.mk_true();
             return BR_DONE;
-        }
-        if (!m_array_equalities) {
-            return m_ar_rw.mk_eq_core(a, b, result);
         }
         TRACE(model_evaluator, tout << "mk_array_eq " << m_array_equalities << " "
             << mk_pp(a, m) << " " << mk_pp(b, m) << "\n";);
@@ -559,7 +563,17 @@ struct evaluator_cfg : public default_rewriter_cfg {
                 bool finite = true;
                 for (unsigned i = 0; finite && i < arity; ++i) {
                     sort* d = get_array_domain(asort, i);
-                    if (d->is_infinite() || d->is_very_big()) 
+                    if (d->is_infinite()) {
+                        // Uninterpreted sorts are statically infinite, but a
+                        // model may give them a finite universe.  Use that
+                        // universe when deciding whether defaults are
+                        // observable.
+                        if (has_uninterpreted_sort(d))
+                            dom_size *= rational(m_model.get_universe(d).size(), rational::ui64());
+                        else
+                            finite = false;
+                    }
+                    else if (d->is_very_big())
                         finite = false;
                     else
                         dom_size *= rational(d->get_num_elements().size(), rational::ui64());
@@ -577,6 +591,11 @@ struct evaluator_cfg : public default_rewriter_cfg {
                         small_domain_fully_covered = true;
                 }
             }
+            // Keep the existing cheap array rewriter for general arrays.  It
+            // cannot compare arrays whose defaults differ, even when those
+            // defaults are unreachable on a fully covered finite domain.
+            if (!m_array_equalities && !small_domain_fully_covered)
+                return m_ar_rw.mk_eq_core(a, b, result);
             if (m.are_equal(else1, else2)) {
                 // no op
             }
