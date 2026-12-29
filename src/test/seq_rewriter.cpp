@@ -873,6 +873,18 @@ static void tst_non_ground_membership() {
     ENSURE(su.str.is_in_re(result));
     result = rewrite(su.re.mk_star(to_b));
     ENSURE(su.str.is_in_re(result));
+
+    expr_ref z(su.str.mk_string("z"), m);
+    expr_ref offset(su.str.mk_length(a), m), length(su.str.mk_length(b), m);
+    expr_ref slice(su.str.mk_substr(z, offset, length), m);
+    expr_ref slice_word(su.re.mk_to_re(slice), m);
+    expr_ref slice_star(su.re.mk_star(slice_word), m);
+    expr_ref prefixed(su.str.mk_concat(z, b), m);
+    expr_ref membership(su.re.mk_in_re(prefixed, slice_star), m);
+    smt_params params;
+    smt::context ctx(m, params);
+    ctx.assert_expr(membership);
+    ENSURE(ctx.check() == l_true);
 }
 
 static void tst_replace_contains() {

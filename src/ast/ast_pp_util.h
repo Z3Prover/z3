@@ -20,6 +20,7 @@ Revision History:
 
 #include "ast/decl_collector.h"
 #include "ast/ast_smt2_pp.h"
+#include "util/map.h"
 #include "util/obj_hashtable.h"
 #include "util/stacked_value.h"
 
@@ -34,6 +35,10 @@ class ast_pp_util {
     expr_mark               m_is_defined;
     expr_ref_vector         m_defined;
     unsigned_vector         m_defined_lim;
+    map<symbol, unsigned, symbol_hash_proc, symbol_eq_proc> m_decl_counts;
+
+    void record_decl(func_decl* f);
+    void unrecord_decl(func_decl* f);
 
  public:
 

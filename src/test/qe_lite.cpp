@@ -5,10 +5,13 @@ Copyright (c) 2026 Microsoft Corporation
 
 #include "ast/bv_decl_plugin.h"
 #include "ast/arith_decl_plugin.h"
+#include "ast/array_decl_plugin.h"
 #include "ast/reg_decl_plugins.h"
 #include "ast/rewriter/bool_rewriter.h"
 #include "qe/lite/qe_lite_tactic.h"
+#include "parsers/smt2/smt2parser.h"
 #include "smt/smt_context.h"
+#include <sstream>
 
 static expr_ref apply_qe_lite(ast_manager& m, expr* fml) {
     expr_ref result(fml, m);
@@ -97,6 +100,33 @@ static void test_mixed_sort_declarations() {
     VERIFY(l_false == ctx.check());
 }
 
+static void test_nested_array_index_occurrence() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    cmd_context commands(false, &m);
+    std::istringstream input(R"(
+(declare-const A (Array Int Int))
+(declare-const B (Array Int Int))
+(declare-fun h (Real) Bool)
+(assert (h 0.0))
+(assert (= (select A 0) (select B 0)))
+(assert (distinct A B))
+(assert (forall ((x Int))
+  (or (= (select A x) (select B x))
+      (forall ((z Real)) (=> (h z) (not (= x 0)))))))
+)");
+    VERIFY(parse_smt2_commands(commands, input));
+
+    smt_params params;
+    smt::context ctx(m, params);
+    for (expr* fml : commands.assertions()) {
+        expr_ref result = apply_qe_lite(m, fml);
+        ctx.assert_expr(result);
+    }
+    // The arrays need only agree at 0, not everywhere.
+    VERIFY(l_true == ctx.check());
+}
+
 static void test_lambda_unchanged() {
     ast_manager m;
     reg_decl_plugins(m);
@@ -115,9 +145,56 @@ static void test_lambda_unchanged() {
     VERIFY(l_false == ctx.check());
 }
 
+static void test_multidimensional_array_indices() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    arith_util arith(m);
+    array_util a(m);
+
+    sort* s = arith.mk_int();
+    sort* arr = a.mk_array_sort(s, s, s);
+    app_ref A(m.mk_fresh_const("A", arr), m);
+    app_ref B(m.mk_fresh_const("B", arr), m);
+    expr_ref x(m.mk_var(0, s), m);
+    expr_ref y(m.mk_var(1, s), m);
+    symbol name("x");
+
+    // Agreement on the diagonal does not imply equality of the arrays.
+    expr_ref sel_a(a.mk_select(A, x, x), m);
+    expr_ref sel_b(a.mk_select(B, x, x), m);
+    expr_ref diag(m.mk_eq(sel_a, sel_b), m);
+    expr_ref fml(m.mk_forall(1, &s, &name, diag), m);
+    expr_ref result = apply_qe_lite(m, fml);
+    expr_ref zero(a.mk_const_array(arr, arith.mk_int(0)), m);
+    expr* args[] = { zero, arith.mk_int(0), arith.mk_int(1), arith.mk_int(1) };
+    expr_ref off_diagonal(a.mk_store(4, args), m);
+
+    smt_params params;
+    smt::context ctx(m, params);
+    ctx.assert_expr(m.mk_eq(A, zero));
+    ctx.assert_expr(m.mk_eq(B, off_diagonal));
+    ctx.assert_expr(result);
+    VERIFY(l_true == ctx.check());
+
+    // Independent indices still admit the extensionality rewrite.
+    sort* sorts[] = { s, s };
+    symbol names[] = { symbol("y"), symbol("x") };
+    sel_a = a.mk_select(A, y, x);
+    sel_b = a.mk_select(B, y, x);
+    expr_ref all(m.mk_eq(sel_a, sel_b), m);
+    expr_ref all_fml(m.mk_forall(2, sorts, names, all), m);
+    result = apply_qe_lite(m, all_fml);
+    VERIFY(!has_quantifiers(result));
+    smt::context check(m, params);
+    check.assert_expr(m.mk_not(m.mk_iff(result, m.mk_eq(A, B))));
+    VERIFY(l_false == check.check());
+}
+
 void tst_qe_lite() {
+    test_multidimensional_array_indices();
     test_disequality_elimination();
     test_fully_forbidden_bv();
     test_mixed_sort_declarations();
     test_lambda_unchanged();
+    test_nested_array_index_occurrence();
 }

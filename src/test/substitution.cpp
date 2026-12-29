@@ -61,4 +61,35 @@ void tst_substitution()
     subst.apply(q, res);
     TRACE(substitution, tout << mk_pp(q, m) << "\n->\n" << mk_pp(res, m) << "\n";);
 
+    // A failed occurs check must not leave work for a later apply, which
+    // would otherwise visit the freed term f(x, ..., x).
+    {
+        arith_util a(m);
+        sort* int_s = a.mk_int();
+        ptr_vector<sort> dom;
+        for (unsigned i = 0; i < 6; ++i)
+            dom.push_back(int_s);
+        func_decl_ref f(m.mk_func_decl(symbol("f"), dom.size(), dom.data(), int_s), m);
+        var_ref x(m.mk_var(0, int_s), m);
+        expr_ref c(a.mk_int(1), m);
+        expr* cs[6] = { c, c, c, c, c, c };
+        expr_ref fc(m.mk_app(f.get(), 6u, cs), m);
+        substitution s2(m);
+        s2.reserve(1, 2);
+        {
+            expr* xs[6] = { x, x, x, x, x, x };
+            expr_ref fx(m.mk_app(f.get(), 6u, xs), m);
+            ENSURE(!unif(x.get(), fx.get(), s2, false));
+        }
+        s2.reset();
+        // Reuse the memory of f(x, ..., x) for declarations, which are not expressions.
+        ast_ref_vector fill(m);
+        dom.reset();
+        for (unsigned k = 0; k < 12; ++k, dom.push_back(int_s))
+            for (unsigned i = 0; i < 8; ++i)
+                fill.push_back(m.mk_func_decl(symbol(1000 * k + i), dom.size(), dom.data(), int_s));
+        ENSURE(unif(fc.get(), fc.get(), s2, false));
+        s2.apply(fc.get(), res);
+        ENSURE(res == fc);
+    }
 }

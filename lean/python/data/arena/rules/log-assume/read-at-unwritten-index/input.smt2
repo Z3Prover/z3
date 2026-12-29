@@ -1,0 +1,7 @@
+(declare-const A (Array Int Int))
+(declare-const y Int)
+(declare-const z Int)
+(declare-fun f (Int) Int)
+(assert (>= z (+ 1 (f (select (store A 0 y) 1)))))
+(assert (<= z (f (select A 1))))
+(check-sat)

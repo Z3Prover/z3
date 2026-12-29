@@ -1,0 +1,8 @@
+(declare-const a (Array Int Int))
+(declare-const b (Array Int Int))
+(declare-const i Int)
+(declare-const v Int)
+(assert (= (store a i v) b))
+(assert (= (select a i) v))
+(assert (not (= a b)))
+(check-sat)

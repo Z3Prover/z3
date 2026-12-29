@@ -7,6 +7,7 @@ Module Name:
 
 Abstract:
 
+    Scoped simplifier solvers cannot be copied until all scopes are popped.
     A solver is copied after a check that stopped at its resource limit.
     The model of the copy has to satisfy the assertions of the solver.
 
@@ -14,6 +15,55 @@ Abstract:
 
 #include "api/z3.h"
 #include "util/debug.h"
+
+static void tst_copy_qffd_scopes(bool same_context, bool use_lt) {
+    Z3_config cfg = Z3_mk_config();
+    Z3_context src = Z3_mk_context(cfg);
+    Z3_context dst = same_context ? src : Z3_mk_context(cfg);
+    Z3_del_config(cfg);
+    Z3_set_error_handler(src, [](Z3_context, Z3_error_code) {});
+    Z3_sort bv = Z3_mk_bv_sort(src, 4);
+    Z3_ast x = Z3_mk_const(src, Z3_mk_string_symbol(src, "x"), bv);
+    Z3_ast three = Z3_mk_int(src, 3, bv);
+    Z3_ast assertion = use_lt ? Z3_mk_bvslt(src, x, Z3_mk_int(src, 5, bv)) :
+                               Z3_mk_not(src, Z3_mk_eq(src, x, three));
+    Z3_solver s = Z3_mk_solver_for_logic(src, Z3_mk_string_symbol(src, "QF_FD"));
+    Z3_solver_inc_ref(src, s);
+    Z3_solver_assert(src, s, assertion);
+
+    auto check_copy = [&]() {
+        Z3_solver t = Z3_solver_translate(src, s, dst);
+        ENSURE(Z3_get_error_code(src) == Z3_OK);
+        ENSURE(t);
+        Z3_solver_inc_ref(dst, t);
+        ENSURE(Z3_solver_check(dst, t) == Z3_L_TRUE);
+        Z3_ast translated = same_context ? assertion : Z3_translate(src, assertion, dst);
+        Z3_solver_assert(dst, t, Z3_mk_not(dst, translated));
+        ENSURE(Z3_solver_check(dst, t) == Z3_L_FALSE);
+        Z3_solver_dec_ref(dst, t);
+    };
+
+    check_copy();
+    for (unsigned depth = 1; depth <= 2; ++depth) {
+        Z3_solver_push(src, s);
+        if (depth == 2)
+            Z3_solver_assert(src, s, Z3_mk_not(src, assertion));
+        ENSURE(Z3_solver_translate(src, s, dst) == nullptr);
+        ENSURE(Z3_get_error_code(src) == Z3_EXCEPTION);
+        ENSURE(Z3_solver_get_num_scopes(src, s) == depth);
+        ENSURE(Z3_solver_check(src, s) == (depth == 1 ? Z3_L_TRUE : Z3_L_FALSE));
+    }
+    Z3_solver_pop(src, s, 1);
+    ENSURE(Z3_solver_translate(src, s, dst) == nullptr);
+    ENSURE(Z3_get_error_code(src) == Z3_EXCEPTION);
+    ENSURE(Z3_solver_check(src, s) == Z3_L_TRUE);
+    Z3_solver_pop(src, s, 1);
+    check_copy();
+    Z3_solver_dec_ref(src, s);
+    if (!same_context)
+        Z3_del_context(dst);
+    Z3_del_context(src);
+}
 
 // x = y + 1, y * y = 49. Returns false if the limit did not stop the check.
 static bool tst_copy_after_unknown(unsigned limit) {
@@ -61,6 +111,9 @@ static bool tst_copy_after_unknown(unsigned limit) {
 }
 
 void tst_solver_translate() {
+    for (bool same_context : { false, true })
+        for (bool use_lt : { false, true })
+            tst_copy_qffd_scopes(same_context, use_lt);
     ENSURE(tst_copy_after_unknown(100));
     ENSURE(tst_copy_after_unknown(200));
 }
