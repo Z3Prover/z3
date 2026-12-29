@@ -4123,8 +4123,10 @@ static void check_pb2bv_regressions() {
         "(check-sat-using (then pb2bv smt))\n") == "unsat\n");
     ENSURE(run_pb2bv_commands(
         "(declare-const x Int)\n"
+        "(declare-const y Int)\n"
         "(assert (<= 0 x 1))\n"
-        "(assert (< 1 x))\n"
+        "(assert (<= 0 y 1))\n"
+        "(assert (< 2 (+ x y)))\n"
         "(check-sat-using (then pb2bv smt))\n") == "unsat\n");
     ENSURE(run_pb2bv_commands(
         "(declare-const x Int)\n"
