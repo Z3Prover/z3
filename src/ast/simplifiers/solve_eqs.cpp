@@ -343,8 +343,10 @@ namespace euf {
     }
 
     void solve_eqs::save_subst(vector<dependent_expr> const& old_fmls) {
-        if (!m_subst->empty())   
-            m_fmls.model_trail().push(m_subst.detach(), old_fmls, false);                
+        // The equations are consequences of the formulas unless they were solved within a context.
+        // In that case old_fmls has the formulas they were solved in, and replay adds these back.
+        if (!m_subst->empty())
+            m_fmls.model_trail().push(m_subst.detach(), old_fmls, !old_fmls.empty());
     }
 
     void solve_eqs::filter_unsafe_vars() {
