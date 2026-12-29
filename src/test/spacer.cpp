@@ -79,6 +79,29 @@ static void tst_simplify_conjunction_lemma() {
     }
 }
 
+// x = 0; while (x < stop) x++; assert(x == x[1:0]). The bit-vector axioms of the assertion contain false for the
+// constant upper bits. The proofs must still derive false after the auxiliary assertions are eliminated from them.
+static void tst_proof_with_false_literal() {
+    for (bool safe : { true, false }) {
+        Z3_config cfg = Z3_mk_config();
+        Z3_context ctx = Z3_mk_context(cfg);
+        Z3_del_config(cfg);
+        std::string input =
+            "(set-logic HORN)\n"
+            "(declare-fun p ((_ BitVec 13)) Bool)\n"
+            "(assert (p (_ bv0 13)))\n";
+        input += std::string("(assert (forall ((x (_ BitVec 13))) (=> (and (p x) (bvult x ") +
+            (safe ? "(_ bv3 13)" : "(_ bv4 13)") + ")) (p (bvadd x (_ bv1 13))))))\n";
+        input +=
+            "(assert (forall ((x (_ BitVec 13)))"
+            " (=> (p x) (= ((_ zero_extend 11) ((_ extract 1 0) x)) x))))\n"
+            "(check-sat)\n";
+        std::string response = Z3_eval_smtlib2_string(ctx, input.c_str());
+        ENSURE(response == (safe ? "sat\n" : "unsat\n"));
+        Z3_del_context(ctx);
+    }
+}
+
 
 // Not in debug builds: Spacer's debug-only checks of lemmas and invariants call a solver, and
 // report a violation when the resource limit expires in that call.
@@ -161,6 +184,7 @@ static void tst_create_children_canceled() {
 void tst_spacer() {
     tst_subsume_canceled();
     tst_simplify_conjunction_lemma();
+    tst_proof_with_false_literal();
 #ifndef Z3DEBUG
     tst_create_children_canceled();
 #endif
