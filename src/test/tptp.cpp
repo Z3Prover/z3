@@ -248,6 +248,17 @@ fof(c1,conjecture, ! [X] : p(X) => g).)",
         {"tff-int-real-equality-coercion",
 R"(tff(c1,conjecture, $to_int(3.0) = 3.0).)",
          "% SZS status Theorem"},
+        // Parenthesized connectives are terms when passed as THF arguments;
+        // they used to fail with "expected identifier" and the goal was skipped.
+        {"thf-connective-argument-and",
+R"(thf(goal,conjecture,(((^ [F:$o>$o>$o] : (F @ $true @ $true)) @ (&)))).)",
+         "% SZS status Theorem"},
+        {"thf-connective-argument-not",
+R"(thf(goal,conjecture,(~((^ [F:$o>$o,X:$o] : (F @ X)) @ (~) @ $true))).)",
+         "% SZS status Theorem"},
+        {"thf-connective-argument-formula",
+R"(thf(goal,conjecture,(((^ [X:$o] : X) @ (~$true | $true)))).)",
+         "% SZS status Theorem"},
         {"thf-polymorphic-finite-subset",
 R"(thf(real_type,type,real: $tType).
 thf(univ_type,type,univ: !>[A: $tType] : (A > $o)).
