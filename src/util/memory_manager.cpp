@@ -33,6 +33,18 @@ Copyright (c) 2015 Microsoft Corporation
 
 #define SIZE_T_ALIGN 2
 
+#ifdef SINGLE_THREAD
+#define DECLARE_INIT_MUTEX(name) mutex *name = nullptr
+#else
+#include <new>
+// The mutex lives in static storage and is never destroyed, so it stays usable
+// during shutdown without showing up as a heap leak.
+#define DECLARE_INIT_MUTEX(name) mutex *name = [] { \
+        alignas(mutex) static unsigned char storage[sizeof(mutex)]; \
+        return new (storage) mutex; \
+    }()
+#endif
+
 memory::initializer_registration * memory::g_initializer_registrations = nullptr;
 memory::finalizer_registration * memory::g_finalizer_registrations = nullptr;
 
@@ -65,7 +77,6 @@ void memory::run_finalizers() {
 
 out_of_memory_error::out_of_memory_error():z3_error(ERR_MEMOUT) {
 }
-
 
 static DECLARE_INIT_MUTEX(g_memory_mux);
 static atomic<bool> g_memory_out_of_memory(false);
@@ -171,8 +182,8 @@ void memory::finalize(bool shutdown) {
     if (g_memory_initialized) {
         g_finalizing = true;
         run_finalizers();
-        // we leak the mutex since we need it to be always live since memory may
-        // be reinitialized again
+        // we store this mutex in static storage since we need it to be always live since memory may
+        // be reinitialized again, so not deleting this will not result in memory leaks
         //delete g_memory_mux;
         g_memory_initialized = false;
         g_finalizing = false;

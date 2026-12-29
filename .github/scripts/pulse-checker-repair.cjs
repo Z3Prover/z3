@@ -8,7 +8,7 @@ const BUILD_REPORTS = new Map([
 ]);
 const REGRESSIONS = ".github/workflows/pulse-checker-regressions.yml";
 const WORKFLOW = "pulse-checker-repair";
-const allowedFile = /^fstar\/(?:[A-Z][A-Za-z0-9_.]*\.(?:fst|fsti)|ocaml_runtime\/[A-Za-z0-9_]+\.ml|tools\/(?:checker_modules\.json|build_(?:ocaml|cherry)_checker\.ps1|test_[A-Za-z0-9_]+\.(?:py|ml))|benchmarks\/repair\/[A-Za-z0-9_-]+\.smt2)$/;
+const allowedFile = /^fstar\/(?:[A-Z][A-Za-z0-9_.]*\.(?:fst|fsti)|runtime/ocaml\/[A-Za-z0-9_]+\.ml|tools\/(?:checker_modules\.json|build_(?:ocaml|cherry)_checker\.ps1|test_[A-Za-z0-9_]+\.(?:py|ml))|benchmarks\/repair\/[A-Za-z0-9_-]+\.smt2)$/;
 
 function positiveInteger(value) {
     const number = Number(value);

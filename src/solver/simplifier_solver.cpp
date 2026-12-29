@@ -354,6 +354,8 @@ public:
     }
 
     solver* translate(ast_manager& m, params_ref const& p) override { 
+        if (get_scope_level() > 0)
+            throw default_exception("Cloning contexts within a user-scope is not allowed");
         ast_translation tr(get_manager(), m);
         solver* new_s = s->translate(m, p);
         SASSERT(s->get_num_assertions() == new_s->get_num_assertions());

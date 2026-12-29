@@ -88,9 +88,15 @@ namespace intblast {
         bool add_predicate_axioms();
         bool add_bv2int_axioms();
 
+        // Bit-vectors are shared with the other theories through the integer variables ubv2int(e).
+        // Arithmetic can only report that e1 = e2 if ubv2int(e1) and ubv2int(e2) both exist, so
+        // each class with a parent outside of bit-vectors needs one, e.g., x & y in g(x & y).
+        bool add_shared_ubv2int();
+
         euf::theory_var mk_var(euf::enode* n) override;
 
         void add_value_plugin(euf::enode* n, model& mdl, expr_ref_vector& values);
+        expr* get_value_plugin(euf::enode* n, expr_ref_vector& values);
         void add_value_solver(euf::enode* n, model& mdl, expr_ref_vector& values);
 
         unsigned m_vars_qhead = 0, m_preds_qhead = 0, m_bv2int_qhead = 0;
@@ -117,11 +123,11 @@ namespace intblast {
 
         bool unit_propagate() override;
 
-        void get_antecedents(sat::literal l, sat::ext_justification_idx idx, sat::literal_vector& r, bool probing) override {}
+        void get_antecedents(sat::literal l, sat::ext_justification_idx idx, sat::literal_vector& r, bool probing) override;
 
         sat::check_result check() override;
 
-        std::ostream& display_justification(std::ostream& out, sat::ext_justification_idx idx) const override { return out; }
+        std::ostream& display_justification(std::ostream& out, sat::ext_justification_idx idx) const override { return euf::th_explain::from_index(idx).display(out); }
 
         std::ostream& display_constraint(std::ostream& out, sat::ext_constraint_idx idx) const override { return out; }
 
@@ -138,6 +144,10 @@ namespace intblast {
         sat::literal internalize(expr* e, bool, bool) override;
 
         void eq_internalized(euf::enode* n) override;
+
+        void apply_sort_cnstr(euf::enode* n, sort* s) override;
+
+        void new_eq_eh(euf::th_eq const& eq) override;
 
         rational get_value(expr* e) const;
 

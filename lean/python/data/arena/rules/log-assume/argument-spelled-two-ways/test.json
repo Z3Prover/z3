@@ -1,0 +1,12 @@
+{
+ "rule": "log assume",
+ "description": "the input says f(x - y) in one assertion and f(-y + x) in the other, and Z3's input clauses spell the two arguments in two more ways",
+ "expect": {
+  "scripts": {
+   "Int, unit, with applications": "ACCEPT"
+  },
+  "verified": {
+   "Int, unit, with applications": "ACCEPT"
+  }
+ }
+}
