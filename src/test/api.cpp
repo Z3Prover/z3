@@ -422,6 +422,45 @@ void test_strict_real_maximize_disjunction() {
     Z3_del_context(ctx);
 }
 
+// The propagator requires that the registered bit-vector terms x and (ite c y z) are 0.
+// When a term has its value from an equal term, a conflict must not lose the condition of the equality.
+static void test_propagator_fixed_by_equal_term() {
+    Z3_context ctx = Z3_mk_context(nullptr);
+    Z3_solver solver = Z3_mk_simple_solver(ctx);
+    Z3_solver_inc_ref(ctx, solver);
+    auto push = [](void*, Z3_solver_callback) {};
+    auto pop = [](void*, Z3_solver_callback, unsigned) {};
+    auto fresh = [](void* user, Z3_context) { return user; };
+    auto fixed = [](void* user, Z3_solver_callback cb, Z3_ast term, Z3_ast value) {
+        Z3_context ctx = static_cast<Z3_context>(user);
+        unsigned v = 0;
+        ENSURE(Z3_get_numeral_uint(ctx, value, &v));
+        if (v != 0)
+            Z3_solver_propagate_consequence(ctx, cb, 1, &term, 0, nullptr, nullptr, Z3_mk_false(ctx));
+    };
+    Z3_solver_propagate_init(ctx, solver, ctx, push, pop, fresh);
+    Z3_solver_propagate_fixed(ctx, solver, fixed);
+    Z3_sort bv2 = Z3_mk_bv_sort(ctx, 2), b = Z3_mk_bool_sort(ctx);
+    auto mk_const = [&](char const* name, Z3_sort s) { return Z3_mk_const(ctx, Z3_mk_string_symbol(ctx, name), s); };
+    auto mk_num = [&](unsigned n) { return Z3_mk_unsigned_int(ctx, n, bv2); };
+    Z3_ast x = mk_const("x", bv2), y = mk_const("y", bv2), z = mk_const("z", bv2), t = mk_const("t", bv2);
+    Z3_ast p = mk_const("p", b), c = mk_const("c", b), not_c = Z3_mk_not(ctx, c);
+    Z3_solver_propagate_register(ctx, solver, x);
+    Z3_solver_propagate_register(ctx, solver, Z3_mk_ite(ctx, c, y, z));
+    Z3_solver_assert(ctx, solver, Z3_mk_implies(ctx, p, Z3_mk_eq(ctx, Z3_mk_bvadd(ctx, x, t), mk_num(0))));
+    Z3_solver_assert(ctx, solver, Z3_mk_bvult(ctx, mk_num(0), y));
+    ENSURE(Z3_solver_check_assumptions(ctx, solver, 1, &p) == Z3_L_TRUE);
+    for (unsigned i = 0; i < 4; ++i) {
+        // without p, t can have any value
+        Z3_ast t_is_i = Z3_mk_eq(ctx, t, mk_num(i));
+        ENSURE(Z3_solver_check_assumptions(ctx, solver, 1, &t_is_i) == Z3_L_TRUE);
+    }
+    ENSURE(Z3_solver_check_assumptions(ctx, solver, 1, &c) == Z3_L_FALSE);
+    ENSURE(Z3_solver_check_assumptions(ctx, solver, 1, &not_c) == Z3_L_TRUE);
+    Z3_solver_dec_ref(ctx, solver);
+    Z3_del_context(ctx);
+}
+
 static Z3_context g_last_error_ctx = nullptr;
 static Z3_error_code g_last_error_code = Z3_OK;
 static int g_error_handler_calls = 0;
@@ -1776,6 +1815,7 @@ void tst_api() {
     test_solver_seq_params();
     test_strict_real_maximize();
     test_strict_real_maximize_disjunction();
+    test_propagator_fixed_by_equal_term();
     test_max_with_nl_blocker();
     test_max_with_nl_giveup();
     test_error_handler();
