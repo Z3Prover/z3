@@ -788,7 +788,7 @@ namespace opt {
         if (is_maximize && m_optsmt_engine == symbol("symba")) {
             lbool result = symba_opt();
             // Symba records a separate witness for each objective in set_max.
-            if (result == l_true && m_models[obj_index])
+            if (result == l_true && !is_unbounded(obj_index, is_maximize) && m_models[obj_index])
                 m_best_model = m_models[obj_index];
             return result;
         }
