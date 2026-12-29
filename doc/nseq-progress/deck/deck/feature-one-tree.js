@@ -5,8 +5,8 @@
 // propagation runs to a fixpoint, and a split lays each branch it tries on the one live node as a transparent sheet
 // and peels it off again (a trail scope pushed and popped). The rack beside the card keeps every peeled sheet, stamped
 // undone and tethered to the card; all three are children of the root, and the rack's lanes say what each branch's edge
-// adds to the depth count the bound limits: "free" for this split's progress edges, "+1 toward bound" for the edge that
-// brings in the fresh X′. A teaching model computed in the browser.
+// adds to the depth count that the depth bound limits: "free: no depth cost" for this split's progress edges, "+1 toward
+// depth bound" for the edge that brings in the fresh X′. A teaching model computed in the browser.
 window.CracktroDeck.slide({
   id: "feature-one-tree",
   scope: true,
@@ -14,6 +14,7 @@ window.CracktroDeck.slide({
     .ot { color: var(--ink); font: 400 21px/1.4 var(--sans);
       --ink: light-dark(#1f2328, #e6edf3); --ac: light-dark(#374bbb, #7b8ae0); --dim: light-dark(#afb8c1, #3d444d);
       --surf: light-dark(#ffffff, #151b23); --edge: light-dark(#d0d7de, #30363d); --halo: light-dark(#f6f8fa, #0b1024);
+      --mut: light-dark(#59636e, #8b949e);
       --tint: color-mix(in srgb, var(--ac) 16%, light-dark(#ffffff, #151b23));
       --red: light-dark(#a40e26, #f85149); --ok: light-dark(#116329, #3fb950);
       --film: color-mix(in srgb, var(--ac) 7%, light-dark(#ffffff, #151b23)); --shade: light-dark(rgb(31 35 40 / .16), rgb(0 0 0 / .6)); }
@@ -44,6 +45,10 @@ window.CracktroDeck.slide({
     .ot .ot-drawer { fill: var(--surf); stroke: var(--dim); stroke-width: 2; stroke-dasharray: 8 6; }
     .ot .ot-drt { fill: var(--ink); font: 400 20px/1 var(--sans); }
     .ot .ot-chipr { fill: var(--halo); stroke: var(--dim); stroke-width: 2; stroke-dasharray: 6 5; }
+    /* At rest on the last step the card's text drops to muted grey, so the rack holds the eye; nothing muted stays on tint. */
+    .ot.ot-rest .ot-cardg :is(text, tspan) { fill: var(--mut); transition: fill .45s, stroke .45s; }
+    .ot.ot-rest .ot-cardg .ot-ct.ot-var { stroke: var(--surf); }
+    .ot.ot-rest .ot-cardg .ot-cell.ot-var { fill: var(--surf); stroke: var(--mut); transition: fill .45s, stroke .45s; }
     .ot .ot-prop { fill: none; stroke: var(--ac); stroke-width: 3; stroke-linecap: round; }
     .ot .ot-tg { transform-box: fill-box; transform-origin: 50% 100%; transition: transform .6s cubic-bezier(.3, .7, .2, 1), opacity .4s, visibility 0s; }
     .ot .ot-tg.ot-down { transform: translateY(70px) scaleY(.2); opacity: 0; visibility: hidden; transition: transform .55s ease-in, opacity .35s .2s, visibility 0s .55s; }
@@ -51,6 +56,7 @@ window.CracktroDeck.slide({
     .ot .ot-off { opacity: 0; visibility: hidden; }
     .ot .ot-fd.ot-off { transition: opacity .25s ease-in, visibility 0s .25s; }
     .ot .ot-lb.ot-fd:not(.ot-off), .ot .ot-chip.ot-fd:not(.ot-off) { transition: opacity .35s ease-out .55s, visibility 0s .55s; }
+    .ot.ot-rest .ot-cardg .ot-lb.ot-fd:not(.ot-off) { transition: opacity .35s ease-out .55s, visibility 0s .55s, fill .45s, stroke .45s; }
     .ot.ot-k0 .ot-la { visibility: hidden; }
     .ot.ot-k0 .ot-lb { transform: translateY(-70px); }
     .ot .ot-sh { transform-box: view-box; transform-origin: 628px 565px; opacity: 0; visibility: hidden; transform: translate(var(--tx), var(--ty)) scale(.22) rotate(var(--r)); }
@@ -71,7 +77,8 @@ window.CracktroDeck.slide({
     .ot .ot-panel { fill: var(--surf); stroke: var(--edge); stroke-width: 2; transition: stroke .5s, stroke-width .5s; }
     .ot.ot-end :is(.ot-card, .ot-tab) { stroke: var(--edge); stroke-width: 2; }
     .ot.ot-end .ot-panel { stroke: var(--ac); stroke-width: 3; }
-    .ot .ot-lane, .ot .ot-lim { fill: var(--ink); font: 400 20px/1 var(--sans); }
+    .ot .ot-lim { fill: var(--ink); font: 400 20px/1 var(--sans); }
+    .ot .ot-lane { fill: var(--ac); font: 700 20px/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; paint-order: stroke; stroke: var(--surf); stroke-width: 6px; stroke-linejoin: round; }
     .ot .ot-teth { fill: none; stroke: var(--dim); stroke-width: 3; stroke-dasharray: 6 7; stroke-linecap: round; transition: stroke .3s, opacity .35s, visibility 0s; }
     .ot .ot-teth.ot-on { stroke: var(--ac); }
     .ot .ot-knot { fill: var(--ac); stroke: var(--surf); stroke-width: 3; }
@@ -120,6 +127,12 @@ window.CracktroDeck.slide({
     .ot .ot-rv { color: var(--ink); font: 600 22px/1.1 var(--mono); }
     .ot .ot-rn { color: var(--ink); font: 400 20px/1.1 var(--sans); }
     .ot .ot-rcam { width: 22px; height: 22px; margin-right: 6px; vertical-align: -4px; fill: none; stroke: var(--ok); stroke-width: 2.2; stroke-linejoin: round; }
+    /* At rest on the last step the lever bench is muted too; its buttons keep a --mut border, so they still read as controls. */
+    .ot.ot-rest :is(.ot-blab, .ot-rv, .ot-rn) { color: var(--mut); transition: color .45s; }
+    .ot.ot-rest .ot-rcam { stroke: var(--mut); }
+    .ot.ot-rest .ot-lv { color: var(--mut); border-color: var(--mut); transition: color .45s, border-color .45s, background-color .45s; }
+    .ot.ot-rest .ot-lv[aria-pressed="true"] { background: var(--mut); color: var(--surf); }
+    .ot.ot-rest .ot-lv:not([aria-pressed="true"]):hover { color: var(--ink); }
     .ot .ot-cap { position: absolute; right: 760px; top: 916px; margin: 0; padding: 4px 12px; border-radius: 8px; background: var(--surf); color: var(--ink); font: 400 20px/1.3 var(--sans); text-align: right; }
     .ot .ot-prompt { position: absolute; left: 1216px; top: 864px; width: 608px; box-sizing: border-box; min-height: 112px; margin: 0; padding: 16px 22px; border: 2px solid var(--ac); border-radius: 14px; background: var(--surf); color: var(--ink); font: 500 24px/1.35 var(--sans); }
     .ot .ot-prompt b { color: var(--ac); font-weight: 700; }
@@ -291,9 +304,9 @@ window.CracktroDeck.slide({
       ["e", "a"].map((b) => s("g", { transform: pose(SLOT[b]) }, R(-SLOT[b].w / 2, -50, SLOT[b].w, 100, "ot-ghost", 10))),
     );
     // The lanes label the rack's rows, so they come and go with its sheets; X′ first shows on an offered sheet.
-    const lanes = s("g", { class: "ot-fd" }, T(1240, 414, "ot-lane", "free"), T(1240, 585, "ot-lane", ["+1 toward bound: fresh ", V("X′")]));
-    // The bound's rule, not a visit of these runs: a plaque square to the page under the bound line, with no tether.
-    const PL = { x: 1236, y: 734, w: 492, h: 64, r: 6 };
+    const lanes = s("g", { class: "ot-fd" }, T(1240, 414, "ot-lane", "free: no depth cost"), T(1240, 585, "ot-lane", ["+1 toward depth bound: fresh ", V("X′")]));
+    // The depth bound's rule, not a visit of these runs: a plaque square to the page under the depth-bound line, with no tether.
+    const PL = { x: 1236, y: 734, w: 514, h: 64, r: 6 };
     const limits = s(
       "g",
       { class: "ot-fd" },
@@ -301,15 +314,15 @@ window.CracktroDeck.slide({
       T(1750, 712, "ot-lim", "depth bound", { "text-anchor": "end" }),
       R(PL.x, PL.y, PL.w, PL.h, "ot-rule", PL.r),
       s("path", { d: `M${PL.x + PL.r},${PL.y} H${PL.x + 8} V${PL.y + PL.h} H${PL.x + PL.r} A${PL.r},${PL.r} 0 0 1 ${PL.x},${PL.y + PL.h - PL.r} V${PL.y + PL.r} A${PL.r},${PL.r} 0 0 1 ${PL.x + PL.r},${PL.y} Z`, class: "ot-rulebar" }),
-      T(PL.x + 24, PL.y + 25, "ot-rulet", "open at the bound: cut off, no verdict"),
-      T(PL.x + 24, PL.y + 53, "ot-lim", [s("tspan", { class: "ot-ruleq" }, "no fit and a cutoff?"), " double the bound and rerun"]),
+      T(PL.x + 24, PL.y + 25, "ot-rulet", "open at the depth bound: cut off, no verdict"),
+      T(PL.x + 24, PL.y + 53, "ot-lim", [s("tspan", { class: "ot-ruleq" }, "no fit and a cutoff?"), " double the depth bound, rerun"]),
     );
     const tree = s(
       "g",
       { class: "ot-in0" },
       R(1216, 300, 608, 548, "ot-panel", 18),
-      T(1240, 346, "ot-title", "Search tree"),
-      T(1240, 378, "ot-psub", "each branch: a sheet laid on the node, then undone"),
+      T(1240, 342, "ot-title", "Search tree"),
+      T(1240, 371, "ot-psub", "each branch: a sheet laid on the node, then undone"),
       lanes,
       ghosts,
       BR.map((b) => teths[b]),
@@ -485,7 +498,7 @@ window.CracktroDeck.slide({
         "+        unsigned next_depth_bound(unsigned d) const { return d >= m_max_search_depth ? m_max_search_depth + 1 : std::min(2 * d, m_max_search_depth); }",
       ],
       mark: [554],
-      note: "When the root ends as a depth cutoff, with no fit found, the bound doubles, up to a maximum, and the search starts again at the root.",
+      note: "When the root ends as a depth cutoff, with no fit found, the depth bound doubles, up to a maximum, and the search starts again at the root.",
       href: "https://github.com/Z3Prover/z3/blob/1711fac2d7202915cf238d722c48db21de91bdc9/src/util/stx_search_tree.h?plain=1#L552-L554",
     });
     const place = (btn, cls) => {
@@ -635,13 +648,13 @@ window.CracktroDeck.slide({
       const say = (b) => `${SHEET[b].t} ${OUTCOME[slotOf(S, b)]}`;
       if (S.rack)
         out.push(
-          `Search tree: a rack of the split's branch sheets, all children of the root, each tethered to the card; its lanes say what a branch counts toward the depth bound. In the lane marked free, ${say("e")} and ${say("a")}; in the lane marked +1 toward bound: fresh X′, ${say("f")}.`,
+          `Search tree: a rack of the split's branch sheets, all children of the root, each tethered to the card; its lanes say what a branch counts toward the depth bound. In the free lane, at no depth cost, ${say("e")} and ${say("a")}; in the +1 toward depth bound lane, for its fresh X′, ${say("f")}.`,
         );
       else if (S.rootX) out.push("Search tree: the root clashes before any split, so no sheet is laid.");
       else out.push("Search tree: two faint sheet outlines wait beside the card, tethered to it; no split yet.");
       if (S.limits)
         out.push(
-          "Under a dashed depth-bound line, a plaque gives the rule: a visit that propagation leaves open at the bound is cut off with no verdict; if no branch fits and a visit was cut off, the bound doubles and the search restarts.",
+          "Under a dashed depth-bound line, a plaque gives the rule: a visit that propagation leaves open at the depth bound is cut off with no verdict; if no branch fits and a visit was cut off, the depth bound doubles and the search restarts.",
         );
       return out.join(" ");
     };
@@ -688,6 +701,8 @@ window.CracktroDeck.slide({
       hide(limits, !S.limits);
       // With the limits shown, the accent outline moves from the card to the search tree, where the result lies.
       el.classList.toggle("ot-end", !!S.limits);
+      // Settled there, until a lever is pressed, the card and the lever bench drop to muted grey, so the rack holds the eye.
+      el.classList.toggle("ot-rest", !!S.limits && !S.st);
       // A status that fades out keeps its last words, so the pill does not shrink to an empty ring as it goes.
       if (STATUS[S.st]) {
         status.replaceChildren(...STATUS[S.st]());
@@ -781,10 +796,10 @@ window.CracktroDeck.slide({
         "A tiny formula of the slide's own, X Y = a b, takes the equation tile of the same card; the membership tile drops into the drawer of registered, empty facets, where a small chip names its facet; the lever bench appears and the prompt asks for a prediction.",
         "The lever adds |X| ≥ 1: a new arithmetic-facet tile rises on the same node card, marked new, same node; the answer: a tile on this node, not a solver of its own.",
         "Propagation sweeps from the equation tile to the arithmetic tile, which gains |X| + |Y| = 2; at the fixpoint there is no conflict and no model, so the node splits; the prompt asks which branch is the first to fit |X| ≥ 1.",
-        "The split offers three branches, all children of the root, as sheets in the rack, each tethered to the one card: X := ε and X := a in the lane marked free, and X := a b X′, whose fresh X′ counts one toward the depth bound, in the lane marked +1 toward bound; the X := ε sheet is laid on the card, |X| = 0 clashes with the bound and the branch is refuted.",
+        "The split offers three branches, all children of the root, as sheets in the rack, each tethered to the one card: X := ε and X := a in the free lane, at no depth cost, and X := a b X′ in the +1 toward depth bound lane, for its fresh X′; the X := ε sheet is laid on the card, |X| = 0 clashes with the length bound and the branch is refuted.",
         "The refuted sheet is peeled off and goes back to its place, stamped undone; the X := a sheet gives Y := b and |X| = 1, which fits: sat, X = a and Y = b, read from the snapshot; X := a b X′ is never tried; the prompt hands over the lever: each bound reruns the search from the root.",
         "|X| ≥ 2 reruns the search from the root: X := ε and X := a clash and are peeled off, stamped undone; X := a b X′, the one branch of this split that counts toward the depth bound, gives X′ := ε and Y := ε: sat, X = a b and Y = ε.",
-        "The last sheet is peeled off too, stamped undone and marked with the snapshot that keeps its answer, so the card is back as it was and all three sheets lie fanned beside it, tethered to it; the limits appear: a plaque under the dashed depth-bound line gives the rule, a visit that propagation leaves open at the bound is cut off with no verdict, and if no branch fits and a visit was cut off, the bound doubles and the search restarts; next: when the membership facet holds a regex, how does nseq search it without listing its words?",
+        "The last sheet is peeled off too, stamped undone and marked with the snapshot that keeps its answer, so the card is back as it was and all three sheets lie fanned beside it, tethered to it; the card and the lever bench drop to muted grey until a lever is pressed; the limits appear: a plaque under the dashed depth-bound line gives the rule, a visit that propagation leaves open at the depth bound is cut off with no verdict, and if no branch fits and a visit was cut off, the depth bound doubles and the search restarts; next: when the membership facet holds a regex, how does nseq search it without listing its words?",
       ],
       onStep(step, total, { direction, instant }) {
         const animate = direction > 0 && !instant && !D.reducedMotion();
@@ -810,9 +825,9 @@ window.CracktroDeck.slide({
       group: "features",
       el,
       notes: [
-        "What: One search node of nseq drawn as a card of facet tiles, beside a rack of the branch sheets its split lays on it, each tethered to the card: a teaching model computed in the browser for (= (str.++ x y) \"ab\") with a length bound (>= (str.len x) k). theory_nseq's constructor registers every facet on the single root node m_root (register_facet_bound: eq, deq, solver = arithmetic, power, mem, ncontains, replace_all, assumption, req, lex, stoi, ho); new_eq_eh puts a sequence equality into the eq facet as a word equation, and add_root_literal hands an arithmetic literal such as the length bound to the solver facet (seq-arith-input). stx::search_tree::propagate_to_fixpoint runs the propagation plugins in registration order, round after round, until a conflict, a round with no change or a round cap that grows with plugins and facets; only then, below the depth bound, a split plugin commits a split. For X·Y = a·b, word_eq_split materializes X := ε first and queues X := a (a block prefix) and X := a·b·X′ (fresh X′, an edge not marked progress). dfs tries the branches on the same live node and pop() undoes each branch's trail scope before the next (drawn as a sheet laid on the card, then peeled back into the rack, stamped undone). All three branches are children of the root: dfs recurses with depth + (cur_edge.is_progress() ? 0 : 1), so a progress edge keeps the depth and any other edge adds one; in this split X := ε and X := a are progress edges and only X := a·b·X′, the edge that brings in the fresh X′, counts toward the depth bound (the rack's lanes: free, and +1 toward bound). A visit that propagation (or the conflict cache) leaves open at the depth bound ends as a depth cutoff, with no split and no verdict; solve() deepens iteratively after a cutoff: while the root ends as a depth cutoff (no branch fits and some visit was cut off), next_depth_bound doubles the bound up to a maximum and the search restarts from the root. The plaque under the bound line states this rule; none of the slide's runs is cut off, because X := a b X′, the only visit whose edge counts toward the bound, is settled sat by propagation before the depth test. solve() pops every scope before it returns, so a sat answer is read from sat_snapshot() (the camera on the sat sheet and in the readout). A split gives up when it stops before covering every case (a resource bound, or a branch it could not decide): once its iterator has no next branch, dfs consults gave_up(), and if it is true the failed branches prove nothing, so the node ends unknown (or at a depth cutoff when another branch hit the bound), never refuted: https://github.com/Z3Prover/z3/blob/3d30d3a1ac0d59f46dfb429952bd77d05049e925/src/util/stx_search_tree.h?plain=1#L263-L267 and https://github.com/Z3Prover/z3/blob/3d30d3a1ac0d59f46dfb429952bd77d05049e925/src/util/stx_search_tree.h?plain=1#L1323-L1325. The chip in the drawer names the membership facet, registered on the node and empty for this formula. The propagated length fact and the clashes are drawn schematically; nseq runs more plugins than the slide shows.",
+        "What: One search node of nseq drawn as a card of facet tiles, beside a rack of the branch sheets its split lays on it, each tethered to the card: a teaching model computed in the browser for (= (str.++ x y) \"ab\") with a length bound (>= (str.len x) k). theory_nseq's constructor registers every facet on the single root node m_root (register_facet_bound: eq, deq, solver = arithmetic, power, mem, ncontains, replace_all, assumption, req, lex, stoi, ho); new_eq_eh puts a sequence equality into the eq facet as a word equation, and add_root_literal hands an arithmetic literal such as the length bound to the solver facet (seq-arith-input). stx::search_tree::propagate_to_fixpoint runs the propagation plugins in registration order, round after round, until a conflict, a round with no change or a round cap that grows with plugins and facets; only then, below the depth bound, a split plugin commits a split. For X·Y = a·b, word_eq_split materializes X := ε first and queues X := a (a block prefix) and X := a·b·X′ (fresh X′, an edge not marked progress). dfs tries the branches on the same live node and pop() undoes each branch's trail scope before the next (drawn as a sheet laid on the card, then peeled back into the rack, stamped undone). All three branches are children of the root: dfs recurses with depth + (cur_edge.is_progress() ? 0 : 1), so a progress edge keeps the depth and any other edge adds one; in this split X := ε and X := a are progress edges and only X := a·b·X′, the edge that brings in the fresh X′, counts toward the depth bound (the rack's lanes: the free lane, at no depth cost, and the +1 toward depth bound lane). A visit that propagation (or the conflict cache) leaves open at the depth bound ends as a depth cutoff, with no split and no verdict; solve() deepens iteratively after a cutoff: while the root ends as a depth cutoff (no branch fits and some visit was cut off), next_depth_bound doubles the depth bound up to a maximum and the search restarts from the root. The plaque under the depth-bound line states this rule; none of the slide's runs is cut off, because X := a b X′, the only visit whose edge counts toward the depth bound, is settled sat by propagation before the depth test. solve() pops every scope before it returns, so a sat answer is read from sat_snapshot() (the camera on the sat sheet and in the readout). A split gives up when it stops before covering every case (a resource bound, or a branch it could not decide): once its iterator has no next branch, dfs consults gave_up(), and if it is true the failed branches prove nothing, so the node ends unknown (or at a depth cutoff when another branch hit the depth bound), never refuted: https://github.com/Z3Prover/z3/blob/3d30d3a1ac0d59f46dfb429952bd77d05049e925/src/util/stx_search_tree.h?plain=1#L263-L267 and https://github.com/Z3Prover/z3/blob/3d30d3a1ac0d59f46dfb429952bd77d05049e925/src/util/stx_search_tree.h?plain=1#L1323-L1325. The chip in the drawer names the membership facet, registered on the node and empty for this formula. The propagated length fact and the clashes are drawn schematically; nseq runs more plugins than the slide shows.",
         "Why: It fixes the frame the band builds on: one live node whose facets hold every constraint kind, propagation to a fixpoint, and splits that lay branches on that node and undo them, where an edge not marked progress counts one toward the depth bound (in this split, the fresh-variable branch). Facet counts and per-facet cards come on facet-zoo; recorded walks and node counts on search-tree; split order and costs on solver-lineup and membership-splits; how a refuted node hands back its assumptions on feature-sound-conflicts and dependency-cores; regexes on feature-regex-engine.",
-        "When: The entry opens what-is-nseq's root-node card (equation tile X a b = b a X, membership tile X ∈ a*). Step 1 swaps in X Y = a b (the membership tile drops into the drawer, where a chip names its facet) and asks the prediction: let the room answer before step 2 shows the arithmetic tile on the same card. Steps 3 to 5 run propagation and the split for |X| ≥ 1 (step 3 asks which branch fits first: let the room guess before step 4 lays the first sheet; the rack's lanes say what each branch counts toward the depth bound, not tree depth); step 6 reruns with |X| ≥ 2, where only the fresh-variable branch survives; step 7 peels the last sheet off, so all three lie stamped undone in the rack, tethered to the one card, moves the accent outline to the search tree and names the limits (the plaque under the bound line is the general rule, not a visit of this run: no run here is cut off); the caption adds what the stage leaves out, that a split which stops before covering every case proves nothing with its failed branches and never refutes its node. Then press the bound buttons: none answers at once with X := ε, and |X| ≥ 3 clashes at the root, so no sheet is laid. Outgoing question: when the membership facet, the chip in the drawer, holds a regex, how does nseq search it without listing its words? feature-regex-engine answers.",
+        "When: The entry opens what-is-nseq's root-node card (equation tile X a b = b a X, membership tile X ∈ a*). Step 1 swaps in X Y = a b (the membership tile drops into the drawer, where a chip names its facet) and asks the prediction: let the room answer before step 2 shows the arithmetic tile on the same card. Steps 3 to 5 run propagation and the split for |X| ≥ 1 (step 3 asks which branch fits first: let the room guess before step 4 lays the first sheet; the rack's lanes say what each branch counts toward the depth bound, not tree depth); step 6 reruns with |X| ≥ 2, where only the fresh-variable branch survives; step 7 peels the last sheet off, so all three lie stamped undone in the rack, tethered to the one card, moves the accent outline to the search tree, mutes the card and the lever bench until a lever is pressed, and names the limits (the plaque under the depth-bound line is the general rule, not a visit of this run: no run here is cut off); the caption adds what the stage leaves out, that a split which stops before covering every case proves nothing with its failed branches and never refutes its node. Then press the length-bound buttons: none answers at once with X := ε, and |X| ≥ 3 clashes at the root, so no sheet is laid. Outgoing question: when the membership facet, the chip in the drawer, holds a regex, how does nseq search it without listing its words? feature-regex-engine answers.",
       ].join("\n"),
       ...st,
       leave() {
