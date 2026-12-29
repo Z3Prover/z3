@@ -26,6 +26,9 @@ Notes:
 #include "tactic/ff/ff2bv_tactic.h"
 #include "tactic/core/simplify_tactic.h"
 #include "ast/simplifiers/seq_regular_simplifier.h"
+#include "ast/seq_decl_plugin.h"
+#include "ast/arith_decl_plugin.h"
+#include "tactic/arith/propagate_ineqs_tactic.h"
 #include "tactic/dependent_expr_state_tactic.h"
 #include "params/smt_params_helper.hpp"
 #include "tactic/core/elim_uncnstr_tactic.h"
@@ -79,6 +82,50 @@ public:
             result.push_back(in.get());
     }
 };
+
+class automatic_seq_bounds_tactic : public dependent_expr_state_tactic {
+public:
+    automatic_seq_bounds_tactic(ast_manager& m):
+        dependent_expr_state_tactic(m, params_ref{},
+            [](auto& m, auto& p, auto& s) -> dependent_expr_simplifier* {
+                return alloc(bound_simplifier, m, p, s);
+            }) {}
+
+    tactic* translate(ast_manager& m) override {
+        return alloc(automatic_seq_bounds_tactic, m);
+    }
+
+    void operator()(goal_ref const& in, goal_ref_buffer& result) override {
+        if (!in->proofs_enabled()) {
+            auto& m = in->m();
+            seq_util seq(m);
+            arith_util arith(m);
+            obj_hashtable<expr> lowers, uppers;
+            for (unsigned i = 0; i < in->size(); ++i) {
+                expr* f = in->form(i), * lhs = nullptr, * rhs = nullptr;
+                bool negated = m.is_not(f, f);
+                if (!(arith.is_le(f, lhs, rhs) || arith.is_lt(f, lhs, rhs) ||
+                      arith.is_ge(f, rhs, lhs) || arith.is_gt(f, rhs, lhs)))
+                    continue;
+                if (negated)
+                    std::swap(lhs, rhs);
+                if (seq.str.is_length(lhs) && arith.is_numeral(rhs))
+                    uppers.insert(lhs);
+                else if (seq.str.is_length(rhs) && arith.is_numeral(lhs))
+                    lowers.insert(rhs);
+                else
+                    continue;
+                // Bounds from both directions can expose a fixed string
+                // length before the SMT solver starts exploring word values.
+                if (lowers.contains(lhs) || uppers.contains(rhs)) {
+                    dependent_expr_state_tactic::operator()(in, result);
+                    return;
+                }
+            }
+        }
+        result.push_back(in.get());
+    }
+};
 }
 
 tactic * mk_default_tactic(ast_manager & m, params_ref const & p) {
@@ -88,6 +135,7 @@ tactic * mk_default_tactic(ast_manager & m, params_ref const & p) {
     if (theory_bv_params::is_intblast(p))
         theory_bv_params::set_intblast_defaults(main_p);
     tactic * st = using_params(and_then(regular, mk_simplify_tactic(m, p),
+                                        alloc(automatic_seq_bounds_tactic, m),
                                         cond(mk_and(mk_is_propositional_probe(), mk_not(mk_produce_proofs_probe())),
                                              mk_lazy_tactic(m, p, [&](auto& m, auto const& p) { return mk_fd_tactic(m, p); }),
                                         cond(mk_is_qfbv_probe(), mk_lazy_tactic(m, p, [&](auto& m, auto const& p) { return theory_bv_params::is_intblast(p) ? mk_intblast_tactic(m, p) : mk_qfbv_tactic(m, p); }, qfbv_tactic_params::collect_param_descrs),

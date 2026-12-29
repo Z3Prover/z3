@@ -4200,8 +4200,50 @@ static void check_eq2bv_under_integer_logic() {
     }
 }
 
+static void check_bounded_string_preprocessing() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    cmd_context cmd(false, &m);
+    cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+    std::ostringstream out;
+    cmd.set_regular_stream(out);
+    std::istringstream input(R"(
+(set-logic ALL)
+(set-option :model_validate true)
+(declare-fun s () String)
+(declare-fun generated_1 () String)
+(assert (not (= (str.len (str.++
+  (str.replace
+    (str.substr (str.substr (str.replace s "9" s) (str.to_code s) (+ 12 0))
+      (div (ite true 255 12) (* 255 1))
+      (seq.last_indexof (ite false s "-") (str.replace "-" "0" s)))
+    (ite (<= (str.to_int s) (seq.last_indexof "0" "-"))
+      (ite (str.suffixof s generated_1) (str.++ "-" "9") (str.replace s s "9"))
+      (str.replace (ite false "9" s) (ite true s "9") (ite false s "-")))
+    (str.++ (str.substr (str.substr "0" 12 12) (abs 0) (- 3 1))
+      (str.replace (str.replace "0" s s) (ite false s "-") (str.at "-" 0))))
+  (str.replace
+    (str.++ (str.replace (str.++ "0" "-") (str.replace "9" s "0") "-")
+      (str.replace s (str.++ s s) (str.at "-" 1)))
+    (str.from_int (str.len s))
+    (str.replace (str.from_code 3)
+      (str.at (str.substr "0" 255 0) (str.indexof "0" "-" 12))
+      (str.at (str.at s 1) (* 12 0)))))) 1)))
+(assert (<= (- (- (- (str.len s) 1) (+ 1 1)) (+ (+ 1 1) 1)) 3))
+(assert (> (- (- (- (str.len s) 1) (+ 1 1)) (+ (+ 1 1) 1)) 0))
+(assert (not (> (str.len s) 12)))
+(assert (not (= (str.len s) 0)))
+(assert (= (str.at (str.substr s 6 (- (str.len s) 6)) 0) "0"))
+(assert (str.contains generated_1 "228208082"))
+(check-sat)
+)");
+    ENSURE(parse_smt2_commands(cmd, input));
+    ENSURE(out.str() == "sat\n");
+}
+
 void tst_smt_context()
 {
+    check_bounded_string_preprocessing();
     check_eq2bv_under_integer_logic();
     check_lra_quantified_ite();
     check_spacer_arith_distinct_proof();
