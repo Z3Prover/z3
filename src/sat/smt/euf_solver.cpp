@@ -202,7 +202,8 @@ namespace euf {
 
         for (auto const& [var, value] : m_initial_values) {
             if (m.is_bool(var)) {
-                auto lit = expr2literal(var);
+                // a constant that does not occur in the assertions of this solver has no node
+                auto lit = get_enode(var) ? expr2literal(var) : sat::null_literal;
                 if (lit == sat::null_literal) {
                     IF_VERBOSE(5, verbose_stream() << "no literal associated with " << mk_pp(var, m) << " := " << mk_pp(value, m) << "\n");
                     continue;
