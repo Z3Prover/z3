@@ -212,6 +212,11 @@ br_status bvarray2uf_rewriter_cfg::reduce_app(func_decl * f, unsigned num, expr 
         expr_ref t(m_manager);
         t = m_manager.mk_app(f, num, args);
 
+        // Each array term gets its own fresh function, so distinct applications
+        // (F x) and (F y) would lose congruence: x = y no longer implies F x = F y.
+        if (is_bv_array(t) && num > 0)
+            throw default_exception("not handled by bvarray2uf");
+
         if (is_bv_array(t)) {
             // From [1]: For every array term t we create a fresh uninterpreted function f_t.
             f_t = mk_uf_for_array(t);

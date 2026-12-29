@@ -425,6 +425,8 @@ namespace arith {
         lbool check_nla(unsigned level);
         bool check_bv_terms();
         bool check_bv_term(app* n);
+        bool is_bv_bounded(expr* x, unsigned sz);
+        expr_ref mk_bv_mod(expr* x, unsigned sz);
         void add_lemmas();
         void propagate_nla();
         void add_equality(lpvar v, rational const& k, lp::explanation const& exp);

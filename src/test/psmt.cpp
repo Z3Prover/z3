@@ -24,9 +24,11 @@ Abstract:
 #include "tactic/tactic.h"
 #include "tactic/smtlogics/qfbv_tactic.h"
 #include "util/cancel_eh.h"
+#include "util/gparams.h"
 #include "util/scoped_timer.h"
 #include <iostream>
 #include <sstream>
+#include <thread>
 
 // Regression test for GitHub issue #9985:
 //
@@ -233,7 +235,41 @@ static void tst_parallel_qfbv() {
     }
 }
 
+static void tst_parallel_incomplete_worker() {
+    if (std::thread::hardware_concurrency() < 3)
+        return;
+    struct scoped_threads {
+        std::string saved = gparams::get_value("smt.threads");
+        ~scoped_threads() { gparams::set("smt.threads", saved.c_str()); }
+    } restore_threads;
+    ast_manager m;
+    reg_decl_plugins(m);
+    cmd_context cmd(false, &m);
+    cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+    std::ostringstream output;
+    cmd.set_regular_stream(output);
+    std::istringstream input(R"(
+(set-option :smt.threads 3)
+(set-option :model_validate true)
+(declare-fun x () String)
+(assert
+ (let ((?x9 (str.len x)))
+ (let (($x28 (> ?x9 3)))
+ (let (($x26 (forall ((n Int) )(! (let ((?x14 (str.to_code (str.at x n))))
+ (let (($x17 (<= ?x14 90)))
+ (let (($x24 (and (> 60 ?x14) $x17 (>= (+ 1 (str.to_code (str.at x (- n 1)))) ?x14))))
+ (=> (and (<= 0 n) (< n (str.len x))) $x24)))) :qid k!4))))
+ (and $x26 $x28)))))
+(check-sat)
+)");
+    cancel_eh<reslimit> eh(m.limit());
+    scoped_timer timer(60000, &eh);
+    VERIFY(parse_smt2_commands(cmd, input));
+    ENSURE(output.str() == "sat\n");
+}
+
 void tst_psmt() {
+    tst_parallel_incomplete_worker();
     tst_psmt_worker();
     tst_parallel_qfbv();
 }

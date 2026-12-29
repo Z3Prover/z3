@@ -13,8 +13,8 @@ on:
       - 'fstar/tools/build_ocaml_checker.ps1'
       - 'fstar/tools/test_checker_scope.py'
       - 'fstar/tools/run_swarm_scope.py'
-      - 'fstar/tools/run_independent_incremental.py'
-      - 'fstar/tools/test_independent_incremental.py'
+      - 'fstar/tools/run_incremental.py'
+      - 'fstar/tools/test_incremental.py'
   workflow_dispatch:
     inputs:
       probe_auth:
@@ -41,14 +41,14 @@ jobs:
           sparse-checkout: |
             .github
             fstar/tools
-            fstar/ocaml_runtime
+            fstar/runtime/ocaml
             src/api/ml
           persist-credentials: false
       - name: Test swarm coordination and handoff rules
         run: node --test .github/scripts/pulse-swarm.test.cjs .github/scripts/pulse-swarm-report.test.cjs .github/scripts/pulse-swarm-campaign.test.cjs .github/scripts/pulse-swarm-pr.test.cjs .github/scripts/pulse-swarm-integrate.test.cjs
       - name: Test isolated checker preparation and full-scope replay
         working-directory: fstar/tools
-        run: python3 -m unittest test_checker_scope test_independent_incremental -v
+        run: python3 -m unittest test_checker_scope test_incremental -v
       - name: Test immutable pre-agent native build snapshots
         run: python3 -m unittest discover -s .github/scripts -p test_pulse_swarm_cache.py -v
       - name: Test disposable integration isolation against hostile candidate code

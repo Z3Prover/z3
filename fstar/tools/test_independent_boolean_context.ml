@@ -1,6 +1,6 @@
-module N = Z3BooleanNormalForm
-module B = Z3BoundedBoolEquiv
-module A = Z3AstTheory
+module N = Z3_Bool_NormalForm
+module B = Z3_Bool_TruthTable
+module A = Z3_Ast_Syntax
 
 let reference s t =
   N.normal_equivalent s t || N.direct_contextual_equivalent s t ||

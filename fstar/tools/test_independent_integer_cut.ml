@@ -1,17 +1,17 @@
-module A = Z3AstTheory
-module T = Z3OperatorTags
-module U = Z3UnifiedProofSyntax
-module S = Z3DatatypeSignature
-module R = Z3ClauseSyntax
-module C = Z3LpIntegerCutSyntax
-module K = Z3SortedProof
+module A = Z3_Ast_Syntax
+module T = Z3_Ast_Tags
+module U = Z3_Proof_Syntax
+module S = Z3_Datatype_Signature
+module R = Z3_Proof_Clause
+module C = Z3_Arith_Linear_IntegerCutSyntax
+module K = Z3_Proof_Checker
 
 let require value message = if not value then failwith message
 let int_sort = A.SortApp (A.IntSymbol, [])
 let variable name =
   A.App ({ A.decl_name = name; domain = []; range = int_sort;
            interp = None; int_params = [] }, [])
-let numeral n = Z3LpGomorySyntax.integer (Z.of_int n)
+let numeral n = Z3_Arith_Linear_GomorySyntax.integer (Z.of_int n)
 let arithmetic name tag args =
   A.App ({ A.decl_name = name; domain = List.map A.get_sort args;
            range = int_sort; interp = Some tag; int_params = [] }, args)
