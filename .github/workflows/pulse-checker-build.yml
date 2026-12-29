@@ -16,6 +16,10 @@ on:
   workflow_run:
     workflows: [Nightly Build]
     types: [completed]
+  # Independent master builds for downstream regressions (Z3Prover/bench),
+  # even when the nightly fails; only nightly-triggered builds publish.
+  schedule:
+    - cron: '30 5 * * *'
   workflow_dispatch:
 
 permissions:
@@ -71,7 +75,7 @@ jobs:
         run: bash .github/scripts/install-pulse-checker-toolchains.sh
 
       - name: Build Z3, verify the checker dependency closure, and link both standalone checkers
-        if: ${{ github.event_name != 'workflow_run' && github.event_name != 'workflow_dispatch' }}
+        if: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}
         timeout-minutes: 120
         run: |
           set -euo pipefail
@@ -95,7 +99,7 @@ jobs:
           exit "$status"
 
       - name: Build Z3 for the independent and Cherry checkers
-        if: ${{ github.event_name == 'workflow_run' || github.event_name == 'workflow_dispatch' }}
+        if: ${{ github.event_name != 'push' && github.event_name != 'pull_request' }}
         timeout-minutes: 120
         run: |
           set -euo pipefail
@@ -114,7 +118,7 @@ jobs:
             2>&1 | tee "$REPORT_DIR/z3-install.log"
 
       - name: Verify and build the independent OCaml checker
-        if: ${{ github.event_name == 'workflow_run' || github.event_name == 'workflow_dispatch' }}
+        if: ${{ github.event_name != 'push' && github.event_name != 'pull_request' }}
         timeout-minutes: 60
         env:
           SOURCE_REF: ${{ github.event.workflow_run.head_branch || github.ref_name }}
@@ -186,7 +190,7 @@ jobs:
           PY
 
       - name: Build the Cherry baseline from the same source revision
-        if: ${{ github.event_name == 'workflow_run' || github.event_name == 'workflow_dispatch' }}
+        if: ${{ github.event_name != 'push' && github.event_name != 'pull_request' }}
         timeout-minutes: 60
         run: |
           set -euo pipefail
@@ -198,7 +202,7 @@ jobs:
             2>&1 | tee "$REPORT_DIR/cherry-build.log"
 
       - name: Package and smoke-test the standalone checker artifacts
-        if: ${{ github.event_name != 'workflow_run' && github.event_name != 'workflow_dispatch' }}
+        if: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}
         run: |
           set -euo pipefail
           eval "$(opam env --switch="$OPAM_SWITCH")"
@@ -214,7 +218,7 @@ jobs:
             --output-dir "$RUNNER_TEMP/checker-artifacts/cherry"
 
       - name: Package and smoke-test the nightly Cherry baseline
-        if: ${{ github.event_name == 'workflow_run' || github.event_name == 'workflow_dispatch' }}
+        if: ${{ github.event_name != 'push' && github.event_name != 'pull_request' }}
         run: |
           set -euo pipefail
           python3 fstar/tools/package_checker.py \
@@ -223,7 +227,7 @@ jobs:
             --output-dir "$RUNNER_TEMP/checker-artifacts/cherry"
 
       - name: Package and smoke-test the independent OCaml checker
-        if: ${{ github.event_name == 'workflow_run' || github.event_name == 'workflow_dispatch' }}
+        if: ${{ github.event_name != 'push' && github.event_name != 'pull_request' }}
         run: |
           set -euo pipefail
           eval "$(opam env --switch="$OPAM_SWITCH")"
@@ -235,7 +239,7 @@ jobs:
             --output-dir "$RUNNER_TEMP/checker-artifacts/independent"
 
       - name: Upload standalone independent OCaml checker
-        if: ${{ github.event_name == 'workflow_run' || github.event_name == 'workflow_dispatch' }}
+        if: ${{ github.event_name != 'push' && github.event_name != 'pull_request' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: pulse-checker-independent-ocaml-linux-x86_64
@@ -244,7 +248,7 @@ jobs:
           retention-days: 14
 
       - name: Upload standalone OCaml checker
-        if: ${{ github.event_name != 'workflow_run' && github.event_name != 'workflow_dispatch' }}
+        if: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: pulse-checker-ocaml-linux-x86_64
