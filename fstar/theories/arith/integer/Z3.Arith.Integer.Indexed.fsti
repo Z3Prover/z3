@@ -1,6 +1,6 @@
 module Z3.Arith.Integer.Indexed
 
-#set-options "--fuel 1 --ifuel 0 --z3rlimit 10 --smtencoding.nl_arith_repr native"
+#set-options "--fuel 1 --ifuel 1 --z3rlimit 10 --smtencoding.nl_arith_repr native"
 
 open Z3.Ast.Syntax
 module A = Z3.Arith.Linear.Syntax

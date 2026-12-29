@@ -8,7 +8,7 @@ const BUILD_REPORTS = new Map([
 ]);
 const REGRESSIONS = ".github/workflows/pulse-checker-regressions.yml";
 const WORKFLOW = "pulse-checker-repair";
-const allowedFile = /^fstar\/(?:[A-Z][A-Za-z0-9_.]*\.(?:fst|fsti)|runtime/ocaml\/[A-Za-z0-9_]+\.ml|tools\/(?:checker_modules\.json|build_(?:ocaml|cherry)_checker\.ps1|test_[A-Za-z0-9_]+\.(?:py|ml))|benchmarks\/repair\/[A-Za-z0-9_-]+\.smt2)$/;
+const allowedFile = /^fstar\/(?:[A-Z][A-Za-z0-9_.]*\.(?:fst|fsti)|runtime\/ocaml\/[A-Za-z0-9_]+\.ml|tools\/(?:checker_modules\.json|build_(?:ocaml|cherry)_checker\.ps1|test_[A-Za-z0-9_]+\.(?:py|ml))|benchmarks\/repair\/[A-Za-z0-9_-]+\.smt2)$/;
 
 function positiveInteger(value) {
     const number = Number(value);
@@ -148,10 +148,7 @@ function validatePayload(text, baseSha) {
     return data;
 }
 
-function loadPayload({ output, filename, baseSha }) {
-    const items = output.items.filter(item => item.type === "publish_pulse_repair");
-    if (items.length !== 1 || !/^[0-9a-f]{64}$/.test(items[0].payload_sha256))
-        throw new Error("Expected exactly one repair payload SHA-256");
+function readPayloadFile(filename) {
     if (!fs.lstatSync(filename).isFile())
         throw new Error("Repair payload must be a regular file");
     const descriptor = fs.openSync(filename, "r");
@@ -164,6 +161,16 @@ function loadPayload({ output, filename, baseSha }) {
     } finally {
         fs.closeSync(descriptor);
     }
+    return bytes;
+}
+
+function loadPayload({ output, filename, baseSha }) {
+    const items = output.items.filter(item => item.type === "publish_pulse_repair");
+    if (items.length !== 1 || !/^[0-9a-f]{64}$/.test(items[0].payload_sha256))
+        throw new Error("Expected exactly one repair payload SHA-256");
+    if (output.items.length !== 1 || output.errors?.length)
+        throw new Error("Repair publication must be the sole successful safe output");
+    const bytes = readPayloadFile(filename);
     if (crypto.createHash("sha256").update(bytes).digest("hex") !== items[0].payload_sha256)
         throw new Error("Repair payload SHA-256 does not match the safe-output request");
     const payload = bytes.toString("utf8");
@@ -173,24 +180,29 @@ function loadPayload({ output, filename, baseSha }) {
 
 const displayText = value => value.replace(/@/g, "@\u200b").replace(/<!--[\s\S]*?-->/g, "");
 
-async function writeRunReport({ github, context, core, directory, outputFile, baseSha, reportDirectory }) {
+// Post-steps must not read safe outputs; the publisher job binds this snapshot
+// to the agent's publish_pulse_repair digest before anything is published.
+async function writeRunReport({ github, context, core, directory, baseSha, reportDirectory }) {
     const lines = ["# Pulse checker repair report", "", `**Trusted base:** \`${baseSha}\``, ""];
     fs.mkdirSync(reportDirectory, { recursive: true });
     try {
         const run = await producer({ github, context });
         lines.push(`[Producer run, attempt ${run.run_attempt}](${run.html_url})`,
             `**Producer conclusion:** ${run.conclusion}`, "");
-        const output = JSON.parse(fs.readFileSync(outputFile, "utf8"));
-        const publications = output.items.filter(item => item.type === "publish_pulse_repair");
-        if (publications.length) {
-            if (output.items.length !== 1 || output.errors?.length)
-                throw new Error("Repair publication must be the sole successful safe output");
-            const payload = loadPayload({
-                output, filename: path.join(directory, "payload.json"), baseSha,
-            });
+        const filename = path.join(directory, "payload.json");
+        let present = true;
+        try {
+            fs.lstatSync(filename);
+        } catch (error) {
+            if (error.code !== "ENOENT") throw error;
+            present = false;
+        }
+        if (present) {
+            const payload = readPayloadFile(filename).toString("utf8");
             const data = validatePayload(payload, baseSha);
             fs.writeFileSync(path.join(reportDirectory, "payload.json"), payload, { flag: "wx" });
-            lines.push("**Publication:** requested; the publisher job reports the issue URL after detection.",
+            lines.push("**Candidate:** recorded; it is published only if the agent's publish_pulse_repair " +
+                "digest matches and threat detection passes. The publisher job reports the issue URL.",
                 `**Agent-reported validation:** ${data.status}. Not independent CI validation.`,
                 "", displayText(data.summary), "", "## Investigation and rule changes", "",
                 displayText(data.report), "", "## Changed files", "",
@@ -199,13 +211,7 @@ async function writeRunReport({ github, context, core, directory, outputFile, ba
                 displayText(JSON.stringify(data.commands, null, 2)), "```",
                 "", "Full sources and validation log are retained in this run's analysis artifact.");
         } else {
-            const noop = output.items.filter(item => item.type === "noop");
-            if (output.items.length === 1 && noop.length === 1 && !output.errors?.length) {
-                lines.push("**Publication:** no issue requested.", "", displayText(noop[0].message));
-            } else {
-                throw new Error("No repair handoff or explicit no-op was recorded: " +
-                    JSON.stringify(output));
-            }
+            lines.push("**Candidate:** none recorded; see the agent's safe-output result for its no-op reason.");
         }
     } catch (error) {
         lines.push("**Publication blocked:** " + displayText(error.message));

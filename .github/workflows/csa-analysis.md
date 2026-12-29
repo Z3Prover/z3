@@ -29,7 +29,7 @@ safe-outputs:
     title-prefix: "[CSA] "
     category: "Agentic Workflows"
     close-older-discussions: true
-  missing-tool:
+  report-missing-tool:
     create-issue: true
   noop:
     report-as-issue: false

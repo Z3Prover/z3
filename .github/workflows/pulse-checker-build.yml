@@ -16,6 +16,10 @@ on:
   workflow_run:
     workflows: [Nightly Build]
     types: [completed]
+  # Independent master builds for downstream regressions (Z3Prover/bench),
+  # even when the nightly fails; only nightly-triggered builds publish.
+  schedule:
+    - cron: '30 5 * * *'
   workflow_dispatch:
 
 permissions:
@@ -51,7 +55,7 @@ jobs:
       - name: Checkout Z3
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ (github.event_name == 'workflow_run' || github.event_name == 'workflow_dispatch') && 'arena' || github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ github.event.workflow_run.head_sha || github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
 
       - name: Prepare build report directory
@@ -71,7 +75,7 @@ jobs:
         run: bash .github/scripts/install-pulse-checker-toolchains.sh
 
       - name: Build Z3, verify the checker dependency closure, and link both standalone checkers
-        if: ${{ github.event_name != 'workflow_run' && github.event_name != 'workflow_dispatch' }}
+        if: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}
         timeout-minutes: 120
         run: |
           set -euo pipefail
@@ -95,7 +99,7 @@ jobs:
           exit "$status"
 
       - name: Build Z3 for the independent and Cherry checkers
-        if: ${{ github.event_name == 'workflow_run' || github.event_name == 'workflow_dispatch' }}
+        if: ${{ github.event_name != 'push' && github.event_name != 'pull_request' }}
         timeout-minutes: 120
         run: |
           set -euo pipefail
@@ -114,8 +118,10 @@ jobs:
             2>&1 | tee "$REPORT_DIR/z3-install.log"
 
       - name: Verify and build the independent OCaml checker
-        if: ${{ github.event_name == 'workflow_run' || github.event_name == 'workflow_dispatch' }}
+        if: ${{ github.event_name != 'push' && github.event_name != 'pull_request' }}
         timeout-minutes: 60
+        env:
+          SOURCE_REF: ${{ github.event.workflow_run.head_branch || github.ref_name }}
         run: |
           set -euo pipefail
           eval "$(opam env --switch="$OPAM_SWITCH")"
@@ -138,16 +144,20 @@ jobs:
           z3 = os.environ["INDEPENDENT_Z3"]
           cache = os.environ["INDEPENDENT_CACHE"]
           version = subprocess.check_output([z3, "-version"], text=True).split()[2]
-          roots = ["glue/native/Z3.Native.Checker.fst"] + [
-              name + ".fst" for name in (
-                  "Z3.FiniteField.Prime", "Z3.Arith.Integer.ModPow",
-                  "Z3.Arith.NumberTheory.CoprimePower", "Z3.Arith.NumberTheory.PrimeEvidence",
-                  "Z3.Checker.ProofIndex", "Z3.FiniteField.Monomial",
-                  "Z3.FiniteField.Polynomial", "Z3.FiniteField.Budget",
-                  "Z3.FiniteField.CompactReplay", "Z3.FiniteField.CompactMetered",
-                  "Z3.FiniteField.CompactPacMetered",
-                  "Z3.FiniteField.CompactCertificate",
-              )
+          roots = [
+              "glue/native/Z3.Native.Checker.fst",
+              "theories/finite_field/Z3.FiniteField.Prime.fst",
+              "theories/arith/integer/Z3.Arith.Integer.ModPow.fst",
+              "theories/arith/number_theory/Z3.Arith.NumberTheory.CoprimePower.fst",
+              "theories/arith/number_theory/Z3.Arith.NumberTheory.PrimeEvidence.fst",
+              "glue/checker/Z3.Checker.ProofIndex.fst",
+              "theories/finite_field/Z3.FiniteField.Monomial.fst",
+              "theories/finite_field/Z3.FiniteField.Polynomial.fst",
+              "theories/finite_field/Z3.FiniteField.Budget.fst",
+              "theories/finite_field/Z3.FiniteField.CompactReplay.fst",
+              "theories/finite_field/Z3.FiniteField.CompactMetered.fst",
+              "theories/finite_field/Z3.FiniteField.CompactPacMetered.fst",
+              "theories/finite_field/Z3.FiniteField.CompactCertificate.fst",
           ]
           closure = checker_scope.verification_closure(
               checker_scope.dependency_command(fstar, roots), Path("fstar"))
@@ -173,7 +183,7 @@ jobs:
           ], check=True)
           source = Path(os.environ["REPORT_DIR"]) / "source.json"
           metadata = json.loads(source.read_text())
-          metadata.update(source_ref="arena",
+          metadata.update(source_ref=os.environ["SOURCE_REF"],
                           ocaml_checker="independent-definition")
           source.write_text(json.dumps(metadata) + "\n")
           (source.parent / "build.json").write_text(json.dumps({
@@ -184,7 +194,7 @@ jobs:
           PY
 
       - name: Build the Cherry baseline from the same source revision
-        if: ${{ github.event_name == 'workflow_run' || github.event_name == 'workflow_dispatch' }}
+        if: ${{ github.event_name != 'push' && github.event_name != 'pull_request' }}
         timeout-minutes: 60
         run: |
           set -euo pipefail
@@ -196,7 +206,7 @@ jobs:
             2>&1 | tee "$REPORT_DIR/cherry-build.log"
 
       - name: Package and smoke-test the standalone checker artifacts
-        if: ${{ github.event_name != 'workflow_run' && github.event_name != 'workflow_dispatch' }}
+        if: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}
         run: |
           set -euo pipefail
           eval "$(opam env --switch="$OPAM_SWITCH")"
@@ -212,7 +222,7 @@ jobs:
             --output-dir "$RUNNER_TEMP/checker-artifacts/cherry"
 
       - name: Package and smoke-test the nightly Cherry baseline
-        if: ${{ github.event_name == 'workflow_run' || github.event_name == 'workflow_dispatch' }}
+        if: ${{ github.event_name != 'push' && github.event_name != 'pull_request' }}
         run: |
           set -euo pipefail
           python3 fstar/tools/package_checker.py \
@@ -221,7 +231,7 @@ jobs:
             --output-dir "$RUNNER_TEMP/checker-artifacts/cherry"
 
       - name: Package and smoke-test the independent OCaml checker
-        if: ${{ github.event_name == 'workflow_run' || github.event_name == 'workflow_dispatch' }}
+        if: ${{ github.event_name != 'push' && github.event_name != 'pull_request' }}
         run: |
           set -euo pipefail
           eval "$(opam env --switch="$OPAM_SWITCH")"
@@ -233,7 +243,7 @@ jobs:
             --output-dir "$RUNNER_TEMP/checker-artifacts/independent"
 
       - name: Upload standalone independent OCaml checker
-        if: ${{ github.event_name == 'workflow_run' || github.event_name == 'workflow_dispatch' }}
+        if: ${{ github.event_name != 'push' && github.event_name != 'pull_request' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: pulse-checker-independent-ocaml-linux-x86_64
@@ -242,7 +252,7 @@ jobs:
           retention-days: 14
 
       - name: Upload standalone OCaml checker
-        if: ${{ github.event_name != 'workflow_run' && github.event_name != 'workflow_dispatch' }}
+        if: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: pulse-checker-ocaml-linux-x86_64

@@ -110,7 +110,10 @@ let lemma_integral_value (x k:int)
   if k >= 0 then (
     RM.natural_bridge (RP.classifier ()) (of_int x) k;
     RI.natural_cast x k)
-  else RI.real_negative_integer (RP.classifier ()) x (-k)
+  else (
+    assert (of_int k == zero -. of_int (-k));
+    assert ((if k < 0 then -k else k) == -k);
+    RI.real_negative_integer (RP.classifier ()) x (-k))
 
 #push-options "--fuel 0 --ifuel 0"
 let lemma_fraction_integer (p v:int) (q:pos)
