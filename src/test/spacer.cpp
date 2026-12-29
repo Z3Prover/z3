@@ -1,3 +1,4 @@
+#include "api/z3.h"
 #include "ast/datatype_decl_plugin.h"
 #include "ast/reg_decl_plugins.h"
 #include "muz/base/dl_context.h"
@@ -56,6 +57,28 @@ static void tst_subsume_canceled() {
     ENSURE(last->get_pob()->has_data());
     ENSURE(last->get_pob()->get_data()->is_subsume());
 }
+
+// x = 1; while (x != 10) x++; assert(x < bound). The lemmas for this loop include a conjunction, which the
+// simplification of the lemmas of a level splits.
+static void tst_simplify_conjunction_lemma() {
+    for (bool safe : { true, false }) {
+        Z3_config cfg = Z3_mk_config();
+        Z3_context ctx = Z3_mk_context(cfg);
+        Z3_del_config(cfg);
+        std::string input =
+            "(set-logic HORN)\n"
+            "(declare-fun inv ((_ BitVec 32)) Bool)\n"
+            "(assert (forall ((x (_ BitVec 32))) (=> (= x #x00000001) (inv x))))\n"
+            "(assert (forall ((x (_ BitVec 32)))"
+            " (=> (and (inv x) (distinct x #x0000000a)) (inv (bvadd x #x00000001)))))\n";
+        input += std::string("(assert (forall ((x (_ BitVec 32))) (=> (inv x) (bvult x ") +
+            (safe ? "#x00000010" : "#x00000008") + "))))\n(check-sat)\n";
+        std::string response = Z3_eval_smtlib2_string(ctx, input.c_str());
+        ENSURE(response == (safe ? "sat\n" : "unsat\n"));
+        Z3_del_context(ctx);
+    }
+}
+
 
 // Not in debug builds: Spacer's debug-only checks of lemmas and invariants call a solver, and
 // report a violation when the resource limit expires in that call.
@@ -137,6 +160,7 @@ static void tst_create_children_canceled() {
 
 void tst_spacer() {
     tst_subsume_canceled();
+    tst_simplify_conjunction_lemma();
 #ifndef Z3DEBUG
     tst_create_children_canceled();
 #endif
