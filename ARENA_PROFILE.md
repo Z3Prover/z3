@@ -23231,3 +23231,27 @@ attribute         #                          535 s
 Observed hotspots: the survey runtime is dominated by `aig-arena2` (gm 20.4 s per goal against 0.028 s for `aig`; 118 of 266 runs hit the 120 s timeout) and by the per-follow-up z3 processes in lookahead mining (one process per probe).
 
 Implemented improvements: F1/F2 arena rewriter sharing fixes; F3 normalized export of kept compound definitions; F4 declining stale compound definitions in batches; F5 splitting negated disjunctions in `assertion_bridge::flatten`. Pipeline `num-exprs` falls 4.5% over the 1,273 affected files, and 102 more goals are decided outright. Details are in `ARENA_NEXT.md`.
+
+## Arena string index rules: 2026-12-29 (on top of 07a8702e1)
+
+Source identity: branch `arena`, parent 07a8702e1. Windows ARM64 Release, Ninja, `-j 6`. Binaries: `z3-fix5` (baseline = parent), `z3-str1` (four rules, rejected), `z3-strmask` (temporary ablation build with an env mask; the source was restored afterwards), `z3-str2` (three rules = this commit). Wall times come from the `runs.jsonl` creation/last-write times and the console log. The phases ran one after another, so they do not overlap.
+
+| phase | command / receipt | wall s | notes |
+|---|---|---:|---|
+| incremental builds | `ninja shell test-arena` (×3; touching `arith_rewriter.h` rebuilds about 113 objects) | (not timed) | |
+| suites | `test-arena` rewrite_arena / arena_rewriter / arena_bv_sharing / arena_seq_rewriter / arena_theory_plugins | (not timed; under 5 s each) | all PASS on `z3-str2` |
+| str1 measure | `string_rules.py --jobs 12`, 6,620 files × 2 binaries | about 1,100 | lost 196 files; rule set rejected |
+| ablation | 7 masks × 1,339 affected files, 10 s timeout | about 4,500 | `len = 0` rule identified |
+| str2 measure | `string_rules.py --jobs 12`, 6,620 files × 2 binaries | about 950 | final |
+
+Timing visualization (one `#` per 300 s, sequential):
+
+```
+ablation      ###############  ~4500 s
+str1 measure  ####             ~1100 s
+str2 measure  ###               ~950 s
+```
+
+Observed hotspots: solver timeouts (10 s) dominate every measurement. The rejected `str.len = 0 → s = ""` rule alone added about 1,800 s of timeouts to the ablation subset.
+
+Implemented improvements: `arith_rewriter::arena_seq_compare` (arena only) adds three rules: `str.indexof >= -1` → true, `str.indexof s t 0` sign ↔ `str.contains`, and `len - indexof >= b` → true for a literal needle. Over 6,620 string files, arena-simplify `num-exprs` is 0.995 and pipeline `num-exprs` is 0.993, with no file larger. Solved files go from 6,180 to 6,193 and total time from 4,374 s to 4,318 s, with no sat/unsat disagreements. Details are in `ARENA_NEXT.md` §3.1.

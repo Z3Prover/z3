@@ -286,6 +286,45 @@ void benchmark_gap_rules() {
 
 }
 
+// ARENA_NEXT.md 3: string length and index comparisons (arith_arena_rules).
+void length_and_index_bounds() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    seq_util q(m);
+    arith_util ar(m);
+    expr_ref s(m.mk_const(symbol("s"), q.mk_string_sort()), m), t(m.mk_const(symbol("t"), q.mk_string_sort()), m);
+    expr_ref n(m.mk_const(symbol("n"), ar.mk_int()), m);
+    expr_ref empty(q.str.mk_string(zstring()), m), eq_sign(q.str.mk_string(zstring("=")), m);
+    expr_ref zero(ar.mk_int(0), m), one(ar.mk_int(1), m), two(ar.mk_int(2), m), minus(ar.mk_int(-1), m);
+    expr_ref index(q.str.mk_index(s, t, zero), m), index_n(q.str.mk_index(s, t, n), m);
+    expr_ref contains(q.str.mk_contains(s, t), m);
+    auto rewrite = [&](expr* e) {
+        expr_ref source(e, m);
+        arena::rewrite_arena a(m);
+        arena::arena_rewriter rw(a);
+        expr_ref output(m);
+        rw(source, output);
+        valid(m, m.mk_eq(source, output));
+        return output;
+    };
+    auto is_empty_test = [&](expr* e, expr* x) {
+        expr *l = nullptr, *r = nullptr;
+        return m.is_eq(e, l, r) && ((l == x && r == empty) || (l == empty && r == x));
+    };
+    // (str.len s) = 0 stays a length constraint: the string solver handles it better than s = "".
+    expr_ref length_zero(m.mk_eq(q.str.mk_length(s), zero), m);
+    ENSURE(!is_empty_test(rewrite(length_zero), s));
+    ENSURE(m.is_true(rewrite(ar.mk_ge(index_n, minus))));
+    ENSURE(m.is_false(rewrite(ar.mk_le(index_n, ar.mk_int(-2)))));
+    ENSURE(rewrite(ar.mk_ge(index, zero)) == contains);
+    ENSURE(rewrite(m.mk_not(m.mk_eq(index, minus))) == contains);
+    expr_ref found(q.str.mk_index(s, eq_sign, zero), m);
+    ENSURE(m.is_true(rewrite(ar.mk_ge(q.str.mk_length(s), ar.mk_add(one, found)))));
+    // len(s) >= 2 + indexof(s, "=", 0) fails for s = "", and indexof s t n >= 0 is not contains.
+    ENSURE(!m.is_true(rewrite(ar.mk_ge(q.str.mk_length(s), ar.mk_add(two, found)))));
+    ENSURE(rewrite(ar.mk_ge(index_n, zero)) != q.str.mk_contains(s, t));
+}
+
 }
 
 void tst_arena_seq_rewriter() {
@@ -294,4 +333,5 @@ void tst_arena_seq_rewriter() {
     sequences_and_characters();
     regular_expressions();
     benchmark_gap_rules();
+    length_and_index_bounds();
 }

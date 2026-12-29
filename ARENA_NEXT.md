@@ -158,6 +158,53 @@ Int `±1` forms, which arena currently keeps as `not` of a comparison; (3) BV si
 `(not (and (not a) (not b)))`. Legacy applies each of (2)–(4) in some form, so they are
 normal-form decisions rather than new reasoning.
 
+### 3.1 Implemented: string index rules (2026-12-29)
+
+`arith_rewriter::arena_seq_compare`, under `arith_arena_rules`. This flag is on for the
+arena engines only, so legacy `simplify` output is unchanged. The rule reads a
+comparison as a linear form over at most two string atoms:
+
+* `(str.indexof s t i) >= b` with `b <= -1` → `true`; `<= b` or `= b` with `b < -1` → `false`
+* `(str.indexof s t 0) >= 0` → `(str.contains s t)`; `= -1` or `<= -1` → `(not (str.contains s t))`
+* `(str.len s) - (str.indexof s t i) >= b` → `true` when `t` is a literal and
+  `b <= min(1, |t|)` (this covers `(>= (str.len s) (+ 1 (str.indexof s "=" 0)))`)
+
+Test: `arena_seq_rewriter` `length_and_index_bounds`. The `+2` with a one-character
+needle and `str.indexof s t n >= 0` must stay unchanged.
+
+**Rejected rule:** `(= (str.len s) 0) → (= s "")` was the mined rule with the most files
+(1,255). It is valid, but it hurts the string solver. An ablation on the 1,339 affected
+files used `(then arena-pipeline smt)` with a 10 s timeout:
+
+| rules | solved | time (s) |
+|---|---|---|
+| none | 1211 | 1405 |
+| only `str.len = 0 → s = ""` | 1051 | 3236 |
+| only `indexof >= -1` | 1213 | 1405 |
+| only `indexof ↔ contains` | 1212 | 1457 |
+| only `len - indexof >= b` | 1214 | 1443 |
+| all but `str.len = 0` (implemented) | 1221 | 1366 |
+| all four | 1017 | 3977 |
+
+`string_rules.py` results on the 6,620 string-bearing files (theory/issues QF_S, QF_SLIA,
+nologic, ALL), baseline `z3-fix5` vs `z3-str2`:
+
+| measure | baseline | with rules |
+|---|---|---|
+| `arena-simplify` num-exprs | 798,368 | 794,150 (0.995; 778 smaller, 0 larger) |
+| pipeline num-exprs | 605,207 | 601,002 (0.993; 776 smaller, 0 larger) |
+| issues-QF_SLIA pipeline num-exprs | 347,764 | 343,666 (0.988) |
+| solved, `(then arena-pipeline smt)` 10 s | 6,180 | 6,193 (+14, −1) |
+| total time (s) | 4,374 | 4,318 |
+| gm time on commonly solved (s) | 0.0495 | 0.0493 |
+
+There were no sat/unsat disagreements. The one lost file needed 5.6 s in the baseline,
+close to the 10 s timeout.
+
+Lesson for future rules: logically redundant arithmetic facts about string terms can act
+as useful lemmas for the string solver. A rule that turns length arithmetic into a string
+(dis)equality must be measured by solving, not by goal size alone.
+
 ## 4. Fixpoint and guard gaps
 
 * **Second-pass gains** (`again` follow-up after the pipeline): the goal shrinks in 586 of
@@ -293,8 +340,8 @@ AIG step before the timeout, so the before/after columns are over different goal
 2. **Symbols of kept compound definitions** (§2, open issue): drop definitions
    whose symbols are no longer exported. Medium risk: model reconstruction must match
    the exported form exactly.
-3. **String rules**: `str.len = 0`, the `str.indexof` bounds and `str.contains` (≈1,250
-   files).
+3. **String rules**: the `str.indexof` rules are done (§3.1). `str.len = 0 → s = ""` was
+   measured and rejected.
 4. **Negated comparison normal form** for Int/Real and BV sign tests (≈1,000 files), and
    settle the normal-form conflicts with legacy in one place.
 5. **Propositional subsumption/unit sweep** in the pipeline (§5).

@@ -78,6 +78,7 @@ class arith_rewriter : public poly_rewriter<arith_rewriter_core> {
     br_status is_separated(expr * arg1, expr * arg2, op_kind kind, expr_ref & result);
     bool is_non_negative(expr* e);
     br_status arena_compare(expr* arg1, expr* arg2, op_kind kind, expr_ref& result);
+    br_status arena_seq_compare(expr* arg1, expr* arg2, op_kind kind, expr_ref& result);
     br_status arena_idiv(expr* arg1, rational const& v2, expr_ref& result);
     br_status mk_le_ge_eq_core(expr * arg1, expr * arg2, op_kind kind, expr_ref & result);
     bool is_add_factor(expr* s, expr* t);

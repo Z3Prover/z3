@@ -413,6 +413,99 @@ bool arith_rewriter::is_non_negative(expr* e) {
 }
 
 /**
+   \brief arith_arena_rules (ARENA_NEXT.md 3): comparisons over string lengths and indices.
+   The comparison is read as a1*t1 + a2*t2 + c ~ 0 with at most two string atoms:
+   - (str.indexof s t i) is at least -1: a lower bound at most -1 is true, an upper or exact
+     bound below -1 is false; for i = 0, idx >= 0 is (str.contains s t) and idx <= -1 or
+     idx = -1 is its negation;
+   - (str.len s) - (str.indexof s t i) >= b is true for b <= min(1, |t|) with t a literal:
+     a found occurrence ends within s, and -1 leaves len(s) + 1 >= 1.
+   (str.len s) = 0 is deliberately kept: rewriting it to (= s "") made the string solver
+   time out on 191 issues-QF_SLIA files that it solved from the length form.
+*/
+br_status arith_rewriter::arena_seq_compare(expr* arg1, expr* arg2, op_kind kind, expr_ref& result) {
+    auto& sq = seq();
+    family_id seq_fid = sq.get_family_id();
+    struct term { expr* atom; rational coeff; };
+    ptr_buffer<expr> summands;
+    vector<term> terms;
+    rational constant(0), value;
+    bool has_seq = false;
+    auto add = [&](expr* side, rational const& sign) {
+        summands.reset();
+        if (m_util.is_add(side)) summands.append(to_app(side)->get_num_args(), to_app(side)->get_args());
+        else summands.push_back(side);
+        for (expr* t : summands) {
+            expr* x = nullptr, * y = nullptr;
+            if (m_util.is_numeral(t, value)) { constant += sign * value; continue; }
+            rational c(1);
+            if (m_util.is_mul(t, x, y) && m_util.is_numeral(x, value)) { c = value; t = y; }
+            if (!is_app(t) || to_app(t)->get_family_id() != seq_fid) return false;
+            has_seq = true;
+            bool merged = false;
+            for (auto& e : terms)
+                if (e.atom == t) { e.coeff += sign * c; merged = true; }
+            if (!merged) {
+                if (terms.size() == 2) return false;
+                terms.push_back({t, sign * c});
+            }
+        }
+        return true;
+    };
+    if (!add(arg1, rational(1)) || !add(arg2, rational(-1)) || !has_seq)
+        return BR_FAILED;
+    unsigned k = 0;
+    for (auto const& e : terms)
+        if (!e.coeff.is_zero()) terms[k++] = e;
+    terms.shrink(k);
+    if (terms.empty())
+        return BR_FAILED;
+    expr* s = nullptr, * t = nullptr, * i = nullptr;
+    if (terms.size() == 2 && !sq.str.is_length(terms[0].atom))
+        std::swap(terms[0], terms[1]);
+    // Divide by the coefficient of the first atom: atom (+ ratio * other) ~ bound.
+    rational a = terms[0].coeff;
+    if (a.is_neg()) kind = inv(kind);
+    rational bound = -constant / a;
+    if (terms.size() == 1) {
+        expr* x = terms[0].atom;
+        if (!bound.is_int())
+            return kind == EQ ? (result = m.mk_false(), BR_DONE) : BR_FAILED;
+        if (sq.str.is_index(x, s, t, i)) {
+            rational minus_one(-1);
+            if (kind == GE && bound <= minus_one) { result = m.mk_true(); return BR_DONE; }
+            if (kind != GE && bound < minus_one) { result = m.mk_false(); return BR_DONE; }
+            if (!m_util.is_numeral(i, value) || !value.is_zero())
+                return BR_FAILED;
+            if (kind == GE && bound.is_zero()) {
+                result = sq.str.mk_contains(s, t);
+                return BR_DONE;
+            }
+            if (kind != GE && bound == minus_one) {
+                result = m.mk_not(sq.str.mk_contains(s, t));
+                return BR_REWRITE1;
+            }
+        }
+        return BR_FAILED;
+    }
+    // Two atoms: a * (len - idx) ~ c with opposite coefficients.
+    if (terms[1].coeff != -a || kind != GE)
+        return BR_FAILED;
+    expr* len = terms[0].atom, * idx = terms[1].atom;
+    if (!sq.str.is_length(len, s))
+        return BR_FAILED;
+    expr* s2 = nullptr;
+    zstring literal;
+    if (!sq.str.is_index(idx, s2, t, i) || s2 != s || !sq.str.is_string(t, literal))
+        return BR_FAILED;
+    if (bound <= rational(1) && bound <= rational(literal.length())) {
+        result = m.mk_true();
+        return BR_DONE;
+    }
+    return BR_FAILED;
+}
+
+/**
    \brief arith_arena_rules (ARENA2_PLAN.md 19.4, N6.a): comparisons of a constant with
    - (mod (+ k (* c x)) m), m a nonzero numeral: false outside [0, |m|), and for c coprime
      with |m| the equivalent (= (mod x m) r) with r = c^-1 * (bound - k) mod |m|;
@@ -942,6 +1035,11 @@ br_status arith_rewriter::mk_le_ge_eq_core(expr * arg1, expr * arg2, op_kind kin
     expr_ref new_arg1(m);
     expr_ref new_arg2(m);
     bool arith_lhs = m_arith_lhs || m_arith_ineq_lhs;
+    if (m_arena_rules && m_util.is_int(arg1)) {
+        br_status st0 = arena_seq_compare(arg1, arg2, kind, result);
+        if (st0 != BR_FAILED)
+            return st0;
+    }
     // N8.5: every rule before split_sign declines on these shapes (see
     // is_unit_linear_comparison), so they skip straight to split_sign and the factoring tail.
     if (m_arena_rules && m_split_sign && !arith_lhs && !m_elim_to_real && is_unit_linear_comparison(arg1, arg2)) {
