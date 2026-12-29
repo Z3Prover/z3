@@ -145,7 +145,11 @@ namespace smt {
 
     void theory_finite_set_size::add_singleton_axioms(enode_vector const &ns) {
         for (auto n : ns) {
-            for (auto p : enode::parents(n)) {
+            // creating (set.size {x}) below can add parents to n
+            enode_vector parents;
+            for (auto p : enode::parents(n))
+                parents.push_back(p);
+            for (auto p : parents) {
                 if (!u.is_in(p->get_expr()))
                     continue;
                 if (!ctx.is_relevant(p))
