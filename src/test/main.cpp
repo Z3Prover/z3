@@ -84,6 +84,7 @@
     X(tactic_unused_params) \
     X(qfbv_default_params) \
     X(bv_canonical_sums) \
+    X(bvarray2uf) \
     X(tactic_scope) \
     X(tactic_cleanup) \
     X(timeout) \
