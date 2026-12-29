@@ -576,6 +576,10 @@ def division_node(graph, kind, args):
 
 # --- the clause log ---------------------------------------------------------------------------
 
+class _QuotedSymbol(str):
+    pass
+
+
 def sexpressions(text):
     tokens, stack, out = [], [[]], None
     i, n = 0, len(text)
@@ -592,7 +596,7 @@ def sexpressions(text):
             done = stack.pop(); stack[-1].append(done); i += 1
         elif c == "|":
             j = text.index("|", i + 1)
-            stack[-1].append(text[i + 1:j]); i = j + 1
+            stack[-1].append(_QuotedSymbol(text[i + 1:j])); i = j + 1
         else:
             j = i
             while j < n and not text[j].isspace() and text[j] not in "()":
@@ -608,6 +612,7 @@ _LOG_KINDS = {"not": "!", "and": "&", "or": "|", "=>": "=>", "xor": "xor", "ite"
 class Log:
     def __init__(self, graph, text):
         self.graph, self.names, self.sorts, self.proofs, self.functions = graph, {}, {}, {}, {}
+        self.constants = {}
         # the node to take for the argument of a quotient by the node `divisor`
         self.argument = lambda node, divisor: node
         # the node to take for an application that the log spells (Normalizer.representative)
@@ -628,6 +633,13 @@ class Log:
             if s in ("true", "false"):
                 return g.node("T" if s == "true" else "F", [], "Bool")
             raise ValueError("unknown symbol in the log: %s" % s)
+        if s[0] == "as" and not isinstance(s[0], _QuotedSymbol):
+            if len(s) != 3 or not isinstance(s[1], str):
+                raise ValueError("invalid qualified constant in the log: %s" % s)
+            sort = self.sort_of(s[2])
+            if g.known(sort) and (s[1], sort) in self.constants:
+                return self.constants[s[1], sort]
+            raise ValueError("undeclared qualified constant in the log: %s" % s)
         head, args = s[0], [self.term(a) for a in s[1:]]
         if not isinstance(head, str):  # an indexed operator, ((_ array-ext 0) A B) of an array lemma
             # (a function that an input names `(_ array-ext 0)` is a head between bars, a string)
@@ -722,6 +734,8 @@ class Log:
                 return "Real"
         elif s[0] == "/":
             return "Real"
+        elif s[0] == "as" and not isinstance(s[0], _QuotedSymbol):
+            return self.sort_of(s[2])
         elif s[0] in ("-", "+", "*"):
             return "Real" if any(self.sort(a, self.term(a)) == "Real" for a in s[1:]) else "Int"
         return self.graph.sorts[node]
@@ -760,14 +774,12 @@ class Log:
                     raise ValueError("unsupported sort in the log: %s" % sort_text(sort))
                 known = self.sorts.get(name, sort)
                 if known != sort and not (isinstance(known, str) and known in VAR_KIND and sort in VAR_KIND):
-                    # The log writes a constant by its name alone: which of the two is meant is
-                    # not known. (Of a Bool, an Int and a Real constant of one name the later
-                    # declaration is taken, as before sorts were read: Z3's log declares a
-                    # constant before the first step that uses it.)
+                    # Older logs may write a constant by name alone, without its sort.
                     raise ValueError("unsupported: the log declares %s with the sorts %s and %s"
                                      % (name, sort_text(known), sort_text(sort)))
                 node = self.graph.node(VAR_KIND[sort], [name], sort) if sort in VAR_KIND \
                     else self.graph.element(name, sort)
+                self.constants[name, sort] = node
                 self.names[name], self.sorts[name] = node, sort
             elif head == "define-const":
                 name, sort, body = c[1], c[2], c[3]

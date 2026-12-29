@@ -74,6 +74,7 @@ add_executable(test-z3
   factor_rewriter.cpp
   finder.cpp
   fixed_bit_vector.cpp
+  fixedpoint_interrupt.cpp
   flatten_clauses.cpp
   for_each_file.cpp
   get_consequences.cpp
@@ -166,6 +167,7 @@ add_executable(test-z3
   regex_range_collapse.cpp
   sat_local_search.cpp
   sat_config.cpp
+  sat_ddfw.cpp
   sat_euf_recfun_assumptions.cpp
   sat_euf_stale_bool_var.cpp
   sat_lookahead.cpp

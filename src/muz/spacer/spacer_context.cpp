@@ -1798,36 +1798,25 @@ void pred_transformer::init_atom(decl2rel const &pts, app *atom,
     }
 }
 
-void pred_transformer::add_premises(decl2rel const& pts, unsigned lvl, expr_ref_vector& r)
-{
-    if (lvl == 0) {r.push_back(m_init);}
-    else {
-        r.push_back(m_transition);
-        if (!m_transition_clause.empty()) {
-            expr_ref c(m);
-            c = mk_or(m_transition_clause);
-            r.push_back(c);
+void pred_transformer::add_premises(decl2rel const& pts, unsigned lvl, expr_ref_vector& r) {
+    // Take one rule step from frame lvl, without the reach-fact extension.
+    expr_ref_vector transitions(m), premises(m);
+    for (auto const& kv : m_pt_rules) {
+        pt_rule const& rule = *kv.m_value;
+        premises.reset();
+        premises.push_back(rule.trans());
+        find_predecessors(rule.rule(), m_predicates);
+        for (unsigned i = 0; i < m_predicates.size(); ++i) {
+            pred_transformer const& pt = *pts.find(m_predicates[i]);
+            expr_ref inv = pt.get_formulas(lvl, ctx.use_bg_invs());
+            if (!m.is_true(inv)) {
+                pm.formula_n2o(inv, inv, i);
+                premises.push_back(inv);
+            }
         }
+        transitions.push_back(mk_and(premises));
     }
-    for (unsigned i = 0; i < rules().size(); ++i) {
-        add_premises(pts, lvl, *rules()[i], r);
-    }
-}
-
-void pred_transformer::add_premises(decl2rel const& pts, unsigned lvl,
-                                    datalog::rule& rule, expr_ref_vector& r)
-{
-    find_predecessors(rule, m_predicates);
-    for (unsigned i = 0; i < m_predicates.size(); ++i) {
-        expr_ref tmp(m);
-        func_decl* head = m_predicates[i];
-        pred_transformer& pt = *pts.find(head);
-        expr_ref inv = pt.get_formulas(lvl);
-        if (!m.is_true(inv)) {
-            pm.formula_n2o(inv, tmp, i, true);
-            r.push_back(tmp);
-        }
-    }
+    r.push_back(mk_or(transitions));
 }
 
 void pred_transformer::inherit_lemmas(pred_transformer& other)
@@ -2150,12 +2139,17 @@ void pred_transformer::frames::simplify_formulas ()
         // simplify lemmas of the current level
         // XXX lemmas of higher levels can be assumed in background
         // XXX decide what to do with non-ground lemmas!
+        // The goal splits a lemma that is a conjunction (normalizing the cube of a
+        // lemma can produce a disjunction), so record the goal formulas of every lemma.
         unsigned begin = j;
+        unsigned_vector first_form;
         for (; j < lemmas_size && m_lemmas[j]->level() <= level; ++j) {
+            first_form.push_back(g->size());
             if (m_lemmas[j]->level() == level) {
                 g->assert_expr(m_lemmas[j]->get_expr());
             }
         }
+        first_form.push_back(g->size());
         unsigned end = j;
 
         unsigned sz = end - begin;
@@ -2164,55 +2158,34 @@ void pred_transformer::frames::simplify_formulas ()
 
         // exactly one lemma at current level, nothing to
         // simplify. move to next level
-        if (sz == 1) {
-            new_lemmas.push_back(m_lemmas[begin]);
+        if (sz == 1 || g->inconsistent()) {
+            for (unsigned n = begin; n < end; ++n)
+                new_lemmas.push_back(m_lemmas[n]);
             continue;
         }
+
+        expr_ref_vector forms(m);
+        for (unsigned k = 0; k < g->size(); ++k)
+            forms.push_back(g->form(k));
 
         // more than one lemma at current level. simplify.
         (*simplifier)(g, result);
         SASSERT(result.size () == 1);
         goal *r = result[0];
 
-        // no simplification happened, copy all the lemmas
-        if (r->size () == sz) {
-            for (unsigned n = begin; n < end; ++n) {
-                new_lemmas.push_back (m_lemmas[n]);
-            }
-        }
-        // something got simplified, find out which lemmas remain
-        else {
-            num_sumbsumed += (sz - r->size());
-            // For every expression in the result, copy corresponding
-            // lemma into new_lemmas
-            // XXX linear search. optimize if needed.
-            for (unsigned k = 0; k < r->size(); ++k) {
-                bool found = false;
-                for (unsigned n = begin; n < end; ++n) {
-                    if (m_lemmas[n]->get_expr() == r->form(k)) {
-                        new_lemmas.push_back(m_lemmas[n]);
-                        found = true;
-                        break;
-                    }
-                }
-                if (!found) {
-                    verbose_stream() << "Failed to find a lemma for: "
-                                     << mk_pp(r->form(k), m) << "\n";
-                    verbose_stream() << "Available lemmas are: ";
-                    for (unsigned n = begin; n < end; ++n) {
-                        verbose_stream() << n << ": "
-                                         << mk_pp(m_lemmas[n]->get_expr(), m)
-                                         << "\n";
-                    }
-
-                    verbose_stream() << "Simplified goal is:\n";
-                    for (unsigned k = 0; k < r->size(); ++k)
-                        verbose_stream() << k << ": "
-                                         << mk_pp(r->form(k), m) << "\n";
-                }
-                ENSURE(found);
-                SASSERT(found);
-            }
+        // The simplifier only removes formulas. A lemma is subsumed when all of its
+        // formulas were removed.
+        obj_hashtable<expr> remaining;
+        for (unsigned k = 0; k < r->size(); ++k)
+            remaining.insert(r->form(k));
+        for (unsigned n = begin; n < end; ++n) {
+            bool keep = m_lemmas[n]->level() != level;
+            for (unsigned k = first_form[n - begin]; !keep && k < first_form[n - begin + 1]; ++k)
+                keep = remaining.contains(forms.get(k));
+            if (keep)
+                new_lemmas.push_back(m_lemmas[n]);
+            else
+                ++num_sumbsumed;
         }
     }
 

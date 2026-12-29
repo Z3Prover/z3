@@ -330,8 +330,7 @@ ALSO_READ = [
      "(declare-sort U 0) (declare-const a U) (declare-const b U) (declare-const x Int) (declare-const r Real)\n"
      "(declare-fun h (U) Int) (declare-fun hr (U) Real)\n",
      ["(= a b)", "(< x (h a))", "(< (hr a) r)", "(or (<= (h b) x) (<= r (hr b)))"]),
-    # No sort is declared: the log declares e twice, the Real one after the last use of the Int
-    # one, and the later declaration is taken, as it was before sorts were read.
+    # The log declares e twice and may qualify its Real occurrence with (as e Real).
     ("a constant name at Int and at Real, both in the log",
      "(declare-const e Int) (declare-const e Real) (declare-const d Int) (declare-const d Real)\n"
      "(declare-const r Real)\n",
@@ -414,6 +413,36 @@ BROKEN_NAMES = [
     ("an Int constant", "(declare-const a Int) (declare-const |b\nA 0| Int)\n", "(= a |b\nA 0|)"),
     ("a function", "(declare-const a Int) (declare-fun |f\nA 0| (Int) Int)\n", "(= a (|f\nA 0| a))"),
 ]
+
+
+class QualifiedConstantLogTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        if str(lean_arena.CHECKER_DIR) not in sys.path:
+            sys.path.insert(0, str(lean_arena.CHECKER_DIR))
+
+    def test_qualified_constants_use_the_declared_sort(self):
+        from z3cert import Graph, Log
+
+        graph = Graph()
+        log = Log(graph, """
+            (declare-fun |x y| () Int)
+            (declare-fun |x y| () Real)
+            (declare-fun |as| (Real Int) Int)
+            (declare-fun |as| (Int Real) Int)
+            (define-const $1 Int (|as| (as |x y| Int) (as |x y| Real)))
+        """)
+        self.assertEqual(list(log.steps()), [])
+        _, (_, *args) = graph.nodes[log.term("$1")]
+        self.assertEqual([graph.nodes[a] for a in args], [("iv", ("x y",)), ("rv", ("x y",))])
+        self.assertEqual(log.term("x y"), args[1])
+
+    def test_qualification_cannot_invent_a_declaration(self):
+        from z3cert import Graph, Log
+
+        log = Log(Graph(), "(declare-fun x () Int) (assume (= (as x Real) 0.0))")
+        with self.assertRaisesRegex(ValueError, "undeclared qualified constant"):
+            list(log.steps())
 
 
 class CheckerSortTests(unittest.TestCase):

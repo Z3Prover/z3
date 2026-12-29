@@ -109,6 +109,7 @@
     X(api_pb) \
     X(api_datalog) \
     X(api_interrupt) \
+    X(fixedpoint_interrupt) \
     X(api_qbmc_recursive) \
     X(spacer) \
     X(parametric_datatype) \
@@ -162,6 +163,7 @@
     X(smt_context) \
     X(smt_context_pop) \
     X(sat_config) \
+    X(sat_ddfw) \
     X(sat_unsat_core) \
     X(sat_euf_recfun_assumptions) \
     X(sat_stale_lowest) \
