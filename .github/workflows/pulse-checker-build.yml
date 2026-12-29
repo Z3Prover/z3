@@ -144,16 +144,20 @@ jobs:
           z3 = os.environ["INDEPENDENT_Z3"]
           cache = os.environ["INDEPENDENT_CACHE"]
           version = subprocess.check_output([z3, "-version"], text=True).split()[2]
-          roots = ["glue/native/Z3.Native.Checker.fst"] + [
-              name + ".fst" for name in (
-                  "Z3.FiniteField.Prime", "Z3.Arith.Integer.ModPow",
-                  "Z3.Arith.NumberTheory.CoprimePower", "Z3.Arith.NumberTheory.PrimeEvidence",
-                  "Z3.Checker.ProofIndex", "Z3.FiniteField.Monomial",
-                  "Z3.FiniteField.Polynomial", "Z3.FiniteField.Budget",
-                  "Z3.FiniteField.CompactReplay", "Z3.FiniteField.CompactMetered",
-                  "Z3.FiniteField.CompactPacMetered",
-                  "Z3.FiniteField.CompactCertificate",
-              )
+          roots = [
+              "glue/native/Z3.Native.Checker.fst",
+              "theories/finite_field/Z3.FiniteField.Prime.fst",
+              "theories/arith/integer/Z3.Arith.Integer.ModPow.fst",
+              "theories/arith/number_theory/Z3.Arith.NumberTheory.CoprimePower.fst",
+              "theories/arith/number_theory/Z3.Arith.NumberTheory.PrimeEvidence.fst",
+              "glue/checker/Z3.Checker.ProofIndex.fst",
+              "theories/finite_field/Z3.FiniteField.Monomial.fst",
+              "theories/finite_field/Z3.FiniteField.Polynomial.fst",
+              "theories/finite_field/Z3.FiniteField.Budget.fst",
+              "theories/finite_field/Z3.FiniteField.CompactReplay.fst",
+              "theories/finite_field/Z3.FiniteField.CompactMetered.fst",
+              "theories/finite_field/Z3.FiniteField.CompactPacMetered.fst",
+              "theories/finite_field/Z3.FiniteField.CompactCertificate.fst",
           ]
           closure = checker_scope.verification_closure(
               checker_scope.dependency_command(fstar, roots), Path("fstar"))
