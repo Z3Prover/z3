@@ -434,6 +434,27 @@ static void tst_finite_set_size_union_singletons() {
     Z3_del_config(cfg);
 }
 
+static void tst_seq_replace_all_finite_set_values() {
+    Z3_config cfg = Z3_mk_config();
+    Z3_context ctx = Z3_mk_context(cfg);
+    Z3_del_config(cfg);
+    Z3_solver solver = Z3_mk_solver(ctx);
+    Z3_solver_inc_ref(ctx, solver);
+    Z3_solver_from_string(ctx, solver, R"(
+        (define-sort S () (FiniteSet Int))
+        (define-fun a () S (set.union (set.singleton 1) (set.singleton 2)))
+        (define-fun b () S (set.union (set.singleton 2) (set.singleton 1)))
+        (define-fun empty () (Seq S) (as seq.empty (Seq S)))
+        (assert (distinct
+            (seq.replace_all (seq.unit a) (seq.unit b) empty)
+            empty))
+    )");
+    // a and b denote the same finite set, so replacing b in [a] yields [].
+    ENSURE(Z3_solver_check(ctx, solver) == Z3_L_FALSE);
+    Z3_solver_dec_ref(ctx, solver);
+    Z3_del_context(ctx);
+}
+
 static void tst_finite_set_size_regressions() {
     char const* cases[] = {
         "(declare-const A (FiniteSet Int))"
@@ -1079,6 +1100,7 @@ void tst_finite_set() {
     tst_finite_set_size_union_singletons();
     tst_finite_set_size_relevancy();
     tst_finite_set_size_regressions();
+    tst_seq_replace_all_finite_set_values();
     tst_finite_set_quantified_membership();
     tst_finite_set_lambda_filter();
     tst_finite_set_lambda_predicates(false);
