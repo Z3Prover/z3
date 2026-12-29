@@ -656,7 +656,8 @@ namespace opt {
         solver_ref s = mk_smt_solver(m, params_ref(), m_logic);
         s->assert_expr(m_hard_constraints);
         s->assert_expr(asms);
-        for (objective const& obj : m_objectives) {
+        for (unsigned i = 0; i < m_objectives.size(); ++i) {
+            objective const& obj = m_objectives[i];
             if (obj.m_type == O_MAXSMT) {
                 for (expr* t : obj.m_terms)
                     if (m_model->is_true(t))
@@ -666,8 +667,13 @@ namespace opt {
             expr_ref val = (*m_model)(obj.m_term);
             if (!m.is_value(val))
                 return;
+            // The model of the search may not reach an optimum that was found as a bound.
+            objective_value opt = get_lower_value(i);
+            bool is_closed = opt.is_finite() && !opt.has_infinitesimal() && opt == get_upper_value(i);
+            if (is_closed && !opt.exact_finite())
+                val = m_arith.mk_numeral(opt.rational_bound().get_rational(), m_arith.is_int(obj.m_term));
             rational r, grid = rational::power_of_two(40);
-            if (!m_arith.is_numeral(val, r) || denominator(r) <= rational::power_of_two(64))
+            if (is_closed || !m_arith.is_numeral(val, r) || denominator(r) <= rational::power_of_two(64))
                 s->assert_expr(m.mk_eq(obj.m_term, val));
             // The value of an open optimum is not special, only its distance to the optimum.
             else if (obj.m_type == O_MAXIMIZE)

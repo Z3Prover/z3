@@ -2257,6 +2257,22 @@ static void tst_model_after_open_optimum() {
     Z3_model_dec_ref(f.ctx, mdl);
 }
 
+// The model reaches the second optimum, also a very small one and one that was found as a bound.
+static void tst_closed_after_open_optimum() {
+    for (char const* input : {
+            "(assert (<= 0.0 y (/ 1.0 1208925819614629174706176.0)))",
+            "(declare-const t Int)(assert (<= 0 t 16))"
+            "(assert (<= y (to_real (+ (* 4 (mod t 3)) (* 5 (div t 5)) (- 2)))))"}) {
+        opt_fixture f;
+        std::string text = std::string("(declare-const x Real)(declare-const y Real)(assert (> x (- 1.0)))") +
+            input + "(minimize x)(maximize y)";
+        Z3_optimize_from_string(f.ctx, f.opt, text.c_str());
+        ENSURE(Z3_get_error_code(f.ctx) == Z3_OK);
+        ENSURE(f.check() == Z3_L_TRUE);
+        ensure_model_value(f, f.real("y"), Z3_optimize_get_upper(f.ctx, f.opt, 1));
+    }
+}
+
 // The labels belong to the model of the last improvement.
 static void tst_labels_after_open_optimum() {
     scoped_auto_config restore_auto_config;
@@ -2940,6 +2956,7 @@ void tst_opt_bounds() {
     tst_unbounded_after_open_optimum();
     tst_seeds_after_open_optimum();
     tst_model_after_open_optimum();
+    tst_closed_after_open_optimum();
     tst_labels_after_open_optimum();
     tst_symba_after_open_optimum();
     std::cout << "opt_bounds: unbounded integer objectives along polynomial curves\n";
