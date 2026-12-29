@@ -25,8 +25,11 @@ namespace bv {
     void slice::translate(dependent_expr_simplifier const& src, ast_translation& tr) {
         auto const& source = dynamic_cast<slice const&>(src);
         SASSERT(m_boundaries.empty());
-        for (auto const& [e, boundaries] : source.m_boundaries)
-            m_boundaries.insert(tr(e), boundaries);
+        for (auto const& [e, boundaries] : source.m_boundaries) {
+            expr* key = tr(e);
+            m_boundary_terms.push_back(key);
+            m_boundaries.insert(key, boundaries);
+        }
     }
 
     void slice::reduce() {
@@ -104,25 +107,34 @@ namespace bv {
         if (hi - lo + 1 == sz)
             return;
         SASSERT(0 < lo || hi + 1 < sz);
-        auto& b = m_boundaries.insert_if_not_there(x, uint_set());
+        if (!m_boundaries.contains(x)) {
+            m_boundary_terms.push_back(x);
+            m_boundaries.insert(x, uint_set());
+            if (num_scopes() > 0) {
+                m_trail.push(push_back_vector(m_boundary_terms));
+                m_trail.push(insert_obj_map(m_boundaries, x));
+            }
+        }
+        auto& b = m_boundaries.find(x);
 
         struct remove_set : public trail {
-            uint_set& b;
+            obj_map<expr, uint_set>& boundaries;
+            expr* x;
             unsigned i;
-            remove_set(uint_set& b, unsigned i) :b(b), i(i) {}
+            remove_set(obj_map<expr, uint_set>& boundaries, expr* x, unsigned i) : boundaries(boundaries), x(x), i(i) {}
             void undo() override {
-                b.remove(i);
+                boundaries.find(x).remove(i);
             }
         };
         if (lo > 0 && !b.contains(lo)) {
             b.insert(lo); 
             if (num_scopes() > 0)
-                m_trail.push(remove_set(b, lo));
+                m_trail.push(remove_set(m_boundaries, x, lo));
         }
         if (hi + 1 < sz && !b.contains(hi + 1)) {
             b.insert(hi + 1); 
             if (num_scopes() > 0)
-                m_trail.push(remove_set(b, hi+ 1));
+                m_trail.push(remove_set(m_boundaries, x, hi + 1));
         }
     }
 

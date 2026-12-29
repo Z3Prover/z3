@@ -1,16 +1,16 @@
-module A = Z3AstTheory
-module U = Z3UnifiedProofSyntax
-module R = Z3ClauseSyntax
-module P = Z3DocumentSyntax
-module S = Z3DatatypeSignature
-module Old = Z3NnfReplay
-module New = Z3IndependentBinderReplay
-module Elab = Z3IndependentBinderElaboration
-module Root = Z3SortedRootDocument
-module SkolemRoot = Z3IndependentSkolemRoot
-module Scope = Z3BinderScopeSyntax
-module Index = Z3ProofIndex
-module Checker = Z3IndependentChecker
+module A = Z3_Ast_Syntax
+module U = Z3_Proof_Syntax
+module R = Z3_Proof_Clause
+module P = Z3_Document_Syntax
+module S = Z3_Datatype_Signature
+module Old = Z3_Quantifier_NnfReplay
+module New = Z3_Proof_BinderReplay
+module Elab = Z3_Proof_BinderElaboration
+module Root = Z3_Document_Soundness
+module SkolemRoot = Z3_Quantifier_SkolemRoot
+module Scope = Z3_Proof_BinderScope
+module Index = Z3_Proof_Index
+module Checker = Z3_Checker_Main
 
 let require value message = if not value then failwith message
 let symbol name domain range =
@@ -21,7 +21,7 @@ let schema = { S.sorts = []; cases = [] }
 let reference_augment doc =
   let additions = List.fold_left (fun acc e ->
     match Elab.candidate schema doc.P.assertions e with
-    | Some j -> Z3SortedProof.proposition j :: acc
+    | Some j -> Z3_Proof_Checker.proposition j :: acc
     | None -> acc) [] doc.P.entries in
   let entries = List.map (fun e ->
     match Elab.candidate schema doc.P.assertions e with

@@ -1136,6 +1136,8 @@ namespace smt {
         for (unsigned i = 0; i < sz; ++i) {
             s_integer val = r.m_graph.get_assignment(i);
             expr* arg = get_expr(i);
+            if (arg->get_sort() != *ty)
+                continue;
             fi->insert_new_entry(&arg, arith.mk_numeral(val.to_rational(), true));
         }
         TRACE(special_relations, r.m_graph.display(tout););
@@ -1160,6 +1162,8 @@ namespace smt {
         for (unsigned i = 0; i < sz; ++i) {
             unsigned val = r.m_uf.find(i);
             expr* arg = get_expr(i);
+            if (arg->get_sort() != *ty)
+                continue;
             fi->insert_new_entry(&arg, arith.mk_numeral(rational(val), true));
         }
         fi->set_else(arith.mk_numeral(rational(0), true));
