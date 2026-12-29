@@ -298,6 +298,28 @@ static void tst_finite_set_merged_members() {
     }
 }
 
+// Extensionality witnesses range over a two-element sort, so at most four sets are distinct.
+// The witness memberships must be relevant for their congruences to be checked.
+static void tst_finite_set_distinct_finite_domain() {
+    char const* sorts[] = { "C", "Bool", "(_ BitVec 1)" };
+    for (char const* s : sorts) {
+        for (unsigned n : {4u, 5u}) {
+            Z3_config cfg = Z3_mk_config();
+            Z3_context ctx = Z3_mk_context(cfg);
+            Z3_del_config(cfg);
+            std::string spec = "(declare-datatypes ((C 0)) (((a) (b))))";
+            std::string names;
+            for (unsigned i = 0; i < n; ++i) {
+                spec += "(declare-const s" + std::to_string(i) + " (FiniteSet " + s + "))";
+                names += " s" + std::to_string(i);
+            }
+            spec += "(assert (distinct" + names + "))(check-sat)";
+            ENSURE(std::string(Z3_eval_smtlib2_string(ctx, spec.c_str())) == (n == 4 ? "sat\n" : "unsat\n"));
+            Z3_del_context(ctx);
+        }
+    }
+}
+
 static void tst_finite_set_size_domain_bound() {
     Z3_config cfg = Z3_mk_config();
     Z3_context ctx = Z3_mk_context(cfg);
@@ -1050,6 +1072,7 @@ void tst_finite_set() {
     tst_finite_set_is_fully_interp();
     tst_finite_set_sort_size();
     tst_finite_set_merged_members();
+    tst_finite_set_distinct_finite_domain();
     tst_finite_set_size_domain_bound();
     tst_finite_set_size_members();
     tst_finite_set_size_three_members();
