@@ -1972,7 +1972,8 @@ static void tst_strict_bound_models() {
         unsigned h = f.objective(maximize ? t : Z3_mk_unary_minus(f.ctx, t), maximize);
         ENSURE(f.check() == Z3_L_TRUE);
         ensure_symbolic_bounds(f, h, 0, maximize ? 4 : -4, maximize ? -1 : 1);
-        ensure_model_value(f, Z3_mk_ite(f.ctx, above, f.num(1), f.num(0)), f.num(1));
+        // every assertion holds in the model, also the bound that the guard selects, and the optimum is not attained
+        ensure_open_model(f, t, f.num(4), true);
     }
 }
 
