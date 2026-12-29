@@ -141,6 +141,9 @@ def spec(directory):
 
 
 CLAUSE_GROUP = "Clause log (sat.smt)"
+PUBLIC_PAGE = "https://z3prover.github.io/coz3/lean-arena.html"
+# Where the figure's rules and dots lead: the unit tests' directories on GitHub.
+TESTS_URL = "https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules"
 CHECKER_DIR = ROOT / "lean" / "checker"
 Z3CHECK = ROOT / "lean" / ".lake" / "build" / "bin" / "z3check"
 
@@ -1384,6 +1387,15 @@ def _short(key):
 _CELL, _ROW_HEIGHT, _CORE_RADIUS, _PANEL = 84, 66, 11, 420
 
 
+def _link(row, content, test=None):
+    """content as a link to a rule's directory of unit tests, or to one unit test's; the legend's
+    sample rule has no directory."""
+    if not row["slug"]:
+        return content
+    url = "/".join([TESTS_URL, row["slug"]] + ([test["name"]] if test else []))
+    return '<a href="%s" target="_blank">%s</a>' % (html.escape(url), content)
+
+
 def _rule_core(x, y, row):
     """One inference rule: a core split by route, its unit tests as dots beside each half, its name."""
     parts = ['<g data-rule="%s"><title>%s</title>' % (html.escape(row["key"]), html.escape(_rule_tooltip(row))),
@@ -1405,6 +1417,8 @@ def _rule_core(x, y, row):
                  % (x, y + r + 14, _TEXT, html.escape(_short(row["key"])[:17])))
     parts.append("</g>")
     tests = row.get("tests") or []
+    if tests:
+        parts = [_link(row, "".join(parts))]
     for side, route in ((-1, "scripts"), (1, "verified")):
         shown = [(test, _test_status(test, route)) for test in tests]
         shown = [(test, status) for test, status in shown if status]
@@ -1414,11 +1428,11 @@ def _rule_core(x, y, row):
             angle = math.pi / 2 - (k + 0.5) * math.pi / count if count else 0
             dx, dy = (r + 4.5) * math.cos(angle) * side, -(r + 4.5) * math.sin(angle)
             stroke = ' stroke="#ffffff" stroke-width="0.8"' if test.get("problems") else ""
-            parts.append('<g data-rule="%s"><title>%s</title><circle cx="%.1f" cy="%.1f" r="3.5" fill="%s" '
+            parts.append(_link(row, '<g data-rule="%s"><title>%s</title><circle cx="%.1f" cy="%.1f" r="3.5" fill="%s" '
                          'fill-opacity="0"/><circle cx="%.1f" cy="%.1f" r="1.9" fill="%s"%s/></g>'
                          % (html.escape("%s/%s %s" % (row["slug"], test["name"], route)),
                             html.escape(_test_tooltip(row, test, route)), x + dx, y + dy, _BACKGROUND,
-                            x + dx, y + dy, _CORE.get(status) or _RING, stroke))
+                            x + dx, y + dy, _CORE.get(status) or _RING, stroke), test))
     return parts
 
 
@@ -1427,14 +1441,14 @@ def _legend(y):
     sample = dict(key="rule", status="ACCEPT", verified="PARTIAL",
                   tests=[dict(name="a", observed=dict(scripts={"c": "ACCEPT"}, verified={"c": "ACCEPT"})),
                          dict(name="b", observed=dict(scripts={"c": "ACCEPT"}, verified={"c": "FAIL"}))],
-                  slug="rule", description="", group="", instances=[], classes=[])
+                  slug="", description="", group="", instances=[], classes=[])
     parts = _rule_core(44, y, sample)
     text = [("One core per inference rule of the catalog, labeled with its name and clustered by group "
-             "(hover it for its classes and tests)."),
+             "(hover it for its classes and tests, click it for their directory)."),
             ("Left half: the scripts route, proof_to_lean.py writes a Lean proof and Lean's kernel checks it. "
              "Right half: the verified checker z3check, proved sound in Lean."),
             ("Dots: the rule's unit tests, one per test directory, beside the half of their route "
-             "(hover one for its input, steps and outcomes); white ring: does not meet its test.json.")]
+             "(hover one for its steps, click it for its input); white ring: does not meet its test.json.")]
     for i, line in enumerate(text):
         parts.append('<text x="%d" y="%d" font-size="14" fill="%s">%s</text>'
                      % (84, y - 14 + 19 * i, _TEXT, html.escape(line)))
@@ -1576,7 +1590,7 @@ def rule_table(data):
     for row in data["rows"]:
         kinds = row.get("classes") or []
         applicable = [entry for entry in kinds if entry["verified"] != "N/A"]
-        tests = ["<code%s>%s</code>" % (
+        tests = [_link(row, "<code%s>%s</code>", test) % (
                      ' class="bad" title="%s"' % html.escape("; ".join(test["problems"])) if test.get("problems")
                      else ' class="shared" title="%s"' % html.escape("input shared with " + ", ".join(test["shared_with"]))
                      if test.get("shared_with") else "", html.escape(test["name"]))
@@ -1618,7 +1632,7 @@ def page(data):
         "table{border-collapse:collapse;width:100%%}th,td{text-align:left;vertical-align:top;padding:4px 8px;"
         "border-bottom:1px solid #374151}th{position:sticky;top:0;background:%s}"
         ".s{display:inline-block;width:10px;height:10px;border-radius:50%%;margin-right:6px}"
-        "code{font-size:12px}code.bad{color:#fca5a5;text-decoration:underline dotted}code.shared{color:%s}"
+        "main a{color:inherit}code{font-size:12px}code.bad{color:#fca5a5;text-decoration:underline dotted}code.shared{color:%s}"
         "#filter{width:340px;padding:4px 8px;margin:8px 0 12px;background:#1f2937;color:%s;border:1px solid %s;"
         "border-radius:4px}</style>" % (_BACKGROUND, _TEXT, _TEXT, _RING, _BACKGROUND, _MUTED, _TEXT, _RING),
         "</head>", "<body>", picture(data), "<main>",
@@ -1653,7 +1667,9 @@ def section(data, rounds):
                  data["timestamp"][:16].replace("T", " ") + " UTC", (data["revision"] or "unknown")[:9],
                  data["z3_version"], data["lean_version"]),
              "",
-             "[![Z3 proof rules checked in Lean](doc/lean-arena/progress.svg)](doc/lean-arena/progress.html)",
+             "[![Z3 proof rules checked in Lean](doc/lean-arena/progress.svg)](%s)" % PUBLIC_PAGE,
+             "",
+             "Click the figure for the public page, where each rule and each dot leads to its unit tests.",
              "",
              "Each rule's unit tests are directories of their own, `%s/SLUG/TEST/` (an input, `input.smt2`, "
              "and what the test expects, `test.json`); within a rule, steps are "

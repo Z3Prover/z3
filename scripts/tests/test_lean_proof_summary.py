@@ -159,14 +159,14 @@ class TestLeanProofSummary(unittest.TestCase):
 
     def test_public_page_keeps_gaps_and_failed_cases_without_private_details(self):
         records = [
-            dict(key="rewrite <x>", group="Legacy", status="PARTIAL", verified="N/A",
-                 tests=[dict(name="internal case name", problems=["internal case detail"],
+            dict(key="rewrite <x>", slug="rewrite-x", group="Legacy", status="PARTIAL", verified="N/A",
+                 tests=[dict(name="case-name", problems=["internal case detail"],
                              observed=dict(scripts={"a": "ACCEPT", "b": "FAIL"}))]),
-            dict(key="log rup", group="Clause log (sat.smt)", status="NO CASE", verified="NO CASE", tests=[]),
+            dict(key="log rup", slug="log-rup", group="Clause log (sat.smt)", status="NO CASE", verified="NO CASE", tests=[]),
             dict(key="th-lemma arith farkas", group="Theory lemmas", status="NO CASE", verified="N/A", tests=[]),
         ]
         html = page(records, "abc123", 42, "2026-12-17 02:00 UTC")
-        self.assertIn("0/1 cases passed", html)
+        self.assertIn("0/1 cases as expected", html)
         self.assertIn("<code>rewrite &lt;x&gt;</code>", html)
         self.assertIn("<td>0/0</td><td>NO CASE</td><td>NO CASE</td>", html)
         self.assertIn("https://github.com/Z3Prover/z3/actions/runs/42", html)
@@ -175,14 +175,18 @@ class TestLeanProofSummary(unittest.TestCase):
         self.assertLess(html.index("</figure>"), html.index("<table>"))
         self.assertIn('data-rule="rewrite &lt;x&gt;"', html)
         self.assertIn("Lean scripts PARTIAL, verified checker N/A", html)
-        self.assertIn("Case 1, Lean scripts: PARTIAL; expectations not met", html)
+        self.assertIn("Case 1 (case-name), Lean scripts: PARTIAL; expectations not met", html)
         figure, table = html.split("</figure>", 1)
         for key, label in (("log rup", "rup"), ("th-lemma arith farkas", "arith farkas")):
             self.assertIn(f'data-rule="{key}"', figure)
             self.assertIn(f'<code>{label}</code>', figure)
             self.assertIn(f'title="{key}"><code>{label}</code>', table)
         self.assertIn('stroke-dasharray="3 3"', html)
-        self.assertNotIn("internal case name", html)
+        rule = "https://github.com/Z3Prover/z3/tree/abc123/lean/python/data/arena/rules/rewrite-x"
+        self.assertIn(f'<a href="{rule}/case-name"><g><title>Case 1', figure)
+        self.assertEqual(figure.count(f'<a href="{rule}">'), 2)  # the disk and its label
+        self.assertIn(f'<td><a href="{rule}">0/1</a></td>', table)
+        self.assertNotIn("rules/log-rup", html)  # no directory without a test
         self.assertNotIn("internal case detail", html)
         with self.assertRaisesRegex(ValueError, "no per-rule results"):
             page([], "abc123", 42, "2026-12-17 02:00 UTC")

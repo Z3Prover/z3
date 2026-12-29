@@ -21,6 +21,13 @@ COLORS = {
 }
 
 
+def link(content, revision, rule, test=None):
+    """content as a link to a rule's directory of unit tests, or to one unit test's."""
+    path = "/".join([rule["slug"]] + ([test["name"]] if test else []))
+    url = f"https://github.com/Z3Prover/z3/tree/{revision}/lean/python/data/arena/rules/{path}"
+    return f'<a href="{escape(url)}">{content}</a>'
+
+
 def case_status(test, route):
     states = set(test.get("observed", {}).get(route, {}).values())
     if "UNSOUND" in states:
@@ -34,36 +41,42 @@ def case_status(test, route):
     return None
 
 
-def rule_graphic(rule):
+def rule_graphic(rule, revision):
     key = escape(rule["key"])
     scripts, verified = rule["status"], rule["verified"]
     label = f"{key}: Lean scripts {scripts}, verified checker {verified}"
+    core = []
     parts = [f'<li class="rule" data-rule="{key}"><svg width="64" height="62" viewBox="0 0 64 62" '
              f'role="img" aria-label="{label}"><title>{label}</title>']
     if scripts == "NO CASE" and verified in ("NO CASE", "N/A"):
-        parts.append('<circle cx="32" cy="31" r="15" fill="none" stroke="#9ca3af" stroke-dasharray="3 3"/>')
+        core.append('<circle cx="32" cy="31" r="15" fill="none" stroke="#9ca3af" stroke-dasharray="3 3"/>')
     else:
-        parts.extend(
+        core.extend(
             f'<path d="M32 16a15 15 0 0 {sweep} 0 30Z" fill="{COLORS[status]}"/>'
             for sweep, status in enumerate((scripts, verified))
         )
-        parts.append('<circle cx="32" cy="31" r="15" fill="none" stroke="#9ca3af" stroke-width=".75"/>')
-        parts.append('<path d="M32 16v30" stroke="#111827"/>')
+        core.append('<circle cx="32" cy="31" r="15" fill="none" stroke="#9ca3af" stroke-width=".75"/>')
+        core.append('<path d="M32 16v30" stroke="#111827"/>')
+    core = "".join(core)
+    parts.append(link(core, revision, rule) if rule["tests"] else core)
     for route, side, name in (("scripts", -1, "Lean scripts"), ("verified", 1, "Verified checker")):
-        dots = [(i, status, test["problems"]) for i, test in enumerate(rule["tests"], 1)
+        dots = [(i, status, test) for i, test in enumerate(rule["tests"], 1)
                 if (status := case_status(test, route))]
-        for n, (i, status, problems) in enumerate(dots):
+        for n, (i, status, test) in enumerate(dots):
             angle = pi * ((n + .5) / len(dots) - .5)
             x, y = 32 + side * 22 * cos(angle), 31 + 22 * sin(angle)
-            stroke = ' stroke="white"' if problems else ""
-            note = "; expectations not met" if problems else ""
-            parts.append(f'<circle cx="{x:.2f}" cy="{y:.2f}" r="2" fill="{COLORS[status]}"{stroke}>'
-                         f'<title>Case {i}, {name}: {status}{note}</title></circle>')
-    parts.append(f'</svg><code>{escape(arena_rule_label(rule["key"], rule["group"]))}</code></li>')
+            stroke = ' stroke="white"' if test["problems"] else ""
+            note = "; expectations not met" if test["problems"] else ""
+            title = f'<title>Case {i} ({escape(test["name"])}), {name}: {status}{note}</title>'
+            parts.append(link(f'<g>{title}<circle cx="{x:.2f}" cy="{y:.2f}" r="4" fill-opacity="0"/>'
+                              f'<circle cx="{x:.2f}" cy="{y:.2f}" r="2" fill="{COLORS[status]}"{stroke}/></g>',
+                              revision, rule, test))
+    label = f'<code>{escape(arena_rule_label(rule["key"], rule["group"]))}</code>'
+    parts.append(f'</svg>{link(label, revision, rule) if rule["tests"] else label}</li>')
     return "".join(parts)
 
 
-def coverage_graphic(records):
+def coverage_graphic(records, revision):
     groups = {}
     for rule in records:
         groups.setdefault(rule["group"], []).append(rule)
@@ -71,7 +84,7 @@ def coverage_graphic(records):
     for group, rules in groups.items():
         wide = " wide" if len(rules) > 12 else ""
         panels.append(f'<div class="rule-group{wide}"><h2>{escape(group)}</h2><ul>'
-                      + "".join(rule_graphic(rule) for rule in rules) + "</ul></div>")
+                      + "".join(rule_graphic(rule, revision) for rule in rules) + "</ul></div>")
     return '<figure class="coverage" aria-label="Inference rule coverage graphic">\n' + "\n".join(panels) + "\n</figure>"
 
 
@@ -84,8 +97,10 @@ def page(records, revision, run_id, date):
     targeted = sum(bool(row[3]) for row in results)
     headings = "".join(f'<th scope="col">{escape(column)}</th>' for column in ARENA_COLUMNS)
     rows = []
-    for key, group, ok, total, scripts, verified in results:
-        cells = "".join(f"<td>{escape(text)}</td>" for text in (group, f"{ok}/{total}", scripts, verified))
+    for rule, (key, group, ok, total, scripts, verified) in zip(records, results):
+        ratio = f"{ok}/{total}"
+        cells = "".join(f"<td>{text}</td>" for text in (
+            escape(group), link(ratio, revision, rule) if total else ratio, escape(scripts), escape(verified)))
         label = escape(arena_rule_label(key, group))
         rows.append(f'<tr><th scope="row" title="{escape(key)}"><code>{label}</code></th>{cells}</tr>')
     run_link = (f' <a href="https://github.com/Z3Prover/z3/actions/runs/{run_id}">Nightly run and logs</a>.'
@@ -111,6 +126,7 @@ def page(records, revision, run_id, date):
     gap: .5rem; padding: 0; margin: 0; list-style: none; }}
   .rule {{ display: flex; flex-direction: column; align-items: center; text-align: center;
     overflow-wrap: anywhere; font-size: .8rem; }}
+  .rule a {{ color: inherit; }}
   .legend {{ display: flex; flex-wrap: wrap; gap: .75rem; }}
   .swatch {{ display: inline-block; width: .75rem; height: .75rem; margin-right: .25rem;
     border-radius: 50%; border: 1px solid GrayText; }}
@@ -119,15 +135,17 @@ def page(records, revision, run_id, date):
   th, td {{ text-align: left; padding: .5rem; border-bottom: 1px solid GrayText; }}
 </style>
 <main>
-{coverage_graphic(records)}
+{coverage_graphic(records, revision)}
 <h1>Lean Arena: Z3 inference rules</h1>
 <p>Measured {escape(date)} on Z3 revision <code>{escape(revision[:12])}</code>.{run_link}</p>
-<p><strong>{passed}/{cases} cases passed</strong>, targeting {targeted} of {len(results)} catalog rules.</p>
+<p><strong>{passed}/{cases} cases as expected</strong>, targeting {targeted} of {len(results)} catalog rules.</p>
 <p>Each disk is one inference rule: Lean scripts on the left, verified checker on the right.
 Dots show observed case results. A white outline on a dot marks a case that missed its expectations.
-A dashed disk means no rule step was observed. Hover over a disk or dot for its status.</p>
+A dashed disk means no rule step was observed. Hover over a disk or dot for its status; click a disk for
+the rule's unit tests on GitHub, a dot for one test: its formula and what it expects.</p>
 <p class="legend">{legend}</p>
-<p>The case count measures pinned expectations. The route columns show what the checkers accepted:
+<p>The case count measures pinned expectations, not support: a case that expects nothing yet records a
+gap, so a rule can have all its cases as expected and still be UNSUPPORTED. The route columns show what the checkers accepted:
 ACCEPT (all sampled steps), PARTIAL (some), FAIL or UNSUPPORTED (none), UNSOUND (a mutant accepted),
 NO CASE (no observed step), and N/A (verified checker not applicable).</p>
 <div class="results">

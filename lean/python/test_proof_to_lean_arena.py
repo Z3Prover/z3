@@ -23,6 +23,7 @@ import tempfile
 import threading
 import unittest
 from unittest import mock
+from xml.etree import ElementTree
 
 import z3
 
@@ -87,6 +88,18 @@ class SerialCampaignTests(unittest.TestCase):
         outcomes = {(item["verified"]["outcome"], item["verified"]["mutant"]["outcome"])
                     for item in row["instances"] if "verified" in item}
         self.assertEqual(outcomes, {("ACCEPTED", "REJECTED")})
+
+
+class FigureLinkTests(unittest.TestCase):
+    def test_each_rule_and_dot_leads_to_the_directory_of_its_unit_tests(self):
+        row = dict(key="nnf-pos", slug="nnf-pos", group="Quantifiers", description="d", status="ACCEPT", verified="N/A",
+                   instances=[], classes=[], tests=[dict(name="forall", observed=dict(scripts={"c": "ACCEPT"}))])
+        untested = dict(row, key="goal", slug="goal", status="NO CASE", tests=[])
+        figure = ElementTree.fromstring(lean_arena.picture(dict(rows=[row, untested], round="r")))
+        svg = "{http://www.w3.org/2000/svg}"
+        links = [(link.get("href"), link.find(svg + "g").get("data-rule")) for link in figure.iter(svg + "a")]
+        rule = lean_arena.TESTS_URL + "/nnf-pos"
+        self.assertEqual(links, [(rule, "nnf-pos"), (rule + "/forall", "nnf-pos/forall scripts")])
 
 
 class InputClauseCutOutTests(unittest.TestCase):
