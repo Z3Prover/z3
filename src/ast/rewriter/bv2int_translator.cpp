@@ -153,7 +153,10 @@ void bv2int_translator::translate_app(app* e) {
     func_decl* f = e->get_decl();
 
     for (unsigned i = 0; i < m_args.size(); ++i)
-        if (bv.is_bv(e->get_arg(i)))
+        if (m_is_plugin && bv.is_int2bv(e->get_arg(i)))
+            // Already translated. int2bv(n mod N) would name a second variable for the same term.
+            m_args[i] = e->get_arg(i);
+        else if (bv.is_bv(e->get_arg(i)))
             m_args[i] = bv.mk_int2bv(bv.get_bv_size(e->get_arg(i)), m_args.get(i));
 
     if (has_bv_sort)

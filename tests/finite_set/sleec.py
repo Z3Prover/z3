@@ -318,8 +318,8 @@ def main():
     logdir = args.output / "logs"
     logdir.mkdir(exist_ok=True)
     root = Path(__file__).resolve().parents[2]
-    sys.path.insert(0, str(root / ".github" / "skills" / "shared"))
-    from z3db import Z3DB, parse_stats
+    sys.path.insert(0, str(root / ".github" / "skills"))
+    from z3agent.z3db import Z3DB, parse_stats
     db = Z3DB(str(root / ".z3-agent" / "z3agent.db"))
     rows = []
     fields = ["file", "solver", "result", "seconds", "exit_code", "reason"]

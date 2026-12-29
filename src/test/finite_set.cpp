@@ -280,6 +280,24 @@ static void tst_finite_set_sort_size() {
     ENSURE(bv4_set_sz.size() == 65536); // 2^16 = 65536
 }
 
+// The merge of two sets and the memberships created after it must use the same class data.
+static void tst_finite_set_merged_members() {
+    char const* cases[] = {
+        "(assert (= (set.difference s (set.union u s)) (set.singleton z)))",
+        "(assert (= (set.intersect (set.difference s u) u) (set.singleton z)))",
+    };
+    for (char const* c : cases) {
+        Z3_config cfg = Z3_mk_config();
+        Z3_context ctx = Z3_mk_context(cfg);
+        Z3_del_config(cfg);
+        std::string spec = "(declare-const s (FiniteSet Int))(declare-const u (FiniteSet Int))(declare-const z Int)";
+        spec += c;
+        spec += "(check-sat)";
+        ENSURE(std::string(Z3_eval_smtlib2_string(ctx, spec.c_str())) == "unsat\n");
+        Z3_del_context(ctx);
+    }
+}
+
 static void tst_finite_set_size_domain_bound() {
     Z3_config cfg = Z3_mk_config();
     Z3_context ctx = Z3_mk_context(cfg);
@@ -419,6 +437,45 @@ static void tst_finite_set_size_regressions() {
         Z3_solver_from_string(ctx, solver, cases[i]);
         ENSURE(Z3_solver_check(ctx, solver) == (i == 2 ? Z3_L_TRUE : Z3_L_FALSE));
     }
+
+    // #12279: a cardinality bound learned while A = B must not survive into a branch where A != B.
+    Z3_solver_reset(ctx, solver);
+    Z3_solver_from_string(ctx, solver,
+        "(declare-const A (FiniteSet Int))(declare-const B (FiniteSet Int))"
+        "(declare-const x Int)(declare-const y Int)(declare-const b Bool)"
+        "(assert (set.in x A))(assert (set.in y B))(assert (distinct x y))"
+        "(assert (= (set.size A) 1))(assert (= (set.size B) 1))"
+        "(assert (or (and b (= A B)) (and (not b) (distinct A B))))");
+    ENSURE(Z3_solver_check(ctx, solver) == Z3_L_TRUE);
+    Z3_solver_push(ctx, solver);
+    Z3_solver_from_string(ctx, solver, "(assert b)");
+    ENSURE(Z3_solver_check(ctx, solver) == Z3_L_FALSE);
+    Z3_solver_pop(ctx, solver, 1);
+    ENSURE(Z3_solver_check(ctx, solver) == Z3_L_TRUE);
+
+    // A single member already bounds the size from below.
+    Z3_solver_reset(ctx, solver);
+    Z3_solver_from_string(ctx, solver,
+        "(declare-const x Int)(declare-const y Int)"
+        "(declare-const A (FiniteSet Int))(declare-const B (FiniteSet Int))"
+        "(assert (set.in x A))(assert (set.in y B))"
+        "(assert (= (+ (set.size A) (set.size B)) (+ 1 (set.size (set.intersect A B)))))");
+    ENSURE(Z3_solver_check(ctx, solver) == Z3_L_TRUE);
+    for (auto constraint : { "(assert (distinct x y))", "(assert (< x y))" }) {
+        Z3_solver_push(ctx, solver);
+        Z3_solver_from_string(ctx, solver, constraint);
+        ENSURE(Z3_solver_check(ctx, solver) == Z3_L_FALSE);
+        Z3_solver_pop(ctx, solver, 1);
+        ENSURE(Z3_solver_check(ctx, solver) == Z3_L_TRUE);
+    }
+
+    Z3_solver_reset(ctx, solver);
+    Z3_solver_from_string(ctx, solver,
+        "(declare-const A (FiniteSet Int))(declare-const B (FiniteSet Int))"
+        "(declare-const x Int)(declare-const y Int)"
+        "(assert (set.in x A))(assert (set.in y B))(assert (distinct x y))"
+        "(assert (= (set.size A) 1))(assert (= (set.size B) 1))(assert (distinct A B))");
+    ENSURE(Z3_solver_check(ctx, solver) == Z3_L_TRUE);
     for (unsigned relevancy = 0; relevancy <= 2; ++relevancy) {
         Z3_config cfg = Z3_mk_config();
         Z3_context ctx = Z3_mk_context(cfg);
@@ -992,6 +1049,7 @@ void tst_finite_set() {
     tst_finite_set_is_value();
     tst_finite_set_is_fully_interp();
     tst_finite_set_sort_size();
+    tst_finite_set_merged_members();
     tst_finite_set_size_domain_bound();
     tst_finite_set_size_members();
     tst_finite_set_size_three_members();

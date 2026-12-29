@@ -32,7 +32,7 @@ namespace smt {
         }
     }
 
-    void theory_finite_set_size::initialize_solver() {
+    void theory_finite_set_size::trail_solver_reset() {
         struct clear_solver : public trail {
             theory_finite_set_size &s;
         public:
@@ -50,6 +50,10 @@ namespace smt {
             }
         };
         ctx.push_trail(clear_solver(*this));
+    }
+
+    void theory_finite_set_size::initialize_solver() {
+        trail_solver_reset();
         m_solver = alloc(context, m, ctx.get_fparams(), ctx.get_params());
         // collect all expressons that use cardinality constraints
         // collect cone of influence of sets terminals used in cardinality constraints
@@ -315,6 +319,9 @@ namespace smt {
     *    slack variable that is part of the infeasible subset.
     */
     lbool theory_finite_set_size::run_solver() {
+        // Enumeration consumes the subsolver and can run at a deeper scope
+        // than initialization. Discard it if the resulting equations are popped.
+        trail_solver_reset();
         expr_ref_vector asms(m);
         for (auto [k, v] : m_assumptions)
             asms.push_back(k);
@@ -353,12 +360,25 @@ namespace smt {
                         lits.push_back(is_pos ? ~lit : lit);
                     }
                 }
+                obj_map<expr, expr*> sum_to_size;
                 for (auto f : m_set_size_decls) {
                     for (auto n : ctx.enodes_of(f)) {
                         if (!n2b.contains(n->get_arg(0)))
                             continue;
-                        expr_ref eq(m.mk_eq(n->get_expr(), slack_sums[n->get_expr()]), m);
-                        auto lit = th.mk_literal(eq);
+                        auto size = n->get_expr();
+                        auto sum = slack_sums[size];
+                        literal lit;
+                        // Share identical sums without relying on arithmetic to recover
+                        // the equality between their cardinality terms.
+                        if (expr* other = nullptr; sum_to_size.find(sum, other)) {
+                            lit = th.mk_eq(size, other, false);
+                            ctx.mark_as_relevant(lit);
+                        }
+                        else {
+                            sum_to_size.insert(sum, size);
+                            expr_ref eq(m.mk_eq(size, sum), m);
+                            lit = th.mk_literal(eq);
+                        }
                         literal_vector lemma(lits);
                         lemma.push_back(lit);
                         TRACE(finite_set, tout << "Asserting cardinality lemma\n";
@@ -376,61 +396,10 @@ namespace smt {
             model_ref mdl;
             m_solver->get_model(mdl);
 
-            // Determine whether this propositional model has a "definite member":
-            // an element known to be in some active set, whose singleton is the
-            // only active singleton.  When true, at least one concrete element
-            // witnesses the pattern, so the slack lower-bound is 1 instead of 0.
-            //
-            // Conditions for a definite member:
-            //   (a) Exactly one equivalence class of singletons is active in the model.
-            //   (b) There is a positive membership assertion  (set.in e s)  where
-            //       - e belongs to that singleton class, and
-            //       - the set s is active in the model.
-            //
-            // When multiple distinct singleton classes are simultaneously active the
-            // pattern requires an element to be in several disjoint singletons at once
-            // (impossible for distinct concrete values), so we conservatively use lb=0.
-
-            enode *active_elem_root = nullptr;
-            bool multiple_singleton_classes = false;
-            for (auto& [en, b] : n2b) {
-                if (!u.is_singleton(en->get_expr())) 
-                    continue;
-                if (!mdl->is_true(b)) 
-                    continue;
-                auto elem_root = en->get_arg(0)->get_root();
-                if (!active_elem_root) {
-                    active_elem_root = elem_root;
-                } else if (active_elem_root != elem_root) {
-                    multiple_singleton_classes = true;
-                    break;
-                }
-            }
-
-            bool has_definite_member = false;
-            if (!multiple_singleton_classes && active_elem_root) {
-                for (auto& [k, v] : m_assumptions) {
-                    if (!std::holds_alternative<in>(v)) 
-                        continue;
-                    auto& in_val = std::get<in>(v);
-                    if (!in_val.is_pos) 
-                        continue;
-                    if (in_val.n->get_arg(0)->get_root() != active_elem_root) 
-                        continue;
-                    auto set_en = in_val.n->get_arg(1);
-                    if (!n2b.contains(set_en)) 
-                        continue;
-                    if (!mdl->is_true(n2b[set_en])) 
-                        continue;
-                    has_definite_member = true;
-                    break;
-                }
-            }
-
+            // A singleton contributes one element across all its feasible regions,
+            // not one to each region where the propositional model puts it.
             expr_ref slack(m.mk_fresh_const(symbol("slack"), a.mk_int()), m);
-            int slack_lb = has_definite_member ? 1 : 0;
-            ctx.mk_th_axiom(th.get_id(), th.mk_literal(a.mk_ge(slack, a.mk_int(slack_lb))));
-
+            ctx.mk_th_axiom(th.get_id(), th.mk_literal(a.mk_ge(slack, z)));
 
             expr_ref_vector props(m);
             for (auto f : m_set_size_decls) {
@@ -466,10 +435,9 @@ namespace smt {
     lbool theory_finite_set_size::final_check() {
         if (m_set_size_decls.empty())
             return l_true;
-        if (!m_solver) {
+        // Enumerate regions in the scope where the solver is initialized.
+        if (!m_solver)
             initialize_solver();
-            return l_false;
-        }
         if (!m_solver_ran)
             return run_solver();
 

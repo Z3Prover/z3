@@ -3349,6 +3349,9 @@ namespace smt {
             // The exception is not passed on. This includes the memory limit; the next check reports it.
         }
         pop_scope(num_scopes);
+        // The rewriter caches unfoldings of recursive functions. A function defined in a popped
+        // scope can be defined again with the same name and signature but another body.
+        m_rewriter.reset();
     }
 
     /**
@@ -4267,7 +4270,7 @@ namespace smt {
         }
         if (status == l_false) 
             return false;
-        if (status == l_true && !m_qmanager->has_quantifiers() && !has_lambda()) 
+        if (status == l_true && !m_qmanager->has_quantifiers() && !has_lambda() && !has_lambda_argument()) 
             return false;
         if (status == l_true && m_qmanager->has_quantifiers()) {
             // possible outcomes   DONE l_true, DONE l_undef, CONTINUE
@@ -4275,6 +4278,12 @@ namespace smt {
             quantifier_manager::check_model_result cmr = quantifier_manager::UNKNOWN;
             if (m_proto_model.get()) {
                 cmr = m_qmanager->check_model(m_proto_model.get(), m_model_generator->get_root2value());
+            }
+            if (cmr == quantifier_manager::SAT && has_lambda_argument()) {
+                IF_VERBOSE(2, verbose_stream() << "(smt.giveup lambda-argument)\n";);
+                m_last_search_failure = LAMBDAS;
+                status = l_undef;
+                return false;
             }
             switch (cmr) {
             case quantifier_manager::SAT:
@@ -4289,7 +4298,7 @@ namespace smt {
                 break;
             }
         }
-        if (status == l_true && has_lambda()) {
+        if (status == l_true && (has_lambda() || (!m_qmanager->has_quantifiers() && has_lambda_argument()))) {
             m_last_search_failure = LAMBDAS;
             status = l_undef;
             return false;

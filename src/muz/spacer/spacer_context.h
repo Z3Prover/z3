@@ -532,9 +532,6 @@ class pred_transformer {
 
     void simplify_formulas(tactic &tac, expr_ref_vector &fmls);
 
-    void add_premises(decl2rel const &pts, unsigned lvl, datalog::rule &rule,
-                      expr_ref_vector &r);
-
     app_ref mk_fresh_rf_tag();
 
     // get tagged formulae of all of the background invariants for all of the

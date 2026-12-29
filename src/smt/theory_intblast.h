@@ -53,6 +53,11 @@ namespace smt {
         bool add_predicate_axioms();
         bool add_bv2int_axioms();
 
+        // Bit-vectors are shared with the other theories through the integer variables ubv2int(e).
+        // Arithmetic can only report that e1 = e2 if ubv2int(e1) and ubv2int(e2) both exist, so
+        // each class with a parent outside of bit-vectors needs one, e.g., x & y in g(x & y).
+        bool add_shared_ubv2int();
+
     public:
         theory_intblast(context& ctx);
 

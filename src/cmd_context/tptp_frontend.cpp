@@ -1410,12 +1410,8 @@ class tptp_parser {
         if (accept(token_kind::lambda_tok)) {
             return parse_lambda_expr();
         }
-        if (accept(token_kind::lparen)) {
-            expr_ref e = parse_formula(false);
-            expect(token_kind::rparen, "')'");
-            // Do NOT call apply_at here — outer apply_at owns the remaining @ tokens
-            return e;
-        }
+        if (is(token_kind::lparen))
+            return parse_atomic_formula(false);
         if (is(token_kind::forall_tok) || is(token_kind::exists_tok)) {
             bool is_forall = is(token_kind::forall_tok);
             next();
@@ -3041,6 +3037,7 @@ static unsigned read_tptp_stream(std::istream& in, char const* current_file) {
         params_ref solver_params;
         solver_params.set_bool("avoid_skolems", false);
         solver_params.set_uint("max_multi_patterns", 1);
+        solver_params.set_bool("curried_patterns", tptp().curried_patterns());
         ctx.get_solver()->updt_params(solver_params);
 
         // Optional: dump the parsed goal as an SMT-LIB2 benchmark (parameter tptp.dump_smt2
@@ -3060,6 +3057,8 @@ static unsigned read_tptp_stream(std::istream& in, char const* current_file) {
                 dout << "(set-logic ALL)\n";
                 dout << "(set-param :pi.avoid_skolems false)\n";
                 dout << "(set-param :pi.max_multi_patterns 1)\n";
+                if (tptp().curried_patterns())
+                    dout << "(set-param :pi.curried_patterns true)\n";
                 ctx.get_solver()->display(dout);
                 dout << "(check-sat)\n";
             }
