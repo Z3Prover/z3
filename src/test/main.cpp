@@ -175,6 +175,7 @@
     X(factor_rewriter) \
     X(smt2print_parse) \
     X(substitution) \
+    X(fd_solver_interrupt) \
     X(nnf_interrupt) \
     X(inc_sat_solver_interrupt) \
     X(seq_solver_interrupt) \
