@@ -3,7 +3,7 @@
 z3db: shared library and CLI for Z3 skill scripts.
 
 Library usage:
-    from z3db import Z3DB, find_z3, find_repo_root, require_repo_root, run_z3
+    from z3agent.z3db import Z3DB, find_z3, find_repo_root, require_repo_root, run_z3
 
 CLI usage:
     python z3db.py init
