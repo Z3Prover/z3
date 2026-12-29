@@ -686,6 +686,8 @@ private:
         parse_expr(terms);
         rel_op op = parse_relation();
         try_accept("+");
+        if (!tok.peek_num(0))
+            error("numeral expected");
         rational rhs = tok.get_num(0);
         tok.next();
         m_constraints.push_back(constraint(name, var, val, terms, op, rhs));

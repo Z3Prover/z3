@@ -109,6 +109,23 @@ void tst_opt_parse() {
         "End\n",
         rational(3));
 
+    // A right-hand side without a numeral is a parse error, also at the end of the input
+    for (char const* rhs : { "", " +", " + y" }) {
+        ast_manager m;
+        reg_decl_plugins(m);
+        opt::context ctx(m);
+        std::istringstream in(std::string("Maximize\n obj: x\nSubject To\n c1: x <=") + rhs);
+        unsigned_vector handles;
+        bool failed = false;
+        try {
+            parse_lp(ctx, in, handles);
+        }
+        catch (z3_exception&) {
+            failed = true;
+        }
+        ENSURE(failed);
+    }
+
     // Indicator constraint arrow '->' and leading '-x' in objective/constraint
     // Max (-x + 2y) = (-x + y) + y <= 4 + 5 = 9 (at x = 1, y = 5)
     check_lp(
