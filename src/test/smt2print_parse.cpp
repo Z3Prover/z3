@@ -423,10 +423,10 @@ void test_quoted_symbol_printing() {
         Z3_ast b = Z3_mk_const(ctx, Z3_mk_string_symbol(ctx, "|abc|"), Z3_mk_bool_sort(ctx));
         Z3_ast f = Z3_mk_xor(ctx, a, b);
         std::string str = Z3_benchmark_to_smtlib_string(ctx, "", nullptr, nullptr, nullptr, 0, nullptr, f);
-        Z3_ast_vector parsed = Z3_parse_smtlib2_string(ctx, str.c_str(), 0, nullptr, nullptr, 0, nullptr, nullptr);
-        ENSURE(!is_error && Z3_ast_vector_size(ctx, parsed) == 1);
         Z3_solver solver = Z3_mk_simple_solver(ctx);
         Z3_solver_inc_ref(ctx, solver);
+        Z3_ast_vector parsed = Z3_parse_smtlib2_string(ctx, str.c_str(), 0, nullptr, nullptr, 0, nullptr, nullptr);
+        ENSURE(!is_error && Z3_ast_vector_size(ctx, parsed) == 1);
         Z3_solver_assert(ctx, solver, Z3_ast_vector_get(ctx, parsed, 0));
         ENSURE(Z3_solver_check(ctx, solver) == Z3_L_TRUE);
         Z3_solver_dec_ref(ctx, solver);
