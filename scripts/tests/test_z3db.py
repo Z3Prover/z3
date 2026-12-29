@@ -8,7 +8,7 @@ from pathlib import Path
 import unittest
 
 _ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(_ROOT / ".github" / "skills" / "shared"))
+sys.path.insert(0, str(_ROOT / ".github" / "skills" / "z3agent"))
 import z3db  # noqa: E402
 
 
