@@ -1,9 +1,9 @@
-module M = Z3IndependentFiniteFieldCompactMetered
-module R = Z3IndependentFiniteFieldCompactReplay
-module I = Z3IndependentProofIndex
-module T = Z3ProofIndex
-module P = Z3IndependentFiniteFieldPolynomial
-module N = Z3IndependentFiniteFieldMonomial
+module M = Z3_FiniteField_CompactMetered
+module R = Z3_FiniteField_CompactReplay
+module I = Z3_Checker_ProofIndex
+module T = Z3_Proof_Index
+module P = Z3_FiniteField_Polynomial
+module N = Z3_FiniteField_Monomial
 
 let zi = Z.of_int
 

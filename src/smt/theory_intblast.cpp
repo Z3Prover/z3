@@ -28,15 +28,50 @@ namespace smt {
         ctx.push_trail(c);
     }
 
+    // The integer side of an axiom is over variables ubv2int(e). The rewriter must not change
+    // which variables occur in it, or the axiom no longer says anything about them.
+    static params_ref int_side_rewriter_params() {
+        params_ref p;
+        p.set_bool("opaque_ubv2int", true);
+        return p;
+    }
+
     theory_intblast::theory_intblast(context& ctx):
         theory(ctx, ctx.get_manager().mk_family_id("bv")),
         m_trail(ctx),
         m_translator(m, m_trail),
+        m_rewriter(m, int_side_rewriter_params()),
         bv(m),
         a(m)
-    {}
+    {
+        m_translator.set_direct_eq(true);
+    }
+
+    bool theory_intblast::add_shared_ubv2int() {
+        bool added = false;
+        unsigned num_vars = get_num_vars();
+        for (unsigned v = 0; v < num_vars; ++v) {
+            enode* n = get_enode(v);
+            if (!bv.is_bv(n->get_expr()) || !ctx.is_relevant(n))
+                continue;
+            bool is_shared = false, has_ubv2int = false;
+            for (enode* p : enode::parents(n->get_root())) {
+                has_ubv2int |= bv.is_ubv2int(p->get_expr());
+                is_shared |= p->get_family_id() != get_id() && p->get_family_id() != m.get_basic_family_id();
+            }
+            if (!is_shared || has_ubv2int)
+                continue;
+            expr_ref b2i(bv.mk_ubv2int(n->get_expr()), m);
+            ctx.internalize(b2i, false);
+            ctx.mark_as_relevant(b2i.get());
+            added = true;
+        }
+        return added;
+    }
 
     final_check_status theory_intblast::final_check_eh(unsigned) {
+        if (add_shared_ubv2int())
+            return final_check_status::FC_CONTINUE;
         for (auto e : m_translator.bv2int()) {
             auto* n = ctx.get_enode(e);
             auto* r1 = n->get_arg(0)->get_root();
@@ -106,7 +141,7 @@ namespace smt {
         for (; m_preds_qhead < preds.size(); ++m_preds_qhead) {
             expr* e = preds[m_preds_qhead];
             expr_ref r(m_translator.translated(e), m);
-            ctx.get_rewriter()(r);
+            m_rewriter(r);
             auto a = mk_literal(e);
             auto b = mk_literal(r);
             ctx.mark_as_relevant(a);
@@ -127,7 +162,7 @@ namespace smt {
             expr_ref r(m_translator.translated(e), m);
             if (r.get() == e)
                 continue;
-            ctx.get_rewriter()(r);
+            m_rewriter(r);
             auto eq = mk_eq(e, r, false);
             ctx.mark_as_relevant(eq);
             ctx.mk_th_axiom(m_id, 1, &eq);
@@ -207,12 +242,25 @@ namespace smt {
         expr* e = n->get_expr();
         SASSERT(bv.is_bv(e));
         rational r;
-        expr* ie = nullptr;
         expr_ref val(m);
-        if (!bv.is_numeral(e, r)) {
+        // Not every term in the class of i has an arithmetic variable.
+        auto has_value = [&](enode* i) {
+            for (enode* sib : *i)
+                if (ctx.get_value(sib, val) && a.is_numeral(val, r))
+                    return true;
+            return false;
+        };
+        // The value of e is the value of ubv2int(e), which exists if e is shared.
+        auto has_ubv2int_value = [&]() {
+            for (enode* p : enode::parents(n->get_root()))
+                if (bv.is_ubv2int(p->get_expr()) && has_value(p))
+                    return true;
+            return false;
+        };
+        if (!bv.is_numeral(e, r) && !has_ubv2int_value()) {
             for (enode* sib : *n) {
-                ie = m_translator.translated(sib->get_expr());
-                if (ctx.e_internalized(ie) && ctx.get_value(ctx.get_enode(ie), val) && a.is_numeral(val, r))
+                expr* ie = m_translator.translated(sib->get_expr());
+                if (ctx.e_internalized(ie) && has_value(ctx.get_enode(ie)))
                     break;
             }
         }

@@ -673,6 +673,20 @@ sort * array_util::mk_array_sort(unsigned arity, sort* const* domain, sort* rang
     return m_manager.mk_sort(m_fid, ARRAY_SORT, params.size(), params.data());
 }
 
+bool array_util::has_small_domain(sort* s, unsigned& num_indices) {
+    rational n(1);
+    for (unsigned i = 0; i < get_array_arity(s); ++i) {
+        sort* d = get_array_domain(s, i);
+        if (d->is_infinite() || d->is_very_big())
+            return false;
+        n *= rational(d->get_num_elements().size(), rational::ui64());
+        if (n >= rational(1 << 14))
+            return false;
+    }
+    num_indices = n.get_unsigned();
+    return true;
+}
+
 func_decl* array_util::mk_array_ext(sort *domain, unsigned i) {    
     sort * domains[2] = { domain, domain };
     parameter p(i);

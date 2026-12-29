@@ -4100,7 +4100,7 @@ bool context::create_children(pob& n, datalog::rule const& r,
         return gpdr_create_split_children(n, r, phi, mdl, out);
     }
 
-    derivation *deriv = alloc(derivation, n, r, phi, vars);
+    scoped_ptr<derivation> deriv = alloc(derivation, n, r, phi, vars);
 
     // pick an order to process children
     unsigned_vector kid_order;
@@ -4123,7 +4123,6 @@ bool context::create_children(pob& n, datalog::rule const& r,
         sum = pt.get_origin_summary (mdl, prev_level(n.level()),
                                      j, reach_pred_used[j], &aux);
         if (!sum) {
-            dealloc(deriv);
             return false;
         }
         deriv->add_premise (pt, j, sum, reach_pred_used[j], aux);
@@ -4134,11 +4133,10 @@ bool context::create_children(pob& n, datalog::rule const& r,
 
     // -- failed to create derivation, cleanup and bail out
     if (!kid) {
-        dealloc(deriv);
         return false;
     }
     SASSERT (kid);
-    kid->set_derivation (deriv);
+    kid->set_derivation (deriv.detach());
 
     // Optionally disable derivation optimization
     if (!m_use_derivations) { kid->reset_derivation(); }

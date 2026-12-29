@@ -2020,14 +2020,17 @@ public:
                 if (lim.is_canceled())
                     m_batch_manager.set_canceled();
             } catch (z3_error &err) {
-                IF_VERBOSE(0, verbose_stream() << "Exception in parallel solver: " << err.what() << "\n");
+                unsigned lvl = lim.is_canceled() ? 1 : 0; // a canceled thread is no error
+                IF_VERBOSE(lvl, verbose_stream() << "Exception in parallel solver: " << err.what() << "\n");
                 if (!lim.is_canceled())
                     m_batch_manager.set_exception(err.error_code());
                 else
                     m_batch_manager.set_canceled();
             } catch (z3_exception &ex) {
-                IF_VERBOSE(0, verbose_stream() << "Exception in parallel solver: " << ex.what() << "\n");
-                if (!lim.is_canceled() && !is_cancellation_exception(ex.what()))
+                bool canceled = lim.is_canceled() || is_cancellation_exception(ex.what());
+                unsigned lvl = canceled ? 1 : 0;
+                IF_VERBOSE(lvl, verbose_stream() << "Exception in parallel solver: " << ex.what() << "\n");
+                if (!canceled)
                     m_batch_manager.set_exception(ex.what());
                 else
                     m_batch_manager.set_canceled();

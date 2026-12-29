@@ -1,5 +1,7 @@
 #include "ast/datatype_decl_plugin.h"
 #include "ast/reg_decl_plugins.h"
+#include "muz/base/dl_context.h"
+#include "muz/fp/dl_register_engine.h"
 #include "muz/spacer/spacer_cluster.h"
 #include "muz/spacer/spacer_global_generalizer.h"
 
@@ -55,8 +57,89 @@ static void tst_subsume_canceled() {
     ENSURE(last->get_pob()->get_data()->is_subsume());
 }
 
+// Not in debug builds: Spacer's debug-only checks of lemmas and invariants call a solver, and
+// report a violation when the resource limit expires in that call.
+#ifndef Z3DEBUG
+
+// Proves x <= 5 for a counter that stops at 5, within a resource limit (0 for none).
+// Returns false if the limit expired. Sets solving if Spacer got past its initialization.
+static bool query_counter(ast_manager &m, unsigned budget, bool &solving) {
+    arith_util a(m);
+    datalog::register_engine re;
+    smt_params fp;
+    params_ref p;
+    p.set_sym("engine", symbol("spacer"));
+    datalog::context ctx(m, re, fp, p);
+
+    sort *int_sort = a.mk_int();
+    symbol x_name("x");
+    func_decl_ref inv(m.mk_func_decl(symbol("Inv"), int_sort, m.mk_bool_sort()), m);
+    ctx.register_predicate(inv, true);
+    expr_ref x(m.mk_var(0, int_sort), m);
+    expr_ref five(a.mk_int(5), m);
+    expr_ref inv_x(m.mk_app(inv, x.get()), m);
+    expr_ref next(m.mk_app(inv, a.mk_add(x, a.mk_int(1))), m);
+    expr_ref init(m.mk_implies(m.mk_eq(x, a.mk_int(0)), inv_x), m);
+    expr_ref step(m.mk_implies(m.mk_and(inv_x, a.mk_lt(x, five)), next), m);
+    expr_ref bad(m.mk_and(inv_x, a.mk_gt(x, five)), m);
+    init = m.mk_forall(1, &int_sort, &x_name, init);
+    step = m.mk_forall(1, &int_sort, &x_name, step);
+    bad = m.mk_exists(1, &int_sort, &x_name, bad);
+    ctx.add_rule(init, symbol("init"));
+    ctx.add_rule(step, symbol("step"));
+
+    lbool result = l_undef;
+    bool canceled = false;
+    {
+        scoped_rlimit limit(m.limit(), budget);
+        try {
+            result = ctx.query(bad);
+        }
+        catch (z3_exception &) {
+            ENSURE(m.limit().is_canceled());
+        }
+        canceled = m.limit().is_canceled();
+    }
+    ENSURE(canceled || result == l_false);
+
+    statistics st;
+    ctx.collect_statistics(st);
+    solving = false;
+    for (unsigned i = 0; i < st.size(); ++i)
+        if (st.is_uint(i) && symbol(st.get_key(i)) == "SPACER max depth")
+            solving |= st.get_uint_value(i) > 0;
+    return !canceled;
+}
+
+// Cancels a query at many points while Spacer creates and blocks proof obligations. It must
+// release everything it allocated: a leaked derivation shows up in every build, not only with a
+// leak checker, because it keeps its expressions alive.
+static void tst_create_children_canceled() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    bool solving = false;
+    uint64_t start = m.limit().count();
+    ENSURE(query_counter(m, 0, solving));
+    ENSURE(solving);
+    unsigned cost = static_cast<unsigned>(m.limit().count() - start);
+    unsigned num_asts = m.get_num_asts();
+
+    unsigned num_canceled = 0;
+    for (unsigned budget = cost; budget > 0 && solving; budget -= std::min(budget, 5u)) {
+        if (!query_counter(m, budget, solving))
+            ++num_canceled;
+        ENSURE(m.get_num_asts() <= num_asts);
+    }
+    ENSURE(num_canceled > 0);
+}
+
+#endif
+
 void tst_spacer() {
     tst_subsume_canceled();
+#ifndef Z3DEBUG
+    tst_create_children_canceled();
+#endif
     ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
     arith_util a(m);

@@ -56,8 +56,9 @@ here for what the fix adds.
 
 Out of this module's reach, and not asserted: `store` (test_proof_to_lean_checker_store),
 constant arrays and extensionality; arrays with Bool elements ((select P i) as a formula is a Bool-valued
-function, "unsupported sort of the function"); an index Z3 rewrites ((select A (+ i 1)) against
-(select A (+ 1 i)): an obligation for the input clause).
+function, "unsupported sort of the function"). (An index Z3 rewrites, (select A (+ i 1)) against
+(select A (+ 1 i)), is read as the input's since iteration 188:
+test_proof_to_lean_checker_respelled_arguments.)
 """
 
 import sys

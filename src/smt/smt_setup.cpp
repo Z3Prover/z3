@@ -491,6 +491,9 @@ namespace smt {
         TRACE(setup, tout << "QF_LIA setup\n";);
         m_params.setup_QF_LIA(st);
         setup_lra_arith();
+        // Tactics such as eq2bv can introduce bit-vectors into an LIA goal.
+        if (st.m_has_bv)
+            setup_bv();
     }
 
     void setup::setup_QF_UFLIA() {
@@ -545,6 +548,8 @@ namespace smt {
         m_params.setup_QF_AUFLIA(st);
         setup_i_arith();
         setup_arrays();
+        if (st.m_has_bv)
+            setup_bv();
     }
 
     void setup::setup_AUFLIA(bool simple_array) {
@@ -731,7 +736,8 @@ namespace smt {
         switch (m_params.m_bv_solver) {
         case 2:
             m_context.register_plugin(alloc(smt::theory_intblast, m_context));
-            setup_lra_arith();
+            if (!m_context.get_theory(m_manager.mk_family_id("arith")))
+                setup_lra_arith();
             return;
         default:
             break;

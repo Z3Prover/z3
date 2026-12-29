@@ -62,6 +62,7 @@ namespace smt {
         void add_diseq_axioms(enode_vector const &ns);
         enode *mk_singleton(enode* n);
         enode *mk_diff(enode *a, enode *b);
+        void trail_solver_reset();
         void initialize_solver();
 
         lbool run_solver();
