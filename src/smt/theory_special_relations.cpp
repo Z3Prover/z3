@@ -67,6 +67,20 @@ namespace smt {
             m_graph.init_var(m_uf.mk_var());
     }
 
+    // Union by size links roots, which need not be the arguments of the atom or equality.
+    // Keep the actual endpoints and the graph edge with its justification on the same trail.
+    void theory_special_relations::relation::merge_plo(edge_id e) {
+        theory_var v1 = m_graph.get_source(e), v2 = m_graph.get_target(e);
+        if (m_uf.find(v1) == m_uf.find(v2))
+            return;
+        m_uf.merge(v1, v2);
+        m_plo_links.reserve(m_uf.get_num_vars());
+        m_plo_links[v1].push_back({ v2, e });
+        m_plo_links[v2].push_back({ v1, e });
+        m_ufctx.get_trail_stack().push(push_back2_trail(m_plo_links, v1));
+        m_ufctx.get_trail_stack().push(push_back2_trail(m_plo_links, v2));
+    }
+
     bool theory_special_relations::relation::new_eq_eh(literal l, theory_var v1, theory_var v2) {
         literal_vector ls;
         ls.push_back(l);        
@@ -76,11 +90,12 @@ namespace smt {
     bool theory_special_relations::relation::new_eq_eh(literal_vector const& ls, theory_var v1, theory_var v2) {
         ensure_var(v1);
         ensure_var(v2);
-        // equal elements are in the same component of a piecewise linear order.
-        // final_check_plo orders the arguments of negative atoms within a component.
+        // Equal elements belong to the same PLO component. Either direction
+        // carries the full explanation of the equality, including derived equalities.
+        edge_id e = m_graph.add_edge(v1, v2, s_integer(0), ls);
         if (m_property == sr_plo)
-            m_uf.merge(v1, v2);
-        return m_graph.add_non_strict_edge(v1, v2, ls) && m_graph.add_non_strict_edge(v2, v1, ls);
+            merge_plo(e);
+        return m_graph.enable_edge(e) && m_graph.add_non_strict_edge(v2, v1, ls);
     }
 
     std::ostream& theory_special_relations::relation::display(theory_special_relations const& th, std::ostream& out) const {
@@ -861,7 +876,50 @@ namespace smt {
     void theory_special_relations::set_neg_cycle_conflict(relation& r) {
         r.m_explanation.reset();
         r.m_graph.traverse_neg_cycle2(false, r);
+        if (r.m_property == sr_plo)
+            explain_plo(r);
         set_conflict(r);
+    }
+
+    // A negative PLO atom implies a strict edge only within a component. Explain
+    // connectivity lazily, when the edge is used in a conflict. All vertices of
+    // the cycle are in one tree, so a single traversal suffices for all its atoms.
+    void theory_special_relations::explain_plo(relation& r) {
+        svector<theory_var> todo;
+        u_map<relation::link> parent;
+        unsigned head = 0;
+        auto connect = [&](theory_var v) {
+            if (todo.empty()) {
+                todo.push_back(v);
+                parent.insert(v, { v, null_edge_id });
+            }
+            while (!parent.contains(v)) {
+                SASSERT(head < todo.size());
+                theory_var u = todo[head++];
+                for (auto [w, e] : r.m_plo_links[u]) {
+                    if (parent.contains(w))
+                        continue;
+                    parent.insert(w, { u, e });
+                    todo.push_back(w);
+                }
+            }
+            // Stop at the part of the tree already included in the explanation.
+            while (parent[v].m_edge != null_edge_id) {
+                auto& p = parent[v];
+                r.m_explanation.append(r.m_graph.get_explanation(p.m_edge));
+                p.m_edge = null_edge_id;
+                v = p.m_var;
+            }
+        };
+        // Only the negative atoms of this relation on the original cycle need paths.
+        for (unsigned i = 0, sz = r.m_explanation.size(); i < sz; ++i) {
+            literal l = r.m_explanation[i];
+            atom* a = nullptr;
+            if (l.sign() && m_bool_var2atom.find(l.var(), a) && &a->get_relation() == &r) {
+                connect(a->v1());
+                connect(a->v2());
+            }
+        }
     }
 
     void theory_special_relations::set_conflict(relation& r) {
@@ -967,7 +1025,7 @@ namespace smt {
         lbool res = l_true;
         relation& r = a.get_relation();
         if (a.phase()) {
-            r.m_uf.merge(a.v1(), a.v2());
+            r.merge_plo(a.pos_edge());
             res = enable(a);
         }
         else if (r.m_uf.find(a.v1()) == r.m_uf.find(a.v2())) {

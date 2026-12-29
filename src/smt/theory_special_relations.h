@@ -64,6 +64,7 @@ namespace smt {
             void set_phase(bool b) { m_phase = b; }
             theory_var v1() const { return m_v1; }
             theory_var v2() const { return m_v2; }
+            edge_id pos_edge() const { return m_pos; }
             literal explanation() const { return literal(m_bvar, !m_phase); }
             bool enable() {
                 edge_id edge = m_phase?m_pos:m_neg;
@@ -107,6 +108,13 @@ namespace smt {
             union_find_t           m_uf;
             literal_vector         m_explanation;
 
+            // The undirected forest of edges that joined distinct PLO components.
+            struct link {
+                theory_var m_var;
+                edge_id    m_edge;
+            };
+            vector<vector<link>>   m_plo_links;
+
             relation(sr_property p, func_decl* d, ast_manager& m): m(m), m_next(m), m_property(p), m_decl(d, m), m_asserted_qhead(0), m_uf(m_ufctx) {}
 
             func_decl* decl() { return m_decl; }
@@ -118,6 +126,7 @@ namespace smt {
             void push();
             void pop(unsigned num_scopes);
             void ensure_var(theory_var v);
+            void merge_plo(edge_id e);
             bool new_eq_eh(literal l, theory_var v1, theory_var v2);
             bool new_eq_eh(literal_vector const& ls, theory_var v1, theory_var v2);
             void operator()(literal_vector const & ex) {
@@ -162,6 +171,7 @@ namespace smt {
         lbool enable(atom& a);
         bool  extract_equalities(relation& r);
         void set_neg_cycle_conflict(relation& r);
+        void explain_plo(relation& r);
         void set_conflict(relation& r);
         lbool  propagate_plo(atom& a);
         lbool  propagate_po(atom& a); 

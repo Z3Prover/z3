@@ -827,9 +827,53 @@ static void tst_piecewise_linear_order_equalities() {
     check(usort, "(assert (not (R a b))) (push 1) (assert (= b c)) (check-sat)", "sat\n");
 }
 
+// The two negative atoms are consistent until the positive atoms and equalities connect a and b.
+static void tst_piecewise_linear_order_cores() {
+    std::string decls = R"(
+        (set-option :produce-unsat-cores true)
+        (declare-sort U 0)
+        (declare-const a U) (declare-const b U) (declare-const c U) (declare-const d U)
+        (define-fun R ((x U) (y U)) Bool ((_ piecewise-linear-order 0) x y))
+        (declare-const n1 Bool) (declare-const n2 Bool)
+        (assert (= n1 (not (R a b)))) (assert (= n2 (not (R b a))))
+    )";
+    auto eval = [](std::string const& input) {
+        Z3_config cfg = Z3_mk_config();
+        Z3_context ctx = Z3_mk_context(cfg);
+        Z3_del_config(cfg);
+        std::string result = Z3_eval_smtlib2_string(ctx, input.c_str());
+        Z3_del_context(ctx);
+        return result;
+    };
+    bool ok = true;
+    auto check = [&](char const* assertions, char const* assumptions) {
+        std::string base = decls + assertions;
+        std::string input = base + "(check-sat-assuming " + assumptions + ") (get-unsat-core)";
+        std::string result = eval(input);
+        std::string prefix = "unsat\n";
+        ENSURE(result.compare(0, prefix.size(), prefix) == 0);
+        // Replay just the returned assumptions in a fresh context, without any learned clauses.
+        std::string replay = eval(base + "(check-sat-assuming " + result.substr(prefix.size()) + ")");
+        if (replay != "unsat\n") {
+            std::cout << input << "\nproduced: " << result << "core replay: " << replay;
+            ok = false;
+        }
+    };
+    check("(declare-const e Bool) (assert (= e (= c d))) (assert (R a c)) (assert (R b d))",
+          "(e n1 n2)");
+    check("(declare-const p Bool) (declare-const q Bool) (assert (= p (R a c))) (assert (= q (R b c)))",
+          "(p q n1 n2)");
+    // Antisymmetry supplies both premises of c = d after the negative atoms were processed.
+    check("(define-fun P ((x U) (y U)) Bool ((_ partial-order 0) x y))"
+          "(declare-const p Bool) (declare-const q Bool) (assert (= p (P c d))) (assert (= q (P d c)))"
+          "(assert (R a c)) (assert (R b d))", "(n1 n2 p q)");
+    ENSURE(ok);
+}
+
 void tst_api_special_relations() {
     tst_order_shared_after_check();
     tst_piecewise_linear_order_equalities();
+    tst_piecewise_linear_order_cores();
     tst_tree_order();
     tst_tree_order_relations();
     tst_tree_order_closure();
