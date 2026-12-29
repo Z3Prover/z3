@@ -435,10 +435,9 @@ namespace smt {
     lbool theory_finite_set_size::final_check() {
         if (m_set_size_decls.empty())
             return l_true;
-        if (!m_solver) {
+        // Enumerate regions in the scope where the solver is initialized.
+        if (!m_solver)
             initialize_solver();
-            return l_false;
-        }
         if (!m_solver_ran)
             return run_solver();
 
