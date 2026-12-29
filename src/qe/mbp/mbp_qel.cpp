@@ -19,6 +19,8 @@ Revision History:
 #include "qe/mbp/mbp_qel.h"
 #include "ast/array_decl_plugin.h"
 #include "ast/array_peq.h"
+#include "ast/shared_occs.h"
+#include "ast/rewriter/th_rewriter.h"
 #include "ast/datatype_decl_plugin.h"
 #include "model/model.h"
 #include "qe/mbp/mbp_arrays.h"
@@ -78,7 +80,72 @@ private:
         while (progress);
     }
 
+    // h(t) = f(t,...,t). If h(h(t)) = t, choosing each input
+    // pointwise as h(output) witnesses the map equality.
+    bool diagonal_inverse(app* map, th_rewriter& rw) {
+        auto* f = m_array_util.get_map_func_decl(map);
+        expr_ref t(m.mk_var(0, get_array_range(map->get_sort())), m), u(t);
+        for (unsigned n = 0; n < 2; ++n) {
+            expr_ref_vector args(m);
+            for (unsigned j = 0; j < map->get_num_args(); ++j)
+                args.push_back(u);
+            u = m.mk_app(f, args.size(), args.data());
+            rw(u);
+            if (u == t) return true;
+        }
+        return false;
+    }
+
+    void project_maps(app_ref_vector& vars, expr_ref_vector& fs) {
+        auto candidate = [&](expr* e) -> app* {
+            expr *a, *b;
+            if (!m.is_eq(e, a, b)) return nullptr;
+            if (m_array_util.is_map(b)) std::swap(a, b);
+            if (!m_array_util.is_map(a) || !is_uninterp_const(b)) return nullptr;
+            return to_app(a);
+        };
+        unsigned first = 0;
+        while (first < fs.size() && !candidate(fs.get(first))) ++first;
+        if (first == fs.size()) return;
+
+        // A shared parent stops traversal, so check the entire path from
+        // the flattened conjunct through the map to each input.
+        shared_occs shared(m, true, true, true);
+        {
+            shared_occs_mark visited;
+            for (expr* e : fs)
+                shared(e, visited);
+        }
+        expr_mark eligible;
+        for (app* v : vars) eligible.mark(v);
+        th_rewriter rw(m);
+        for (unsigned i = first; i < fs.size(); ++i) {
+            expr* e = fs.get(i);
+            app* map = candidate(e);
+            if (!map || shared.is_shared(e) || shared.is_shared(map)) continue;
+            auto independent = [&](expr* x) {
+                return is_uninterp_const(x) && x->get_sort() == map->get_sort() &&
+                       eligible.is_marked(x) && !shared.is_shared(x);
+            };
+            if (!std::all_of(map->begin(), map->end(), independent) || !diagonal_inverse(map, rw))
+                continue;
+            for (expr* x : *map) eligible.mark(x, false);
+            fs[i] = m.mk_true();
+        }
+        unsigned j = 0;
+        for (app* v : vars)
+            if (eligible.is_marked(v)) vars[j++] = v;
+        vars.shrink(j);
+    }
+
     void init(app_ref_vector &vars, expr_ref &fml, model &mdl) {
+        expr_ref_vector fmls(m);
+        flatten_and(fml, fmls);
+        project_maps(vars, fmls);
+        if (vars.empty()) {
+            fml = mk_and(fmls);
+            return;
+        }
         // variables to apply projection rules on
         for (auto v : vars)
             if (is_non_basic(v)) m_non_basic_vars.insert(v);
@@ -88,8 +155,6 @@ private:
         // treat eq literals as term in the egraph
         m_tg.set_explicit_eq();
 
-        expr_ref_vector fmls(m);
-        flatten_and(fml, fmls);
         m_tg.add_lits(fmls);
 
         add_plugin(alloc(mbp_array_tg, m, m_tg, mdl, m_non_basic_vars, m_seen));
@@ -126,6 +191,7 @@ public:
         // Splitting also visits inactive branches whose conditions may be undefined.
         model::scoped_model_completion completion(mdl, true);
         init(vars, fml, mdl);
+        if (vars.empty()) return;
         // Apply MBP rules till saturation
 
         TRACE(mbp_tg,

@@ -17,6 +17,7 @@ Author:
 --*/
 
 #include "qe/qe_mbp.h"
+#include "qe/mbp/mbp_qel.h"
 #include "qe/mbp/mbp_qel_util.h"
 #include "qe/qe_tactic.h"
 #include "qe/qsat.h"
@@ -476,6 +477,116 @@ static void test_qe2_set_maps() {
     ENSURE(ctx.check() == l_false);
 }
 
+static void test_qel_map_witnesses() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    array_util arrays(m);
+    arith_util a(m);
+    sort_ref set(arrays.mk_array_sort(a.mk_int(), m.mk_bool_sort()), m);
+    app_ref x(m.mk_const("x", set), m), y(m.mk_const("y", set), m);
+    app_ref w(m.mk_const("w", set), m), z(m.mk_const("z", set), m);
+    app_ref p(m.mk_const("p", m.mk_bool_sort()), m);
+    expr_ref empty(arrays.mk_empty_set(set), m);
+    model mdl(m);
+    for (app* v : { x.get(), y.get(), w.get(), z.get() })
+        mdl.register_decl(v->get_decl(), empty);
+    mdl.register_decl(p->get_decl(), m.mk_true());
+
+    auto check = [&](std::initializer_list<app*> eliminate, expr* body, expr* expected, bool exact) {
+        expr_ref result(body, m), consequence(expected, m);
+        app_ref_vector vars(m);
+        for (app* v : eliminate) vars.push_back(v);
+        mbp::mbp_qel project(m, params_ref());
+        project(vars, result, mdl);
+        ENSURE(mdl.is_true(result));
+        smt_params params;
+        smt::context ctx(m, params);
+        if (exact) {
+            ENSURE(vars.empty());
+            ctx.assert_expr(m.mk_xor(result, consequence));
+        }
+        else {
+            ctx.assert_expr(result);
+            ctx.assert_expr(m.mk_not(consequence));
+        }
+        return ctx.check() == l_false;
+    };
+
+    expr* args[] = { y, w };
+    app_ref conjunction(m.mk_and(p, m.mk_true()), m);
+    expr_ref meet(arrays.mk_map(conjunction->get_decl(), 2, args), m);
+    expr_ref eq(m.mk_eq(meet, x), m);
+    ENSURE(check({ y, w }, m.mk_and(eq, p), p, true));
+    app_ref neg(m.mk_not(p), m);
+    expr_ref complement(arrays.mk_map(neg->get_decl(), 1, args), m);
+    expr_ref full(arrays.mk_full_set(set), m);
+    app_ref u(m.mk_const("u", set), m);
+    mdl.register_decl(u->get_decl(), full);
+    ENSURE(check({ y }, m.mk_eq(u, complement), m.mk_true(), true));
+
+    // With repeated inputs xor can only produce the empty set.
+    app_ref parity(m.mk_xor(p, m.mk_true()), m);
+    expr* repeated[] = { y, y };
+    expr_ref zero(arrays.mk_map(parity->get_decl(), 2, repeated), m);
+    ENSURE(check({ y }, m.mk_eq(zero, x), m.mk_eq(x, empty), false));
+
+    // Sharing an operand, the map or the equality must preserve its consequences.
+    ENSURE(check({ y, w }, m.mk_and(eq, m.mk_eq(y, empty)), m.mk_eq(x, empty), false));
+    ENSURE(check({ y, w }, m.mk_and(eq, m.mk_eq(meet, z)), m.mk_eq(x, z), false));
+    ENSURE(check({ y, w }, m.mk_and(eq, m.mk_implies(eq, p)), p, false));
+
+    // A free operand bounds the intersection at every index.
+    expr_ref index(a.mk_int(0), m);
+    expr_ref xi(arrays.mk_select(x, index), m), wi(arrays.mk_select(w, index), m);
+    ENSURE(check({ y }, eq, m.mk_implies(xi, wi), false));
+
+    // abs has an independent input but cannot produce negative entries.
+    sort_ref ints(arrays.mk_array_sort(a.mk_int(), a.mk_int()), m);
+    app_ref input(m.mk_const("input", ints), m), output(m.mk_const("output", ints), m);
+    expr_ref zeros(arrays.mk_const_array(ints, index), m);
+    mdl.register_decl(input->get_decl(), zeros);
+    mdl.register_decl(output->get_decl(), zeros);
+    app_ref abs_op(m.mk_app(a.get_family_id(), OP_ABS, index.get()), m);
+    expr* operand[] = { input };
+    expr_ref image(arrays.mk_map(abs_op->get_decl(), 1, operand), m);
+    expr_ref entry(arrays.mk_select(output, index), m);
+    ENSURE(check({ input }, m.mk_eq(image, output), a.mk_ge(entry, index), false));
+}
+
+// Choosing both inputs equal to x witnesses every output without enumeration.
+static void test_qe2_array_intersection() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    array_util arrays(m);
+    arith_util a(m);
+    sort* set = arrays.mk_array_sort(a.mk_int(), m.mk_bool_sort());
+    sort* sorts[] = { set, set };
+    symbol names[] = { symbol("y"), symbol("w") };
+    expr_ref x(m.mk_const("x", set), m);
+    expr_ref y(m.mk_var(1, set), m), w(m.mk_var(0, set), m);
+    app_ref conjunction(m.mk_and(m.mk_true(), m.mk_false()), m);
+    expr* args[] = { y, w };
+    expr_ref meet(arrays.mk_map(conjunction->get_decl(), 2, args), m);
+    expr_ref body(m.mk_eq(meet, x), m);
+    goal_ref input = alloc(goal, m);
+    input->assert_expr(m.mk_exists(2, sorts, names, body));
+    tactic_ref qe2 = mk_qe2_tactic(m);
+    goal_ref_buffer result;
+    {
+        scoped_rlimit limit(m.limit(), 1000000);
+        (*qe2)(input, result);
+    }
+    ENSURE(result.size() == 1);
+    expr_ref_vector formulas(m);
+    result[0]->get_formulas(formulas);
+    expr_ref projected(m.mk_and(formulas), m);
+    ENSURE(!has_quantifiers(projected));
+    smt_params params;
+    smt::context ctx(m, params);
+    ctx.assert_expr(m.mk_not(projected));
+    ENSURE(ctx.check() == l_false);
+}
+
 // A function from the input that has the internal name of partial equalities
 // is an ordinary uninterpreted function.
 static void test_user_function_named_partial_eq() {
@@ -506,6 +617,8 @@ static void test_user_function_named_partial_eq() {
 
 void tst_mbp_qel() {
     test_qe2_set_maps();
+    test_qel_map_witnesses();
+    test_qe2_array_intersection();
     test_user_function_named_partial_eq();
     test_spacer_qel_fallback_recursion();
     test_dt_accessor_past_end();
