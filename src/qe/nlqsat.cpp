@@ -18,6 +18,7 @@ Revision History:
 
 --*/
 
+#include <cstring>
 #include "util/uint_set.h"
 #include "util/scoped_ptr_vector.h"
 #include "ast/expr2var.h"
@@ -963,12 +964,111 @@ namespace qe {
             return alloc(nlqsat, m, m_mode, m_params);
         }
     };
+
+    /**
+       \brief Runs every goal with a new nlqsat, as nlsat_tactic does with its solver.
+
+       The nlsat::solver of nlqsat keeps the clauses, atoms and variables of its last goal, and a canceled run
+       leaves its assumptions there as clauses.
+    */
+    class nlqsat_tactic : public tactic {
+        ast_manager&     m;
+        qsat_mode_t      m_mode;
+        params_ref       m_params;
+        scoped_ptr<params_ref> m_updated_params;
+        statistics       m_st;
+
+        // Adds the statistics of a run. A key has one entry with the sum over all goals: a client that looks up
+        // a key takes the first entry.
+        void add_statistics(tactic const& t) {
+            statistics st;
+            st.copy(m_st);
+            t.collect_statistics(st);
+            m_st.reset();
+            for (unsigned i = 0; i < st.size(); ++i) {
+                auto same_key = [&](unsigned j) {
+                    return st.is_uint(i) == st.is_uint(j) && strcmp(st.get_key(i), st.get_key(j)) == 0;
+                };
+                bool seen = false;
+                for (unsigned j = 0; !seen && j < i; ++j)
+                    seen = same_key(j);
+                if (seen)
+                    continue;
+                unsigned uint_sum = 0;
+                double double_sum = 0;
+                for (unsigned j = i; j < st.size(); ++j) {
+                    if (!same_key(j))
+                        continue;
+                    if (st.is_uint(j))
+                        uint_sum += st.get_uint_value(j);
+                    else
+                        double_sum += st.get_double_value(j);
+                }
+                if (st.is_uint(i))
+                    m_st.update(st.get_key(i), uint_sum);
+                else
+                    m_st.update(st.get_key(i), double_sum);
+            }
+        }
+
+    public:
+        nlqsat_tactic(ast_manager& m, qsat_mode_t mode, params_ref const& p):
+            m(m), m_mode(mode), m_params(p) {}
+
+        char const* name() const override { return "nlqsat"; }
+
+        void updt_params(params_ref const& p) override {
+            // As in nlqsat::updt_params. A params_ref shares its entries with p; set_bool makes a copy of them.
+            m_updated_params = alloc(params_ref, p);
+            m_updated_params->set_bool("factor", false);
+        }
+
+        void collect_param_descrs(param_descrs& r) override {}
+
+        void operator()(goal_ref const& in, goal_ref_buffer& result) override {
+            tactic_ref t = alloc(nlqsat, m, m_mode, m_params);
+            if (m_updated_params)
+                t->updt_params(*m_updated_params);
+            // cleanup() fetches the statistics of the nlsat::solver
+            auto finish = [&]() {
+                t->cleanup();
+                add_statistics(*t);
+            };
+            try {
+                (*t)(in, result);
+            }
+            catch (z3_error&) {
+                // out of memory or a fatal error: finish() allocates
+                throw;
+            }
+            catch (...) {
+                finish();
+                throw;
+            }
+            finish();
+        }
+
+        void collect_statistics(statistics& st) const override { st.copy(m_st); }
+
+        void reset_statistics() override { m_st.reset(); }
+
+        void cleanup() override {}
+
+        void user_propagate_initialize_value(expr* var, expr* value) override {}
+
+        tactic* translate(ast_manager& m) override {
+            scoped_ptr<nlqsat_tactic> t = alloc(nlqsat_tactic, m, m_mode, m_params);
+            if (m_updated_params)
+                t->updt_params(*m_updated_params);
+            return t.detach();
+        }
+    };
 }
 
 tactic * mk_nlqsat_tactic(ast_manager & m, params_ref const& p) {
-    return alloc(qe::nlqsat, m, qe::qsat_t, p);
+    return alloc(qe::nlqsat_tactic, m, qe::qsat_t, p);
 }
 
 tactic * mk_nlqe_tactic(ast_manager & m, params_ref const& p) {
-    return alloc(qe::nlqsat, m, qe::elim_t, p);
+    return alloc(qe::nlqsat_tactic, m, qe::elim_t, p);
 }
