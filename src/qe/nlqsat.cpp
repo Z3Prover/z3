@@ -1057,10 +1057,10 @@ namespace qe {
         void user_propagate_initialize_value(expr* var, expr* value) override {}
 
         tactic* translate(ast_manager& m) override {
-            nlqsat_tactic* t = alloc(nlqsat_tactic, m, m_mode, m_params);
+            scoped_ptr<nlqsat_tactic> t = alloc(nlqsat_tactic, m, m_mode, m_params);
             if (m_updated_params)
                 t->updt_params(*m_updated_params);
-            return t;
+            return t.detach();
         }
     };
 }
