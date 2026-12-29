@@ -799,11 +799,13 @@ private:
         }
         else if (peek_minus_infty_long(0) && peek_le(2)) {
             v = peek(3);
+            remove_lower(v);
             tok.next(4);
             parse_upper(v);
         }
         else if (peek_minus_infty_short(0) && peek_le(1)) {
             v = peek(2);
+            remove_lower(v);
             tok.next(3);
             parse_upper(v);
         }
@@ -846,6 +848,13 @@ private:
         m_bounds.insert(v, b);
     }
 
+    void remove_lower(symbol const& v) {
+        bound b;
+        m_bounds.find(v, b);
+        b.m_lo.reset();
+        m_bounds.insert(v, b);
+    }
+
     void update_upper(symbol const& v, rational const& r) {
         bound b;
         if (!m_bounds.find(v, b)) {
@@ -872,7 +881,10 @@ private:
         }
         symbol const& v = peek(0);        
         bound b;
-        m_bounds.find(v, b);        
+        if (!m_bounds.find(v, b)) {
+            // set the lower bound to default 0
+            b.m_lo = rational::zero();
+        }
         b.m_int = true;
         m_bounds.insert(v, b);
         tok.next();        
@@ -881,6 +893,8 @@ private:
     void post_process() {
         ast_manager& m = opt.get_manager();
         arith_util a(m);
+        // A variable that occurs only in the objective gets its default bound here, before the bounds are asserted.
+        expr_ref objective = process_terms(m_objective.m_expr);
         for (constraint const& c : m_constraints) {            
             expr_ref fml(m);
             expr_ref term = process_terms(c.m_expr);
@@ -914,8 +928,7 @@ private:
                 opt.add_hard_constraint(a.mk_le(term, a.mk_numeral(*b.m_hi, is_int)));
             }
         }
-        expr_ref term = process_terms(m_objective.m_expr);
-        m_h.push_back(opt.add_objective(to_app(term), m_objective.m_is_max));
+        m_h.push_back(opt.add_objective(to_app(objective), m_objective.m_is_max));
     }
 
     expr_ref process_terms(lin_term const& terms) {
