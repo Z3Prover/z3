@@ -153,6 +153,20 @@ void tst_tptp() {
     g_display_model = false;
     tst_tptp_include();
     std::vector<tptp_case> cases = {
+        // The Skolem class witness S!0(X) of the hypothesis is no usable trigger;
+        // pulling the nested uniqueness quantifier yields Skolem-free patterns.
+        {"thf-skolem-witness-pulled-patterns",
+R"(thf(a_type,type,a:$tType).
+thf(goal,conjecture,![P:(a>$o)>$o]: ((![X:a]: ?[S:a>$o]: ((P @ S) & (S @ X) & ![Q:a>$o]: (((P @ Q) & (Q @ X)) => (Q = S)))) => (![X:a,Y:a,Z:a]: (((?[S:a>$o]: ((P @ S) & (S @ X) & (S @ Y))) & (?[S:a>$o]: ((P @ S) & (S @ Y) & (S @ Z)))) => (?[S:a>$o]: ((P @ S) & (S @ X) & (S @ Z))))))).)",
+         "% SZS status Theorem"},
+        // If every X lies in a unique q-class P, q is an equivalence. No single
+        // Skolem-free term covers X, so the set witness P!0(X) falls back to
+        // Skolem-free multi-patterns or MBQI.
+        {"thf-skolem-set-witness-fallback",
+R"(thf(a_type,type,a:$tType).
+thf(q_type,type,q:a>a>$o).
+thf(goal,conjecture,((![P:a>$o]: ((?[Z:a]: (P @ Z) & (![U:a]: ((P @ U) => ![V:a]: ((P @ V) <=> (q @ U @ V))))) => ?[Z:a]: (P @ Z)) & ![X:a]: ?[P:a>$o]: (?[Z:a]: (P @ Z) & (![U:a]: ((P @ U) => ![V:a]: ((P @ V) <=> (q @ U @ V)))) & (P @ X) & ![R:a>$o]: ((?[Z:a]: (R @ Z) & (![U:a]: ((R @ U) => ![V:a]: ((R @ V) <=> (q @ U @ V)))) & (R @ X)) => (R = P)))) => (![X:a]: (q @ X @ X) & ![X:a,Y:a]: ((q @ X @ Y) => (q @ Y @ X)) & ![X:a,Y:a,Z:a]: (((q @ X @ Y) & (q @ Y @ Z)) => (q @ X @ Z))))).)",
+         "% SZS status Theorem"},
         {"agatha-butler",
 R"(fof(ax1,axiom, lives(agatha)).
 fof(ax2,axiom, lives(butler)).
