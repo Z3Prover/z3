@@ -3,10 +3,10 @@
  "description": "an input clause of (or p (and q r)) that no single assertion implies after CNF",
  "expect": {
   "scripts": {
-   "Bool, unit": "PARTIAL"
+   "Bool, unit": "ACCEPT"
   },
   "verified": {
-   "Bool, unit": "PARTIAL"
+   "Bool, unit": "ACCEPT"
   }
  }
 }

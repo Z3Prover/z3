@@ -192,13 +192,12 @@ OVERLOADS = {
 # A variable whose name holds the ` ; ` that separates an application from its function's name.
 SEPARATOR_NAMES = ["; x", "a ; b"]
 
-# Refused, not checked: a Bool-valued function and an argument of an uninterpreted sort. (A
-# refutation that needs congruence was refused here until the checker had a step for it:
-# test_proof_to_lean_checker_congruence.)
+# Refused, not checked: a Bool-valued function. (A refutation that needs congruence was refused
+# here until the checker had a step for it, test_proof_to_lean_checker_congruence, and an
+# argument of an uninterpreted sort until the normalizer read sorts,
+# test_proof_to_lean_checker_sorts.)
 REFUSED = {
     "(declare-fun P (Int) Bool) (declare-const x Int) (assert (P x)) (assert (not (P x)))": "unsupported sort",
-    "(declare-sort U 0) (declare-fun f (U) Int) (declare-const u U)"
-    "(assert (> (f u) 0)) (assert (< (f u) 0))": "unsupported sort",
 }
 
 # What the soundness theorem says about applications, checked by Lean against Z3Checker.Proof:

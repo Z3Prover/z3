@@ -47,7 +47,7 @@ public:
     {}
     vector<justified_expr> const& new_defs() const { return m_cfg.new_defs(); }
     void push() { m_cfg.push(); }
-    void pop(unsigned n) { m_cfg.pop(n); }
+    void pop(unsigned n) { if (n > 0) reset(); m_cfg.pop(n); }
 };
 
 

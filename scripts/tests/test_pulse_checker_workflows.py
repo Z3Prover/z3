@@ -14,6 +14,7 @@ _INSTALL = ".github/scripts/install-pulse-checker-toolchains.sh"
 _NIGHTLY_GUARD = """\
       github.event_name != 'workflow_run' ||
       (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.display_title != 'Nightly Build (artifacts only)' &&
        github.event.workflow_run.path == '.github/workflows/nightly.yml' &&
        github.event.workflow_run.head_repository.full_name == github.repository &&
        github.event.workflow_run.head_branch == github.event.repository.default_branch &&

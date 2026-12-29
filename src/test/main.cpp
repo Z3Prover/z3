@@ -84,6 +84,7 @@
     X(tactic_unused_params) \
     X(qfbv_default_params) \
     X(bv_canonical_sums) \
+    X(bvarray2uf) \
     X(tactic_scope) \
     X(tactic_cleanup) \
     X(timeout) \
@@ -91,6 +92,7 @@
     X(proof_replay) \
     X(simplifier) \
     X(elim_uncnstr) \
+    X(intblast) \
     X(bit_blaster) \
     X(var_subst) \
     X(simple_parser) \
@@ -106,6 +108,7 @@
     X(api_polynomial) \
     X(api_pb) \
     X(api_datalog) \
+    X(api_interrupt) \
     X(api_qbmc_recursive) \
     X(spacer) \
     X(parametric_datatype) \
@@ -113,6 +116,7 @@
     X(old_interval) \
     X(get_implied_equalities) \
     X(grobner) \
+    X(arith_axioms_rlimit) \
     X(arith_simplifier_plugin) \
     X(matcher) \
     X(object_allocator) \
@@ -141,6 +145,7 @@
     X(api_special_relations) \
     X(special_relations_sat_euf) \
     X(macro_decl_parameter) \
+    X(nseq_model_lengths) \
     X(arith_rewriter) \
     X(range_predicate) \
     X(regex_range_collapse) \
@@ -158,9 +163,11 @@
     X(smt_context_pop) \
     X(sat_config) \
     X(sat_unsat_core) \
+    X(sat_euf_recfun_assumptions) \
     X(sat_stale_lowest) \
     X(sat_allocator) \
     X(sat_smt_proof_reinit) \
+    X(sat_euf_stale_bool_var) \
     X(theory_dl) \
     X(model_retrieval) \
     X(model_based_opt) \
@@ -168,8 +175,12 @@
     X(factor_rewriter) \
     X(smt2print_parse) \
     X(substitution) \
+    X(nnf_interrupt) \
     X(inc_sat_solver_interrupt) \
+    X(seq_solver_interrupt) \
     X(inc_sat_solver_pop) \
+    X(inc_sat_solver_push) \
+    X(inc_sat_solver_translate) \
     X(ff_domain) \
     X(ff_solver) \
     X(ff_euf) \
@@ -259,6 +270,7 @@
     X(pdd_solver) \
     X(scoped_timer) \
     X(solver_pool) \
+    X(solver_translate) \
     X(finder) \
     X(totalizer) \
     X(distribution) \

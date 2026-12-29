@@ -1,0 +1,7 @@
+(declare-sort U 0)
+(declare-const a U)
+(declare-const b U)
+(declare-const p Bool)
+(assert (= a b))
+(assert (not (= (ite p a b) b)))
+(check-sat)

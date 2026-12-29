@@ -1,19 +1,19 @@
-module A = Z3AstTheory
-module U = Z3UnifiedProofSyntax
-module R = Z3ClauseSyntax
-module O = Z3ObservationalSyntax
-module P = Z3DocumentSyntax
-module S = Z3DatatypeSignature
-module D = Z3IndependentDefinitionDocument
-module DN = Z3IndependentDefinitionNnfDocument
-module Root = Z3SortedRootDocument
-module Checker = Z3IndependentChecker
-module Combined = Z3IndependentDefinitionSkolemReplay
-module CombinedDoc = Z3IndependentDefinitionSkolemDocument
-module SkolemReplay = Z3IndependentSkolemReplay
-module DependentReplay = Z3IndependentDependentReplay
-module SkolemRoot = Z3IndependentSkolemRoot
-module Sorted = Z3SortedProof
+module A = Z3_Ast_Syntax
+module U = Z3_Proof_Syntax
+module R = Z3_Proof_Clause
+module O = Z3_Proof_Observation_Syntax
+module P = Z3_Document_Syntax
+module S = Z3_Datatype_Signature
+module D = Z3_Definition_Document
+module DN = Z3_Definition_NnfDocument
+module Root = Z3_Document_Soundness
+module Checker = Z3_Checker_Main
+module Combined = Z3_Definition_SkolemReplay
+module CombinedDoc = Z3_Definition_SkolemDocument
+module SkolemReplay = Z3_Quantifier_SkolemReplay
+module DependentReplay = Z3_Proof_DependentReplay
+module SkolemRoot = Z3_Quantifier_SkolemRoot
+module Sorted = Z3_Proof_Checker
 
 let require value message = if not value then failwith message
 let schema = { S.sorts = []; cases = [] }

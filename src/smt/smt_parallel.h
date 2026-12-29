@@ -155,11 +155,12 @@ namespace smt {
             }
 
             std::atomic<bool> m_canceled = false;
+            bool m_auxiliary_canceled = false;
 
-            void cancel_background_threads() {
-                if (m_canceled.exchange(true))
-                    return;  // already canceled
-                cancel_workers();
+            void cancel_auxiliary_workers() {
+                if (m_auxiliary_canceled)
+                    return;
+                m_auxiliary_canceled = true;
                 cancel_sls_worker();
                 if (!p.m_global_backbones_workers.empty()) {
                     cancel_backbones_worker();
@@ -171,6 +172,12 @@ namespace smt {
                 }
             }
 
+            void cancel_background_threads() {
+                if (m_canceled.exchange(true))
+                    return;  // already canceled
+                cancel_workers();
+                cancel_auxiliary_workers();
+            }
             // to avoid deadlock
             bool is_global_backbone_unlocked(ast_translation& l2g, expr* bb_cand) {
                 expr_ref cand(l2g(bb_cand), l2g.to());
@@ -201,8 +208,10 @@ namespace smt {
             void initialize(unsigned num_global_bb_threads, unsigned initial_max_thread_conflicts = 1000); // TODO: pass in from worker config
 
             void set_unsat(ast_translation& l2g, expr_ref_vector const& unsat_core);
-            void set_sat(ast_translation& l2g, model& m);
+            // mdl is null if the thread was canceled before it could build the model.
+            void set_sat(ast_translation& l2g, model* mdl);
             void set_unknown(std::string const& reason);
+            bool can_retry_cube();
             void set_canceled();
             void set_exception(std::string const& msg);
             void set_exception(unsigned error_code);
