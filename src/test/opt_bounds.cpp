@@ -2859,6 +2859,8 @@ static void tst_bitvector_initial_values() {
     }
 }
 
+}
+
 // Run all the optimization tests defined above.
 void tst_opt_bounds() {
     tst_objective_search();
