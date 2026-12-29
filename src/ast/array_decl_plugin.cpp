@@ -37,7 +37,8 @@ array_decl_plugin::array_decl_plugin():
     m_set_subset_sym("subset"),
     m_array_ext_sym("array-ext"),
     m_as_array_sym("as-array"),
-    m_choice_sym("choice") {
+    m_choice_sym("choice"),
+    m_peq_sym("!partial_eq") {
 }
 
 #define ARRAY_SORT_STR "Array"
@@ -451,6 +452,27 @@ func_decl* array_decl_plugin::mk_choice(unsigned arity, sort* const* domain) {
                                    func_decl_info(m_family_id, OP_CHOICE));
 }
 
+func_decl* array_decl_plugin::mk_peq(unsigned arity, sort* const* domain) {
+    if (arity < 2 || !is_array_sort(domain[0]) || domain[0] != domain[1]) {
+        m_manager->raise_exception("partial equality expects two arrays of the same sort");
+        return nullptr;
+    }
+    sort* s = domain[0];
+    unsigned dim = get_array_arity(s);
+    if ((arity - 2) % dim != 0) {
+        m_manager->raise_exception("partial equality expects complete index tuples");
+        return nullptr;
+    }
+    for (unsigned i = 2; i < arity; ++i) {
+        if (domain[i] != get_array_domain(s, (i - 2) % dim)) {
+            m_manager->raise_exception("partial equality index sort does not match the array domain");
+            return nullptr;
+        }
+    }
+    return m_manager->mk_func_decl(m_peq_sym, arity, domain, m_manager->mk_bool_sort(),
+                                   func_decl_info(m_family_id, OP_PEQ));
+}
+
 
 func_decl * array_decl_plugin::mk_func_decl(decl_kind k, unsigned num_parameters, parameter const * parameters, 
                                             unsigned arity, sort * const * domain, sort * range) {
@@ -521,6 +543,8 @@ func_decl * array_decl_plugin::mk_func_decl(decl_kind k, unsigned num_parameters
     }
     case OP_CHOICE:
         return mk_choice(arity, domain);
+    case OP_PEQ:
+        return mk_peq(arity, domain);
     default: return nullptr;
     }
 }

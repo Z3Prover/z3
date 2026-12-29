@@ -24,7 +24,6 @@ Notes:
 --*/
 
 #include "qe/mbp/mbp_term_graph.h"
-#include "ast/array_peq.h"
 #include "ast/ast.h"
 #include "ast/ast_pp.h"
 #include "ast/ast_util.h"
@@ -167,10 +166,10 @@ class term {
     class_props m_class_props;
 
 public:
-    term(expr_ref const &v, u_map<term *> &app2term)
+    term(expr_ref const &v, u_map<term *> &app2term, bool is_peq)
         : m_expr(v), m_root(this), m_repr(nullptr), m_next(this), m_mark(false),
           m_mark2(false), m_interpreted(false),
-          m_is_eq(m_expr.get_manager().is_eq(m_expr)), m_is_peq(false),
+          m_is_eq(m_expr.get_manager().is_eq(m_expr)), m_is_peq(is_peq),
           m_is_neq_child(false), m_is_npeq_child(false),
           m_cgr(0), m_gr(0) {
         m_is_neq = m_expr.get_manager().is_not(m_expr) &&
@@ -183,7 +182,6 @@ public:
             t->get_root().m_parents.push_back(this);
             m_children.push_back(t);
         }
-        m_is_peq = is_partial_eq(m_expr);
     }
 
     class parents {
@@ -437,7 +435,7 @@ bool term_graph::term_eq::operator()(term const *a, term const *b) const {
 }
 
 term_graph::term_graph(ast_manager &man)
-    : m(man), m_lits(m), m_pinned(m) {
+    : m(man), m_array_util(m), m_lits(m), m_pinned(m) {
     m_is_var.reset();
     m_plugins.register_plugin(mbp::mk_basic_solve_plugin(m, m_is_var));
     m_plugins.register_plugin(mbp::mk_arith_solve_plugin(m, m_is_var));
@@ -523,7 +521,7 @@ term *term_graph::get_term(expr *a) {
 
 term *term_graph::mk_term(expr *a) {
     expr_ref e(a, m);
-    term *t = alloc(term, e, m_app2term);
+    term *t = alloc(term, e, m_app2term, m_array_util.is_peq(a));
     if (is_ground(a)) {
         t->set_gr(true);
         t->set_cgr(true);
@@ -577,7 +575,7 @@ term *term_graph::internalize_term(expr *t) {
     merge_flush();
     SASSERT(res);
     expr* arg = nullptr;
-    if (m.is_not(t, arg) && is_partial_eq(arg)) {
+    if (m.is_not(t, arg) && m_array_util.is_peq(arg)) {
         term* p = get_term(arg);
         SASSERT(p);
         p->set_npeq_child();

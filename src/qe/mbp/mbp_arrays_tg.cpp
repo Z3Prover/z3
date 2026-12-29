@@ -62,7 +62,7 @@ struct mbp_array_tg::impl {
     bool is_var(expr *t) { return is_uninterp_const(t) && has_var(t); }
 
     bool is_wr_on_rhs(expr *e) {
-        return is_partial_eq(e) &&
+        return m_array_util.is_peq(e) &&
                is_wr_on_rhs(to_app(e)->get_arg(0), to_app(e)->get_arg(1));
     }
 
@@ -352,7 +352,7 @@ struct mbp_array_tg::impl {
             }
             nt = term;
             is_neg = m.is_not(term, nt);
-            if (is_partial_eq(nt)) {
+            if (m_array_util.is_peq(nt)) {
                 peq p(to_app(nt), m);
                 if (m_use_mdl && is_arr_write(p.lhs())) {
                     mark_seen(nt);
