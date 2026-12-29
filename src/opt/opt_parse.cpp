@@ -441,22 +441,26 @@ private:
             if (c == '-') {
                 in.next();
                 c = in.ch();
-                m_buffer.reset();
-                m_buffer.push_back('-');
                 if (is_num(c)) {
                     neg = true;
                 }
-                else {
-                    while (!is_ws(c) && !in.eof()) {
-                        m_buffer.push_back(c);
-                        in.next();
-                        c = in.ch();
-                    }
-                    m_buffer.push_back(0);
-                    m_tokens.push_back(asymbol(symbol(m_buffer.data()), in.line()));
+                else if (c == '>') {
+                    in.next();
+                    m_tokens.push_back(asymbol(symbol("->"), in.line()));
                     IF_VERBOSE(10, verbose_stream() << "tok: " << m_tokens.back() << "\n");
                     continue;
                 }
+                else {
+                    m_tokens.push_back(asymbol(symbol("-"), in.line()));
+                    IF_VERBOSE(10, verbose_stream() << "tok: " << m_tokens.back() << "\n");
+                    continue;
+                }
+            }
+            else if (c == '+') {
+                in.next();
+                m_tokens.push_back(asymbol(symbol("+"), in.line()));
+                IF_VERBOSE(10, verbose_stream() << "tok: " << m_tokens.back() << "\n");
+                continue;
             }
 
             if (is_num(c)) {
@@ -513,7 +517,7 @@ private:
     }
 
     bool is_ws(char c) const {
-        return c == ' ' || c == '\n' || c == '\t';
+        return c == ' ' || c == '\n' || c == '\t' || c == '\r';
     }
 
     bool is_sym(char c) const {
@@ -676,6 +680,7 @@ private:
         lin_term terms;
         parse_expr(terms);
         rel_op op = parse_relation();
+        try_accept("+");
         rational rhs = tok.get_num(0);
         tok.next();
         m_constraints.push_back(constraint(name, var, val, terms, op, rhs));
@@ -695,9 +700,12 @@ private:
         }
         terms.push_back(parse_term());
         if (!pos) terms.back().first = -terms.back().first; 
-        while (peek(0) == "+" || peek(0) == "-") {
-            bool pos = peek(0) == "+";
-            tok.next();
+        while (peek(0) == "+" || peek(0) == "-" || (tok.peek_num(0) && tok.get_num(0).is_neg())) {
+            bool pos = true;
+            if (peek(0) == "+" || peek(0) == "-") {
+                pos = peek(0) == "+";
+                tok.next();
+            }
             terms.push_back(parse_term());
             if (!pos) terms.back().first = -terms.back().first; 
         }
