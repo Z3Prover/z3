@@ -4039,6 +4039,47 @@ static void check_bv1_blast_undecomposed_terms() {
     // Extracts of terms that bv1-blast does not decompose used to take the whole
     // term as a single bit, give wrong answers or read outside the bits.
     ENSURE(run_bv1_blast_commands(
+        "(set-logic QF_BV)\n"
+        "(declare-const x (_ BitVec 2))\n"
+        "(assert (= ((_ extract 1 1) (bvadd x x)) (_ bv0 1)))\n"
+        "(check-sat-using bv1-blast)\n") == "unknown\n");
+    struct {
+        char const* term;
+        char const* value;
+        unsigned high;
+    } cases[] = {
+        {"(bvadd x y)", "#b11", 1},
+        {"(bvsub x y)", "#b11", 1},
+        {"(bvmul x y)", "#b10", 1},
+        {"(bvor x y)", "#b11", 1},
+        {"(bvand x y)", "#b00", 1},
+        {"((_ zero_extend 1) x)", "#b001", 2},
+        {"((_ sign_extend 1) y)", "#b110", 2},
+    };
+    for (auto const& c : cases) {
+        for (auto tactic : {"(then bv1-blast smt)", "(then bv1-blast qfbv)"}) {
+            for (unsigned high = 0; high <= c.high; ++high) {
+                for (unsigned low = 0; low <= high; ++low) {
+                    std::ostringstream script;
+                    script << "(set-logic QF_BV)\n"
+                           << "(declare-const x (_ BitVec 2))\n"
+                           << "(declare-const y (_ BitVec 2))\n"
+                           << "(assert (= x #b01))\n"
+                           << "(assert (= y #b10))\n"
+                           << "(push)\n"
+                           << "(assert (= ((_ extract " << high << " " << low << ") " << c.term
+                           << ") ((_ extract " << high << " " << low << ") " << c.value << ")))\n"
+                           << "(check-sat-using " << tactic << ")\n"
+                           << "(pop)\n"
+                           << "(assert (distinct ((_ extract " << high << " " << low << ") " << c.term
+                           << ") ((_ extract " << high << " " << low << ") " << c.value << ")))\n"
+                           << "(check-sat-using " << tactic << ")\n";
+                    ENSURE(run_bv1_blast_commands(script.str().c_str()) == "sat\nunsat\n");
+                }
+            }
+        }
+    }
+    ENSURE(run_bv1_blast_commands(
         "(declare-const x (_ BitVec 2))\n"
         "(declare-const y (_ BitVec 2))\n"
         "(assert (= x #b01))\n"
