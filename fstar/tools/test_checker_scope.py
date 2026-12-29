@@ -5,6 +5,7 @@ import io
 from contextlib import redirect_stdout
 import os
 from pathlib import Path
+import re
 import shlex
 import shutil
 import subprocess
@@ -118,9 +119,10 @@ class DependencyOutputTests(unittest.TestCase):
 @unittest.skipUnless(FSTAR, "needs F* (set FSTAR_EXE)")
 class CarrierDependencyTests(unittest.TestCase):
     def test_focused_arena_checkers_do_not_restore_retired_value_models(self):
-        dependencies = checker_scope.verification_closure(
-            checker_scope.dependency_command(FSTAR, ["theories/arith/Z3.Arith.RewriteDispatch.fst",
-                                                     "theories/bv/Z3.Bv.RewriteDispatch.fst"]))
+        roots = ["theories/arith/Z3.Arith.RewriteDispatch.fst",
+                 "theories/bv/Z3.Bv.RewriteDispatch.fst"]
+        dependencies = checker_scope.verification_closure(checker_scope.dependency_command(FSTAR, roots))
+        checker_scope.select(MANIFEST, "ocaml", False, dependencies, roots)
         self.assertTrue({"theories/arith/Z3.Arith.Soundness.fst", "theories/bv/Z3.Bv.Soundness.fst"} <= dependencies)
         self.assertFalse(dependencies & {"Z3ValueTheory.fst", "Z3ResolutionProofTheory.fst",
                                          "Z3UnifiedProof.fst", "Z3ArithmeticRewrite.fst",
@@ -298,9 +300,10 @@ class SelectionTests(unittest.TestCase):
         self.assertEqual(tests, MANIFEST["tests"] + ["glue/native/Z3.Native.CherryTests.fst"])
 
     def test_a_test_module_in_the_checker_closure_fails_both_scopes(self):
+        test = "theories/arith/real/Z3.Arith.Real.PowerTests.fst"
         for full in (False, True):
-            with self.subTest(full=full), self.assertRaisesRegex(RuntimeError, "theories/arith/real/Z3.Arith.Real.Power.fst"):
-                checker_scope.select(MANIFEST, "ocaml", full, closure("theories/arith/real/Z3.Arith.Real.Power.fst"), self.roots)
+            with self.subTest(full=full), self.assertRaisesRegex(RuntimeError, re.escape(test)):
+                checker_scope.select(MANIFEST, "ocaml", full, closure(test), self.roots)
 
     def test_an_unregistered_dependency_fails(self):
         with self.assertRaisesRegex(RuntimeError, "Z3Unregistered.fst"):

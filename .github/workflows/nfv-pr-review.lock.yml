@@ -114,7 +114,7 @@ jobs:
     permissions:
       actions: read # Read workflow runs and artifacts for workflow context.
       contents: read
-      id-token: write # Request an OIDC token for authenticated services.
+      # NFV uses no OIDC; omit the grant added by gh-aw v1.4.8.
       issues: write # Create or update issues and comments.
     env:
       GH_AW_MAX_DAILY_AI_CREDITS: ${{ vars.GH_AW_DEFAULT_MAX_DAILY_AI_CREDITS || '5000' }}
@@ -1510,7 +1510,6 @@ jobs:
     permissions:
       actions: read # Read workflow runs and artifacts for workflow context.
       checks: read # Read check runs for workflow context.
-      id-token: write # Request an OIDC token for authenticated services.
       issues: write # Enabled by issue reporting, safe outputs, steering, work queues, reaction cleanup, or explicit job permissions.
       pull-requests: write # Create or update pull requests and review comments.
     concurrency:

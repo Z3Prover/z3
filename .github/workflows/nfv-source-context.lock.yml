@@ -105,7 +105,7 @@ jobs:
     permissions:
       actions: read # Read workflow runs and artifacts for workflow context.
       contents: read
-      id-token: write # Request an OIDC token for authenticated services.
+      # NFV uses no OIDC; omit the grant added by gh-aw v1.4.8.
     env:
       GH_AW_MAX_DAILY_AI_CREDITS: ${{ vars.GH_AW_DEFAULT_MAX_DAILY_AI_CREDITS || '5000' }}
       GH_AW_RUNTIME_FEATURES: ${{ vars.GH_AW_RUNTIME_FEATURES }}
@@ -1470,7 +1470,6 @@ jobs:
     # Permissions for the conclusion job (workflow permissions default to none).
     permissions:
       actions: read # Read workflow runs and artifacts for workflow context.
-      id-token: write # Request an OIDC token for authenticated services.
     concurrency:
       group: "gh-aw-conclusion-nfv-source-context"
       cancel-in-progress: false
