@@ -473,6 +473,7 @@ public:
     mpq get_value(lpvar j) const;
     void get_model(std::unordered_map<lpvar, mpq>& variable_values) const;
     void get_rid_of_inf_eps();
+    mpq find_delta_for_strict_bounds() const;
     void get_model_do_not_care_about_diff_vars(std::unordered_map<lpvar, mpq>& variable_values) const;
     void get_model_do_not_care_about_diff_vars(std::unordered_map<lpvar, mpq>& variable_values, const mpq& delta) const;
     std::string get_variable_name(lpvar vi) const override;

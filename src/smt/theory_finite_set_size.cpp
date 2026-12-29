@@ -145,7 +145,11 @@ namespace smt {
 
     void theory_finite_set_size::add_singleton_axioms(enode_vector const &ns) {
         for (auto n : ns) {
-            for (auto p : enode::parents(n)) {
+            // creating (set.size {x}) below can add parents to n
+            enode_vector parents;
+            for (auto p : enode::parents(n))
+                parents.push_back(p);
+            for (auto p : parents) {
                 if (!u.is_in(p->get_expr()))
                     continue;
                 if (!ctx.is_relevant(p))
@@ -164,7 +168,7 @@ namespace smt {
                 if (v == l_false)
                     S = m.mk_not(S);
                 auto is_in = m.mk_implies(X, S);
-                in lit(p, v == l_true);
+                in lit(p, e, v == l_true);
                 std::ostringstream strm;
                 strm << "|" << (v == l_false ? "~":"") << enode_pp(p, ctx) << "|";
                 symbol name = symbol(strm.str());
@@ -355,9 +359,12 @@ namespace smt {
                         lits.push_back(th.mk_literal(eq));
                     }
                     else if (std::holds_alternative<in>(exp)) {
-                        auto [n, is_pos] = std::get<in>(exp);
+                        auto [n, elem, is_pos] = std::get<in>(exp);
                         auto lit = th.mk_literal(n->get_expr());
                         lits.push_back(is_pos ? ~lit : lit);
+                        // the constraint was made for an element that is only equal in the current branch
+                        if (n->get_arg(0) != elem)
+                            lits.push_back(~th.mk_literal(m.mk_eq(n->get_arg(0)->get_expr(), elem->get_expr())));
                     }
                 }
                 obj_map<expr, expr*> sum_to_size;

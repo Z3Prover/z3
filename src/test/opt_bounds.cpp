@@ -1945,6 +1945,38 @@ static void tst_lex_epsilon_bounds() {
     }
 }
 
+// The optimum r - epsilon is validated with a lower bound that replaces the weaker lower bounds of the objective.
+// The number that the model takes for epsilon must satisfy the replaced bounds as well.
+static void tst_strict_bound_models() {
+    for (bool maximize : {false, true})
+    for (bool guarded : {false, true})
+    for (bool sum : {false, true})
+    for (unsigned arith_solver : {2u, 6u}) {
+        opt_fixture f;
+        Z3_params p = Z3_mk_params(f.ctx);
+        Z3_params_inc_ref(f.ctx, p);
+        Z3_params_set_bool(f.ctx, p, f.symbol("smt.auto_config"), false);
+        Z3_params_set_uint(f.ctx, p, f.symbol("smt.arith.solver"), arith_solver);
+        Z3_optimize_set_params(f.ctx, f.opt, p);
+        Z3_params_dec_ref(f.ctx, p);
+        Z3_ast t = sum ? f.sum(f.real("x"), f.real("y")) : f.real("x");
+        Z3_ast above = Z3_mk_gt(f.ctx, t, f.num(7, 2));
+        if (guarded) {
+            Z3_ast b = Z3_mk_const(f.ctx, f.symbol("b"), Z3_mk_bool_sort(f.ctx));
+            f.add(Z3_mk_implies(f.ctx, b, above));
+            f.add(Z3_mk_implies(f.ctx, Z3_mk_not(f.ctx, b), Z3_mk_gt(f.ctx, t, f.num(15, 4))));
+        }
+        else
+            f.add(above);
+        f.add(Z3_mk_lt(f.ctx, t, f.num(4)));
+        unsigned h = f.objective(maximize ? t : Z3_mk_unary_minus(f.ctx, t), maximize);
+        ENSURE(f.check() == Z3_L_TRUE);
+        ensure_symbolic_bounds(f, h, 0, maximize ? 4 : -4, maximize ? -1 : 1);
+        // every assertion holds in the model, also the bound that the guard selects, and the optimum is not attained
+        ensure_open_model(f, t, f.num(4), true);
+    }
+}
+
 // After an unbounded lexicographic objective, a later objective takes the
 // limit of its optima as the unbounded objective grows. With y <= 10 and
 // x >= y the limit of y is 10 and the next objective z <= y - 3 gives 7.
@@ -2791,6 +2823,57 @@ static void tst_bitvector_bounds() {
     }
 }
 
+// Only (a,b,c,d) = (1,0,4,2) is feasible. The model gives 2*5 + 252,
+// but a missed BV round-trip merge used to give an optimum of 260.
+static void tst_bv_roundtrip_bound() {
+    std::istringstream input(R"(
+(set-logic ALL)
+(define-fun f ((x Int) (y Int) (z Int)) Int
+  (let ((a ((_ int2bv 8) x)) (b ((_ int2bv 8) y)) (c ((_ int2bv 8) z)))
+    (let ((d (bvadd (bvor a b) c)))
+      (let ((q (bvsmod (bvnot (bvadd a b)) (ite (= d #x00) #x01 d))))
+        (bv2nat (bvadd (bvor q c) (bvnot a)))))))
+
+(declare-const a Int)
+(declare-const b Int)
+(declare-const c Int) (assert (<= 0 c 5))
+(declare-const d Int)
+(declare-const u Int) (assert (<= 0 u 5))
+(declare-const v Int) (assert (<= 0 v 255))
+(assert (exists ((k Int)) (and (or (= k 1) (= k 2)) (= (+ a k) d))))
+(assert (= u (f a b c)))
+(assert (= v (f c d a)))
+
+(define-fun row ((a Int) (b Int) (c Int) (x Int) (y Int) (z Int)) Bool
+  (and (= a x) (= b y) (= c z)))
+(assert (or (row a b c 0 0 0) (row a b c 0 1 2) (row a b c 1 0 4) (row a b c 2 0 2)
+            (row a b c 3 3 2) (row a b c 4 0 3) (row a b c 4 2 1) (row a b c 4 4 4)))
+(assert (or (row c d a 0 0 0) (row c d a 0 1 2) (row c d a 3 3 2)
+            (row c d a 4 0 3) (row c d a 4 2 1) (row c d a 4 4 4)))
+
+(declare-const obj Int)
+(assert (= obj (+ u u v)))
+(minimize obj)
+(check-sat)
+)");
+    std::ostringstream output;
+    cmd_context cmd(false);
+    cmd.set_regular_stream(output);
+    // Match the SMT-LIB shell's solver setup to reproduce the missed merge.
+    cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+    install_opt_cmds(cmd);
+    ENSURE(parse_smt2_commands(cmd, input));
+    auto* result = cmd.get_check_sat_result();
+    ENSURE(result && result->status() == l_true);
+    auto& opt = dynamic_cast<opt::context&>(*cmd.get_opt());
+    expr_ref expected(arith_util(cmd.m()).mk_int(262), cmd.m());
+    model_ref mdl;
+    result->get_model(mdl);
+    ENSURE(mdl && (*mdl)(opt.get_objective(0)) == expected);
+    ENSURE(opt.get_lower(0) == expected);
+    ENSURE(opt.get_upper(0) == expected);
+
+}
 // The initial value of a bit-vector is passed on to its bits. Several constants and values make the list of values grow.
 static void tst_bitvector_initial_values() {
     for (unsigned size : {1u, 4u, 32u}) {
@@ -2876,8 +2959,10 @@ void tst_opt_bounds() {
     tst_rational_bounds();
     tst_infinity_and_epsilon();
     tst_lex_epsilon_bounds();
+    tst_strict_bound_models();
     tst_symba_bounds();
     tst_symba_boolean_equality_bounds();
     tst_bitvector_bounds();
+    tst_bv_roundtrip_bound();
     tst_bitvector_initial_values();
 }

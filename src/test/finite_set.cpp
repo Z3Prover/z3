@@ -521,6 +521,19 @@ static void tst_finite_set_size_regressions() {
     Z3_del_context(ctx);
 }
 
+// A size lemma that was learned while x = y must not be used when x != y.
+static void tst_finite_set_size_element_eq() {
+    for (char const* sort : { "Int", "String", "(_ BitVec 8)" }) {
+        std::string spec = std::string("(define-sort T () ") + sort + ")"
+            "(declare-const s (FiniteSet T))(declare-const x T)(declare-const y T)(declare-const p Bool)"
+            "(assert (set.in x s))(assert (or (= x y) p))"
+            "(assert (distinct 0 (set.size (set.difference (set.singleton y) s))))(check-sat)";
+        Z3_context ctx = Z3_mk_context(nullptr);
+        ENSURE(std::string(Z3_eval_smtlib2_string(ctx, spec.c_str())) == "sat\n");
+        Z3_del_context(ctx);
+    }
+}
+
 static void tst_finite_set_size_relevancy() {
     char const* cases[] = {
         "(declare-const g Bool)(declare-const A (FiniteSet Bool))"
@@ -1078,6 +1091,7 @@ void tst_finite_set() {
     tst_finite_set_size_three_members();
     tst_finite_set_size_union_singletons();
     tst_finite_set_size_relevancy();
+    tst_finite_set_size_element_eq();
     tst_finite_set_size_regressions();
     tst_finite_set_quantified_membership();
     tst_finite_set_lambda_filter();
