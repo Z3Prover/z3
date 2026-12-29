@@ -6943,6 +6943,15 @@ regular expression instead of stepping over its characters in Python.
 Whitespace, comments, quoted symbols, and command nesting are unchanged,
 as are the certificate format and the verified checker.
 
+### The verified route checks equality of one-bit vectors (2026-12-28)
+
+The normalizer represents each `(_ BitVec 1)` constant by its own Boolean
+bit, reads `((_ bit2bool 0) x)` as that bit, and lowers vector equality to
+Boolean equivalence. This is exact: the two one-bit vectors correspond to
+the two truth values. The existing checker verifies the resulting Boolean
+tautology and unit propagation, not the `bv` hint. Wider vectors and
+bit-vector function signatures remain unsupported.
+
 ### The normalizer watches restricted RUP antecedents (2026-12-27)
 
 After an initial pass over the logged dependency pool, `z3cert.py` visits a

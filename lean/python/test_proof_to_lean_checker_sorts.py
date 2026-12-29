@@ -417,6 +417,23 @@ BROKEN_NAMES = [
 
 
 class CheckerSortTests(unittest.TestCase):
+    def test_log_distinguishes_sorted_constants_from_a_function_named_as(self):
+        import z3cert
+        graph = z3cert.Graph()
+        log = z3cert.Log(graph, """
+            (declare-fun x () Real)
+            (declare-fun x () Int)
+            (declare-fun Real () Int)
+            (declare-fun |as| (Int Int) Int)
+            (define-const sorted Real (as x Real))
+            (define-const applied Int (|as| x Real))
+        """)
+        list(log.steps())
+        self.assertEqual(log.names["sorted"], graph.constant("x", "Real"))
+        self.assertNotEqual(log.names["sorted"], log.names["x"])
+        kind, args = graph.nodes[log.names["applied"]]
+        self.assertEqual((kind, args[1:]), ("fi", (log.names["x"], log.names["Real"])))
+
     @classmethod
     def setUpClass(cls):
         lean_arena.build_z3check()

@@ -446,7 +446,7 @@ def _follows(source):
 
 
 def check(job):
-    """Check one unit test on one route; runs in a worker process. A job is
+    """Check one unit test on one route. A job is
     ("proof", source, certificate, mutant) for a step of the legacy proof object, or
     ("log-scripts" | "log-verified", source, clause log, mutant) for a clause-log step."""
     route, source, payload, mutant = job
@@ -1144,9 +1144,13 @@ def campaign(jobs=4, keys=None, selected=None):
         first["result"] = check(first["job"])
     os.environ["Z3_LEAN_SKIP_BUILD"] = "1"
     rest = [entry for entry in work if "result" not in entry]
-    with ProcessPoolExecutor(max_workers=jobs) as workers:
-        for entry, result in zip(rest, workers.map(check, [entry["job"] for entry in rest])):
-            entry["result"] = result
+    if jobs == 1:
+        for entry in rest:
+            entry["result"] = check(entry["job"])
+    elif rest:
+        with ProcessPoolExecutor(max_workers=jobs) as workers:
+            for entry, result in zip(rest, workers.map(check, [entry["job"] for entry in rest])):
+                entry["result"] = result
     results = []
     for row in rows:
         instances = {}

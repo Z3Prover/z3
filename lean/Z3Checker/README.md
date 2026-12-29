@@ -178,9 +178,11 @@ arrays of a sort, and only for terms of the input, never for one that only the l
 "What the theorem does not cover" for both. A lemma about any other two arrays is a failed
 step (`array lemma not justified`). Constant arrays, `map`, lambdas and arrays with Bool
 elements are refused (`unsupported`): each needs an axiom of its own, and none is taken on
-trust. Sorts
-that take parameters and the other interpreted sorts (bit-vectors, datatypes) are refused
-(`unsupported sort`). Linear integer arithmetic (QF_LIA) is checked as far as Farkas
+trust. `z3cert.py` reads `(_ BitVec 1)` constants, projection with `(_ bit2bool 0)`, and
+equality between such constants as Boolean variables, their values, and equivalence.
+`z3check` uses its existing Boolean rules. Other bit-vector terms and unsupported sorts,
+including datatypes and parametric uninterpreted sorts, are refused. Linear integer
+arithmetic (QF_LIA) is checked as far as Farkas
 sums of integer atoms go: the key of an integer atom is divided by the gcd of its coefficients,
 its constant rounded (`Lin.tighten`: `3x - 3y <= 2` and `x - y <= 0` are one key, `2x + 6y = 5`
 is false), which covers the atoms Z3 divides before it logs them and the `cut` lemmas that

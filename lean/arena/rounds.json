@@ -636,5 +636,27 @@
    "UNSOUND": 0
   },
   "note": "Verify double-negated formula branches in logged ite arguments"
+ },
+ {
+  "round": "194",
+  "timestamp": "2026-12-29T01:45:43.265370+00:00",
+  "revision": "5ba718b6d0ee227b2d1d24d5ec530acf37eed8c1",
+  "counts": {
+   "ACCEPT": 31,
+   "PARTIAL": 8,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 19,
+   "PARTIAL": 0,
+   "FAIL": 0,
+   "UNSUPPORTED": 5,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "Verify one-bit equality by lowering to Boolean equivalence"
  }
 ]
