@@ -33,6 +33,7 @@ align with quantifier where pattern is associated.
 #include "ast/ast_pp.h"
 #include "ast/ast_util.h"
 #include "ast/arith_decl_plugin.h"
+#include "ast/array_decl_plugin.h"
 #include "ast/normal_forms/pull_quant.h"
 #include "ast/well_sorted.h"
 #include "ast/for_each_expr.h"
@@ -446,7 +447,31 @@ app* pattern_inference_cfg::mk_pattern(app* candidate) {
             m_args.push_back(to_app(e));
         }
     }
+    if (m_params.m_pi_curried_patterns)
+        for (app* arg : m_args)
+            if (is_looping_partial_application(arg))
+                return m.mk_pattern(candidate);
     return m.mk_pattern(m_args.size(), m_args.data());
+}
+
+// In curried encodings a multi-pattern may consist of partial applications
+// such as select(f, X). Such a piece loops if it is strictly more general
+// than a candidate with a Skolem term, such as select(f, sk(X)): the
+// instances create fresh terms that match the piece again.
+bool pattern_inference_cfg::is_looping_partial_application(app* p) {
+    array_util au(m);
+    if (!au.is_select(p) || !au.is_array(p))
+        return false;
+    auto has_skolem = [&](expr* e) {
+        for (expr* t : subterms::all(expr_ref(e, m)))
+            if (is_app(t) && to_app(t)->get_decl()->is_skolem() && !is_ground(t))
+                return true;
+        return false;
+    };
+    for (app* c : m_candidates)
+        if (p != c && m_le(m_num_bindings, p, c) && !m_le(m_num_bindings, c, p) && has_skolem(c))
+            return true;
+    return false;
 }
 
 /**
@@ -495,7 +520,8 @@ void pattern_inference_cfg::candidates2multi_patterns(unsigned max_num_patterns,
             app * n                     = candidate_patterns[curr->m_idx];
             expr2info::obj_map_entry * e = m_candidates_info.find_core(n);
             uint_set const & s           = e->get_data().m_value.m_free_vars;
-            if (!s.subset_of(curr->m_free_vars)) {
+            bool looping = m_params.m_pi_curried_patterns && is_looping_partial_application(n);
+            if (!looping && !s.subset_of(curr->m_free_vars)) {
                 pre_pattern * new_p = alloc(pre_pattern,*curr);
                 new_p->m_exprs.push_back(n);
                 new_p->m_free_vars |= s;
