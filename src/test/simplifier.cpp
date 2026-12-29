@@ -2906,6 +2906,18 @@ static void test_elim_predicates_conditioned_macro() {
                  "sat\ntrue\ntrue\nfalse\n");
 }
 
+// reduce-args must not treat x and 0 + x as distinct values.  They are equal
+// in bit-vector arithmetic, so specializing a function on both terms would be
+// unsound.
+static void test_reduce_args_zero_offset() {
+    std::string script =
+        "(declare-fun f ((_ BitVec 8)) (_ BitVec 8))"
+        "(declare-const x (_ BitVec 8))"
+        "(assert (not (= (f x) (f (bvadd #x00 x)))))";
+    check_script("(set-simplifier reduce-args)" + script + "(check-sat)", "unsat\n");
+    check_script(script + "(check-sat-using (then reduce-args smt))", "unsat\n");
+}
+
 // recfun-finder records f := f1(x) in the model trail for a function f that it turns into the recursive function f1.
 // The arguments of f1 are the arguments of f in their order.
 static void test_recfun_finder_argument_order() {
@@ -3028,6 +3040,7 @@ static void test_elim_predicates_translate() {
 void tst_simplifier() {
 
     test_elim_predicates_conditioned_macro();
+    test_reduce_args_zero_offset();
     test_recfun_finder_argument_order();
     test_sat_smt_quantifier_scope();
     test_randomizer_later_round();

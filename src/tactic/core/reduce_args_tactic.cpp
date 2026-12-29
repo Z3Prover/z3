@@ -70,7 +70,8 @@ class reduce_args_tactic : public tactic {
 
     static bool is_var_plus_offset(ast_manager& m, bv_util& bv, expr* e, expr*& base) {
         expr *lhs, *rhs;
-        if (bv.is_bv_add(e, lhs, rhs) && bv.is_numeral(lhs)) {
+        rational offset;
+        if (bv.is_bv_add(e, lhs, rhs) && bv.is_numeral(lhs, offset) && !offset.is_zero()) {
             base = rhs;
         } else {
             base = e;
