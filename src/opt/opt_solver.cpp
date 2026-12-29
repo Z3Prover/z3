@@ -307,8 +307,7 @@ namespace opt {
         expr_ref obj_val = (*baseline_model)(m_objective_terms.get(i));
         if (model_value_bound(a, obj_val, true, r) && inf_eps(r) > m_objective_values[i]) {
             m_objective_values[i] = inf_eps(r);
-            if (!m_objective_models[i])
-                m_objective_models.set(i, baseline_model.get());
+            m_objective_models.set(i, baseline_model.get());
             expr* obj = m_objective_terms.get(i);
             if (a.is_int(obj))
                 blocker = a.mk_ge(obj, a.mk_numeral(r + 1, true));
@@ -398,8 +397,10 @@ namespace opt {
             arith_util a(m);
             rational r;
             expr_ref value = (*m_model)(m_objective_terms.get(i));
-            if (model_value_bound(a, value, true, r) && inf_eps(r) > m_objective_values[i])
+            if (model_value_bound(a, value, true, r) && inf_eps(r) > m_objective_values[i]) {
                 m_objective_values[i] = inf_eps(r);
+                m_objective_models.set(i, m_model.get());
+            }
         };
 
         if (m.limit().is_canceled()) {
