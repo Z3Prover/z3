@@ -612,7 +612,7 @@ def division_node(graph, kind, args):
 _BARE_LOG_TOKEN = re.compile(r"[^\s()]+")
 
 
-class _QuotedLogSymbol(str):
+class _QuotedSymbol(str):
     pass
 
 
@@ -632,7 +632,7 @@ def sexpressions(text):
             done = stack.pop(); stack[-1].append(done); i += 1
         elif c == "|":
             j = text.index("|", i + 1)
-            stack[-1].append(_QuotedLogSymbol(text[i + 1:j])); i = j + 1
+            stack[-1].append(_QuotedSymbol(text[i + 1:j])); i = j + 1
         else:
             token = _BARE_LOG_TOKEN.match(text, i)
             stack[-1].append(token[0]); i = token.end()
@@ -675,11 +675,13 @@ class Log:
                 return g.node("T" if s == "true" else "F", [], "Bool")
             raise ValueError("unknown symbol in the log: %s" % s)
         head, terms = s[0], s[1:]
-        if head == "as" and not isinstance(head, _QuotedLogSymbol) and len(terms) == 2 and isinstance(terms[0], str):
+        if head == "as" and not isinstance(head, _QuotedSymbol):
+            if len(terms) != 2 or not isinstance(terms[0], str):
+                raise ValueError("invalid qualified constant in the log: %s" % s)
             name, sort = terms[0], self.sort_of(terms[1])
-            if self.graph.known(sort) and (name, sort) in self.constants:
+            if g.known(sort) and (name, sort) in self.constants:
                 return self.constants[name, sort]
-            raise ValueError("unknown sorted constant in the log: %s" % name)
+            raise ValueError("undeclared qualified constant in the log: %s" % s)
         if isinstance(head, list) and head[:2] == ["_", "bit2bool"]:
             if len(head) != 3 or head[2] not in ("0", "1"):
                 raise ValueError("unsupported bit2bool index in the log")
@@ -790,6 +792,8 @@ class Log:
                 return "Real"
         elif s[0] == "/":
             return "Real"
+        elif s[0] == "as" and not isinstance(s[0], _QuotedSymbol):
+            return self.sort_of(s[2])
         elif s[0] in ("-", "+", "*"):
             return "Real" if any(self.sort(a, self.term(a)) == "Real" for a in s[1:]) else "Int"
         return self.graph.sorts[node]
@@ -832,10 +836,7 @@ class Log:
                     raise ValueError("unsupported sort in the log: %s" % sort_text(sort))
                 known = self.sorts.get(name, sort)
                 if known != sort and not (isinstance(known, str) and known in VAR_KIND and sort in VAR_KIND):
-                    # The log writes a constant by its name alone: which of the two is meant is
-                    # not known. (Of a Bool, an Int and a Real constant of one name the later
-                    # declaration is taken, as before sorts were read: Z3's log declares a
-                    # constant before the first step that uses it.)
+                    # Older logs may write a constant by name alone, without its sort.
                     raise ValueError("unsupported: the log declares %s with the sorts %s and %s"
                                      % (name, sort_text(known), sort_text(sort)))
                 node = self.graph.constant(name, sort)

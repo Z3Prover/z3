@@ -23,6 +23,7 @@ Author:
 #include "tactic/smtlogics/smt_tactic.h"
 #include "util/util.h"
 #include <iostream>
+#include <set>
 #include <sstream>
 #include <string>
 
@@ -339,7 +340,7 @@ static void test_array_field_cardinality() {
     }
 }
 
-static void check_datatype_commands(char const* input, char const* expected, char const* string_solver = nullptr) {
+static std::string eval_datatype_commands(char const* input, char const* string_solver) {
     Z3_config cfg = Z3_mk_config();
     Z3_context ctx = Z3_mk_context(cfg);
     Z3_del_config(cfg);
@@ -348,10 +349,15 @@ static void check_datatype_commands(char const* input, char const* expected, cha
         commands = "(set-option :smt.string_solver " + std::string(string_solver) + ")\n";
     commands += input;
     std::string actual = Z3_eval_smtlib2_string(ctx, commands.c_str());
-    if (actual != expected)
-        std::cout << commands << "\n" << actual;
-    ENSURE(actual == expected);
     Z3_del_context(ctx);
+    return actual;
+}
+
+static void check_datatype_commands(char const* input, char const* expected, char const* string_solver = nullptr) {
+    std::string actual = eval_datatype_commands(input, string_solver);
+    if (actual != expected)
+        std::cout << (string_solver ? string_solver : "default") << "\n" << input << "\n" << actual;
+    ENSURE(actual == expected);
 }
 
 static void test_scoped_sort_alias_datatype() {
@@ -650,6 +656,76 @@ static void test_nested_sequence_field_occurs_check(char const* solver) {
         std::string input = std::string(prelude) + cycle + "(check-sat)\n";
         check_datatype_commands(input.c_str(), "unsat\n", solver);
     }
+}
+
+// A datatype that contains itself through seq.contains, seq.prefixof or seq.suffixof has no value.
+static void test_sequence_relation_occurs_check(char const* solver) {
+    struct { char const* assertions; bool is_sat; } const tests[] = {
+        {"(assert (seq.contains (kids x) (seq.unit x)))", false},
+        {"(assert (seq.prefixof (seq.unit x) (kids x)))", false},
+        {"(assert (seq.suffixof (seq.unit x) (kids x)))", false},
+        {"(assert (= s (kids x)))(assert (seq.contains s (seq.unit x)))", false},
+        {"(assert (seq.contains (kids x) (seq.unit y)))(assert (seq.contains (kids y) (seq.unit x)))", false},
+        {"(assert (seq.prefixof (seq.unit y) (kids x)))(assert (seq.suffixof (seq.unit x) (kids y)))", false},
+        {"(assert (seq.contains (kids x) s))(assert (seq.contains s (seq.unit x)))", false},
+        {"(assert (seq.suffixof s (kids x)))(assert (seq.prefixof (seq.unit x) s))", false},
+        {"(assert (seq.contains (kids x) (seq.unit y)))", true},
+        {"(assert (not (seq.contains (kids x) (seq.unit x))))", true},
+        {"(assert (or (seq.contains (kids x) (seq.unit x)) (= x y)))", true},
+        // here x is an element of the larger sequence
+        {"(assert (seq.contains s (kids x)))(assert (seq.contains s (seq.unit x)))", true},
+        {"(assert (seq.prefixof (kids x) s))(assert (seq.suffixof (seq.unit x) s))", true},
+        {"(assert (seq.contains (kids x) (seq.unit y)))(assert (seq.prefixof s (kids y)))(assert (seq.contains (kids x) s))", true}
+    };
+    std::string const prelude =
+        "(declare-datatype T ((leaf (id Int)) (node (kids (Seq T)))))\n"
+        "(declare-const x T)\n(declare-const y T)\n(declare-const s (Seq T))\n"
+        "(assert ((_ is node) x))\n(assert ((_ is node) y))\n";
+    for (auto const& t : tests) {
+        std::string const assertions = std::string(t.assertions) + "\n", expected = t.is_sat ? "sat\n" : "unsat\n";
+        check_datatype_commands((prelude + assertions + "(check-sat)\n").c_str(), expected.c_str(), solver);
+        check_datatype_commands((prelude + assertions + "(push)\n(check-sat)\n").c_str(), expected.c_str(), solver);
+        check_datatype_commands((prelude + "(push)\n" + assertions + "(check-sat)\n(pop)\n(check-sat)\n").c_str(),
+                                (expected + "sat\n").c_str(), solver);
+    }
+}
+
+static void test_later_field_occurs_check_core(char const* solver) {
+    // The first field is acyclic. The second reaches t through an equality and two predicates.
+    std::istringstream out(eval_datatype_commands(R"(
+(set-option :produce-unsat-cores true)
+(set-option :model_validate true)
+(declare-datatype Tree ((leaf (val Int)) (node (other Tree) (kids (Seq Tree)))))
+(declare-const t Tree)
+(declare-const a (Seq Tree))
+(declare-const b (Seq Tree))
+(declare-const c (Seq Tree))
+(declare-const g_node Bool)
+(declare-const g_alias Bool)
+(declare-const g_contains Bool)
+(declare-const g_suffix Bool)
+(assert (=> g_node (= t (node (leaf 0) a))))
+(assert (seq.contains a (seq.unit (leaf 1))))
+(assert (=> g_alias (= a b)))
+(assert (=> g_contains (seq.contains b c)))
+(assert (=> g_suffix (seq.suffixof (seq.unit t) c)))
+(check-sat-assuming (g_node g_alias g_contains g_suffix))
+(get-unsat-core)
+(check-sat-assuming ((not g_node) g_alias g_contains g_suffix))
+(check-sat-assuming (g_node (not g_alias) g_contains g_suffix))
+(check-sat-assuming (g_node g_alias (not g_contains) g_suffix))
+(check-sat-assuming (g_node g_alias g_contains (not g_suffix)))
+)", solver));
+    std::string line;
+    ENSURE(std::getline(out, line) && line == "unsat");
+    ENSURE(std::getline(out, line) && line.starts_with('(') && line.ends_with(')'));
+    std::istringstream core(line.substr(1, line.size() - 2));
+    std::set<std::string> guards;
+    for (std::string guard; core >> guard;)
+        guards.insert(guard);
+    ENSURE((guards == std::set<std::string>{"g_node", "g_alias", "g_contains", "g_suffix"}));
+    for (unsigned i = 0; i < 4; ++i)
+        ENSURE(std::getline(out, line) && line == "sat");
 }
 
 static void test_mixed_container_occurs_check(char const* solver) {
@@ -979,6 +1055,8 @@ void tst_parametric_datatype() {
     for (char const* solver : {"seq", "nseq"}) {
         test_sequence_field_occurs_check_terminates(solver);
         test_nested_sequence_field_occurs_check(solver);
+        test_sequence_relation_occurs_check(solver);
+        test_later_field_occurs_check_core(solver);
         test_mixed_container_occurs_check(solver);
     }
     test_nested_container_covariance();

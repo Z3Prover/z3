@@ -1,6 +1,6 @@
 module Z3.Arith.Integer.RewritePowerProduct
 
-#set-options "--fuel 1 --ifuel 0 --z3rlimit 10"
+#set-options "--fuel 1 --ifuel 1 --z3rlimit 10"
 
 open Z3.Ast.Syntax
 module A = Z3.Arith.Linear.Syntax

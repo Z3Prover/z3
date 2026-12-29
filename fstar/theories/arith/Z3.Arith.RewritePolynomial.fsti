@@ -15,15 +15,20 @@ type polynomial = list (int & list expr)
 let monomial (xs:list expr) (rho:expr -> real) : real =
   E.numeric_product (L.map rho xs)
 
+let monomial_weight (rho:expr -> real) (xs:list expr) : real = monomial xs rho
+
 let value (p:polynomial) (rho:expr -> real) : real =
-  P.monomial_value p (fun xs -> monomial xs rho)
+  P.monomial_value p (monomial_weight rho)
 
 let negate (p:polynomial) : polynomial = L.map (fun (n, xs) -> (-n, xs)) p
+
+let scale_row (n:int) (xs:list expr) (row:int & list expr) : int & list expr =
+  let (m, ys) = row in (n * m, xs @ ys)
 
 let rec times (p q:polynomial) : Tot polynomial (decreases p) =
   match p with
   | [] -> []
-  | (n, xs) :: rest -> L.map (fun (m, ys) -> (n * m, xs @ ys)) q @ times rest q
+  | (n, xs) :: rest -> L.map (scale_row n xs) q @ times rest q
 
 let rec insert (n:int) (xs:list expr) (p:polynomial)
   : Tot polynomial (decreases p) =

@@ -29,7 +29,7 @@ safe-outputs:
     title-prefix: "Code Conventions Analysis"
     category: "Agentic Workflows"
     close-older-discussions: true
-  missing-tool:
+  report-missing-tool:
     create-issue: true
   noop:
     report-as-issue: false

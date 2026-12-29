@@ -89,8 +89,7 @@ lbool dl_interface::query(expr * query)
     m_pred2slice.reset();
     ast_manager& m =                      m_ctx.get_manager();
     datalog::rule_manager& rm = m_ctx.get_rule_manager();
-    datalog::rule_set& rules0 = m_ctx.get_rules();
-    datalog::rule_set        old_rules(rules0);
+    datalog::scoped_restore_rules old_rules(m_ctx);
     func_decl_ref            query_pred(m);
     rm.mk_query(query, m_ctx.get_rules());
 
@@ -148,8 +147,7 @@ lbool dl_interface::query(expr * query)
     m_spacer_rules.replace_rules(rules);
     m_spacer_rules.close();
     m_ctx.record_transformed_rules();
-    m_ctx.reopen();
-    m_ctx.replace_rules(old_rules);
+    old_rules.restore();
 
     scoped_restore_proof _sc(m); // update_rules may overwrite the proof mode.
 
@@ -176,8 +174,7 @@ lbool dl_interface::query_from_lvl(expr * query, unsigned lvl)
     m_pred2slice.reset();
     ast_manager& m =                      m_ctx.get_manager();
     datalog::rule_manager& rm = m_ctx.get_rule_manager();
-    datalog::rule_set& rules0 = m_ctx.get_rules();
-    datalog::rule_set        old_rules(rules0);
+    datalog::scoped_restore_rules old_rules(m_ctx);
     func_decl_ref            query_pred(m);
     rm.mk_query(query, m_ctx.get_rules());
     expr_ref bg_assertion = m_ctx.get_background_assertion();
@@ -241,8 +238,7 @@ lbool dl_interface::query_from_lvl(expr * query, unsigned lvl)
     m_spacer_rules.replace_rules(rules);
     m_spacer_rules.close();
     m_ctx.record_transformed_rules();
-    m_ctx.reopen();
-    m_ctx.replace_rules(old_rules);
+    old_rules.restore();
 
     scoped_restore_proof _sc(m); // update_rules may overwrite the proof mode.
 

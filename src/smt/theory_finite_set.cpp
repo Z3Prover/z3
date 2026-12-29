@@ -1032,10 +1032,15 @@ namespace smt {
         expr *unit = nullptr;
         unsigned undef_count = 0;
         auto &clause = ax->clause;
+        expr *irrelevant_true = nullptr;
         for (auto e : clause) {
             switch (ctx.find_assignment(e)) {
             case l_true:
-                return false; // clause is already satisfied
+                // A true literal that is not relevant is ignored by congruence and model construction.
+                if (!ctx.relevancy() || ctx.is_relevant(mk_literal(e)))
+                    return false; // clause is already satisfied
+                irrelevant_true = e;
+                break;
             case l_false:
                 break;
             case l_undef:
@@ -1044,10 +1049,15 @@ namespace smt {
                 break;
             }
         }
+        if (irrelevant_true) {
+            ctx.mark_as_relevant(mk_literal(irrelevant_true));
+            return true;
+        }
 
         if (undef_count == 1) {
             TRACE(finite_set, tout << "propagate unit:" << clause << "\n";);
             auto lit = mk_literal(unit);
+            ctx.mark_as_relevant(lit);
             literal_vector antecedent;
             for (auto e : clause) {
                 if (e != unit)
@@ -1082,8 +1092,11 @@ namespace smt {
             m_stats.m_num_axioms_case_splits++;
         TRACE(finite_set, tout << "assert " << (is_conflict ? "conflict" : "case split") << clause << "\n";);
         literal_vector lclause;
-        for (auto e : clause)
-            lclause.push_back(mk_literal(e));
+        for (auto e : clause) {
+            auto lit = mk_literal(e);
+            ctx.mark_as_relevant(lit);
+            lclause.push_back(lit);
+        }
         ctx.mk_th_axiom(get_id(), lclause, ax->params.size(), ax->params.data());
         return true;
     }
