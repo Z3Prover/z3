@@ -1,9 +1,13 @@
 z3_add_component(aig_tactic
   SOURCES
     aig.cpp
+    aig_arena.cpp
+    aig_arena2.cpp
     aig_tactic.cpp
   REGISTRATION_HEADERS
     aig_tactic.h
+    aig_arena_tactic.h
   COMPONENT_DEPENDENCIES
+    arena
     tactic
 )

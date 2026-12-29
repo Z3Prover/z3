@@ -110,23 +110,43 @@ unsigned assertion_bridge::retain(unsigned i) {
     return result;
 }
 
-void assertion_bridge::flatten() {
+bool assertion_bridge::flatten() {
+    bool created = false;
+    auto is_basic = [&](rewrite_arena::node_id n, decl_kind k) {
+        return a.get_kind(n) == AST_APP && a.get_decl(n)->get_family_id() == m.get_basic_family_id() &&
+               a.get_decl(n)->get_decl_kind() == k;
+    };
     for (unsigned i = 0; i < size(); ++i) {
         unsigned source = current(i);
         auto const& old = at(source);
-        if (old.retained || a.get_kind(old.node) != AST_APP ||
-            a.get_decl(old.node)->get_family_id() != m.get_basic_family_id() ||
-            a.get_decl(old.node)->get_decl_kind() != OP_AND || !a.num_args(old.node)) continue;
-        for (unsigned j = 0; j < a.num_args(old.node); ++j) {
-            auto node = a.arg(old.node, j);
+        if (old.retained) continue;
+        auto junction = old.node;
+        // (not (or a1 .. an)) holds iff each (not ai) holds; (not (=> a b)) reaches the
+        // arena as one root and normalizes to this shape, which hid a and (not b) from solving.
+        bool negated = is_basic(junction, OP_NOT) && a.num_args(junction) == 1 && is_basic(a.arg(junction, 0), OP_OR);
+        if (negated) junction = a.arg(junction, 0);
+        else if (!is_basic(junction, OP_AND)) continue;
+        if (!a.num_args(junction)) continue;
+        unsigned old_root = old.root;
+        for (unsigned j = 0; j < a.num_args(junction); ++j) {
+            auto node = a.arg(junction, j);
+            if (negated) {
+                if (is_basic(node, OP_NOT) && a.num_args(node) == 1) node = a.arg(node, 0);
+                else {
+                    node = a.mk_app(m.mk_not_decl(), {node});
+                    created = true;
+                }
+            }
             auto* v = alloc(version, node, a.proof_version(node), a.add_root(node));
             v->previous = source;
             v->projection = j;
+            v->negated = negated;
             append(j ? size() : i, v);
         }
-        a.remove_root(old.root);
+        a.remove_root(old_root);
         --i;
     }
+    return created;
 }
 
 unsigned_vector assertion_bridge::premises(unsigned id) const {
@@ -171,14 +191,19 @@ dependent_expr const& assertion_bridge::read_version(unsigned id) {
             expr_dependency_ref dependency(previous.dep(), m);
             for (auto dep : deps) dependency = m.mk_join(dependency, m_log[dep]->cached->dep());
             proof_ref p(m);
+            expr_ref term(a.get_proof_record(v.recipe).after, m);
             if (previous.pr()) {
-                if (v.projection != none) p = m.mk_and_elim(previous.pr(), v.projection);
+                if (v.projection != none && v.negated) {
+                    p = m.mk_not_or_elim(previous.pr(), v.projection);
+                    // (not (not x)) projects to x.
+                    if (m.get_fact(p) != term) p = m.mk_modus_ponens(p, m.mk_rewrite(m.get_fact(p), term));
+                }
+                else if (v.projection != none) p = m.mk_and_elim(previous.pr(), v.projection);
                 else {
                     proof_ref equality = rewrite_arena_proof_extractor(a).extract(at(v.previous).recipe, v.recipe, this);
                     p = m.mk_modus_ponens(previous.pr(), equality);
                 }
             }
-            expr_ref term(a.get_proof_record(v.recipe).after, m);
             v.cached = alloc(dependent_expr, m, term, p, dependency);
         }
         todo.pop_back();

@@ -590,6 +590,23 @@ static void tst_postblast() {
         text = check_replay("qfbv", { { "tactic", k, "false" } }, {});
         ENSURE(text.find(strcmp(k, "qfbv.postblast.simp.enabled") == 0 ? "(when 0 simplify)" : "skip") != std::string::npos);
     }
+    // qfbv.aig_engine selects the AIG step: aig (0), aig-arena (1), aig-arena2 (2);
+    // the statistics are the selected engine's
+    for (unsigned e : { 0u, 1u, 2u }) {
+        params_ref ep;
+        ep.set_uint("qfbv.aig_engine", e);
+        postblast_run er = run_postblast(ep);
+        bool arena1 = er.stats.find("aig-arena.") != std::string::npos;
+        bool arena2 = er.stats.find("aig-arena2.") != std::string::npos;
+        ENSURE(arena1 == (e == 1) && arena2 == (e == 2));
+        ENSURE(er.elim_vars == d.elim_vars);
+    }
+    {
+        scoped_gparam g("tactic", "qfbv.aig_engine", "2");
+        ENSURE(run_postblast(none).stats.find("aig-arena2.") != std::string::npos);
+        text = check_replay("qfbv", { { "tactic", "qfbv.aig_engine", "2" } }, {});
+        ENSURE(text.find("aig-arena2") != std::string::npos);
+    }
 }
 
 // A key of a using-params that only a disabled step declares: the step is displayed as
@@ -824,6 +841,19 @@ static void tst_rows_live() {
             if (text.find("(< memory " + v + ")") == std::string::npos)
                 std::cerr << "row has no effect: " << row << "\n" << text;
             ENSURE(text.find("(< memory " + v + ")") != std::string::npos);
+            continue;
+        }
+        if (row == "qfbv.aig_engine") {
+            // the AIG step is displayed as the engine it selects: aig, then aig-arena
+            std::string text = display_cmd_text("qfbv");
+            ENSURE(def == "0" && text.find("aig-arena") == std::string::npos);
+            {
+                scoped_gparam g("tactic", row.c_str(), v.c_str());
+                text = display_cmd_text("qfbv");
+            }
+            if (text.find("aig-arena") == std::string::npos || text.find("aig-arena2") != std::string::npos)
+                std::cerr << "row has no effect: " << row << "\n" << text;
+            ENSURE(text.find("aig-arena") != std::string::npos && text.find("aig-arena2") == std::string::npos);
             continue;
         }
         std::string key;

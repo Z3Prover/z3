@@ -29,6 +29,7 @@ Notes:
 #include "tactic/bv/bv_divrem_bounds_tactic.h"
 #include "tactic/bv/bv_canonical_sums_tactic.h"
 #include "tactic/aig/aig_tactic.h"
+#include "tactic/aig/aig_arena_tactic.h"
 #include "sat/tactic/sat_tactic.h"
 #include "sat/sat_solver/inc_sat_solver.h"
 #include "ackermannization/ackermannize_bv_tactic.h"
@@ -126,6 +127,60 @@ static tactic * main_p(tactic* t) {
 }
 
 
+// The AIG step after bit-blasting: aig, aig-arena or aig-arena2, selected by the key
+// aig_engine (qfbv.aig_engine routed by the scope qfbv). It runs and displays as the
+// selected tactic, so the default pipeline is unchanged.
+class qfbv_aig_engine_tactic : public tactic {
+    tactic_ref m_engines[3];
+    unsigned   m_engine = qfbv_tactic_defaults::aig_engine;
+
+    tactic & selected() const { return *m_engines[m_engine < 3 ? m_engine : 0].get(); }
+
+public:
+    qfbv_aig_engine_tactic(tactic * aig, tactic * aig_arena, tactic * aig_arena2) {
+        m_engines[0] = aig;
+        m_engines[1] = aig_arena;
+        m_engines[2] = aig_arena2;
+    }
+
+    char const * name() const override { return selected().name(); }
+
+    void updt_params(params_ref const & p) override {
+        m_engine = p.get_uint("aig_engine", qfbv_tactic_defaults::aig_engine);
+        for (auto & t : m_engines)
+            t->updt_params(p);
+    }
+
+    void collect_param_descrs(param_descrs & r) override {
+        for (auto & t : m_engines)
+            t->collect_param_descrs(r);
+    }
+    void display_pipeline(params_ref const & p, tactic_display_ctx & ctx) override {
+        unsigned e = p.get_uint("aig_engine", m_engine);
+        m_engines[e < 3 ? e : 0]->display_pipeline(p, ctx);
+    }
+    void operator()(goal_ref const & in, goal_ref_buffer & result) override { selected()(in, result); }
+    void collect_statistics(statistics & st) const override { selected().collect_statistics(st); }
+    void reset_statistics() override {
+        for (auto & t : m_engines)
+            t->reset_statistics();
+    }
+    void cleanup() override {
+        for (auto & t : m_engines)
+            t->cleanup();
+    }
+
+    tactic * translate(ast_manager & m) override {
+        auto * r = alloc(qfbv_aig_engine_tactic, m_engines[0]->translate(m), m_engines[1]->translate(m), m_engines[2]->translate(m));
+        r->m_engine = m_engine;
+        return r;
+    }
+};
+
+static tactic * mk_qfbv_aig_engine() {
+    return alloc(qfbv_aig_engine_tactic, mk_aig_tactic(), mk_aig_arena_tactic(), mk_aig_arena2_tactic());
+}
+
 tactic * mk_qfbv_tactic(ast_manager& m, params_ref const & p, tactic* sat, tactic* smt) {
 
     params_ref local_ctx_p;
@@ -156,7 +211,7 @@ tactic * mk_qfbv_tactic(ast_manager& m, params_ref const & p, tactic* sat, tacti
                                                           and_then(using_params(and_then(scope_tactic("qfbv.postblast.simp", mk_simplify_tactic(m)),
                                                                                          scope_tactic("qfbv.postblast.solve_eqs", mk_solve_eqs_tactic(m))),
                                                                                 local_ctx_p),
-                                                                   scope_tactic("qfbv.postblast.aig", if_no_proofs(mk_aig_tactic())))),
+                                                                   scope_tactic("qfbv.postblast.aig", if_no_proofs(mk_qfbv_aig_engine())))),
                                                      sat),
                                             smt)))));
 

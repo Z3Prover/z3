@@ -785,6 +785,11 @@ struct arena_rewriter::imp::ast_rewriter {
                 // Built on a result cut by the active-rewrite guard: not a normal form, so it is
                 // not memoized, and neither is any result built on it.
                 bool provisional = false;
+                // A revisit whose candidate is one of the requester's own child results
+                // (e.g. (bvor 0 t) -> t): finishing with it moves that child's single use
+                // to the requester's parent instead of adding a second use.
+                bool forwarded = false;
+                node_id forward;
             };
             vector<frame> todo;
             vector<value> values;
@@ -808,7 +813,7 @@ struct arena_rewriter::imp::ast_rewriter {
                 // lowered to Boolean form) is used by every user of that term.
                 else if (b.is_bv(f.request, OP_BIT2BOOL) && !b.can_flatten(b.a.arg(f.request, 0)))
                     shared.insert(result.node);
-                if (!f.candidate && f.request != result.node) {
+                if (!f.candidate && f.request != result.node && !(f.forwarded && result.node == f.forward)) {
                     if (produced.contains(result.node)) shared.insert(result.node);
                     else produced.insert(result.node);
                 }
@@ -856,6 +861,10 @@ struct arena_rewriter::imp::ast_rewriter {
                 active_rewrites.insert(candidate);
                 f.prefix = prefix;
                 f.state = frame::revisit;
+                f.forwarded = false;
+                for (unsigned i = f.base; i < values.size() && !f.forwarded; ++i)
+                    f.forwarded = values[i].node == candidate;
+                if (f.forwarded) f.forward = candidate;
                 values.shrink(f.base);
                 a.count(&rewrite_arena::statistics::normalization_revisits);
                 push(candidate, true);
@@ -999,7 +1008,11 @@ struct arena_rewriter::imp::ast_rewriter {
                 auto rebuilt = finish_application(source, f.base, count, values,
                                                   !(chain_link && config.flatten_once));
                 rebuild_timer.reset();
-                if (chain_link) {
+                // A link whose rebuilt result is already another parent's (hash-consed) result
+                // is shared once handed up, so its parent would not flatten it and it would stay
+                // unreduced, e.g. (and true false); reduce it here instead.
+                if (chain_link && (rebuilt.node == request ||
+                                   (!produced.contains(rebuilt.node) && b.can_flatten(rebuilt.node)))) {
                     finish(rebuilt, false, false);
                     continue;
                 }

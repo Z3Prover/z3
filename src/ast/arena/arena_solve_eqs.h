@@ -96,6 +96,9 @@ private:
     u_map<unsigned> m_slot_definitions;
     unsigned m_slot_definitions_size = UINT_MAX;
     scoped_ptr_vector<dependent_expr> m_exports;
+    // Renormalizes exported definitions whose compound variable was rebuilt over rewritten
+    // arguments; it owns its arena, so exporting leaves m_arena unchanged.
+    scoped_ptr<arena_rewriter> m_export_rewriter;
     mutable statistics m_stats;
     // Per-phase occurrence signatures: 256 bits per node over the variable keys (atom symbol,
     // or structural hash of term variables) at or below it. Valid only while the arena has

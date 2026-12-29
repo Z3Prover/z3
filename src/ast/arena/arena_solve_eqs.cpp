@@ -818,6 +818,20 @@ unsigned solve_eqs_arena::apply(vector<proposal> const& choices, unsigned_vector
         if (v.retained || m_arena.is_replaced(p.candidate.variable)) continue;
         auto variable = m_arena.find(p.candidate.variable), term = m_arena.find(item.term);
         if (b.equal(variable, term)) continue;
+        // An earlier item of this batch can substitute into a compound variable (edges retarget
+        // on replace), e.g. y := -2 turns the atom (= y -2) into (= -2 -2). Defining that stale
+        // node would hide it from normalization; decline it and let normalization reduce it.
+        if (!is_variable(variable) && m_arena.num_args(variable)) {
+            auto mark = m_arena.mark();
+            node_id reduced;
+            symbol r;
+            bool stale = m_rewriter.reduce_node(variable, reduced, r) && !b.equal(variable, reduced);
+            m_arena.rollback(mark);
+            if (stale) {
+                ++m_stats.declined;
+                continue;
+            }
+        }
         step();
         definition d{p.slot, 0, m_arena.proof_version(variable), m_arena.proof_version(term),
                      is_variable(variable) ? m_arena.get_decl(variable) : nullptr, {}};
@@ -1452,12 +1466,19 @@ dependent_expr const* solve_eqs_arena::read_definition(unsigned i, unsigned id) 
     }
     dependency = m.mk_join(dependency, source.dep());
     expr_ref equation(m.mk_eq(updated, after), m), fact(equation, m);
-    if (m.is_true(after)) fact = updated;
+    proof_ref normalized(m);
+    if (updated != variable) {
+        // The variable was rebuilt over rewritten arguments but is not itself a query node,
+        // so it may be reducible (e.g. a ground (bvand 7 0)): normalize the exported fact.
+        if (!m_export_rewriter) m_export_rewriter = alloc(arena_rewriter, m, m_params);
+        (*m_export_rewriter)(equation, fact, normalized);
+    }
+    else if (m.is_true(after)) fact = updated;
     else if (m.is_false(after)) fact = m.mk_not(updated);
     proof_ref p(m);
     if (m.proofs_enabled()) {
         p = m.mk_transitivity(m.mk_symmetry(congruence), m_assertions.assertion_proof(id, variable, before), rewrite);
-        if (fact != equation) p = m.mk_modus_ponens(p, m.mk_rewrite(equation, fact));
+        if (fact != equation) p = m.mk_modus_ponens(p, normalized ? normalized.get() : m.mk_rewrite(equation, fact));
     }
     m_exports.push_back(alloc(dependent_expr, m, fact, p, dependency));
     return m_exports.back();
@@ -1488,7 +1509,11 @@ void solve_eqs_arena::normalize(rewrite_arena::checkpoint const* since) {
     if (since) m_rewriter.normalize_query_since(*since, [&] { step(); });
     else m_rewriter.normalize_query([&] { step(); }, {}, permanent_now());
     m_assertions.refresh();
-    m_assertions.flatten();
+    while (m_assertions.flatten()) {
+        // Negated disjuncts were built as (not a): normalize them, then split again.
+        m_rewriter.normalize_query([&] { step(); }, {}, permanent_now());
+        m_assertions.refresh();
+    }
 }
 
 void solve_eqs_arena::reduce() {

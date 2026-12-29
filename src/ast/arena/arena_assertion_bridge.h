@@ -21,6 +21,8 @@ public:
     struct version {
         rewrite_arena::node_id node;
         unsigned recipe, root, previous = none, projection = none;
+        // A projection of (not (or ...)): the negated disjunct, by not-or elimination.
+        bool negated = false;
         bool retained = false, active = true;
         scoped_ptr<dependent_expr> seed, cached;
         version(rewrite_arena::node_id n, unsigned p, unsigned r): node(n), recipe(p), root(r) {}
@@ -57,7 +59,9 @@ public:
     version const& at(unsigned id) const;
     void refresh();
     void refresh(unsigned i);
-    void flatten();
+    // Splits conjunctions and negated disjunctions into their conjuncts; returns true if it
+    // built new (not a) nodes, which are not yet normalized.
+    bool flatten();
     unsigned retain(unsigned i);
     dependent_expr const& read(unsigned i) { return read_version(current(i)); }
     dependent_expr const& read_version(unsigned id);

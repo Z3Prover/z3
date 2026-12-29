@@ -4253,6 +4253,55 @@ static void arena_equation_planning() {
             check_models(kept, input);
         }
 
+        {
+            // As above, but the kept atom's argument becomes ground: the exported atom was rebuilt
+            // as (= 0 1) over the folded argument instead of being normalized.
+            expr_ref two(bv.mk_numeral(rational(2), 4), m);
+            expr_ref atom(m.mk_eq(bv.mk_bv_and(x, two), one), m);
+            input.reset();
+            input.push_back(m.mk_not(atom)); input.push_back(m.mk_eq(x, m.mk_ite(atom, one, four))); input.push_back(px);
+            equations kept(m, params);
+            add(kept, input); kept.reduce();
+            bool stale = false;
+            for (unsigned i = 0; i < kept.num_assertions(); ++i) {
+                ptr_vector<expr> todo;
+                todo.push_back(kept.read(i).fml());
+                while (!todo.empty()) {
+                    expr* e = todo.back(); todo.pop_back();
+                    expr *l = nullptr, *r = nullptr;
+                    if (bv.is_bv_and(e) || (m.is_eq(e, l, r) && bv.is_numeral(l) && bv.is_numeral(r))) stale = true;
+                    if (is_app(e)) for (expr* arg : *to_app(e)) todo.push_back(arg);
+                }
+            }
+            ENSURE(!stale);
+            check_models(kept, input);
+        }
+
+        {
+            // In one batch, x := 4 substitutes into the compound atom (= x 4) before the atom is
+            // defined as false: the stale (= 4 4) must not be kept as a definition.
+            expr_ref two(bv.mk_numeral(rational(2), 4), m);
+            input.reset();
+            input.push_back(m.mk_eq(x, bv.mk_bv_mul(two, two))); input.push_back(m.mk_not(m.mk_eq(x, four)));
+            equations batched(m, params);
+            add(batched, input); batched.reduce();
+            bool decided = false;
+            for (unsigned i = 0; i < batched.num_assertions(); ++i) decided |= m.is_false(batched.read(i).fml());
+            ENSURE(decided);
+            check_models(batched, input);
+        }
+
+        {
+            // (not (=> (= x 4) (not (p x)))) reaches the arena as one root and normalizes to a
+            // negated disjunction; it is split so that x = 4 is solved into (p x).
+            input.reset();
+            input.push_back(m.mk_not(m.mk_implies(m.mk_eq(x, four), m.mk_not(px))));
+            equations implied(m, params);
+            add(implied, input); implied.reduce();
+            ENSURE(implied.stats().substitutions == 1);
+            check_models(implied, input);
+        }
+
         expr_ref xy(bv.mk_bv_add(x, y), m), pxy(m.mk_app(predicate, xy.get()), m);
         input.reset();
         input.push_back(m.mk_eq(xy, zero)); input.push_back(pxy); input.push_back(m.mk_eq(x, one));
@@ -6235,6 +6284,56 @@ static void test_bit_conjunction_chain_stays_shared() {
     ENSURE(2 * shared < flattened);
 }
 
+// A revisit that forwards a child's own rewritten result, (bvor 0 t) -> t, keeps that
+// result's single use: marking it shared blocked folding (bvand c1 t) with t = (bvand x c2).
+static void test_forwarded_child_stays_private() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    bv_util bv(m);
+    expr_ref x(m.mk_const("fwd_x", bv.mk_sort(32)), m);
+    expr_ref inner(bv.mk_bv_and(bv.mk_numeral(rational("4278255615"), 32), x), m);
+    expr_ref forwarded(bv.mk_bv_or(bv.mk_numeral(rational(0), 32), inner), m);
+    expr_ref outer(bv.mk_bv_and(bv.mk_numeral(rational(0x00ffffff), 32), forwarded), m);
+    expr_ref formula(m.mk_eq(outer, bv.mk_numeral(rational(1), 32)), m);
+    params_ref p;
+    p.set_bool("arena_dag_aware", true);
+    arena_rewriter rw(m, p);
+    expr* root = formula;
+    rw.set_query_roots(1, &root);
+    expr_ref r(m);
+    rw(formula, r);
+    expr *lhs = nullptr, *rhs = nullptr;
+    ENSURE(m.is_eq(r, lhs, rhs));
+    if (bv.is_numeral(lhs)) std::swap(lhs, rhs);
+    rational mask;
+    bool folded = bv.is_bv_and(lhs) && to_app(lhs)->get_num_args() == 2 &&
+        ((bv.is_numeral(to_app(lhs)->get_arg(0), mask) || bv.is_numeral(to_app(lhs)->get_arg(1), mask)) && mask == rational(0xffff));
+    if (!folded) std::cerr << "forwarded child: " << mk_pp(r, m) << "\n";
+    ENSURE(folded);
+}
+
+// Two chain links rebuilt to the same node, (and true false), make it shared, so the second
+// link's parent cannot flatten it; it must then be reduced where it was rebuilt.
+// (or q (and r (and s (and true (or S (and d (and true S))))))) with S = (and false d) is q.
+static void test_shared_chain_link_is_reduced() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    expr_ref d(m.mk_const("link_d", m.mk_bool_sort()), m), q(m.mk_const("link_q", m.mk_bool_sort()), m);
+    expr_ref r(m.mk_const("link_r", m.mk_bool_sort()), m), s(m.mk_const("link_s", m.mk_bool_sort()), m);
+    expr_ref shared(m.mk_and(m.mk_false(), d), m);
+    expr_ref inner(m.mk_and(m.mk_true(), m.mk_or(shared, m.mk_and(d, m.mk_and(m.mk_true(), shared)))), m);
+    expr_ref formula(m.mk_or(q, m.mk_and(r, m.mk_and(s, inner))), m);
+    params_ref p;
+    p.set_bool("arena_dag_aware", true);
+    arena_rewriter rw(m, p);
+    expr* root = formula;
+    rw.set_query_roots(1, &root);
+    expr_ref result(m);
+    rw(formula, result);
+    if (result != q) std::cerr << "shared chain link: " << mk_pp(result, m) << "\n";
+    ENSURE(result == q);
+}
+
 // Shift-and-subtract popcount: v(k+1) = ite(c, v(k) >> 1, v(k)) and s(k+1) =
 // ite(c, s(k) - v(k+1), s(k)). The shift lowers to an extract of v(k), which legacy
 // rewriting pushes into the shared ite, building a new ite per level and width.
@@ -7060,6 +7159,8 @@ void tst_arena_rewriter() {
     test_batch_keeps_work();
     test_batch_keeps_shared_marks();
     test_bit_conjunction_chain_stays_shared();
+    test_forwarded_child_stays_private();
+    test_shared_chain_link_is_reduced();
     test_extract_keeps_shared_ite();
     test_squash_store_keeps_shared_chain();
     test_select_private_expansion();

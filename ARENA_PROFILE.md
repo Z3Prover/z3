@@ -23199,3 +23199,35 @@ Implemented improvements (all exact except N9.5, which affects only opt-in looka
 - N9.4: no `measure` when there are no operand lists. mcm 0.83-0.86, aggregate 0.977.
 - N9.5: structural visiting order in local lookahead.
 - N9.6: one-pass dense hashes and sorted buckets in the occurrence index. Aggregate 0.979; band 0.966.
+
+## ARENA_NEXT survey, solve-eqs fixes F1-F5, AIG engine switch: 2026-12-29 (on top of 1786be9a7)
+
+Source identity: branch `arena`, parent 1786be9a7. Windows ARM64 Release, Ninja, `-j 6`. Staged binaries: `z3-mine` 609930A0 (AIG integration only), `z3-fix` 5B2849C9 (+F1), `z3-fix2` CB363F79 (+F2), `z3-fix3` (+F3), `z3-fix4` (+F4), `z3-fix5` (+F5 = this commit). Surveys ran concurrently on one 20-core host, so their wall times overlap and are not additive. Wall times come from each script's progress log.
+
+| phase | command / receipt | wall s | notes |
+|---|---|---:|---|
+| incremental builds | `ninja shell test-arena` (×6, 1-14 steps each) | (not timed) | one or two objects plus links |
+| suites | `test-arena` rewrite_arena / arena_rewriter / arena_bv_sharing / arena_seq_rewriter / arena_theory_plugins, in parallel | 0.18 / 4.5 / 0.15 / 0.07 / 0.12 | final run, all PASS |
+| negative checks | F4 and F5 disabled, `arena_rewriter` | about 5 each | expected ENSURE failures |
+| lookahead sizes | `mine_lookahead.py sizes`, 5,244 files | about 13,000 | overlapped the AIG phase |
+| lookahead attribute | `attribute --per-tactic 40 --jobs 4` | 535 | 1,886 runs |
+| pipeline dump fix2 | `dump.py --no-goals --jobs 5`, 16,532 files | about 1,330 | overlapped |
+| pipeline dump fix5 | same with `--jobs 6` | about 1,080 | overlapped |
+| num-exprs recheck | 1,273 changed files × 2 binaries, 10 threads | (not timed) | ratio 0.955 |
+| AIG step | `aig_compare.py aig --sample 300`, 120 s timeout | about 10,400 | 900 runs; aig-arena2 timeouts dominate |
+| AIG end to end | `aig_compare.py solve --sample 100 --timeout 60 --jobs 4` | about 3,300 | 300 runs |
+
+Timing visualization (one `#` per 600 s; concurrent jobs, not additive):
+
+```
+lookahead sizes   ######################  ~13000 s
+AIG step          #################       ~10400 s
+AIG end to end    #####                    ~3300 s
+dump fix2         ##                       ~1330 s
+dump fix5         ##                       ~1080 s
+attribute         #                          535 s
+```
+
+Observed hotspots: the survey runtime is dominated by `aig-arena2` (gm 20.4 s per goal against 0.028 s for `aig`; 118 of 266 runs hit the 120 s timeout) and by the per-follow-up z3 processes in lookahead mining (one process per probe).
+
+Implemented improvements: F1/F2 arena rewriter sharing fixes; F3 normalized export of kept compound definitions; F4 declining stale compound definitions in batches; F5 splitting negated disjunctions in `assertion_bridge::flatten`. Pipeline `num-exprs` falls 4.5% over the 1,273 affected files, and 102 more goals are decided outright. Details are in `ARENA_NEXT.md`.
