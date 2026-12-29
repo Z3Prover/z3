@@ -4104,8 +4104,29 @@ static void check_spacer_arith_distinct_proof() {
     ENSURE(out.str() == "unsat\n");
 }
 
+static void check_eq2bv_under_integer_logic() {
+    for (char const* logic : {"QF_LIA", "QF_AUFLIA"}) {
+        ast_manager m;
+        reg_decl_plugins(m);
+        cmd_context cmd(false, &m);
+        cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+        std::ostringstream out;
+        cmd.set_regular_stream(out);
+        std::istringstream input(std::string("(set-logic ") + logic + R"()
+(set-option :model_validate true)
+(declare-const x Int)
+(assert (distinct x 0))
+(check-sat-using (then eq2bv smt))
+(get-value ((distinct x 0)))
+)");
+        ENSURE(parse_smt2_commands(cmd, input));
+        ENSURE(out.str() == "sat\n(((distinct x 0) true))\n");
+    }
+}
+
 void tst_smt_context()
 {
+    check_eq2bv_under_integer_logic();
     check_lra_quantified_ite();
     check_spacer_arith_distinct_proof();
     check_nseq_bounded_replace_search();
