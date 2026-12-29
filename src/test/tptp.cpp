@@ -273,6 +273,16 @@ thf(infinite_def,axiom,
     ! [A: $tType,A0: A > $o] :
       ((infinite @ A @ A0) = (~ (finite @ A @ A0)))).
 thf(real_infinite,conjecture,infinite @ real @ (univ @ real)).)",
+         "% SZS status Theorem"},
+        // Multi-patterns built from the partial applications in @ X and pow @ A
+        // are more general than terms with Skolem arguments and loop E-matching;
+        // tptp.curried_patterns keeps the full applications as patterns instead.
+        {"thf-curried-pattern-loop",
+R"(thf(in_type,type,in:$i>$i>$o).
+thf(pow_type,type,pow:$i>$i).
+thf(i,axiom,![A:$i,B:$i]: ((![X:$i]: ((in @ X @ B) => (in @ X @ A))) => (in @ B @ (pow @ A)))).
+thf(e,axiom,![A:$i,B:$i,X:$i]: ((in @ B @ (pow @ A)) => ((in @ X @ B) => (in @ X @ A)))).
+thf(goal,conjecture,![A:$i,X:$i]: ((in @ X @ (pow @ A)) => (in @ (pow @ X) @ (pow @ (pow @ A))))).)",
          "% SZS status Theorem"}
     };
     for (auto const& c : cases) {
