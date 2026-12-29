@@ -4140,8 +4140,40 @@ static void check_eq2bv_under_integer_logic() {
     }
 }
 
+static void check_regex_precheck_with_word_constraints() {
+    scoped_set_gparam restore_eq2ineq("rewriter.eq2ineq", "true");
+    ast_manager m;
+    reg_decl_plugins(m);
+    cmd_context cmd(false, &m);
+    cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+    std::ostringstream out;
+    cmd.set_regular_stream(out);
+    std::istringstream input(R"(
+(set-option :model_validate true)
+(declare-fun v4 () Bool)
+(declare-fun v7 () Bool)
+(declare-fun v8 () Bool)
+(declare-fun str0 () String)
+(declare-fun str1 () String)
+(declare-fun str3 () String)
+(declare-fun str4 () String)
+(declare-fun str5 () String)
+(declare-fun str7 () String)
+(assert (and v8 (str.in_re (str.++ str5 str4 str3 str7 str3) (re.+ (str.to_re "rl")))))
+(assert (str.contains str0 str5))
+(push)
+(declare-fun v49 () Bool)
+(assert (not (str.in_re str7 (str.to_re str3))))
+(assert (and v7 (str.prefixof str1 str3) (= v4 v49)))
+(check-sat)
+)");
+    ENSURE(parse_smt2_commands(cmd, input));
+    ENSURE(out.str() == "sat\n");
+}
+
 void tst_smt_context()
 {
+    check_regex_precheck_with_word_constraints();
     check_eq2bv_under_integer_logic();
     check_lra_quantified_ite();
     check_spacer_arith_distinct_proof();
