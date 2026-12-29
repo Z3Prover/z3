@@ -6936,6 +6936,13 @@ of 20 lemmas), five arena tests (`log-cut/sum-of-equalities`,
 `sum-of-strict-bounds`, `even-term-equals-odd-application`,
 `equality-and-loose-bounds`, `log-euf/equality-without-integer-root`).
 
+### Dependency extraction indexes commands without retaining discarded literals (2026-12-28)
+
+The native trim reader validates the log while indexing command spans and
+dependency IDs. It parses retained clauses and the definitions they reference
+to emit the same ordered core. The compiled checker still checks every retained
+step; dependency annotations only select steps.
+
 ### The normalizer scans bare log tokens in native code (2026-12-28)
 
 The compiled route's normalizer matches each bare token with a compiled
