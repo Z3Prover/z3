@@ -1798,36 +1798,25 @@ void pred_transformer::init_atom(decl2rel const &pts, app *atom,
     }
 }
 
-void pred_transformer::add_premises(decl2rel const& pts, unsigned lvl, expr_ref_vector& r)
-{
-    if (lvl == 0) {r.push_back(m_init);}
-    else {
-        r.push_back(m_transition);
-        if (!m_transition_clause.empty()) {
-            expr_ref c(m);
-            c = mk_or(m_transition_clause);
-            r.push_back(c);
+void pred_transformer::add_premises(decl2rel const& pts, unsigned lvl, expr_ref_vector& r) {
+    // Take one rule step from frame lvl, without the reach-fact extension.
+    expr_ref_vector transitions(m), premises(m);
+    for (auto const& kv : m_pt_rules) {
+        pt_rule const& rule = *kv.m_value;
+        premises.reset();
+        premises.push_back(rule.trans());
+        find_predecessors(rule.rule(), m_predicates);
+        for (unsigned i = 0; i < m_predicates.size(); ++i) {
+            pred_transformer const& pt = *pts.find(m_predicates[i]);
+            expr_ref inv = pt.get_formulas(lvl, ctx.use_bg_invs());
+            if (!m.is_true(inv)) {
+                pm.formula_n2o(inv, inv, i);
+                premises.push_back(inv);
+            }
         }
+        transitions.push_back(mk_and(premises));
     }
-    for (unsigned i = 0; i < rules().size(); ++i) {
-        add_premises(pts, lvl, *rules()[i], r);
-    }
-}
-
-void pred_transformer::add_premises(decl2rel const& pts, unsigned lvl,
-                                    datalog::rule& rule, expr_ref_vector& r)
-{
-    find_predecessors(rule, m_predicates);
-    for (unsigned i = 0; i < m_predicates.size(); ++i) {
-        expr_ref tmp(m);
-        func_decl* head = m_predicates[i];
-        pred_transformer& pt = *pts.find(head);
-        expr_ref inv = pt.get_formulas(lvl);
-        if (!m.is_true(inv)) {
-            pm.formula_n2o(inv, tmp, i, true);
-            r.push_back(tmp);
-        }
-    }
+    r.push_back(mk_or(transitions));
 }
 
 void pred_transformer::inherit_lemmas(pred_transformer& other)
