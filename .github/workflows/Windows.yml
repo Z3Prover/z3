@@ -58,14 +58,17 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Add msbuild to PATH
         uses: microsoft/setup-msbuild@30375c66a4eea26614e0d39710365f22f8b0af57 # v3.0.0
-      - run: |
+      - name: Build Z3 with MSVC
+        env:
+          CXX: cl
+        run: |
           ${{ matrix.cmd1 }}
           ${{ matrix.cmd2 }}
           ${{ matrix.cmd3 }}
           for /f "usebackq delims=" %%i in (`"C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe" -latest -prerelease -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VSPATH=%%i"
           call "%VSPATH%\VC\Auxiliary\Build\vcvarsall.bat" ${{ matrix.arch }} || exit /b 1
-          cmake -G "NMake Makefiles" -S . -B build ${{ matrix.bindings }} || exit /b 1
-          cmake --build build || exit /b 1
+          cmake -G Ninja -S . -B build ${{ matrix.bindings }} || exit /b 1
+          cmake --build build --parallel 4 || exit /b 1
         shell: cmd
       - name: Run Regressions
         if: ${{ matrix.test }}
@@ -75,21 +78,21 @@ jobs:
         shell: cmd      
       - name: Run Tests
         if: ${{ matrix.test }}
+        env:
+          CC: cl
+          CXX: cl
         run: |
-           pushd build
            for /f "usebackq delims=" %%i in (`"C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe" -latest -prerelease -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VSPATH=%%i"
            call "%VSPATH%\VC\Auxiliary\Build\vcvarsall.bat" ${{ matrix.arch }} || exit /b 1
-           pushd build\python
-           python z3test.py z3
-           python z3test.py z3num
+           pushd build\python || exit /b 1
+           python z3test.py z3 || exit /b 1
+           python z3test.py z3num || exit /b 1
            popd
-           pushd build
-           nmake cpp_example
-           examples\cpp_example_build_dir\cpp_example.exe
-           nmake c_example
-           examples\c_example_build_dir\c_example.exe
-           nmake test-z3
-           test-z3.exe -a
+           cmake --build build --parallel 4 --target cpp_example c_example test-z3 || exit /b 1
+           pushd build || exit /b 1
+           examples\cpp_example_build_dir\cpp_example.exe || exit /b 1
+           examples\c_example_build_dir\c_example.exe || exit /b 1
+           test-z3.exe -a || exit /b 1
            popd
         shell: cmd
   
