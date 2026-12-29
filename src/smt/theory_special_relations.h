@@ -127,7 +127,6 @@ namespace smt {
             void pop(unsigned num_scopes);
             void ensure_var(theory_var v);
             void merge_plo(edge_id e);
-            bool new_eq_eh(literal l, theory_var v1, theory_var v2);
             bool new_eq_eh(literal_vector const& ls, theory_var v1, theory_var v2);
             void operator()(literal_vector const & ex) {
                 m_explanation.append(ex);
@@ -145,12 +144,12 @@ namespace smt {
         special_relations_util         m_util;
         atoms                          m_atoms;
         unsigned_vector                m_atoms_lim;
-        // asserted equalities, they are added to relations that are created later.
+        // Replay equalities with their original premises in relations created later.
         struct eq_info {
-            literal    m_eq;
-            theory_var m_v1, m_v2;
+            literal_vector m_lits;
+            theory_var     m_v1, m_v2;
         };
-        svector<eq_info>               m_eqs;
+        vector<eq_info>                m_eqs;
         unsigned_vector                m_eqs_lim;
         ptr_vector<app>                m_terms;
         obj_map<func_decl, relation*>  m_relations;
@@ -170,6 +169,7 @@ namespace smt {
         lbool propagate(relation& r);
         lbool enable(atom& a);
         bool  extract_equalities(relation& r);
+        void add_equality(literal_vector lits, theory_var v1, theory_var v2, relation* source = nullptr);
         void set_neg_cycle_conflict(relation& r);
         void explain_plo(relation& r);
         void set_conflict(relation& r);

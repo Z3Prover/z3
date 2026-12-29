@@ -81,12 +81,6 @@ namespace smt {
         m_ufctx.get_trail_stack().push(push_back2_trail(m_plo_links, v2));
     }
 
-    bool theory_special_relations::relation::new_eq_eh(literal l, theory_var v1, theory_var v2) {
-        literal_vector ls;
-        ls.push_back(l);        
-        return new_eq_eh(ls, v1, v2);
-    }
-
     bool theory_special_relations::relation::new_eq_eh(literal_vector const& ls, theory_var v1, theory_var v2) {
         ensure_var(v1);
         ensure_var(v2);
@@ -182,7 +176,7 @@ namespace smt {
                 unsigned lim = i < m_eqs_lim.size() ? m_eqs_lim[i] : m_eqs.size();
                 for (; j < lim; ++j) {
                     auto const& e = m_eqs[j];
-                    r->new_eq_eh(e.m_eq, e.m_v1, e.m_v2);
+                    r->new_eq_eh(e.m_lits, e.m_v1, e.m_v2);
                 }
                 if (i < m_atoms_lim.size())
                     r->push();
@@ -216,17 +210,42 @@ namespace smt {
     }
 
     void theory_special_relations::new_eq_eh(theory_var v1, theory_var v2) {
-        expr* t1 = get_expr(v1);
-        expr* t2 = get_expr(v2);
-        literal eq = mk_eq(t1, t2, false);
-        m_eqs.push_back({ eq, v1, v2 });
+        enode* x = get_enode(v1);
+        enode* y = get_enode(v2);
+        SASSERT(x->get_root() == y->get_root());
+        literal eq = mk_eq(x->get_expr(), y->get_expr(), false);
+        // mk_eq can simplify an equality of provably distinct terms to false.
+        // Report the merge itself in that case, since there is no atom to assign.
+        if (eq == false_literal) {
+            enode_pair p(x, y);
+            ctx.set_conflict(ctx.mk_justification(
+                ext_theory_conflict_justification(get_id(), ctx, 0, nullptr, 1, &p)));
+            return;
+        }
+        // Congruence closure has merged x and y, but only a congruent equality
+        // may have been assigned so far. A Boolean equivalence can also be pending.
+        if (ctx.get_assignment(eq) != l_true) {
+            // Match the argument order chosen by mk_eq in the proof.
+            if (to_app(ctx.bool_var2expr(eq.var()))->get_arg(0) != x->get_expr())
+                std::swap(x, y);
+            ctx.assign(eq, ctx.mk_justification(eq_propagation_justification(x, y)));
+            if (ctx.inconsistent())
+                return;
+        }
+        add_equality(literal_vector(1, eq), v1, v2);
+    }
+
+    // Keep the same premises for existing relations and for replay in internalize_atom.
+    void theory_special_relations::add_equality(literal_vector lits, theory_var v1, theory_var v2, relation* source) {
+        SASSERT(all_of(lits, [&](literal l) { return ctx.get_assignment(l) == l_true; }));
         for (auto const& kv : m_relations) {
             relation& r = *kv.m_value;
-            if (!r.new_eq_eh(eq, v1, v2)) {
+            if (&r != source && !r.new_eq_eh(lits, v1, v2)) {
                 set_neg_cycle_conflict(r);
                 break;
             }
         }
+        m_eqs.push_back({ std::move(lits), v1, v2 });
     }
 
     final_check_status theory_special_relations::final_check_eh(unsigned) {
@@ -925,6 +944,7 @@ namespace smt {
     void theory_special_relations::set_conflict(relation& r) {
         literal_vector const& lits = r.m_explanation;
         TRACE(special_relations, ctx.display_literals_verbose(tout, lits) << "\n";);
+        SASSERT(all_of(lits, [&](literal l) { return ctx.get_assignment(l) == l_true; }));
         vector<parameter> params;
         ctx.set_conflict(
             ctx.mk_justification(
@@ -995,20 +1015,9 @@ namespace smt {
                     eq_justification js(ctx.mk_justification(ext_theory_eq_propagation_justification(get_id(), ctx, lits.size(), lits.data(), 0, nullptr, 
                                                                                                      x, y)));
                     ctx.assign_eq(x, y, js);
-                    // The core does not call new_eq_eh for an equality that this theory propagated.
-                    // The other relations get it here. The literals of the cycle justify it:
-                    // the literal of the equality is not assigned before the core has merged x and y.
-                    literal_vector eq_lits(lits);
-                    theory_var v1 = i, v2 = j;
-                    for (auto const& kv : m_relations) {
-                        relation& r2 = *kv.m_value;
-                        if (&r2 != &r && !r2.new_eq_eh(eq_lits, v1, v2)) {
-                            set_neg_cycle_conflict(r2);
-                            break;
-                        }
-                    }
-                    // The relations that are created later get it from m_eqs, see internalize_atom.
-                    m_eqs.push_back({ mk_eq(x->get_expr(), y->get_expr(), false), v1, v2 });
+                    // assign_eq queues the merge and does not notify this theory.
+                    // Use the cycle premises directly, even for relations created later.
+                    add_equality(lits, i, j, &r);
                 }
             }
             else {

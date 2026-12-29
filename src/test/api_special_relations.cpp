@@ -797,20 +797,41 @@ static void tst_order_shared_after_check() {
     Z3_del_context(ctx);
 }
 
+static std::string eval_order(std::string const& input) {
+    Z3_config cfg = Z3_mk_config();
+    Z3_context ctx = Z3_mk_context(cfg);
+    Z3_del_config(cfg);
+    std::string result = Z3_eval_smtlib2_string(ctx, input.c_str());
+    Z3_del_context(ctx);
+    return result;
+}
+
+// Replay only the returned assumptions in a fresh context, without learned clauses
+// or any of the original named assertions.
+static void check_order_core(std::string const& input, std::string const& background, std::string const& answers = "unsat\n") {
+    std::string result = eval_order(input + "(get-unsat-core)");
+    ENSURE(result.compare(0, answers.size(), answers) == 0);
+    std::string core = result.substr(answers.size());
+    ENSURE(!core.empty() && core.front() == '(');
+    std::string replay = eval_order(background + "(check-sat-assuming " + core + ")");
+    if (replay != "unsat\n")
+        std::cout << input << "\nproduced: " << result << "core replay: " << replay;
+    ENSURE(replay == "unsat\n");
+}
+
+static void check_order_assumptions(std::string const& base, char const* assumptions) {
+    check_order_core(base + "(check-sat-assuming " + assumptions + ")", base);
+}
+
 // An equality puts its arguments into the same component of a piecewise linear order.
 // The negative atom not R(a, b) is then in conflict with a = b, because R is reflexive.
 static void tst_piecewise_linear_order_equalities() {
     auto check = [](char const* decls, char const* script, char const* expected) {
-        Z3_config cfg = Z3_mk_config();
-        Z3_context ctx = Z3_mk_context(cfg);
-        Z3_del_config(cfg);
-        std::string input = decls;
-        input += script;
-        std::string result = Z3_eval_smtlib2_string(ctx, input.c_str());
+        std::string input = std::string(decls) + script;
+        std::string result = eval_order(input);
         if (result != expected)
             std::cout << input << "\nproduced: " << result << "expected: " << expected;
         ENSURE(result == expected);
-        Z3_del_context(ctx);
     };
     char const* usort = R"(
         (declare-sort U 0)
@@ -837,27 +858,8 @@ static void tst_piecewise_linear_order_cores() {
         (declare-const n1 Bool) (declare-const n2 Bool)
         (assert (= n1 (not (R a b)))) (assert (= n2 (not (R b a))))
     )";
-    auto eval = [](std::string const& input) {
-        Z3_config cfg = Z3_mk_config();
-        Z3_context ctx = Z3_mk_context(cfg);
-        Z3_del_config(cfg);
-        std::string result = Z3_eval_smtlib2_string(ctx, input.c_str());
-        Z3_del_context(ctx);
-        return result;
-    };
-    bool ok = true;
     auto check = [&](char const* assertions, char const* assumptions) {
-        std::string base = decls + assertions;
-        std::string input = base + "(check-sat-assuming " + assumptions + ") (get-unsat-core)";
-        std::string result = eval(input);
-        std::string prefix = "unsat\n";
-        ENSURE(result.compare(0, prefix.size(), prefix) == 0);
-        // Replay just the returned assumptions in a fresh context, without any learned clauses.
-        std::string replay = eval(base + "(check-sat-assuming " + result.substr(prefix.size()) + ")");
-        if (replay != "unsat\n") {
-            std::cout << input << "\nproduced: " << result << "core replay: " << replay;
-            ok = false;
-        }
+        check_order_assumptions(decls + assertions, assumptions);
     };
     check("(declare-const e Bool) (assert (= e (= c d))) (assert (R a c)) (assert (R b d))",
           "(e n1 n2)");
@@ -867,13 +869,109 @@ static void tst_piecewise_linear_order_cores() {
     check("(define-fun P ((x U) (y U)) Bool ((_ partial-order 0) x y))"
           "(declare-const p Bool) (declare-const q Bool) (assert (= p (P c d))) (assert (= q (P d c)))"
           "(assert (R a c)) (assert (R b d))", "(n1 n2 p q)");
-    ENSURE(ok);
+
+    // The equality can also follow from arithmetic or from Boolean assignments.
+    check_order_assumptions(R"(
+        (set-option :produce-unsat-cores true)
+        (declare-const a Int) (declare-const b Int)
+        (declare-const p Bool) (declare-const q Bool) (declare-const n Bool)
+        (assert (= p (<= a b))) (assert (= q (<= b a)))
+        (assert (= n (not ((_ piecewise-linear-order 0) a b))))
+    )", "(n p q)");
+    check_order_assumptions(R"(
+        (set-option :produce-unsat-cores true)
+        (declare-const a Bool) (declare-const b Bool) (declare-const n Bool)
+        (assert (= n (not ((_ piecewise-linear-order 0) a b))))
+    )", "(n a b)");
+}
+
+// (= cp dp) and (= c d) become congruent. The first may be assigned before
+// the second, even though the PLO already needs the reason why c and d merged.
+static void tst_piecewise_linear_order_congruent_equalities() {
+    std::string decls = R"(
+        (declare-sort U 0)
+        (declare-const a U) (declare-const b U) (declare-const c U) (declare-const d U)
+        (declare-const x U) (declare-const cp U) (declare-const dp U)
+        (declare-const dummy Bool)
+        (define-fun R ((u U) (v U)) Bool ((_ piecewise-linear-order 0) u v))
+    )";
+    std::string equalities = "(assert (or dummy (= cp dp))) (assert (or dummy (= c d)))";
+    std::string links = "(assert (R a c)) (assert (R b d))";
+    std::string scope = "(push 1) (assert dummy) (assert (= c cp)) (assert (= d dp))";
+    std::string guards = "(declare-const e1 Bool) (declare-const e2 Bool)"
+                         "(declare-const n1 Bool) (declare-const n2 Bool)";
+    std::string definitions = "(assert (= e1 (= c x))) (assert (= e2 (= x d)))"
+                              "(assert (= n1 (not (R a b)))) (assert (= n2 (not (R b a))))";
+    std::string base = decls + equalities + links + scope;
+    std::string negatives = "(assert (not (R a b))) (assert (not (R b a)))";
+    ENSURE(eval_order(base + negatives + "(check-sat)") == "sat\n");
+    // A bad learned clause used to reverse both answers after the first check.
+    std::string incremental = decls + guards + equalities + links + definitions + scope + R"(
+        (check-sat)
+        (check-sat-assuming (e1 e2 n1 n2))
+        (check-sat-assuming (n1 n2))
+        (pop 1)
+        (check-sat-assuming (n1 n2))
+    )";
+    ENSURE(eval_order(incremental) == "sat\nunsat\nsat\nsat\n");
+
+    std::string cores = "(set-option :produce-unsat-cores true)";
+    std::string eqs = "(assert (! (= c x) :named e1)) (assert (! (= x d) :named e2))";
+    std::string negs = "(assert (! (not (R a b)) :named n1)) (assert (! (not (R b a)) :named n2))";
+    check_order_core(cores + base + eqs + negs + "(check-sat)", base + guards + definitions);
+
+    std::string quantified = R"(
+        (declare-sort U 0)
+        (declare-fun Pq (U) Bool) (declare-fun Qq (U) Bool)
+        (declare-const a U) (declare-const b U) (declare-const c U) (declare-const d U)
+        (declare-const x U) (declare-const cp U) (declare-const dp U)
+        (define-fun R ((u U) (v U)) Bool ((_ piecewise-linear-order 0) u v))
+        (assert (forall ((z U)) (=> (Pq z) (Qq z))))
+        (assert (=> (Pq a) (and (= cp dp) (= c d))))
+    )";
+    quantified += links + "(push 1) (assert (not (Pq a))) (assert (= c cp)) (assert (= d dp))";
+    for (auto const& background : { base, quantified }) {
+        check_order_core(cores + background + negs + "(check-sat)" + eqs + "(check-sat)",
+                         background + guards + definitions, "sat\nunsat\n");
+        std::string proof = eval_order("(set-option :produce-proofs true)" + background +
+            "(check-sat) (assert (= c x)) (assert (= x d))" + negatives + "(check-sat) (get-proof)");
+        ENSURE(proof.find("sat\nunsat\n(") == 0 && proof.find("error") == std::string::npos);
+    }
+}
+
+// Congruence of function applications also requires the premises for their arguments.
+static void tst_order_congruent_applications() {
+    auto check = [](char const* order, bool assume_fbc) {
+        std::string base = R"(
+            (set-option :produce-unsat-cores true)
+            (declare-sort U 0)
+            (declare-const a U) (declare-const b U) (declare-const c U)
+            (declare-fun f (U) U)
+        )";
+        base += std::string("(define-fun R ((x U) (y U)) Bool ((_ ") + order + " 0) x y))";
+        base += "(declare-const g0 Bool) (assert (= g0 (or (= a c) (= (f b) (f c)))))";
+        if (assume_fbc)
+            base += "(declare-const g1 Bool) (assert (= g1 (= (f b) (f c))))";
+        base += R"(
+            (declare-const g2 Bool) (assert (= g2 (= a c)))
+            (declare-const g3 Bool) (assert (= g3 (not (R (f a) (f b)))))
+            (declare-const g4 Bool) (assert (= g4 (or (R b (f b)) (not (R (f c) (f a))))))
+            (declare-const g5 Bool) (assert (= g5 (or (= (f a) (f c)) (= (f c) (f a)))))
+            (declare-const g6 Bool) (assert (= g6 (= b c)))
+        )";
+        check_order_assumptions(base, assume_fbc ? "(g0 g1 g2 g3 g4 g5 g6)" : "(g2 g3 g6)");
+    };
+    check("piecewise-linear-order", false);
+    check("piecewise-linear-order", true);
+    check("linear-order", true);
 }
 
 void tst_api_special_relations() {
     tst_order_shared_after_check();
     tst_piecewise_linear_order_equalities();
     tst_piecewise_linear_order_cores();
+    tst_piecewise_linear_order_congruent_equalities();
+    tst_order_congruent_applications();
     tst_tree_order();
     tst_tree_order_relations();
     tst_tree_order_closure();
