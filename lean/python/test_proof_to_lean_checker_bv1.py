@@ -34,7 +34,7 @@ class CheckerBitVectorTests(unittest.TestCase):
     def test_log_rejects_ill_sorted_one_bit_terms(self):
         declarations = "(declare-fun a () (_ BitVec 1)) (declare-fun b () (_ BitVec 1)) (declare-fun p () Bool)\n"
         for command, reason in [
-            ("(assume (= a p))", "one-bit equality .* requires two"),
+            ("(assume (= a p))", "bit-vector equality .* requires two"),
             ("(assume ((_ bit2bool 0) p))", "requires one"),
             ("(assume ((_ bit2bool 1) a))", "unsupported bit2bool index"),
             ("(assume a)", "expected a non-bit-vector term"),
@@ -42,6 +42,16 @@ class CheckerBitVectorTests(unittest.TestCase):
             ("(define-const bad Int ((_ bit2bool 0) a))", "wrong sort .* bad"),
             ("(define-const bad Int (= a b))", "wrong sort .* bad"),
             ("(define-const bad Int (not ((_ bit2bool 0) a)))", "wrong sort .* bad"),
+        ]:
+            with self.subTest(command=command), self.assertRaisesRegex(ValueError, reason):
+                list(self.reader.Log(self.reader.Graph(), declarations + command).steps())
+
+    def test_log_cannot_mix_vector_widths_or_project_a_missing_bit(self):
+        declarations = "(declare-fun a () (_ BitVec 1)) (declare-fun b () (_ BitVec 2))\n"
+        for command, reason in [
+            ("(assume (= a b))", "operands of the same width"),
+            ("(define-const alias (_ BitVec 2) a)", r"expected a \(_ BitVec 2\) constant"),
+            ("(assume ((_ bit2bool 2) b))", "unsupported bit2bool index"),
         ]:
             with self.subTest(command=command), self.assertRaisesRegex(ValueError, reason):
                 list(self.reader.Log(self.reader.Graph(), declarations + command).steps())

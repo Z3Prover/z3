@@ -12,9 +12,9 @@
 <rect width="100%" height="100%" fill="#111827"/>
 <g font-family="sans-serif">
 <text x="24" y="34" font-size="24" fill="#e5e7eb">Lean Arena: Z3 inference rules checked in Lean</text>
-<text x="24" y="62" font-size="15" fill="#e5e7eb">Round 194: 78 inference rules, 57 with a unit test; 187 unit tests, 151 aimed at their rule, 36 with an input shared by several rules.</text>
+<text x="24" y="62" font-size="15" fill="#e5e7eb">Round 195: 78 inference rules, 57 with a unit test; 187 unit tests, 151 aimed at their rule, 36 with an input shared by several rules.</text>
 <text x="24" y="84" font-size="15" fill="#e5e7eb">Rules on the scripts route: 31 accept, 8 partial, 1 fail, 17 unsupported, 21 no case.</text>
-<text x="24" y="106" font-size="15" fill="#e5e7eb">Rules on the verified checker (clause-log rules only): 19 accept, 5 unsupported, 10 no case.</text>
+<text x="24" y="106" font-size="15" fill="#e5e7eb">Rules on the verified checker (clause-log rules only): 20 accept, 4 unsupported, 10 no case.</text>
 <g data-rule="rule"><title>rule: 
 Group: 
 Scripts: ACCEPT; verified checker: PARTIAL
@@ -1578,7 +1578,7 @@ Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
     step (ForAll(x, Or(Not(x == a), P(x)))) == (ForAll(x, P(a))): unsupported, mutant unsupported
       quantified formulas: the Lean checker states quantifier-free formulas only</title><circle cx="974.5" cy="726.0" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="974.5" cy="726.0" r="1.9" fill="#c084fc"/></g>
 <text x="24" y="806" font-size="17" fill="#e5e7eb">Clause log (sat.smt)</text>
-<text x="24" y="826" font-size="12" fill="#94a3b8">34 rules (24 tested), 81 tests (80 aimed); accept: scripts 16, verified 19/34</text>
+<text x="24" y="826" font-size="12" fill="#94a3b8">34 rules (24 tested), 81 tests (80 aimed); accept: scripts 16, verified 20/34</text>
 <g data-rule="log assume"><title>log assume: an input clause, implied by an assertion
 Group: Clause log (sat.smt)
 Scripts: ACCEPT; verified checker: ACCEPT
@@ -3147,14 +3147,14 @@ Route: verified checker (z3check): ACCEPT
     step Or(Not(bit2bool(a)), bit2bool(b), Not(a == b)): accepted, mutant rejected</title><circle cx="585.5" cy="924.0" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="585.5" cy="924.0" r="1.9" fill="#34d399"/></g>
 <g data-rule="log bit2eq"><title>log bit2eq: equal bits give equal bit-vectors
 Group: Clause log (sat.smt)
-Scripts: UNSUPPORTED; verified checker: UNSUPPORTED
+Scripts: UNSUPPORTED; verified checker: ACCEPT
 Classes of its steps (scripts / verified, steps):
-  Bool, wide: UNSUPPORTED / UNSUPPORTED, 2
+  Bool, wide: UNSUPPORTED / ACCEPT, 2
 Unit tests (scripts / verified):
-  log-bit2eq/bitwise-equal-pair: UNSUPPORTED / UNSUPPORTED</title>
+  log-bit2eq/bitwise-equal-pair: UNSUPPORTED / ACCEPT</title>
 <rect x="612.0" y="905.0" width="84" height="62" fill="#111827" fill-opacity="0"/>
 <path d="M654.0 913.0a11 11 0 0 0 0 22 Z" fill="#c084fc"/>
-<path d="M654.0 913.0a11 11 0 0 1 0 22 Z" fill="#c084fc"/>
+<path d="M654.0 913.0a11 11 0 0 1 0 22 Z" fill="#34d399"/>
 <circle cx="654.0" cy="924.0" r="11" fill="none" stroke="#94a3b8" stroke-width="0.6"/>
 <line x1="654.0" y1="913.0" x2="654.0" y2="935.0" stroke="#111827" stroke-width="0.8"/>
 <text x="654.0" y="949.0" font-size="10" text-anchor="middle" fill="#e5e7eb">bit2eq</text>
@@ -3171,12 +3171,10 @@ Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
 <g data-rule="log-bit2eq/bitwise-equal-pair verified"><title>Unit test log-bit2eq/bitwise-equal-pair (rule log bit2eq)
 Input: lean/python/data/arena/rules/log-bit2eq/bitwise-equal-pair/input.smt2
 Exercises: two 2-bit vectors agree bit by bit but an uninterpreted function separates them
-Route: verified checker (z3check): UNSUPPORTED
-  Bool, wide: UNSUPPORTED
-    step Or(bit2bool(a), bit2bool(b), bit2bool(a), bit2bool(b), a == b): unsupported, mutant skipped
-      unsupported sort: BitVec(2)
-    step Or(bit2bool(a), bit2bool(b), Not(bit2bool(a)), Not(bit2bool(b)), a == b): unsupported, mutant skipped
-      unsupported sort: BitVec(2)</title><circle cx="669.5" cy="924.0" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="669.5" cy="924.0" r="1.9" fill="#c084fc"/></g>
+Route: verified checker (z3check): ACCEPT
+  Bool, wide: ACCEPT (expects ACCEPT)
+    step Or(bit2bool(a), bit2bool(b), bit2bool(a), bit2bool(b), a == b): accepted, mutant skipped
+    step Or(bit2bool(a), bit2bool(b), Not(bit2bool(a)), Not(bit2bool(b)), a == b): accepted, mutant skipped</title><circle cx="669.5" cy="924.0" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="669.5" cy="924.0" r="1.9" fill="#34d399"/></g>
 <g data-rule="log bit2ne"><title>log bit2ne: a differing bit gives different bit-vectors
 Group: Clause log (sat.smt)
 Scripts: NO CASE; verified checker: NO CASE
@@ -3373,7 +3371,7 @@ No unit test makes Z3 use this rule yet: add one to lean/python/data/arena/rules
 <tr><td><code>log datatype</code></td><td>Clause log (sat.smt)</td><td>a datatype axiom: constructors, accessors, acyclicity</td><td><span class="s" style="background:#c084fc"></span>UNSUPPORTED</td><td><span class="s" style="background:#c084fc"></span>UNSUPPORTED</td><td>0/2 / 0/2</td><td>2: <code>cyclic-list</code>, <code>tester-and-constructor</code></td></tr>
 <tr><td><code>log inst</code></td><td>Clause log (sat.smt)</td><td>an instance of a universal formula</td><td><span class="s" style="background:#c084fc"></span>UNSUPPORTED</td><td><span class="s" style="background:#c084fc"></span>UNSUPPORTED</td><td>0/1 / 0/1</td><td>1: <code>one-instance</code></td></tr>
 <tr><td><code>log bv</code></td><td>Clause log (sat.smt)</td><td>a bit-vector lemma without a named hint</td><td><span class="s" style="background:#c084fc"></span>UNSUPPORTED</td><td><span class="s" style="background:#34d399"></span>ACCEPT</td><td>0/1 / 1/1</td><td>1: <code>one-bit-slices</code></td></tr>
-<tr><td><code>log bit2eq</code></td><td>Clause log (sat.smt)</td><td>equal bits give equal bit-vectors</td><td><span class="s" style="background:#c084fc"></span>UNSUPPORTED</td><td><span class="s" style="background:#c084fc"></span>UNSUPPORTED</td><td>0/1 / 0/1</td><td>1: <code>bitwise-equal-pair</code></td></tr>
+<tr><td><code>log bit2eq</code></td><td>Clause log (sat.smt)</td><td>equal bits give equal bit-vectors</td><td><span class="s" style="background:#c084fc"></span>UNSUPPORTED</td><td><span class="s" style="background:#34d399"></span>ACCEPT</td><td>0/1 / 1/1</td><td>1: <code>bitwise-equal-pair</code></td></tr>
 <tr><td><code>log bit2ne</code></td><td>Clause log (sat.smt)</td><td>a differing bit gives different bit-vectors</td><td><span class="s" style="border:1px dashed #64748b;box-sizing:border-box"></span>NO CASE</td><td><span class="s" style="border:1px dashed #64748b;box-sizing:border-box"></span>NO CASE</td><td>-</td><td>none yet (<code>lean/python/data/arena/rules/log-bit2ne/TEST/</code>)</td></tr>
 <tr><td><code>log eq2bit</code></td><td>Clause log (sat.smt)</td><td>equal bit-vectors have equal bits</td><td><span class="s" style="background:#c084fc"></span>UNSUPPORTED</td><td><span class="s" style="background:#c084fc"></span>UNSUPPORTED</td><td>0/1 / 0/1</td><td>1: <code>overlapping-slices</code></td></tr>
 <tr><td><code>log ne2bit</code></td><td>Clause log (sat.smt)</td><td>different bit-vectors differ in a bit</td><td><span class="s" style="border:1px dashed #64748b;box-sizing:border-box"></span>NO CASE</td><td><span class="s" style="border:1px dashed #64748b;box-sizing:border-box"></span>NO CASE</td><td>-</td><td>none yet (<code>lean/python/data/arena/rules/log-ne2bit/TEST/</code>)</td></tr>

@@ -658,5 +658,27 @@
    "UNSOUND": 0
   },
   "note": "Verify one-bit equality by lowering to Boolean equivalence"
+ },
+ {
+  "round": "195",
+  "timestamp": "2026-12-29T02:56:00.824363+00:00",
+  "revision": "991e01c9280e4a90225ed6f6cf1e3aed62c700a5",
+  "counts": {
+   "ACCEPT": 31,
+   "PARTIAL": 8,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 20,
+   "PARTIAL": 0,
+   "FAIL": 0,
+   "UNSUPPORTED": 4,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "Verify native two-bit bit2eq clauses"
  }
 ]

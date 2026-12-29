@@ -6943,14 +6943,16 @@ regular expression instead of stepping over its characters in Python.
 Whitespace, comments, quoted symbols, and command nesting are unchanged,
 as are the certificate format and the verified checker.
 
-### The verified route checks equality of one-bit vectors (2026-12-28)
+### The verified route checks equality of one- and two-bit vectors (2026-12-28)
 
-The normalizer represents each `(_ BitVec 1)` constant by its own Boolean
-bit, reads `((_ bit2bool 0) x)` as that bit, and lowers vector equality to
-Boolean equivalence. This is exact: the two one-bit vectors correspond to
-the two truth values. The existing checker verifies the resulting Boolean
-tautology and unit propagation, not the `bv` hint. Wider vectors and
-bit-vector function signatures remain unsupported.
+The normalizer represents each bit of a one- or two-bit vector constant
+by an independent Boolean variable, reads `((_ bit2bool i) x)` as that
+bit, and lowers vector equality to the conjunction of the corresponding
+Boolean equivalences. The existing checker verifies the resulting Boolean
+tautologies and unit propagation. For `bit2eq`, the normalizer proves the
+lowered clause without using the hint's literals as premises. A native
+two-bit clause checks in isolation; a satisfiable single-bit mutant is
+rejected. Wider vectors and bit-vector function signatures remain unsupported.
 
 ### The normalizer watches restricted RUP antecedents (2026-12-27)
 

@@ -55,7 +55,7 @@ and writes one line-based text certificate:
 
 A literal of node n is n + 1 (true) or -(n + 1) (false). Clause ids are those of earlier steps.
 
-NODE KINDS: iv NAME, iv NAME SORT, rv NAME, bv NAME, bv NAME (_ BitVec 1), fi F A.. ; NAME, fr F A.. ; NAME, k Q,
+NODE KINDS: iv NAME, iv NAME SORT, rv NAME, bv NAME, bv NAME (_ BitVec W) BIT, fi F A.. ; NAME, fr F A.. ; NAME, k Q,
 + A.., - A.., ~ A, * Q A, prod A B.., div A K, mod A K D, T, F, ! A, & A.., | A.., => A B, <=> A B, xor A B,
 ite C A B, <= A B, < A B, >= A B, > A B, = A B, distinct A.., arr SEL STO
 (iv, rv: an integer or real variable; Q: a rational constant, written P or P/Q; fi, fr: the
@@ -66,9 +66,9 @@ checker refuses a certificate that gives one number two names. iv NAME SORT: the
 of the uninterpreted sort SORT, a node for each name and sort. The checker has no sorts and
 reads no text after iv: an element of a sort is an integer variable to it, and a function to a
 sort is integer-valued (fi). Only =, distinct, ite and uninterpreted functions take an element,
-so an input with a model has one in which the elements are integers. A one-bit vector constant
-is a Boolean variable of its own: bit2bool at index zero reads that bit, and equality compares
-the two bits by equivalence. An array sort is read as
+so an input with a model has one in which the elements are integers. Each bit of a one- or
+two-bit vector constant is a Boolean variable of its own: bit2bool reads the indexed bit,
+and equality conjoins the equivalences of the corresponding bits. An array sort is read as
 such a sort, one for each array sort, with the parts of the sort after the name (iv A (Array Int
 Int)), and (select A I..) as the application of a function `select` of that sort of which
 nothing is known (fi or fr): the arrays of a model are functions and its select applies them,
@@ -196,12 +196,17 @@ class Graph:
         return self.node("iv", [name, sort], sort)
 
     def constant(self, name, sort):
-        if sort == BV1:
-            # The second key component keeps a same-named Bool constant independent.
-            return self.node("bv", [name, sort], "Bool")
+        if sort in BV_WIDTHS:
+            # Keep each bit separate from the other bits and from same-named Bool constants.
+            return tuple(self.node("bv", [name, sort, i], "Bool") for i in range(BV_WIDTHS[sort]))
         if sort in VAR_KIND:
             return self.node(VAR_KIND[sort], [name], sort)
         return self.element(name, sort)
+
+    def bit_vector_equality(self, left, right):
+        """Boolean node for equality of vectors already checked to have the same width."""
+        bits = [self.node("<=>", [a, b], "Bool") for a, b in zip(left, right)]
+        return bits[0] if len(bits) == 1 else self.node("&", bits, "Bool")
 
     def node(self, kind, args, sort):
         key = (kind, tuple(args))
@@ -361,7 +366,8 @@ _Z3_FORMULAS = frozenset(op for op, kind in _Z3_KINDS.items() if kind not in ("i
 
 
 def from_z3(graph, expr, memo):
-    """Node of a z3 expression, iteratively (inputs nest deeply). memo: the node of every
+    """Node of a z3 expression (tuple of Boolean nodes for a bit-vector constant),
+    iteratively (inputs nest deeply). memo: the representation of every
     subterm read so far, by z3's id; the caller keeps the expressions alive, so an id is one
     term.
 
@@ -416,14 +422,18 @@ def from_z3(graph, expr, memo):
         args = [memo[k] for k in ids]
         if op in _Z3_KINDS:
             kind = _Z3_KINDS[op]
-            if op == z3.Z3_OP_EQ and graph.sorts[args[0]] == "Bool":
-                kind = "<=>"
-                if len(args) != 2:
-                    raise ValueError("Bool equality of more than two arguments")
+            if op == z3.Z3_OP_EQ:
+                if isinstance(args[0], tuple):
+                    # The input AST is already sort-checked: both operands have the same width.
+                    memo[key] = graph.bit_vector_equality(*args)
+                    continue
+                if graph.sorts[args[0]] == "Bool":
+                    kind = "<=>"
+                    if len(args) != 2:
+                        raise ValueError("Bool equality of more than two arguments")
             sort = "Bool" if op in _Z3_FORMULAS else sort_of(a)
-            if sort == BV1 or (op == z3.Z3_OP_DISTINCT and
-                               sort_kind(ctx, get_sort(ctx, app_arg(ctx, a, 0))) == z3.Z3_BV_SORT):
-                raise ValueError("unsupported operator over (_ BitVec 1): %s" % kind)
+            if sort in BV_WIDTHS or (op == z3.Z3_OP_DISTINCT and isinstance(args[0], tuple)):
+                raise ValueError("unsupported bit-vector operator: %s" % kind)
             memo[key] = graph.node(kind, args, sort)
         elif op == z3.Z3_OP_ANUM:  # an integer or a rational numeral; its value as z3 writes it, P or P/Q
             sort = "Int" if sort_kind(ctx, get_sort(ctx, a)) == z3.Z3_INT_SORT else "Real"
@@ -434,10 +444,10 @@ def from_z3(graph, expr, memo):
             name, sort = z3.FuncDeclRef(declaration, context).name(), sort_of(a)
             memo[key] = graph.constant(name, sort)
         elif op == z3.Z3_OP_BIT2BOOL:
-            if len(args) != 1 or sort_of(app_arg(ctx, a, 0)) != BV1 or \
-                    z3.FuncDeclRef(declaration, context).params() != [0]:
+            index, = z3.FuncDeclRef(declaration, context).params()
+            if len(args) != 1 or not isinstance(args[0], tuple) or not 0 <= index < len(args[0]):
                 raise ValueError("unsupported bit2bool projection")
-            memo[key] = args[0]
+            memo[key] = args[0][index]
         elif op == z3.Z3_OP_MUL:
             memo[key] = mul_node(graph, args, sort_of(a))
         elif op == z3.Z3_OP_DIV:
@@ -460,7 +470,8 @@ def from_z3(graph, expr, memo):
 
 
 VAR_KIND = {"Bool": "bv", "Int": "iv", "Real": "rv"}
-BV1 = ("_", "BitVec", "1")
+BV_SORTS = {width: ("_", "BitVec", str(width)) for width in (1, 2)}
+BV_WIDTHS = {sort: width for width, sort in BV_SORTS.items()}
 _Z3_SORTS = {z3.Z3_BOOL_SORT: "Bool", z3.Z3_INT_SORT: "Int", z3.Z3_REAL_SORT: "Real"}
 _Z3_APPLICATIONS = (z3.Z3_APP_AST, z3.Z3_NUMERAL_AST)  # the kinds of the terms with a declaration and arguments
 
@@ -483,8 +494,8 @@ def sort_name(graph, sort):
     kind = sort.kind()
     if kind in _Z3_SORTS:
         return _Z3_SORTS[kind]
-    if kind == z3.Z3_BV_SORT and sort.size() == 1:
-        return BV1
+    if kind == z3.Z3_BV_SORT and sort.size() in BV_SORTS:
+        return BV_SORTS[sort.size()]
     if kind == z3.Z3_UNINTERPRETED_SORT:
         return graph.uninterpreted(sort.name(), sort)
     if kind == z3.Z3_ARRAY_SORT:
@@ -503,9 +514,9 @@ def sort_text(sort):
     """A sort of the graph for the reader (a node line, a message): an array sort as SMT-LIB
     writes it, a part that is not a plain word between bars. Nothing is identified by this
     text."""
-    if sort == BV1:
-        return "(_ BitVec 1)"
     if isinstance(sort, tuple):
+        if sort in BV_WIDTHS:
+            return "(%s)" % " ".join(sort)
         return "(%s)" % " ".join(["Array"] + [sort_text(part) for part in sort[1:]])
     if isinstance(sort, str) and (not sort or any(c.isspace() or c in "()|" for c in sort)):
         return "|%s|" % sort
@@ -642,8 +653,9 @@ class Log:
         self.spelled = lambda node: node
         self.commands = sexpressions(text)
 
-    def is_bv1(self, s):
-        return isinstance(s, str) and self.sorts.get(s) == BV1
+    def bits(self, s):
+        node = self.names.get(s) if isinstance(s, str) else None
+        return node if isinstance(node, tuple) else None
 
     def term(self, s, declared=None):
         """Node of the log term s; declared is the sort the log gives it, when it is the body of a
@@ -651,9 +663,10 @@ class Log:
         g = self.graph
         if isinstance(s, str):
             if s in self.names:
-                if self.is_bv1(s):
+                node = self.names[s]
+                if isinstance(node, tuple):
                     raise ValueError("expected a non-bit-vector term in the log: %s" % s)
-                return self.names[s]
+                return node
             if s.lstrip("-").isdigit():
                 return g.node("k", [Fraction(s)], "Int")
             if s.lstrip("-").replace(".", "", 1).isdigit():
@@ -668,15 +681,21 @@ class Log:
                 return self.constants[name, sort]
             raise ValueError("unknown sorted constant in the log: %s" % name)
         if isinstance(head, list) and head[:2] == ["_", "bit2bool"]:
-            if head != ["_", "bit2bool", "0"]:
+            if len(head) != 3 or head[2] not in ("0", "1"):
                 raise ValueError("unsupported bit2bool index in the log")
-            if len(terms) != 1 or not self.is_bv1(terms[0]):
-                raise ValueError("bit2bool in the log requires one (_ BitVec 1) argument")
-            return self.names[terms[0]]
-        if head == "=" and any(self.is_bv1(t) for t in terms):
-            if len(terms) != 2 or not all(self.is_bv1(t) for t in terms):
-                raise ValueError("one-bit equality in the log requires two (_ BitVec 1) operands")
-            return g.node("<=>", [self.names[t] for t in terms], "Bool")
+            bits = self.bits(terms[0]) if len(terms) == 1 else None
+            if bits is None:
+                raise ValueError("bit2bool in the log requires one bit-vector constant")
+            index = int(head[2])
+            if index >= len(bits):
+                raise ValueError("unsupported bit2bool index in the log")
+            return bits[index]
+        if head == "=":
+            vectors = [self.bits(t) for t in terms]
+            if any(vectors):
+                if len(vectors) != 2 or not all(vectors) or len(vectors[0]) != len(vectors[1]):
+                    raise ValueError("bit-vector equality in the log requires two operands of the same width")
+                return g.bit_vector_equality(*vectors)
         args = [self.term(a) for a in terms]
         if not isinstance(head, str):  # an indexed operator, ((_ array-ext 0) A B) of an array lemma
             # (a function that an input names `(_ array-ext 0)` is a head between bars, a string)
@@ -780,8 +799,10 @@ class Log:
         anything else is left as the log writes it."""
         if isinstance(s, list) and len(s) >= 3 and s[0] == "Array":
             return self.graph.array([self.sort_of(part) for part in s[1:-1]], self.sort_of(s[-1]))
-        if s == list(BV1):
-            return BV1
+        if isinstance(s, list) and len(s) == 3 and all(isinstance(part, str) for part in s):
+            indexed = tuple(s)
+            if indexed in BV_WIDTHS:
+                return indexed
         return s
 
     def literal(self, s):
@@ -807,7 +828,7 @@ class Log:
                     if (tuple(params), sort) not in overloads:
                         overloads.append((tuple(params), sort))
                     continue
-                if sort != BV1 and not self.graph.known(sort):
+                if not self.graph.known(sort) and not (isinstance(sort, tuple) and sort in BV_WIDTHS):
                     raise ValueError("unsupported sort in the log: %s" % sort_text(sort))
                 known = self.sorts.get(name, sort)
                 if known != sort and not (isinstance(known, str) and known in VAR_KIND and sort in VAR_KIND):
@@ -826,10 +847,11 @@ class Log:
                     self.proofs[name] = body
                 else:
                     sort = self.sort_of(sort)
-                    if sort == BV1:
-                        if not self.is_bv1(body):
-                            raise ValueError("expected a (_ BitVec 1) constant in the log definition of %s" % name)
-                        node = self.names[body]
+                    if isinstance(sort, tuple) and sort in BV_WIDTHS:
+                        node = self.bits(body)
+                        if node is None or len(node) != BV_WIDTHS[sort]:
+                            raise ValueError("expected a %s constant in the log definition of %s"
+                                             % (sort_text(sort), name))
                     else:
                         node = self.term(body, sort)
                         if (self.graph.sorts[node] == "Bool") != (sort == "Bool"):
@@ -1812,6 +1834,12 @@ class Normalizer:
             h = self.rup_hint(lits, preferred)
             return self.fail(lits, "unit propagation found no conflict") if h is None else \
                 self.emit("r", lits, " ; " + " ".join(map(str, h)))
+        if name == "bit2eq":
+            # Prove the lowered clause itself, independently of the hint's literals.
+            if self.k.valid([self.k.lit_key(l) for l in lits]):
+                return self.emit("t", lits)
+            got = self.by_cases(lits)
+            return self.fail(lits, "bit2eq lemma not justified") if got is None else got
         if name == "euf" and isinstance(hint, list):
             got = self.congruence(lits, hint)
             if got is not None:
