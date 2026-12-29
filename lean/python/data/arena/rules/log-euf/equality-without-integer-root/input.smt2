@@ -1,0 +1,8 @@
+(declare-const p Bool) (declare-const x Int) (declare-const y Int) (declare-const z Int)
+(assert (ite p (= (* 3 y) (* 12 x)) (> x z)))
+(assert (<= y 1))
+(assert (>= y 1))
+(assert (<= (ite p x y) 2))
+(assert (>= (ite p x y) 2))
+(assert (>= x z))
+(check-sat)

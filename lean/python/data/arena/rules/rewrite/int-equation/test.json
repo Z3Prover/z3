@@ -1,0 +1,10 @@
+{
+ "rule": "rewrite",
+ "description": "the integer equation (= (+ x 1) 2) is solved to (= x 1)",
+ "expect": {
+  "scripts": {
+   "+ over Int": "ACCEPT",
+   "= over Int": "ACCEPT"
+  }
+ }
+}

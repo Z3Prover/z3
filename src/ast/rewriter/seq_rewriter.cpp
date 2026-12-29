@@ -5035,6 +5035,21 @@ br_status seq_rewriter::mk_re_star(expr* a, expr_ref& result) {
         result = a;
         return BR_DONE;
     }
+    // A slice of a one-character literal is either that character or empty.
+    // Expose the choice so each branch has a ground regex derivative.
+    expr* base = nullptr, *offset = nullptr, *length = nullptr;
+    zstring literal;
+    if (re().is_to_re(a, b) && str().is_extract(b, base, offset, length) &&
+        str().is_string(base, literal) && literal.length() == 1) {
+        expr_ref at_zero(m().mk_eq(offset, zero()), m());
+        expr_ref positive(m_autil.mk_gt(length, zero()), m());
+        expr_ref take_char(m().mk_and(at_zero, positive), m());
+        expr_ref single(re().mk_to_re(base), m());
+        expr_ref repeat(mk_star(single), m());
+        expr_ref empty(re().mk_epsilon(base->get_sort()), m());
+        result = m().mk_ite(take_char, repeat, empty);
+        return BR_REWRITE_FULL;
+    }
     if (re().is_plus(a, b)) {
         if (re().is_full_char(b))
             result = re().mk_full_seq(a->get_sort());

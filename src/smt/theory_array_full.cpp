@@ -133,9 +133,10 @@ namespace smt {
     // Consider the following patch:
     //
     // (K e1) reaches (K e2) over store chain with indices I, with e1 != e2.
-    // Reachability over store chains means that there is transitiviely a store chain of parents
-    // (store A i v) where A is (from congruence) reachable from (K e1) or (K e2)
-    // and i is in I and the chain ends in a congruent pair of stores.
+    // Reachability over store chains means that there is transitively a chain of
+    // equivalence classes connected by stores (store A i v), followed in either direction
+    // (from the class of A to the class of the store, or back), with i in I.
+    // Arrays connected by such an edge agree on every index other than i.
     // DS is domain size of index type. It is either finite, large (infinite) or uninterpreted.
     //     // If DS is uninterpreted then let DS be the minimal size of the uninterpreted sort
     // If DS is finite and I < DS, then the store chain is unsat
@@ -165,6 +166,7 @@ namespace smt {
             enode* m_root;
             reach* m_parent = nullptr;
             enode* m_store = nullptr;
+            bool   m_down = false;  // m_root is the class of m_store->get_arg(0)
         };
 
         scoped_ptr_vector<reach> reach_nodes;
@@ -176,6 +178,18 @@ namespace smt {
             visited.insert(cnst->get_root());
             for (unsigned qhead = 0; qhead < result.size(); ++qhead) {
                 reach* current = result[qhead];
+                // (store A i v) in the current class: step down to the class of A.
+                for (enode* store : *current->m_root) {
+                    if (!is_store(store) || !ctx.is_relevant(store))
+                        continue;
+                    enode* next_root = store->get_arg(0)->get_root();
+                    if (visited.contains(next_root))
+                        continue;
+                    visited.insert(next_root);
+                    reach* next = alloc(reach, next_root, current, store, true);
+                    reach_nodes.push_back(next);
+                    result.push_back(next);
+                }
                 theory_var v = current->m_root->get_th_var(get_id());
                 if (v == null_theory_var)
                     continue;
@@ -233,8 +247,10 @@ namespace smt {
                 initial = initial->m_parent;
             add_eq(cnst, initial->m_root, eqs);
             for (; path->m_store; path = path->m_parent) {
-                add_eq(path->m_store->get_arg(0), path->m_parent->m_root, eqs);
-                add_eq(path->m_store, path->m_root, eqs);
+                enode* store = path->m_store;
+                enode* base = store->get_arg(0);
+                add_eq(path->m_down ? store : base, path->m_parent->m_root, eqs);
+                add_eq(path->m_down ? base : store, path->m_root, eqs);
             }
         };
 
@@ -792,10 +808,9 @@ namespace smt {
     }
 
     bool theory_array_full::instantiate_default_lambda_def_axiom(enode* arr) {
-        rational sz;
         // On large domains, defaults are preserved by stores, so evaluating
         // every lambda at a fixed index is incompatible with a store at that index.
-        if (has_large_domain(arr->get_expr()->get_sort(), sz))
+        if (has_large_domain(arr->get_expr()->get_sort()))
             return false;
         if (!ctx.add_fingerprint(this, m_default_lambda_fingerprint, 1, &arr))
             return false;
@@ -930,7 +945,6 @@ namespace smt {
         def2 = mk_default(store_app->get_arg(0));
 
         bool is_new = false;
-        rational sz;
         bool unknown_domain = false;
         for (unsigned i = 0; i < get_array_arity(store_app->get_sort()); ++i) {
             sort* s = get_array_domain(store_app->get_sort(), i);
@@ -945,7 +959,7 @@ namespace smt {
         if (has_unitary_domain(store_app)) {
             def2 = store_app->get_arg(num_args - 1);
         }        
-        else if (unknown_domain || !has_large_domain(store_app->get_sort(), sz)) {
+        else if (unknown_domain || !has_large_domain(store_app->get_sort())) {
             //
             // let A = store(B, i, v)
             // 
@@ -1108,8 +1122,7 @@ namespace smt {
         // Otherwise an observed default cannot be reconstructed soundly here.
         obj_hashtable<enode> visited;
         for (enode* n : m_lambdas) {
-            rational sz;
-            if (!ctx.is_relevant(n) || !has_large_domain(n->get_sort(), sz) ||
+            if (!ctx.is_relevant(n) || !has_large_domain(n->get_sort()) ||
                 visited.contains(n->get_root()))
                 continue;
             ptr_vector<enode> todo;

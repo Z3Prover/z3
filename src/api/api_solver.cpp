@@ -193,10 +193,25 @@ extern "C" {
             s->m_solver_factory = mk_smt_solver_factory();
         s->m_solver = (*(s->m_solver_factory))(mk_c(c)->m(), p, proofs_enabled, models_enabled, unsat_core_enabled, s->m_logic);
         
-        param_descrs r;
-        s->m_solver->collect_param_descrs(r);
-        context_params::collect_solver_param_descrs(r);
-        p.validate(r);
+        // Collecting the solver's descriptions walks its whole tactic tree, so try a small table first.
+        // timeout, rlimit and ctrl_c are read here in the API (see Z3_solver_check) and so are
+        // valid for every solver. Any other parameter, or an error, gets the full table and message.
+        if (!p.empty()) {
+            param_descrs api_r;
+            context_params::collect_solver_param_descrs(api_r);
+            insert_timeout(api_r);
+            insert_rlimit(api_r);
+            insert_ctrl_c(api_r);
+            try {
+                p.validate(api_r);
+            }
+            catch (default_exception &) {
+                param_descrs r;
+                s->m_solver->collect_param_descrs(r);
+                context_params::collect_solver_param_descrs(r);
+                p.validate(r);
+            }
+        }
         s->m_solver->updt_params(p);
     }
 
@@ -323,11 +338,11 @@ extern "C" {
         if (to_solver(s)->m_solver_factory.get()) {
             translated_factory = to_solver(s)->m_solver_factory->translate(mk_c(target)->m());
         }
-        Z3_solver_ref * sr = alloc(Z3_solver_ref, *mk_c(target), translated_factory);
+        ref<Z3_solver_ref> sr = alloc(Z3_solver_ref, *mk_c(target), translated_factory);
         init_solver(c, s);
         sr->m_solver = to_solver(s)->m_solver->translate(mk_c(target)->m(), p);
-        mk_c(target)->save_object(sr);
-        Z3_solver r = of_solver(sr);
+        mk_c(target)->save_object(sr.get());
+        Z3_solver r = of_solver(sr.get());
         init_solver_log(target, r);
         RETURN_Z3(r);
         Z3_CATCH_RETURN(nullptr);

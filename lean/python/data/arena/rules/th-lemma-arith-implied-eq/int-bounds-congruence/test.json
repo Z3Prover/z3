@@ -1,0 +1,9 @@
+{
+ "rule": "th-lemma arith implied-eq",
+ "description": "Opposite Int bounds imply an equality that congruence needs.",
+ "expect": {
+  "scripts": {
+   "Int, unit": "ACCEPT"
+  }
+ }
+}

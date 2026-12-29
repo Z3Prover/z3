@@ -167,24 +167,23 @@ namespace smt {
         m_proof_context(m),
         m_root(m_tree.mk_root()),
         m_solver(m, m_autil, m_tree.dep_mgr()),
-        m_model_pin(m)
+        m_model_pin(m),
+        m_assumption_facts(m)
     {
         m_ambient = alloc(seq::theory_nseq_ambient_context, *this);
         m_tree.set_ambient_context(m_ambient.get());
         if (m.proofs_enabled()) {
             m_tree.set_proof_tracker(&m_proofs);
             m_proofs.set_context_facts([this](expr_ref_vector& facts) {
+                SASSERT(m_assumption_facts.size() == m_assumptions.size());
                 facts.append(m_proof_context);
-                for (auto const& a : m_assumptions) {
-                    if (a.lit != null_literal) {
-                        expr_ref atom(this->ctx.bool_var2expr(a.lit.var()), m);
-                        facts.push_back(a.lit.sign() ? m.mk_not(atom) : atom.get());
-                    }
-                    else {
-                        expr_ref eq(m.mk_eq(a.n1->get_expr(), a.n2->get_expr()), m);
-                        facts.push_back(a.is_diseq ? m.mk_not(eq) : eq.get());
-                    }
-                }
+                facts.append(m_assumption_facts);
+            });
+            // The facts of the leaves report_conflict turns into literals.
+            m_proofs.set_leaf_facts([this](unsigned v) -> expr* {
+                if (v & 1)
+                    return v / 2 < m_assumption_facts.size() ? m_assumption_facts.get(v / 2) : nullptr;
+                return m_ambient->external_conditional_dep_expr(v / 2);
             });
         }
 
@@ -394,22 +393,23 @@ namespace smt {
     // -----------------------------------------------------------------------
 
     // Root substitutions also apply to constraints that arrive after them.
-    expr_ref_vector theory_nseq::tokenize(seq::eq_tree::dep_tracker& dep, expr* e) {
+    expr_ref_vector theory_nseq::tokenize(seq::eq_tree::dep_tracker& dep, expr* e, proof_ref_vector* used) {
         expr_ref_vector out(m);
-        m_ambient->eq_facet(*m_root).eliminate(m_ambient->tokenize(e), out, &dep);
+        m_ambient->eq_facet(*m_root).eliminate(m_ambient->tokenize(e), out, &dep, used);
         return out;
     }
 
-    proof_ref theory_nseq::mk_facet_proof(expr* input, expr* fact, char const* rule) {
+    proof_ref theory_nseq::mk_facet_proof(expr* input, expr* fact, char const* rule, proof_ref_vector const* used) {
         proof_ref result(m);
         if (!m.proofs_enabled())
             return result;
         proof_ref_vector premises(m);
         if (input)
             premises.push_back(m.mk_hypothesis(input));
-        for (auto const& s : m_ambient->eq_facet(*m_root).substitutions())
-            if (s.m_proof && !premises.contains(s.m_proof))
-                premises.push_back(s.m_proof);
+        if (used)
+            for (proof* pr : *used)
+                if (!premises.contains(pr))
+                    premises.push_back(pr);
         result = m_seq.mk_proof(symbol(rule), premises, fact);
         return result;
     }
@@ -432,13 +432,14 @@ namespace smt {
             m_ambient->req_facet(*m_root).add_req(e1, e2, true, dep, pr);
         }
         if (m_seq.is_seq(e1)) {
-            expr_ref_vector lhs = tokenize(dep, e1);
-            expr_ref_vector rhs = tokenize(dep, e2);
+            proof_ref_vector used(m);
+            expr_ref_vector lhs = tokenize(dep, e1, &used);
+            expr_ref_vector rhs = tokenize(dep, e2, &used);
             proof_ref pr(m);
             if (m.proofs_enabled()) {
                 expr_ref input(m.mk_eq(e1, e2), m);
                 expr_ref fact = seq::equation_fact(m_seq, lhs, rhs);
-                pr = mk_facet_proof(input, fact, "seq-eq-tokenize");
+                pr = mk_facet_proof(input, fact, "seq-eq-tokenize", &used);
             }
             m_ambient->eq_facet(*m_root).add_equation(lhs, rhs, dep, pr);
             mark_word_dirty();
@@ -483,22 +484,24 @@ namespace smt {
                     // Exclude empty string witnesses without adding outer arithmetic decisions.
                     expr_ref full_char(m_seq.re.mk_full_char(m_seq.re.mk_re(other->get_sort())), m);
                     expr_ref nonempty(m_seq.re.mk_plus(full_char), m);
-                    expr_ref_vector tokens = tokenize(dep, other);
+                    proof_ref_vector used(m);
+                    expr_ref_vector tokens = tokenize(dep, other, &used);
                     seq::str_mem obligation(m, tokens, seq::view::membership(nonempty, m), dep);
                     if (m.proofs_enabled())
-                        pr = mk_facet_proof(input, obligation.fact(m_seq), "seq-deq-nonempty-language");
+                        pr = mk_facet_proof(input, obligation.fact(m_seq), "seq-deq-nonempty-language", &used);
                     obligation.m_proof = pr;
                     m_ambient->mem_facet(*m_root).add(obligation);
                 }
                 return;
             }
-            expr_ref_vector lhs = tokenize(dep, e1);
-            expr_ref_vector rhs = tokenize(dep, e2);
+            proof_ref_vector used(m);
+            expr_ref_vector lhs = tokenize(dep, e1, &used);
+            expr_ref_vector rhs = tokenize(dep, e2, &used);
             proof_ref pr(m);
             if (m.proofs_enabled()) {
                 expr_ref input(m.mk_not(m.mk_eq(e1, e2)), m);
                 expr_ref fact = seq::equation_fact(m_seq, lhs, rhs, false);
-                pr = mk_facet_proof(input, fact, "seq-deq-tokenize");
+                pr = mk_facet_proof(input, fact, "seq-deq-tokenize", &used);
             }
             m_ambient->deq_facet(*m_root).add_disequation(lhs, rhs, dep, pr);
             mark_word_dirty();
@@ -516,14 +519,21 @@ namespace smt {
         expr_ref assigned(m);
         if (m.proofs_enabled())
             assigned = is_true ? e : m.mk_not(e);
-        auto equation_proof = [&](expr_ref_vector const& lhs, expr_ref_vector const& rhs, char const* rule) {
+        auto equation_proof = [&](expr_ref_vector const& lhs, expr_ref_vector const& rhs, char const* rule,
+                                  proof_ref_vector const& used) {
             proof_ref pr(m);
             if (m.proofs_enabled()) {
                 expr_ref fact = seq::equation_fact(m_seq, lhs, rhs);
-                pr = mk_facet_proof(assigned, fact, rule);
+                pr = mk_facet_proof(assigned, fact, rule, &used);
             }
             return pr;
         };
+
+        if (is_length_guard(e)) {
+            if (is_true && e == m_length_guard)
+                assign_proposed_bounds(lit);
+            return;
+        }
 
         // Any unrelated assignment invalidates the pending SAT snapshot.
         if (!any_of(m_pending_assumptions, [&](literal l) { return l.var() == v; }))
@@ -535,12 +545,13 @@ namespace smt {
             seq::eq_tree::dep_tracker dep = m_tree.dep_mgr().mk_leaf(idx);
             expr* re = is_true ? e2 : m_seq.re.mk_complement(e2);
             seq::view mv = seq::view::membership(re, m);
-            expr_ref_vector ts = tokenize(dep, e1);
+            proof_ref_vector used(m);
+            expr_ref_vector ts = tokenize(dep, e1, &used);
             // str_mem keeps the complemented regex alive.
             seq::str_mem obligation(m, ts, mv, dep);
             proof_ref pr(m);
             if (m.proofs_enabled())
-                pr = mk_facet_proof(assigned, obligation.fact(m_seq), is_true ? "seq-mem-tokenize" : "seq-mem-complement");
+                pr = mk_facet_proof(assigned, obligation.fact(m_seq), is_true ? "seq-mem-tokenize" : "seq-mem-complement", &used);
             obligation.m_proof = pr;
             m_ambient->mem_facet(*m_root).add(obligation);
             return;
@@ -555,10 +566,11 @@ namespace smt {
                 unsigned idx = mk_dep(assumption(lit));
                 seq::eq_tree::dep_tracker dep = m_tree.dep_mgr().mk_leaf(idx);
                 expr* f = m_ambient->mk_fresh_var("prefix", e2->get_sort(), { e });
-                expr_ref_vector lhs = tokenize(dep, e2);
-                expr_ref_vector rhs = tokenize(dep, e1);
+                proof_ref_vector used(m);
+                expr_ref_vector lhs = tokenize(dep, e2, &used);
+                expr_ref_vector rhs = tokenize(dep, e1, &used);
                 rhs.push_back(f); // fresh existential
-                proof_ref pr = equation_proof(lhs, rhs, "seq-prefix-witness");
+                proof_ref pr = equation_proof(lhs, rhs, "seq-prefix-witness", used);
                 m_ambient->eq_facet(*m_root).add_equation(lhs, rhs, dep, pr);
                 mark_word_dirty();
                 if (ctx.has_quantifiers() || is_ho_input(e2)) {
@@ -581,11 +593,12 @@ namespace smt {
                 unsigned idx = mk_dep(assumption(lit));
                 seq::eq_tree::dep_tracker dep = m_tree.dep_mgr().mk_leaf(idx);
                 expr* f = m_ambient->mk_fresh_var("suffix", e2->get_sort(), { e });
-                expr_ref_vector lhs = tokenize(dep, e2);
+                proof_ref_vector used(m);
+                expr_ref_vector lhs = tokenize(dep, e2, &used);
                 expr_ref_vector rhs(m);
                 rhs.push_back(f); // fresh existential
-                rhs.append(tokenize(dep, e1));
-                proof_ref pr = equation_proof(lhs, rhs, "seq-suffix-witness");
+                rhs.append(tokenize(dep, e1, &used));
+                proof_ref pr = equation_proof(lhs, rhs, "seq-suffix-witness", used);
                 m_ambient->eq_facet(*m_root).add_equation(lhs, rhs, dep, pr);
                 mark_word_dirty();
                 if (ctx.has_quantifiers() || is_ho_input(e2)) {
@@ -632,12 +645,13 @@ namespace smt {
                     x = m_ambient->mk_fresh_var("contains-left", e1->get_sort(), { e });
                     y = m_ambient->mk_fresh_var("contains-right", e1->get_sort(), { e });
                 }
-                expr_ref_vector lhs = tokenize(dep, e1);
+                proof_ref_vector used(m);
+                expr_ref_vector lhs = tokenize(dep, e1, &used);
                 expr_ref_vector rhs(m);
                 rhs.push_back(x);
-                rhs.append(tokenize(dep, e2));
+                rhs.append(tokenize(dep, e2, &used));
                 rhs.push_back(y);
-                proof_ref pr = equation_proof(lhs, rhs, "seq-contains-witness");
+                proof_ref pr = equation_proof(lhs, rhs, "seq-contains-witness", used);
                 m_ambient->eq_facet(*m_root).add_equation(lhs, rhs, dep, pr);
                 mark_word_dirty();
                 if (ctx.has_quantifiers() || is_ho_input(e1)) {
@@ -649,14 +663,15 @@ namespace smt {
             }
             else {
                 // not contains(e1,e2) is tracked by ncontains_facet.
-                expr_ref_vector haystack = tokenize(dep, e1);
-                expr_ref_vector needle = tokenize(dep, e2);
+                proof_ref_vector used(m);
+                expr_ref_vector haystack = tokenize(dep, e1, &used);
+                expr_ref_vector needle = tokenize(dep, e2, &used);
                 proof_ref pr(m);
                 if (m.proofs_enabled()) {
                     expr_ref h(m_seq.str.mk_concat(haystack, e1->get_sort()), m);
                     expr_ref n(m_seq.str.mk_concat(needle, e2->get_sort()), m);
                     expr_ref fact(m.mk_not(m_seq.str.mk_contains(h, n)), m);
-                    pr = mk_facet_proof(assigned, fact, "seq-ncontains-tokenize");
+                    pr = mk_facet_proof(assigned, fact, "seq-ncontains-tokenize", &used);
                 }
                 m_ambient->ncontains_facet(*m_root).add_ncontains(haystack, needle, dep, pr, symbol("seq-ncontains-add"), e);
             }
@@ -669,14 +684,15 @@ namespace smt {
             bool strict = m_seq.str.is_lt(e);
             unsigned idx = mk_dep(assumption(lit));
             seq::eq_tree::dep_tracker dep = m_tree.dep_mgr().mk_leaf(idx);
-            expr_ref_vector lhs = tokenize(dep, is_true ? e1 : e2);
-            expr_ref_vector rhs = tokenize(dep, is_true ? e2 : e1);
+            proof_ref_vector used(m);
+            expr_ref_vector lhs = tokenize(dep, is_true ? e1 : e2, &used);
+            expr_ref_vector rhs = tokenize(dep, is_true ? e2 : e1, &used);
             proof_ref pr(m);
             if (m.proofs_enabled()) {
                 expr_ref l(m_seq.str.mk_concat(lhs, e1->get_sort()), m);
                 expr_ref r(m_seq.str.mk_concat(rhs, e2->get_sort()), m);
                 expr_ref fact((is_true ? strict : !strict) ? m_seq.str.mk_lex_lt(l, r) : m_seq.str.mk_lex_le(l, r), m);
-                pr = mk_facet_proof(assigned, fact, "seq-lex-input");
+                pr = mk_facet_proof(assigned, fact, "seq-lex-input", &used);
             }
             m_ambient->lex_facet(*m_root).add_lex(lhs, rhs, is_true ? strict : !strict, dep, pr);
             return;
@@ -690,9 +706,10 @@ namespace smt {
             if (is_true) {
                 unsigned idx = mk_dep(assumption(lit));
                 seq::eq_tree::dep_tracker dep = m_tree.dep_mgr().mk_leaf(idx);
-                expr_ref_vector lhs = tokenize(dep, e1);
-                expr_ref_vector rhs = tokenize(dep, e2);
-                proof_ref pr = equation_proof(lhs, rhs, "seq-skolem-equality");
+                proof_ref_vector used(m);
+                expr_ref_vector lhs = tokenize(dep, e1, &used);
+                expr_ref_vector rhs = tokenize(dep, e2, &used);
+                proof_ref pr = equation_proof(lhs, rhs, "seq-skolem-equality", used);
                 m_ambient->eq_facet(*m_root).add_equation(lhs, rhs, dep, pr);
                 mark_word_dirty();
                 propagate_eq(lit, e1, e2);
@@ -751,9 +768,10 @@ namespace smt {
         zstring ra_str;
         if (m_seq.str.is_replace_all(n, ra_in, ra_pat, ra_repl) && m_seq.str.is_string(ra_pat, ra_str) && ra_str.length() > 0) {
             seq::eq_tree::dep_tracker dep = nullptr;
-            expr_ref_vector result = tokenize(dep, n);
-            expr_ref_vector input = tokenize(dep, ra_in);
-            expr_ref_vector repl = tokenize(dep, ra_repl);
+            proof_ref_vector used(m);
+            expr_ref_vector result = tokenize(dep, n, &used);
+            expr_ref_vector input = tokenize(dep, ra_in, &used);
+            expr_ref_vector repl = tokenize(dep, ra_repl, &used);
             proof_ref pr(m);
             if (m.proofs_enabled()) {
                 expr_ref r(m_seq.str.mk_concat(result, n->get_sort()), m);
@@ -761,7 +779,7 @@ namespace smt {
                 expr_ref t(m_seq.str.mk_concat(repl, ra_repl->get_sort()), m);
                 expr_ref replacement(m.mk_app(m_seq.get_family_id(), OP_SEQ_REPLACE_ALL, i, ra_pat, t), m);
                 expr_ref fact(m.mk_eq(r, replacement), m);
-                pr = mk_facet_proof(nullptr, fact, "seq-replace-all-definition");
+                pr = mk_facet_proof(nullptr, fact, "seq-replace-all-definition", &used);
             }
             m_ambient->replace_all_facet(*m_root).add(result, input, ra_pat, repl, dep, pr);
             // Untokenized: the root substitution would make the axiom conditional.
@@ -935,7 +953,20 @@ namespace smt {
         unsigned j = m_assumptions.size();
         m_assumptions.push_back(a);
         ctx.push_trail(push_back_vector(m_assumptions));
+        if (m.proofs_enabled()) {
+            m_assumption_facts.push_back(assumption_fact(a));
+            ctx.push_trail(push_back_vector(m_assumption_facts));
+        }
         return 2 * j + 1;
+    }
+
+    expr_ref theory_nseq::assumption_fact(assumption const& a) {
+        if (a.lit != null_literal) {
+            expr* atom = ctx.bool_var2expr(a.lit.var());
+            return expr_ref(a.lit.sign() ? m.mk_not(atom) : atom, m);
+        }
+        expr_ref eq(m.mk_eq(a.n1->get_expr(), a.n2->get_expr()), m);
+        return a.is_diseq ? expr_ref(m.mk_not(eq), m) : eq;
     }
 
     // Sequence-theory atoms are handled by their dedicated facets, not by
@@ -952,7 +983,8 @@ namespace smt {
         SASSERT(ctx.get_assignment(lit) == l_true);
         expr* atom = ctx.bool_var2expr(lit.var());
         // The outer context instantiates quantifiers; this backend only needs ground facts.
-        if (has_quantifiers(atom) || is_seq_theory_atom(m_seq, m_sk, atom))
+        if (has_quantifiers(atom) || is_seq_theory_atom(m_seq, m_sk, atom) || is_length_guard(atom) ||
+            is_withdrawn_bound(atom))
             return false;
         expr_ref e(lit.sign() ? m.mk_not(atom) : atom, m);
         unsigned idx = mk_dep(assumption(lit));
@@ -992,6 +1024,254 @@ namespace smt {
         if (m.is_eq(t, x, y) ? m.is_bool(x) : to_app(t)->get_family_id() == m.get_basic_family_id())
             return;
         add_root_literal(~lit);
+    }
+
+    static char const* const length_guard = "seq.length.guard";
+    static char const* const length_zero = "seq.length.zero";
+
+    bool theory_nseq::is_length_guard(expr* e) const {
+        return m_seq.is_skolem(e) && m_sk.is_skolem(symbol(length_guard), e);
+    }
+
+    // Every bound of a proposal contains the constant of this proposal. No
+    // other atom does, so this never holds for a fact from somewhere else.
+    bool theory_nseq::is_withdrawn_bound(expr* atom) {
+        if (m_num_length_guards == 0)
+            return false;
+        for (expr* t : subterms::ground(expr_ref(atom, m)))
+            if (m_seq.is_skolem(t) && m_sk.is_skolem(symbol(length_zero), t))
+                return t != m_length_zero || !has_length_guard();
+        return false;
+    }
+
+    bool theory_nseq::has_length_guard() {
+        return m_length_guard && ctx.b_internalized(m_length_guard) &&
+               ctx.get_assignment(ctx.get_literal(m_length_guard)) == l_true;
+    }
+
+    // The proposal fails. Go back to the assignment before the guard, for
+    // which the kept leaf was found. The clause holds because the guard occurs
+    // nowhere else.
+    void theory_nseq::withdraw_leaf_lengths() {
+        m_pending_assumptions.reset();
+        literal guard = ctx.get_literal(m_length_guard);
+        unsigned lvl = ctx.get_assign_level(guard);
+        literal_vector clause;
+        clause.push_back(~guard);
+        if (lvl > ctx.get_base_level() + 1)
+            clause.push_back(~ctx.assigned_literals()[ctx.get_decision_literal_pos(lvl - 1)]);
+        ctx.mk_th_axiom(get_id(), clause.size(), clause.data());
+    }
+
+    // The atoms for the bounds are created only now, so that they are gone
+    // again without the guard.
+    void theory_nseq::assign_proposed_bounds(literal guard) {
+        ctx.push_trail(restore_vector<literal_vector>(m_pending_assumptions, 0));
+        for (expr* b : m_proposed_bounds) {
+            literal lit = mk_literal(b);
+            ctx.mark_as_relevant(lit);
+            literal clause[] = { ~guard, lit };
+            ctx.mk_th_axiom(get_id(), 2, clause);
+            m_pending_assumptions.push_back(lit);
+        }
+    }
+
+    expr_ref theory_nseq::leaf_fact(assumption const& a) {
+        if (a.lit != null_literal) {
+            expr* atom = ctx.bool_var2expr(a.lit.var());
+            return expr_ref(a.lit.sign() ? m.mk_not(atom) : atom, m);
+        }
+        expr_ref eq(m.mk_eq(a.n1->get_expr(), a.n2->get_expr()), m);
+        return a.is_diseq ? expr_ref(m.mk_not(eq), m) : eq;
+    }
+
+    // What the search has to respect besides the facts in m_assumptions.
+    unsigned theory_nseq::num_obligations() {
+        return m_ambient->power_facet(*m_root).powers().size() + m_ambient->replace_all_facet(*m_root).obligations().size() +
+               m_ambient->stoi_facet(*m_root).terms().size() + m_ambient->ho_facet(*m_root).terms().size();
+    }
+
+    void theory_nseq::keep_leaf() {
+        m_leaf_is_kept = true;
+        m_num_leaf_obligations = num_obligations();
+        m_kept_leaf = nullptr;
+        m_leaf_facts.reset();
+        m_leaf_fact_refs.reset();
+        for (assumption const& a : m_assumptions) {
+            expr_ref fact = leaf_fact(a);
+            m_leaf_facts.insert(fact);
+            m_leaf_fact_refs.push_back(fact);
+        }
+    }
+
+    // A leaf for more facts is also one for the present ones.
+    bool theory_nseq::accept_kept_leaf() {
+        SASSERT(m_leaf_is_kept && !has_length_guard());
+        if (num_obligations() > m_num_leaf_obligations ||
+            !all_of(m_assumptions, [&](assumption const& a) { return m_leaf_facts.contains(leaf_fact(a)); })) {
+            m_leaf_is_kept = false;
+            m_kept_leaf = nullptr;
+            return false;
+        }
+        if (m_kept_leaf)
+            m_tree.set_sat_snapshot(m_kept_leaf.detach());
+        m_ambient->solver_facet(const_cast<seq::eq_tree::node&>(*m_tree.sat_snapshot())).reset_set_lengths();
+        return true;
+    }
+
+    // The terms that mk_value has to give a value of their own, without a
+    // length from the leaf.
+    void theory_nseq::get_open_terms(expr_ref_vector& lengths, ptr_vector<enode>& classes) {
+        auto& node = const_cast<seq::eq_tree::node&>(*m_tree.sat_snapshot());
+        expr_ref_vector tokens(m);
+        rational len;
+        for (unsigned v = 0; v < get_num_vars(); ++v) {
+            enode* n = get_enode(v)->get_root();
+            expr* e = get_expr(v);
+            if (!m_seq.is_seq(e) || n->get_th_var(get_id()) != static_cast<theory_var>(v) || !ctx.is_relevant(n))
+                continue;
+            tokens.reset();
+            m_ambient->eq_facet(node).eliminate(e, tokens);
+            for (expr* t : tokens) {
+                if (m.is_value(t) || m_seq.str.is_unit(t) || !ctx.e_internalized(t) || ctx.get_enode(t)->get_root() != n)
+                    continue;
+                expr_ref len_t(m_seq.str.mk_length(t), m);
+                m_th_rewriter(len_t);
+                if (!m_ambient->solver_facet(node).value(len_t, len)) {
+                    lengths.push_back(len_t);
+                    classes.push_back(n);
+                }
+            }
+        }
+    }
+
+    // The lengths that the leaf and arithmetic have in common. A proposal
+    // contains them, too, or arithmetic could move them when it takes others.
+    void theory_nseq::add_common_lengths(vector<std::pair<expr*, rational>>& proposal) {
+        auto& node = const_cast<seq::eq_tree::node&>(*m_tree.sat_snapshot());
+        auto& sf = m_ambient->solver_facet(node);
+        expr_ref_vector tokens(m);
+        for (unsigned v = 0; v < get_num_vars(); ++v) {
+            enode* n = get_enode(v)->get_root();
+            expr* e = get_expr(v);
+            if (!m_seq.is_seq(e) || m.is_value(e) || n->get_th_var(get_id()) != static_cast<theory_var>(v) || !ctx.is_relevant(n))
+                continue;
+            expr_ref len_e(m_seq.str.mk_length(e), m);
+            rational arith_len, leaf_len, len;
+            if (!ctx.e_internalized(len_e) || !get_num_value(len_e, arith_len))
+                continue;
+            tokens.reset();
+            m_ambient->eq_facet(node).eliminate(e, tokens);
+            bool known = true;
+            for (expr* t : tokens) {
+                expr_ref len_t(m_seq.str.mk_length(t), m);
+                m_th_rewriter(len_t);
+                known = known && (sf.value(len_t, len) || sf.leaf_lengths()->find(len_t, len));
+                leaf_len += len;
+            }
+            if (known && leaf_len == arith_len)
+                proposal.push_back({ ctx.get_enode(len_e)->get_expr(), arith_len });
+        }
+    }
+
+    // The axioms of str.substr and str.at define the length from other values.
+    bool theory_nseq::is_defined_length(expr* len) const {
+        expr* s = nullptr;
+        return m_seq.str.is_length(len, s) && (m_seq.str.is_extract(s) || m_seq.str.is_at(s));
+    }
+
+    // The leaf can depend on lengths that value() does not have, such as the
+    // length of a datatype field (|x| < |y| for x != y). If arithmetic has
+    // the same lengths, the model can use them. Otherwise propose them.
+    // Terms of the sequence theory are not proposed: their axioms relate the
+    // length to other values, which the leaf does not know.
+    bool theory_nseq::propose_leaf_lengths() {
+        unsigned const max_proposals = 8;
+        // The lengths of a leaf would pull arithmetic back from the value that
+        // it has found for an objective.
+        if (!m_tree.sat_snapshot() || m.proofs_enabled() || ctx.clause_proof_active() || ctx.get_fparams().m_has_objective)
+            return false;
+        auto& sf = m_ambient->solver_facet(const_cast<seq::eq_tree::node&>(*m_tree.sat_snapshot()));
+        auto const* lengths = sf.leaf_lengths();
+        if (!lengths || lengths->empty())
+            return false;
+        bool agree = true;
+        vector<std::pair<expr*, rational>> proposal;
+        rational val;
+        for (auto const& [t, len] : *lengths) {
+            app* s = to_app(to_app(t)->get_arg(0));
+            if (s->get_family_id() == m_seq.get_family_id() || !ctx.e_internalized(t) || !ctx.is_relevant(s))
+                continue;
+            agree &= get_num_value(t, val) && val == len;
+            proposal.push_back({ t, len });
+        }
+        // Folds and maps are unfolded for the lengths that arithmetic has.
+        if (!agree && (m_num_length_proposals >= max_proposals || !m_ambient->ho_facet(*m_root).terms().empty()))
+            return false;
+        expr_ref_vector open(m);
+        ptr_vector<enode> classes;
+        get_open_terms(open, classes);
+        if (open.empty())
+            return false;
+        if (agree) {
+            // Any other open term keeps a fresh value, which differs from all others.
+            rational leaf_len, lo, hi;
+            for (unsigned i = 0; i < open.size(); ++i) {
+                if (!get_num_value(open.get(i), val)) {
+                    if (lengths->find(open.get(i), leaf_len))
+                        sf.set_length(open.get(i), leaf_len);
+                    continue;
+                }
+                if (val.is_neg())
+                    continue;
+                if (lower_bound(open.get(i), lo) && upper_bound(open.get(i), hi) && lo == hi) {
+                    sf.set_length(open.get(i), val);
+                    continue;
+                }
+                for (enode* s : *classes[i]) {
+                    expr_ref len_s(m_seq.str.mk_length(s->get_expr()), m);
+                    if ((lengths->find(len_s, leaf_len) && leaf_len == val) ||
+                        (ctx.is_relevant(s) && is_defined_length(len_s))) {
+                        sf.set_length(open.get(i), val);
+                        break;
+                    }
+                }
+            }
+            return false;
+        }
+        if (has_length_guard()) {
+            withdraw_leaf_lengths();
+            return true;
+        }
+        ++m_num_length_proposals;
+        m_num_guarded_searches = 0;
+        add_common_lengths(proposal);
+        keep_leaf();
+        expr_ref id(m_autil.mk_int(m_num_length_guards++), m);
+        m_length_guard = m_sk.mk(symbol(length_guard), id, nullptr, nullptr, nullptr, m.mk_bool_sort());
+        m_length_zero = m_sk.mk(symbol(length_zero), id, nullptr, nullptr, nullptr, m_autil.mk_int());
+        m_proposed_bounds.reset();
+        auto propose = [&](expr* t, rational const& v) {
+            m_proposed_bounds.push_back(m_autil.mk_le(t, m_autil.mk_int(v)));
+            m_proposed_bounds.push_back(m_autil.mk_ge(t, m_autil.mk_int(v)));
+        };
+        propose(m_length_zero, rational::zero());
+        for (auto const& [t, len] : proposal)
+            propose(m_autil.mk_add(t, m_length_zero), len);
+        literal guard = mk_literal(m_length_guard);
+        ctx.mark_as_relevant(guard);
+        ctx.force_phase(guard);
+        ctx.set_true_first_flag(guard.var());
+        m_pending_assumptions.reset();
+        m_pending_assumptions.push_back(guard);
+        ctx.push_trail(restore_vector<literal_vector>(m_pending_assumptions, 0));
+        return true;
+    }
+
+    final_check_status theory_nseq::accept_leaf() {
+        if (m_num_unhandled || !m_ambient->ho_facet(*m_root).is_satisfied())
+            return FC_GIVEUP;
+        return propose_leaf_lengths() ? FC_CONTINUE : FC_DONE;
     }
 
     bool theory_nseq::is_shared(theory_var v) const {
@@ -1047,38 +1327,50 @@ namespace smt {
     void theory_nseq::report_conflict(seq::eq_tree::dep_tracker dep, proof* pr) {
         vector<unsigned, false> idxs;
         m_tree.dep_mgr().linearize(dep, idxs);
-        // The state proof retains all input facts, not just a dependency
+        // A core closure assumes just the facts of the leaves of dep. A
+        // state proof retains all input facts, not just a dependency
         // projection. Keep their SMT premises when publishing its clause.
-        if (pr)
+        bool core = pr && m_proofs.core_mode();
+        if (pr && !core)
             for (unsigned i = 0; i < m_assumptions.size(); ++i)
                 if (!idxs.contains(2 * i + 1))
                     idxs.push_back(2 * i + 1);
+        // Different premises can give the same literal, e.g. an assumption
+        // and a fact of m_proof_context. ctx.mk_clause drops repeats from
+        // the clause, but the seq-conflict fact below would keep them.
         literal_vector clause;
+        uint_set in_clause;
+        auto add_literal = [&](literal lit) {
+            if (!in_clause.contains(lit.index())) {
+                in_clause.insert(lit.index());
+                clause.push_back(lit);
+            }
+        };
         for (unsigned idx : idxs) {
             if ((idx & 1) == 0) {
                 // Exhausted splits discharge their local choices.
                 if (expr* e = m_ambient->external_conditional_dep_expr(idx / 2))
-                    clause.push_back(~mk_literal(e));
+                    add_literal(~mk_literal(e));
                 continue;
             }
             assumption const& a = m_assumptions[idx / 2];
             if (a.lit != null_literal) {
                 SASSERT(ctx.get_assignment(a.lit) == l_true);
-                clause.push_back(~a.lit);
+                add_literal(~a.lit);
             }
             else if (a.is_diseq) {
                 // Lazily create the equality literal only if needed here.
                 SASSERT(a.n1->get_root() != a.n2->get_root());
-                clause.push_back(mk_eq(a.n1->get_expr(), a.n2->get_expr(), false));
+                add_literal(mk_eq(a.n1->get_expr(), a.n2->get_expr(), false));
             }
             else {
                 SASSERT(a.n1->get_root() == a.n2->get_root());
-                clause.push_back(~mk_eq(a.n1->get_expr(), a.n2->get_expr(), false));
+                add_literal(~mk_eq(a.n1->get_expr(), a.n2->get_expr(), false));
             }
         }
-        if (pr)
+        if (pr && !core)
             for (expr* e : m_proof_context)
-                clause.push_back(~mk_literal(e));
+                add_literal(~mk_literal(e));
         for (literal lit : clause)
             ctx.mark_as_relevant(lit);
         if (pr) {
@@ -1091,8 +1383,11 @@ namespace smt {
             expr_ref input(mk_and(antecedents), m);
             expr_ref fact(mk_or(disjuncts), m);
             expr_ref bridge(m.mk_implies(input, m_proofs.get_fact()), m);
+            // The facts a core closure assumes are the antecedents, up to
+            // the orientation of equalities: its bridge needs no premises.
             proof_ref_vector inputs(m);
-            m_proofs.append_input_proofs(inputs);
+            if (!core)
+                m_proofs.append_input_proofs(inputs);
             proof_ref_vector premises(m);
             premises.push_back(m_seq.mk_proof(symbol("seq-input"), inputs, bridge));
             premises.push_back(pr);
@@ -1147,6 +1442,9 @@ namespace smt {
         // unconstrained sequence variable.
         auto mk_length_correct_fresh_value = [&](expr* t) -> expr* {
             expr* fallback = m_factory->get_fresh_value(t->get_sort());
+            // May not be referenced yet; evaluating the length of t below can
+            // create and release terms that share it.
+            m_factory->add_trail(fallback);
             if (!sf)
                 return fallback;
             rational len;
@@ -1383,7 +1681,7 @@ namespace smt {
                 if (check_stoi_coherence()) {
                     if (branch_stoi_digit())
                         return FC_CONTINUE;
-                    return m_num_unhandled || !hf.is_satisfied() ? FC_GIVEUP : FC_DONE;
+                    return accept_leaf();
                 }
                 m_pending_assumptions.reset();
                 return FC_CONTINUE;
@@ -1396,6 +1694,17 @@ namespace smt {
         }
 
         flush_assigned_literals();
+        if (m_leaf_is_kept) {
+            if (has_length_guard()) {
+                if (!m_kept_leaf)
+                    m_kept_leaf = m_tree.detach_sat_snapshot();
+            }
+            else if (accept_kept_leaf()) {
+                if (!check_stoi_coherence() || branch_stoi_digit())
+                    return FC_CONTINUE;
+                return m_num_unhandled || !hf.is_satisfied() ? FC_GIVEUP : FC_DONE;
+            }
+        }
         seq::eq_tree::dep_tracker letter_dep = nullptr;
         if (!m.proofs_enabled() && m_ambient->mem_facet(*m_root).check_letter_conflict(m_ambient->eq_facet(*m_root), letter_dep)) {
             ++m_num_letter_refuted;
@@ -1436,11 +1745,19 @@ namespace smt {
         }
         // Keep the head start cumulative across final checks; conversion coherence takes precedence.
         unsigned const search_start = m_tree.get_stats().m_num_dfs_nodes;
-        if (!conversions && search_start - m_num_equal_search_nodes >= fixed_length_head_start && check_fixed_lengths())
+        bool guarded = has_length_guard();
+        if (!guarded && !conversions && search_start - m_num_equal_search_nodes >= fixed_length_head_start && check_fixed_lengths())
             return FC_CONTINUE;
         // Skip depth bounds that cannot cover the freshly flushed work.
         m_tree.set_min_search_depth(m_lits_qhead);
         bool fixed_lengths = !conversions && check_fixed_lengths(false);
+        if (guarded) {
+            conversions = fixed_lengths = false;
+            if (++m_num_guarded_searches > 4) {
+                withdraw_leaf_lengths();
+                return FC_CONTINUE;
+            }
+        }
         stx::search_result res;
         m_proof_context.reset();
         try {
@@ -1448,6 +1765,10 @@ namespace smt {
                 m_tree.set_max_nodes(conversions || !m_fixed_length_guards.empty() ?
                                      m_tree.get_stats().m_num_dfs_nodes + 128 :
                                      fixed_length_head_start + m_num_equal_search_nodes);
+            else if (guarded)
+                // Lengths that the leaf only happened to have make some words
+                // hard to find. Do not spend much on them.
+                m_tree.set_max_nodes(search_start + 256);
             res = m_tree.solve();
             m_tree.set_max_nodes(0);
             if (fixed_lengths &&
@@ -1488,6 +1809,13 @@ namespace smt {
             }
         }
 #endif
+        if (guarded) {
+            m_num_equal_search_nodes += m_tree.get_stats().m_num_dfs_nodes - search_start;
+            if (res != stx::search_result::sat && !m.limit().is_canceled()) {
+                withdraw_leaf_lengths();
+                return FC_CONTINUE;
+            }
+        }
         bool second_search = false;
         if (res != stx::search_result::sat && res != stx::search_result::unsat) {
             // Reconcile digits only after word search stalls, not at its preliminary node budget.
@@ -1577,7 +1905,7 @@ namespace smt {
             // Refute word/regex constraints before unfolding numeric conversions.
             if (!check_stoi_coherence())
                 return FC_CONTINUE;
-            return m_num_unhandled || !hf.is_satisfied() ? FC_GIVEUP : FC_DONE;
+            return accept_leaf();
         }
 
         case stx::search_result::unsat: {
@@ -1698,6 +2026,9 @@ namespace smt {
 
     void theory_nseq::init_search_eh() {
         m_stoi_sat_head_start = m_tree.get_stats().m_num_sat;
+        m_num_length_proposals = 0;
+        m_leaf_is_kept = false;
+        m_kept_leaf = nullptr;
     }
 
     void theory_nseq::push_scope_eh() {
@@ -1712,7 +2043,9 @@ namespace smt {
     }
 
     theory* theory_nseq::mk_fresh(context* new_ctx) {
-        return alloc(theory_nseq, *new_ctx);
+        auto* th = alloc(theory_nseq, *new_ctx);
+        th->m_num_length_guards = m_num_length_guards; // a copy can have clauses with the old guards
+        return th;
     }
 
     void theory_nseq::display(std::ostream& out) const {
@@ -1733,6 +2066,23 @@ namespace smt {
         seq::ho_facet const& hf = m_ambient->ho_facet(*m_root);
         st.update("nseq length axioms", hf.num_length_axioms());
         st.update("nseq ho unfolds", hf.num_ho_unfolds());
+        if (m.proofs_enabled()) {
+            auto const& ps = m_tree.dep_mgr().get_stats();
+            st.update("nseq proof steps projected", ps.m_projected);
+            st.update("nseq proof premises projected", ps.m_projected_premises);
+            st.update("nseq proof leaf hypotheses", ps.m_leaf_hypotheses);
+            st.update("nseq proof sources skipped", ps.m_skipped_sources);
+            st.update("nseq proof steps full", ps.m_unprojected);
+            st.update("nseq proof premises full", ps.m_unprojected_premises);
+            st.update("nseq proof cited outside context", m_proofs.num_cited_outside());
+            auto const& ts = m_proofs.get_stats();
+            st.update("nseq proof frames full", ts.m_full_frames);
+            st.update("nseq proof frames projected", ts.m_projected_frames);
+            st.update("nseq proof core closures", ts.m_core_closures);
+            st.update("nseq proof direct refutations", ts.m_direct_refutations);
+            st.update("nseq proof choices pruned", ts.m_pruned_choices);
+            st.update("nseq proof aborted branches", ts.m_aborted_branches);
+        }
         m_tree.collect_statistics(st);
     }
 

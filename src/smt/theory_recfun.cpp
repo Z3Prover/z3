@@ -95,6 +95,7 @@ namespace smt {
         m_guard2pending.reset();
         m_guards.reset();
         m_guards_lim.reset();
+        m_reactivate_guards = false;
     }
 
     /*
@@ -137,6 +138,11 @@ namespace smt {
                 }
             }
             m_guards.shrink(start);
+            // The clauses that activate the enabled guards are asserted when a round starts
+            // (should_research). Those asserted in a popped user scope are gone, while the
+            // guards stay enabled: they are no longer assumed false and their case predicates
+            // are no longer tied to their conditions. Activate them again before the next check.
+            m_reactivate_guards = !m_enabled_guards.empty();
         }
         m_guards_lim.shrink(m_guards_lim.size() - num_scopes);
         
@@ -459,6 +465,11 @@ namespace smt {
     }
 
     void theory_recfun::add_theory_assumptions(expr_ref_vector & assumptions) {
+        if (m_reactivate_guards) {
+            m_reactivate_guards = false;
+            for (expr* g : m_enabled_guards)
+                push_guard(g);
+        }
         if (u().has_rec_defs() || !m_disabled_guards.empty()) {
             app_ref dlimit = m_util.mk_num_rounds_pred(m_num_rounds);
             TRACEFN("add_theory_assumption " << dlimit);

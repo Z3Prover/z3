@@ -1,0 +1,6 @@
+(declare-const x Int)
+(declare-const y Int)
+(assert (or (>= x 2) (>= y 2)))
+(assert (or (<= x 1) (>= y 2)))
+(assert (< y 2))
+(check-sat)

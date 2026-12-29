@@ -1,0 +1,9 @@
+{
+ "rule": "mp",
+ "description": "an asserted implication is rewritten to a disjunction",
+ "expect": {
+  "scripts": {
+   "via rewrite": "ACCEPT"
+  }
+ }
+}

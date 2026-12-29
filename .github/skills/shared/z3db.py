@@ -279,9 +279,53 @@ def run_z3(
 def parse_model(stdout: str) -> Optional[dict]:
     """Pull define-fun entries from a (get-model) response."""
     model = {}
-    for m in re.finditer(r"\(define-fun\s+(\S+)\s+\(\)\s+\S+\s+(.+?)\)", stdout):
-        model[m.group(1)] = m.group(2).strip()
+    for m in re.finditer(r"\(define-fun\s+(\S+)\s+\(\)\s+", stdout):
+        sort_start = _skip_space(stdout, m.end())
+        _, value_start = _read_sexpr(stdout, sort_start)
+        value_start = _skip_space(stdout, value_start)
+        _, value_end = _read_sexpr(stdout, value_start)
+        model[m.group(1)] = stdout[value_start:value_end]
     return model if model else None
+
+
+def _skip_space(text: str, start: int) -> int:
+    while start < len(text) and text[start].isspace():
+        start += 1
+    return start
+
+
+def _read_sexpr(text: str, start: int) -> tuple[str, int]:
+    """Read one SMT-LIB atom or balanced expression from ``start``."""
+    if start >= len(text):
+        return "", start
+    if text[start] != "(":
+        end = start
+        while end < len(text) and not text[end].isspace() and text[end] != ")":
+            end += 1
+        return text[start:end], end
+
+    depth = 0
+    in_quoted_symbol = False
+    escaped = False
+    for end in range(start, len(text)):
+        char = text[end]
+        if in_quoted_symbol:
+            if escaped:
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif char == "|":
+                in_quoted_symbol = False
+            continue
+        if char == "|":
+            in_quoted_symbol = True
+        elif char == "(":
+            depth += 1
+        elif char == ")":
+            depth -= 1
+            if depth == 0:
+                return text[start : end + 1], end + 1
+    return text[start:], len(text)
 
 
 def parse_stats(stdout: str) -> Optional[dict]:

@@ -1,0 +1,5 @@
+(declare-const p Bool) (declare-const x Int) (declare-const y Int)
+(assert (= (ite p x y) 5))
+(assert (not (= x 5)))
+(assert (not (= y 5)))
+(check-sat)

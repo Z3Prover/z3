@@ -1,0 +1,10 @@
+{
+ "rule": "asserted",
+ "description": "a binary disjunction asserted with both disjuncts false",
+ "expect": {
+  "scripts": {
+   "atom over Bool": "ACCEPT",
+   "or": "ACCEPT"
+  }
+ }
+}

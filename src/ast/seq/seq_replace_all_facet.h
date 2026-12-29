@@ -60,7 +60,7 @@ namespace seq {
             str_replace_all ra(r, i, p, t, dep, pr);
             if (!pr && m_dm.proofs_enabled()) {
                 seq_util u(m);
-                ra.m_proof = m_dm.mk_proof(rule, ra.fact(u));
+                ra.m_proof = m_dm.mk_proof(rule, ra.fact(u), dep, {});
             }
             m_ras.push_back(ra);
             m_trail.push(push_back_trail<str_replace_all>(m_ras));

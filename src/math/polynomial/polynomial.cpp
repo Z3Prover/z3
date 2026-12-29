@@ -1937,6 +1937,23 @@ namespace polynomial {
             numeral_vector     m_tmp_as;
             monomial_vector    m_tmp_ms;
 
+            // Erase a cancelled remainder term and keep the remaining slots packed.
+            void erase_zero(unsigned pos) {
+                monomial* removed = m_tmp_ms[pos];
+                m_m2pos.reset(removed);
+                if (pos != m_tmp_ms.size() - 1) {
+                    monomial* moved = m_tmp_ms.back();
+                    m_tmp_ms[pos] = moved;
+                    swap(m_tmp_as[pos], m_tmp_as.back());
+                    m_m2pos.reset(moved);
+                    m_m2pos.set(moved, pos);
+                }
+                m_owner->m_manager.reset(m_tmp_as.back());
+                m_tmp_as.pop_back();
+                m_tmp_ms.pop_back();
+                m_owner->dec_ref(removed);
+            }
+
             /**
                \brief Remove zeros from m_tmp_as & m_tmp_ms.
                The reference counters of eliminated m_tmp_ms are decremented.
@@ -2032,7 +2049,7 @@ namespace polynomial {
 
                The reference counter of new monomials added into the buffer is increased.
             */
-            template<typename PolyType, bool CheckZeros>
+            template<typename PolyType, bool CheckZeros, bool EraseZeros = false>
             void addmul_core(numeral const & a, monomial const * m, PolyType const * p) {
                 numeral_manager & mng = m_owner->m_manager;
                 if (mng.is_zero(a))
@@ -2046,7 +2063,8 @@ namespace polynomial {
                     m2 = m_owner->mul(m, m2);
                     unsigned pos  = m_m2pos.get(m2);
                     if (pos == UINT_MAX) {
-                        m_m2pos.set(m2, m_tmp_ms.size());
+                        pos = m_tmp_ms.size();
+                        m_m2pos.set(m2, pos);
                         m_tmp_ms.push_back(m2);
                         m_owner->inc_ref(m2);
                         m_tmp_as.push_back(numeral());
@@ -2054,6 +2072,10 @@ namespace polynomial {
                     }
                     else {
                         mng.addmul(m_tmp_as[pos], a, p->a(i), m_tmp_as[pos]);
+                    }
+                    if constexpr (EraseZeros) {
+                        if (mng.is_zero(m_tmp_as[pos]))
+                            erase_zero(pos);
                     }
                 }
             }
@@ -5541,7 +5563,7 @@ namespace polynomial {
                 m_manager.div(a_r, a_q, a_r_q);
                 C.add(a_r_q, m_r_q);       // C <- C + (a_r/a_q)*(m_r/m_q)
                 m_manager.neg(a_r_q);
-                R.addmul(a_r_q, m_r_q, q); // R <- R - (a_r/a_q)*(m_r/m_q)*Q
+                R.addmul_core<polynomial, false, true>(a_r_q, m_r_q, q); // R <- R - (a_r/a_q)*(m_r/m_q)*Q
             }
         }
 
@@ -7024,9 +7046,9 @@ namespace polynomial {
             var x, var y,
             unsigned deg_y,
             uint64_t prime,
-            vector<upolynomial::scoped_numeral_vector*> const & q_coeffs,
-            vector<upolynomial::scoped_numeral_vector*> const & F1_coeffs,
-            vector<upolynomial::scoped_numeral_vector*> const & F2_coeffs,
+            scoped_ptr_vector<upolynomial::scoped_numeral_vector> const & q_coeffs,
+            scoped_ptr_vector<upolynomial::scoped_numeral_vector> const & F1_coeffs,
+            scoped_ptr_vector<upolynomial::scoped_numeral_vector> const & F2_coeffs,
             polynomial_ref & F1_out,
             polynomial_ref & F2_out) {
 
@@ -7096,9 +7118,9 @@ namespace polynomial {
             upolynomial::scoped_numeral_vector const & s_vec,
             upolynomial::scoped_numeral_vector const & t_vec,
             numeral const & lc_val,
-            vector<upolynomial::scoped_numeral_vector*> const & q_coeffs,
-            vector<upolynomial::scoped_numeral_vector*> & F1_coeffs,
-            vector<upolynomial::scoped_numeral_vector*> & F2_coeffs) {
+            scoped_ptr_vector<upolynomial::scoped_numeral_vector> const & q_coeffs,
+            scoped_ptr_vector<upolynomial::scoped_numeral_vector> & F1_coeffs,
+            scoped_ptr_vector<upolynomial::scoped_numeral_vector> & F2_coeffs) {
 
             auto & nm = upm().m();
             auto & znm = zp_upm.m();
@@ -7160,9 +7182,9 @@ namespace polynomial {
             upolynomial::scoped_numeral_vector const & f1_p,
             upolynomial::scoped_numeral_vector const & f2_p,
             numeral const & lc_val,
-            vector<upolynomial::scoped_numeral_vector*> & q_coeffs,
-            vector<upolynomial::scoped_numeral_vector*> & F1_coeffs,
-            vector<upolynomial::scoped_numeral_vector*> & F2_coeffs) {
+            scoped_ptr_vector<upolynomial::scoped_numeral_vector> & q_coeffs,
+            scoped_ptr_vector<upolynomial::scoped_numeral_vector> & F1_coeffs,
+            scoped_ptr_vector<upolynomial::scoped_numeral_vector> & F2_coeffs) {
 
             auto & nm = upm().m();
             auto & znm = zp_upm.m();
@@ -7170,21 +7192,19 @@ namespace polynomial {
             for (unsigned j = 0; j <= deg_y; j++) {
                 polynomial_ref cj(pm());
                 cj = coeff(q, y, j);
-                auto * vec = alloc(upolynomial::scoped_numeral_vector, nm);
+                scoped_ptr<upolynomial::scoped_numeral_vector> vec = alloc(upolynomial::scoped_numeral_vector, nm);
                 if (!is_zero(cj) && is_univariate(cj))
                     upm().to_numeral_vector(cj, *vec);
                 else if (!is_zero(cj) && is_const(cj)) {
                     vec->push_back(numeral());
                     nm.set(vec->back(), cj->a(0));
                 }
-                else if (!is_zero(cj)) {
-                    dealloc(vec);
+                else if (!is_zero(cj))
                     return false;
-                }
                 for (unsigned i = 0; i < vec->size(); i++)
                     znm.p_normalize((*vec)[i]);
                 zp_upm.trim(*vec);
-                q_coeffs.push_back(vec);
+                q_coeffs.push_back(std::move(vec));
             }
 
             // Initialize lifted factor coefficient arrays
@@ -7298,27 +7318,20 @@ namespace polynomial {
             if (d_vec.size() != 1 || !znm.is_one(d_vec[0]))
                 return false;
 
-            vector<upolynomial::scoped_numeral_vector*> q_coeffs, F1_coeffs, F2_coeffs;
+            // Scoped, because the calls below throw when the resource limit is exceeded.
+            scoped_ptr_vector<upolynomial::scoped_numeral_vector> q_coeffs, F1_coeffs, F2_coeffs;
             if (!extract_and_init_lift_coefficients(zp_upm, q, y, deg_y,
                                                     f1_p, f2_p, lc_val,
-                                                    q_coeffs, F1_coeffs, F2_coeffs)) {
-                for (auto * v : q_coeffs) dealloc(v);
+                                                    q_coeffs, F1_coeffs, F2_coeffs))
                 return false;
-            }
 
             hensel_lift_coefficients(zp_upm, deg_y, f1_p, f2_p,
                                      s_vec, t_vec, lc_val,
                                      q_coeffs, F1_coeffs, F2_coeffs);
 
-            bool ok = reconstruct_lifted_factors(q, x, y, deg_y, prime,
-                                                  q_coeffs, F1_coeffs, F2_coeffs,
-                                                  F1_out, F2_out);
-
-            for (auto * v : q_coeffs) dealloc(v);
-            for (auto * v : F1_coeffs) dealloc(v);
-            for (auto * v : F2_coeffs) dealloc(v);
-
-            return ok;
+            return reconstruct_lifted_factors(q, x, y, deg_y, prime,
+                                              q_coeffs, F1_coeffs, F2_coeffs,
+                                              F1_out, F2_out);
         }
 
         // Evaluation points used for multivariate factorization

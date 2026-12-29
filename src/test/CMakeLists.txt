@@ -17,8 +17,10 @@ add_executable(test-z3
   api_polynomial.cpp
   api_pb.cpp
   api_datalog.cpp
+  api_interrupt.cpp
   api_qbmc_recursive.cpp
   parametric_datatype.cpp
+  arith_axioms_rlimit.cpp
   arith_rewriter.cpp
   arith_simplifier_plugin.cpp
   ast.cpp
@@ -36,7 +38,9 @@ add_executable(test-z3
   tactic_unused_params.cpp
   qfbv_default_params.cpp
   bv_canonical_sums.cpp
+  bvarray2uf.cpp
   tactic_scope.cpp
+  tactic_cleanup.cpp
   cube_clause.cpp
   datalog_parser.cpp
   ddnf.cpp
@@ -53,6 +57,7 @@ add_executable(test-z3
   dlist.cpp
   egraph.cpp
   elim_uncnstr.cpp
+  intblast.cpp
   escaped.cpp
   euf_assoc_plugin.cpp
   euf_bv_plugin.cpp
@@ -83,7 +88,10 @@ add_executable(test-z3
   horn_subsume_model_converter.cpp
   horner.cpp
   hwf.cpp
+  inc_sat_solver_interrupt.cpp
   inc_sat_solver_pop.cpp
+  inc_sat_solver_push.cpp
+  inc_sat_solver_translate.cpp
   inf_rational.cpp
   interval.cpp
   karr.cpp
@@ -93,6 +101,7 @@ add_executable(test-z3
   list.cpp
   main.cpp
   macro_decl_parameter.cpp
+  nseq_model_lengths.cpp
   map.cpp
   matcher.cpp
   memory.cpp
@@ -113,6 +122,7 @@ add_executable(test-z3
   nlarith_util.cpp
   nla_intervals.cpp
   nlsat.cpp
+  nnf_interrupt.cpp
   no_overflow.cpp
   object_allocator.cpp
   old_interval.cpp
@@ -132,6 +142,7 @@ add_executable(test-z3
   ff_solver.cpp
   ff_euf.cpp
   ff_native_proof.cpp
+  ff_unsat_cores.cpp
   finite_field.cpp
   polynomial.cpp
   polynomial_factorization.cpp
@@ -154,8 +165,11 @@ add_executable(test-z3
   regex_range_collapse.cpp
   sat_local_search.cpp
   sat_config.cpp
+  sat_euf_recfun_assumptions.cpp
+  sat_euf_stale_bool_var.cpp
   sat_lookahead.cpp
   sat_stale_lowest.cpp
+  sat_allocator.cpp
   sat_user_scope.cpp
   sat_smt_proof_reinit.cpp
   sat_smt_proof_scope.cpp
@@ -170,6 +184,7 @@ add_executable(test-z3
   seq_parikh.cpp
   seq_eq_approx.cpp
   seq_solver_facet.cpp
+  seq_solver_interrupt.cpp
   seq_eq_facet.cpp
   seq_ho_facet.cpp
   seq_lex_facet.cpp
@@ -193,6 +208,7 @@ add_executable(test-z3
   smt_context.cpp
   smt_context_pop.cpp
   solver_pool.cpp
+  solver_translate.cpp
   sorting_network.cpp
   spacer.cpp
   stack.cpp

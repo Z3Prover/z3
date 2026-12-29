@@ -49,7 +49,7 @@ namespace seq {
         proof_ref substitution(m_dm.substitution_proof(), m);
         if (m_dm.proofs_enabled() && !substitution) {
             expr_ref fact = substitution_fact(u, var, repl);
-            substitution = m_dm.mk_proof(symbol("seq-substitute"), fact);
+            substitution = m_dm.mk_proof(symbol("seq-substitute"), fact, subst_dep, {});
         }
         m_subst.push_back(subst_entry(m, var, repl, subst_dep, substitution, m_trail.get_num_scopes()));
         m_trail.push(push_back_trail<subst_entry>(m_subst));
@@ -116,7 +116,8 @@ namespace seq {
                 out.push_back(&eq);
     }
 
-    bool eq_facet::get_subst(expr* var, expr_ref_vector& out, eq_tree::dep_tracker* dep) const {
+    bool eq_facet::get_subst(expr* var, expr_ref_vector& out, eq_tree::dep_tracker* dep,
+                             proof_ref_vector* used) const {
         for (unsigned i = m_subst.size(); i-- > 0; ) {
             if (m_subst[i].m_var == var) {
                 if (m_subst[i].m_scope < m_trail.get_num_scopes())
@@ -125,6 +126,9 @@ namespace seq {
                 out.append(m_subst[i].m_repl);
                 if (dep)
                     *dep = m_dm.mk_join(*dep, m_subst[i].m_dep);
+                proof* pr = m_subst[i].m_proof;
+                if (used && pr && !used->contains(pr))
+                    used->push_back(pr);
                 return true;
             }
         }
@@ -137,7 +141,8 @@ namespace seq {
         eliminate(in, out);
     }
 
-    void eq_facet::eliminate(expr_ref_vector const& in, expr_ref_vector& out, eq_tree::dep_tracker* dep) const {
+    void eq_facet::eliminate(expr_ref_vector const& in, expr_ref_vector& out, eq_tree::dep_tracker* dep,
+                             proof_ref_vector* used) const {
         out.reset();
         ptr_vector<expr> todo;
         expr_fast_mark1 on_stack;
@@ -152,7 +157,7 @@ namespace seq {
             todo.pop_back();
             on_stack.reset_mark(t);
             expr_ref_vector repl(m);
-            if (!on_stack.is_marked(t) && get_subst(t, repl, dep)) {
+            if (!on_stack.is_marked(t) && get_subst(t, repl, dep, used)) {
                 for (unsigned i = repl.size(); i-- > 0; )
                     push_token(repl.get(i));
             }
@@ -213,7 +218,7 @@ namespace seq {
         if (!m_rw.reduce_eq(L, R, new_eqs, eq_changed)) {
             if (m_dm.proofs_enabled()) {
                 expr_ref fact(m.mk_false(), m);
-                m_dm.mk_proof(symbol("seq-eq-clash"), fact, {eq.m_proof});
+                m_dm.mk_proof(symbol("seq-eq-clash"), fact, eq.m_dep, {eq.m_proof});
             }
             conflict = true;
             conflict_dep = eq.m_dep;
@@ -403,7 +408,7 @@ namespace seq {
         if (dm && dm->proofs_enabled()) {
             seq_util u(mgr);
             expr_ref fact = substitution_fact(u, var, repl);
-            substitution = premise ? dm->mk_proof(rule, fact, {premise}) : dm->mk_proof(rule, fact);
+            substitution = premise ? dm->mk_proof(rule, fact, subst_dep, {premise}) : dm->mk_proof(rule, fact, subst_dep, {});
         }
         proof* no_substitution = nullptr;
         flet<proof*> scoped_substitution(dm ? dm->substitution_proof_ref() : no_substitution, substitution.get());
@@ -979,7 +984,7 @@ namespace seq {
         proof_ref substitution(m_dm.substitution_proof(), m);
         if (m_dm.proofs_enabled() && !substitution) {
             expr_ref fact = substitution_fact(u, var, repl);
-            substitution = m_dm.mk_proof(symbol("seq-substitute"), fact);
+            substitution = m_dm.mk_proof(symbol("seq-substitute"), fact, subst_dep, {});
         }
         for (unsigned i = 0; i < m_diseqs.size(); ++i) {
             if (!m_diseqs[i].active())
@@ -1084,7 +1089,7 @@ namespace seq {
             if (L.empty() && R.empty()) {
                 if (m_dm.proofs_enabled()) {
                     expr_ref fact(m.mk_false(), m);
-                    m_dm.mk_proof(symbol("seq-deq-identical"), fact, {dq.m_proof});
+                    m_dm.mk_proof(symbol("seq-deq-identical"), fact, dq.m_dep, {dq.m_proof});
                 }
                 // both sides forced identical: the disequation cannot hold.
                 conflict = true;

@@ -1,0 +1,5 @@
+{
+ "rule": "log eq2bit",
+ "description": "an equality of 2-bit slices contradicts a disequality of one of their bits",
+ "expect": {}
+}

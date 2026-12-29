@@ -14,6 +14,7 @@ _INSTALL = ".github/scripts/install-pulse-checker-toolchains.sh"
 _NIGHTLY_GUARD = """\
       github.event_name != 'workflow_run' ||
       (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.display_title != 'Nightly Build (artifacts only)' &&
        github.event.workflow_run.path == '.github/workflows/nightly.yml' &&
        github.event.workflow_run.head_repository.full_name == github.repository &&
        github.event.workflow_run.head_branch == github.event.repository.default_branch &&
@@ -138,7 +139,7 @@ class TestPulseCheckerWorkflows(unittest.TestCase):
                 self.assertIn(_NIGHTLY_GUARD, job)
                 source_ref = (
                     "(github.event_name == 'workflow_run' || github.event_name == 'workflow_dispatch') && "
-                    "'feat/fstar-independent-proof-checker'"
+                    "'arena'"
                     if name == "pulse-checker-build.yml" else "github.event.workflow_run.head_sha")
                 self.assertIn(f"ref: ${{{{ {source_ref} || "
                               "github.event.pull_request.head.sha || github.sha }}", job)

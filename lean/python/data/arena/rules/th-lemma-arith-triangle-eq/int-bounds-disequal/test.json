@@ -1,0 +1,9 @@
+{
+ "rule": "th-lemma arith triangle-eq",
+ "description": "Two Int constants bounded both ways by each other are asserted different.",
+ "expect": {
+  "scripts": {
+   "Int, ternary": "ACCEPT"
+  }
+ }
+}

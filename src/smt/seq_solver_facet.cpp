@@ -22,6 +22,7 @@ Author:
 #include "solver/solver.h"
 #include "ast/ast_pp.h"
 #include "ast/for_each_expr.h"
+#include "ast/scoped_proof.h"
 #include "ast/rewriter/expr_safe_replace.h"
 #include "ast/rewriter/th_rewriter.h"
 #include "ast/recfun_decl_plugin.h"
@@ -30,9 +31,16 @@ Author:
 namespace seq {
 
     // -- sub_solver --
+    //
+    // The backend runs without proofs, also when the outer manager has them
+    // on: nseq reads only its unsat cores (over assumption literals), never
+    // a proof object, and a core is sound in both modes. A context built
+    // without proofs must never run with them on, so construction,
+    // destruction and every call that runs m_solver disable them.
 
     sub_solver::sub_solver(ast_manager& m, arith_util&, eq_tree::dep_manager_t& core_dep_mgr) :
         m(m), m_assump_lits(m), m_core_dep_mgr(core_dep_mgr) {
+        scoped_no_proof _np(m);
         core_dep_mgr.set_manager(m);
         params_ref p;
         // Sequence facets enforce the definitions of higher-order applications.
@@ -40,6 +48,9 @@ namespace seq {
         p.set_bool("seq.regular", false);
         // Leave hard arithmetic subproblems unresolved instead of stalling the search.
         p.set_uint("max_conflicts", 100);
+        // smt.threads is for the outer solver: with it, every worker would
+        // start its own threads for each of these small checks.
+        p.set_uint("threads", 1);
         // smt.case_split is set for the outer solver. This backend is
         // configured automatically, where a context replaces relevancy-based
         // case splits by activity-based ones and warns about it. Select the
@@ -63,10 +74,12 @@ namespace seq {
     }
 
     sub_solver::~sub_solver() {
+        scoped_no_proof _np(m);
         dealloc(m_solver);
     }
 
     void sub_solver::assert_expr(expr* e, eq_tree::dep_tracker dep) {
+        scoped_no_proof _np(m);
         m_dirty = true;
         if (!dep) {
             m_solver->assert_expr(e);
@@ -86,12 +99,14 @@ namespace seq {
     }
 
     void sub_solver::push() {
+        scoped_no_proof _np(m);
         m_dirty = true;
         m_solver->push();
         m_frame_bounds.push_back(m_deps.size());
     }
 
     void sub_solver::pop(unsigned n) {
+        scoped_no_proof _np(m);
         m_dirty = true;
         SASSERT(n <= m_frame_bounds.size());
         unsigned target = m_frame_bounds[m_frame_bounds.size() - n];
@@ -110,6 +125,7 @@ namespace seq {
         // reset by the owner, not here.
         if (!m_dirty)
             return m_last_result;
+        scoped_no_proof _np(m);
         m_last_core = nullptr;
         lbool r;
         if (m_deps.empty()) {
@@ -150,7 +166,7 @@ namespace seq {
         }
         proof_ref pr(m);
         if (m.proofs_enabled())
-            pr = m_dm ? (premise ? m_dm->mk_proof(rule, c, {premise}) : m_dm->mk_proof(rule, c)) : m.mk_hypothesis(c);
+            pr = m_dm ? (premise ? m_dm->mk_proof(rule, c, dep, {premise}) : m_dm->mk_proof(rule, c, dep, {})) : m.mk_hypothesis(c);
         m_own.push_back(constraint(m, c, dep, pr));
         m_trail.push(push_back_vector(m_own));
         m_solver.assert_expr(c, dep);
@@ -200,6 +216,7 @@ namespace seq {
     bool sub_solver::get_model(model_ref& md) {
         if (check() != l_true)
             return false;
+        scoped_no_proof _np(m);
         if (!m_model)
             m_solver->get_model(m_model);
         md = m_model;
@@ -207,11 +224,14 @@ namespace seq {
     }
 
     bool sub_solver::get_value(expr* e, expr_ref& value) {
-        return check() == l_true && smt_solver_get_value(m_solver, e, value);
+        if (check() != l_true)
+            return false;
+        scoped_no_proof _np(m);
+        return smt_solver_get_value(m_solver, e, value);
     }
 
     bool solver_facet::value(expr* e, rational& v) const {
-        if (a.is_numeral(e, v))
+        if (a.is_numeral(e, v) || m_set_lengths.find(e, v))
             return true;
         expr_ref direct(m);
         if (!m_model && m_solver.get_value(e, direct) && a.is_numeral(direct, v))
@@ -330,11 +350,13 @@ namespace seq {
     lbool solver_facet::implies(expr* c, eq_tree::dep_tracker* core) const {
         expr_ref pin(c, m);
         m_solver.push();
+        // The check throws when it is stopped by a resource limit. The
+        // scope with the negated query must not stay in the backend.
+        on_scope_exit pop_query([&]() { m_solver.pop(1); });
         m_solver.assert_expr(m.mk_not(c));
         lbool r = m_solver.check();
         if (core)
             *core = r == l_false ? m_solver.unsat_core() : nullptr;
-        m_solver.pop(1);
         if (r == l_false)
             ++m_num_hidden_entailments;
         // If `not c` is UNSAT then `c` is implied; otherwise report unknown.
@@ -344,6 +366,18 @@ namespace seq {
     stx::facet_i* solver_facet::clone(trail_stack& trail) const {
         solver_facet* f = alloc(solver_facet, trail, m, u, m_solver);
         m_solver.get_model(f->m_model); // the leaf's arithmetic model, for exponent values
+        expr_ref_vector facts(m);
+        append_proof_facts(facts);
+        expr* s = nullptr;
+        expr_ref val(m);
+        rational len;
+        for (expr* t : subterms::ground(facts)) {
+            val = nullptr; // release the numeral first, so that no other term gets another id
+            if (u.str.is_length(t, s) && !is_uninterp_const(s) && m_solver.get_value(t, val) && a.is_numeral(val, len)) {
+                f->m_lengths.insert(t, len);
+                f->m_length_terms.push_back(t);
+            }
+        }
         // Snapshot clones do not own any new backend assertions.
         return f;
     }

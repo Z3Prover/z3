@@ -393,7 +393,9 @@ namespace datalog {
             }
             app* b = to_app(e);
 
-            if (m.is_value(b)) {
+            // Rule unification relies on syntactic equality of ground arguments.
+            // Non-unique values must be represented by interpreted equalities.
+            if (m.is_unique_value(b)) {
                 m_args.push_back(e);
             }
             else {

@@ -420,13 +420,18 @@ namespace {
         stx::facet_id m_id;
     public:
         unsigned depth = 0, branches = 0, conflicts = 0, resets = 0;
+        // Nodes entered with a verdict left over from an earlier visit.
+        // Not cleared by reset(): it spans solve() calls.
+        unsigned stale = 0;
         int conflict_total = -1;
         explicit proof_recorder(stx::facet_id id) : m_id(id) {}
         void reset() override { depth = branches = conflicts = 0; conflict_total = -1; ++resets; }
-        void begin(tree_t::node const&, char const* rule) override {
+        void begin(tree_t::node const& n, char const* rule) override {
             ++depth;
             if (rule)
                 ++branches;
+            if (n.status() != tree_t::node_status::unevaluated)
+                ++stale;
         }
         void propagate(tree_t::node const& n, char const*) override {
             if (n.is_conflict()) {
@@ -466,6 +471,9 @@ namespace {
             ENSURE(tr.get_num_scopes() == 0);
         }
         ENSURE(recorder.resets >= 2);
+        // The second solve() reenters the root after an unsat verdict; the
+        // tracker must not see it (it would read the old conflict's deps).
+        ENSURE(recorder.stale == 0);
     }
 
     // --- unsat cache vs. state outside the signature ---

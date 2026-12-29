@@ -1,0 +1,12 @@
+{
+ "rule": "log cut",
+ "description": "3x - 3y lies strictly between two multiples of 3",
+ "expect": {
+  "scripts": {
+   "Int, binary": "ACCEPT"
+  },
+  "verified": {
+   "Int, binary": "ACCEPT"
+  }
+ }
+}

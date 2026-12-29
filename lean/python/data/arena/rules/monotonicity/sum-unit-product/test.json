@@ -1,0 +1,10 @@
+{
+ "rule": "monotonicity",
+ "description": "Rewriting a unit product inside an Int sum under a predicate.",
+ "expect": {
+  "scripts": {
+   "+ over Int": "ACCEPT",
+   "function over Bool": "ACCEPT"
+  }
+ }
+}
