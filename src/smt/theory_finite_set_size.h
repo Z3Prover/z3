@@ -35,7 +35,8 @@ namespace smt {
             theory_var x, y;
         };
         struct in {
-            enode *n;
+            enode *n;     // (set.in x S)
+            enode *elem;  // root of x, the singleton that represents x
             bool is_pos;
         };
         using tracking_literal = std::variant<diseq, eq, in>;
