@@ -767,6 +767,37 @@ static void check_recfun_redefined_after_user_pop() {
         "sat\nunsat\n");
 }
 
+// solve-eqs solves x = 1 within a disjunction. The equation is not a consequence of the
+// formula, but it was asserted when a later formula used x: spurious unsat.
+static void check_solve_eqs_nested_equation_replay() {
+    for (bool sat_smt : {false, true}) {
+        scoped_set_gparam _core("sat.smt", sat_smt ? "true" : "false");
+        std::string prefix = sat_smt ? "" : "(set-simplifier solve-eqs)\n";
+        prefix +=
+            "(declare-const a Bool)\n"
+            "(declare-const x Int)\n"
+            "(assert (or a (= x 1)))\n";
+        check_recfun_output((prefix +
+            "(check-sat)\n"
+            "(assert (= x 0))\n"
+            "(check-sat)\n"
+            "(assert (not a))\n"
+            "(check-sat)\n").c_str(), "sat\nsat\nunsat\n");
+        // within a scope, and again after the pop
+        check_recfun_output((prefix +
+            "(push)\n"
+            "(assert (= x 0))\n"
+            "(check-sat)\n"
+            "(assert (not a))\n"
+            "(check-sat)\n"
+            "(pop)\n"
+            "(assert (= x 2))\n"
+            "(check-sat)\n"
+            "(assert (not a))\n"
+            "(check-sat)\n").c_str(), "sat\nunsat\nsat\nunsat\n");
+    }
+}
+
 static void check_euf_completion_canonical() {
     for (char const* term : {"(cos 0.0)", "(^ 2.0 0.0)"}) {
         for (char const* prefix : {
@@ -4257,6 +4288,7 @@ void tst_smt_context()
     check_lp_cancellation_recovery();
     check_mul_overflow_rlimits();
     check_recfun_rlimits();
+    check_solve_eqs_nested_equation_replay();
     check_recfun_unfold_limit();
     check_mbqi_division_by_zero();
     check_mbqi_lambda_arrays();
