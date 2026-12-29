@@ -418,7 +418,30 @@ query_lookahead::result query_lookahead::run_local(rewrite_builder& b, arena_par
                 }
                 return false;
             };
-            vector<node_id> roots(a.query_nodes());
+            // The query in preorder from the root slots: a structural order. The order of
+            // query_nodes() follows the history of query updates, and node ids are recycled
+            // AST ids, so neither is reproducible across a session.
+            vector<node_id> roots;
+            {
+                node_set seen;
+                struct frame { node_id id; unsigned next; };
+                vector<frame> todo;
+                for (unsigned slot = 0; slot < a.num_root_slots(); ++slot) {
+                    auto r = a.root(slot);
+                    if (r == node_id{} || seen.contains(r)) continue;
+                    seen.insert(r);
+                    roots.push_back(r);
+                    todo.push_back({r, 0});
+                    while (!todo.empty()) {
+                        auto& top = todo.back();
+                        if (top.next < a.num_args(top.id)) {
+                            auto c = a.arg(top.id, top.next++);
+                            if (!seen.contains(c)) { seen.insert(c); roots.push_back(c); todo.push_back({c, 0}); }
+                        }
+                        else todo.pop_back();
+                    }
+                }
+            }
             search(roots, 1);
         }
     }    catch (query_view::budget const&) { ++outcome.over_budget; limited = true; }

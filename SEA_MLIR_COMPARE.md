@@ -2905,3 +2905,75 @@ Findings:
 | se | ![a2r9 se time](sea_mlir_a2r9_se_sea_arena2_time.png) | ![a2r9 se reduction](sea_mlir_a2r9_se_sea_arena2_reduction.png) | ![a2r9 se nodes](sea_mlir_a2r9_se_sea_arena2_nodes.png) |
 | se_lin | ![a2r9 se_lin time](sea_mlir_a2r9_se_lin_sea_arena2_time.png) | ![a2r9 se_lin reduction](sea_mlir_a2r9_se_lin_sea_arena2_reduction.png) | ![a2r9 se_lin nodes](sea_mlir_a2r9_se_lin_sea_arena2_nodes.png) |
 | se_lin_la | ![a2r9 se_lin_la time](sea_mlir_a2r9_se_lin_la_sea_arena2_time.png) | ![a2r9 se_lin_la reduction](sea_mlir_a2r9_se_lin_la_sea_arena2_reduction.png) | ![a2r9 se_lin_la nodes](sea_mlir_a2r9_se_lin_la_sea_arena2_nodes.png) |
+
+## a2r10 (2026-12-28): arena, legacy simplify and sea-mlir after N9.2 and the rename
+
+Same setup as a2r9 (WSL, QF_BV_small, 1,376 files, 2 s timeout, best of 2, `--jobs 16`), with two changes:
+- z3 runs two tools, `arena` and `simplify` (`--tools arena,simplify`), so each table compares three pairs: arena against sea, simplify against sea and simplify against arena.
+- A fourth configuration, `rw` (no `--config`), compares rewriting alone: `arena-simplify` against `simplify` and sea's rewriting without features.
+
+The z3 config strings are those of `scripts/sea_mlir_compare.py`. arena is `arena-pipeline` with the configuration's options (`arena-simplify` in `rw`); simplify is `(then simplify solve-eqs)` (`simplify` in `rw`).
+- The WSL z3 was rebuilt from commit 74c571917 (N9.2 plus the arena2-to-arena rename; `files/wsl_a2r10.sh`, incremental 51.9 s, sha256 `1f3f247662da0ecc`).
+- Elapsed: se 461 s, se_lin 461 s, se_lin_la 417 s, rw 262 s. WSL was freshly booted.
+- CSVs: `C:\smtlib-benchmarks\compare\sea\a2r10_{rw,se,se_lin,se_lin_la}.csv`.
+
+Columns: "y / x" is the ratio of the first tool to the second, so below 1 means the first tool is faster or smaller. The ok / timeout counts are for y and x. Time bands are by the slower tool's time (<5 ms / 5-50 ms / >50 ms). Node counts are the geometric mean of y/x nodes, the number of files where y is smaller / larger, and summed nodes, all over files both tools complete.
+
+| config | y / x | y ok / timeout | x ok / timeout | both | time gm | gm >50 ms (files) | bands | node gm | y smaller / larger | summed nodes y / x |
+|---|---|---|---|---:|---:|---:|---|---:|---|---|
+| rw | arena / sea | 1376 / 0 | 1341 / 35 | 1340 | 0.493 | 0.365 (451) | 0.55 / 0.60 / 0.37 | 0.854 | 1045 / 78 | 25.59M / 29.16M |
+| rw | simplify / sea | 1372 / 4 | 1341 / 35 | 1338 | 0.461 | 0.441 (473) | 0.47 / 0.48 / 0.44 | 1.282 | 236 / 1001 | 43.25M / 29.19M |
+| rw | simplify / arena | 1372 / 4 | 1376 / 0 | 1371 | 0.936 | 1.245 (403) | 0.78 / 0.87 / 1.24 | 1.492 | 43 / 1225 | 45.44M / 27.40M |
+| se | arena / sea | 1352 / 24 | 1329 / 47 | 1311 | 0.974 | 0.921 (478) | 0.65 / 1.16 / 0.92 | 0.859 | 1157 / 50 | 23.29M / 25.84M |
+| se | simplify / sea | 1321 / 55 | 1329 / 47 | 1271 | 0.806 | 1.015 (613) | 0.55 / 0.69 / 1.02 | 2.143 | 243 / 1017 | 53.24M / 22.54M |
+| se | simplify / arena | 1321 / 55 | 1352 / 24 | 1297 | 0.819 | 0.993 (620) | 0.79 / 0.65 / 0.99 | 2.476 | 46 / 1239 | 54.21M / 20.76M |
+| se_lin | arena / sea | 1354 / 22 | 1331 / 45 | 1316 | 1.017 | 0.931 (515) | 0.68 / 1.27 / 0.93 | 0.864 | 1023 / 210 | 22.47M / 24.52M |
+| se_lin | simplify / sea | 1319 / 57 | 1331 / 45 | 1273 | 0.743 | 0.939 (627) | 0.53 / 0.62 / 0.94 | 2.143 | 243 / 1019 | 52.71M / 22.41M |
+| se_lin | simplify / arena | 1319 / 57 | 1354 / 22 | 1299 | 0.724 | 0.876 (660) | 0.73 / 0.55 / 0.88 | 2.462 | 42 / 1240 | 53.46M / 20.89M |
+| se_lin_la | arena / sea | 1333 / 43 | 1254 / 122 | 1238 | 1.022 | 0.947 (523) | 0.68 / 1.29 / 0.95 | 0.869 | 947 / 208 | 18.62M / 19.89M |
+| se_lin_la | simplify / sea | 1319 / 57 | 1254 / 122 | 1199 | 0.676 | 0.827 (578) | 0.50 / 0.59 / 0.83 | 2.229 | 219 / 969 | 47.76M / 18.51M |
+| se_lin_la | simplify / arena | 1319 / 57 | 1333 / 43 | 1279 | 0.625 | 0.686 (703) | 0.74 / 0.50 / 0.69 | 2.518 | 39 / 1223 | 52.36M / 19.76M |
+
+The summed input is 33.00M nodes over all 1,376 files. The simplify tactic is the same in the three feature configurations, so its rows differ only by noise and by which files the other tool completes.
+
+Each tool's own time, a2r10 against a2r9 (geometric mean per file, banded by the a2r9 time; arena is arena2 in a2r9):
+
+| config | tool | < 5 ms | 5-50 ms | > 50 ms |
+|---|---|---:|---:|---:|
+| se | arena | 0.993 (216) | 0.825 (617) | 0.856 (510) |
+| se | sea_dag | 1.004 (228) | 0.951 (618) | 0.960 (477) |
+| se_lin | arena | 1.008 (211) | 0.887 (597) | 0.907 (542) |
+| se_lin | sea_dag | 0.972 (222) | 0.946 (608) | 1.005 (495) |
+| se_lin_la | arena | 0.982 (199) | 0.891 (515) | 0.907 (606) |
+| se_lin_la | sea_dag | 0.962 (211) | 0.985 (602) | 0.973 (435) |
+
+Findings:
+1. **arena is now level with sea on time with solve-eqs** (gm 0.974 / 1.017 / 1.022; a2r9 1.078 / 1.077 / 1.080) and faster above 50 ms (0.92-0.95; a2r9 1.02-1.04).
+   - Against its own a2r9 times arena is 0.83-0.89x on 5-50 ms files and 0.86-0.91x above 50 ms, while sea moved 0.95-0.99x. That difference is N9.1/N9.2 (sharing-trial index and solve-eqs bookkeeping); the host moved a few percent, as before.
+   - The 5-50 ms band remains arena's weak spot: 1.16-1.29x sea (a2r9 1.33-1.41x).
+2. **arena's output is unchanged.** Node counts equal a2r9 on every se and se_lin file both rounds complete (1,343 and 1,350). In se_lin_la, 22 files differ by a few nodes (Sydr predicate and float_sqrt). This is query lookahead's sensitivity to session history, not a code change:
+   - The script counts nodes with a second `apply` in the same z3 session after the timed one.
+   - Repeated `apply` of the lookahead pipeline in one session gives 12,974, 13,030 and 13,031 nodes on Sydr 10217; every binary t75-t97 gives 12,974 for the first `apply` (Windows and WSL).
+   - Without lookahead, repeats are identical (14,815). Lookahead therefore breaks ties by something that depends on earlier allocations (AST ids). ARENA2_PLAN N9.5 then visits the query in a structural order, which halves the affected files (63 to 28 on QF_BV_small).
+3. **Legacy simplify is the fastest tool but keeps about 2.1-2.5x the nodes.**
+   - With solve-eqs it is 0.68-0.81x sea's time and 0.63-0.82x arena's (geometric means), but above 50 ms it is level with sea (0.83-1.02) and with arena (0.69-0.99).
+   - Its output is 2.14-2.23x sea's and 2.46-2.52x arena's (node gm); it is smaller than arena on only 39-46 files. Its summed output (48-54M) exceeds the 33.0M input; the cause was not examined in this round.
+   - It times out on 55-57 files against arena's 22-43 and sea's 45-122.
+4. **Rewriting alone (`rw`)**: arena-simplify takes 0.49x sea's time (0.37x above 50 ms) and simplify 0.46x. arena's output is 0.854x sea's and simplify's 1.282x sea's: simplify expands the input (43.25M against 29.19M for sea over the same files). arena-simplify against simplify: 0.94x time overall, 1.24x above 50 ms; simplify keeps 1.49x arena's nodes (node gm). Sea times out on 35 files here, arena on none.
+
+**Scatter plots.** Each row is a configuration; each pair has three plots (time, relative reduction nodes_out / nodes_in, nodes after). The first tool named is on x. Points above the diagonal are files where the x tool is faster or smaller; red points time out on one side only.
+
+| config | pair | time | relative reduction | nodes after |
+|---|---|---|---|---|
+| rw | sea (x) / arena (y) | ![a2r10 rw sea_arena time](sea_mlir_a2r10_rw_sea_arena_time.png) | ![a2r10 rw sea_arena reduction](sea_mlir_a2r10_rw_sea_arena_reduction.png) | ![a2r10 rw sea_arena nodes](sea_mlir_a2r10_rw_sea_arena_nodes.png) |
+| rw | sea (x) / simplify (y) | ![a2r10 rw sea_simplify time](sea_mlir_a2r10_rw_sea_simplify_time.png) | ![a2r10 rw sea_simplify reduction](sea_mlir_a2r10_rw_sea_simplify_reduction.png) | ![a2r10 rw sea_simplify nodes](sea_mlir_a2r10_rw_sea_simplify_nodes.png) |
+| rw | arena (x) / simplify (y) | ![a2r10 rw arena_simplify time](sea_mlir_a2r10_rw_arena_simplify_time.png) | ![a2r10 rw arena_simplify reduction](sea_mlir_a2r10_rw_arena_simplify_reduction.png) | ![a2r10 rw arena_simplify nodes](sea_mlir_a2r10_rw_arena_simplify_nodes.png) |
+| se | sea (x) / arena (y) | ![a2r10 se sea_arena time](sea_mlir_a2r10_se_sea_arena_time.png) | ![a2r10 se sea_arena reduction](sea_mlir_a2r10_se_sea_arena_reduction.png) | ![a2r10 se sea_arena nodes](sea_mlir_a2r10_se_sea_arena_nodes.png) |
+| se | sea (x) / simplify (y) | ![a2r10 se sea_simplify time](sea_mlir_a2r10_se_sea_simplify_time.png) | ![a2r10 se sea_simplify reduction](sea_mlir_a2r10_se_sea_simplify_reduction.png) | ![a2r10 se sea_simplify nodes](sea_mlir_a2r10_se_sea_simplify_nodes.png) |
+| se | arena (x) / simplify (y) | ![a2r10 se arena_simplify time](sea_mlir_a2r10_se_arena_simplify_time.png) | ![a2r10 se arena_simplify reduction](sea_mlir_a2r10_se_arena_simplify_reduction.png) | ![a2r10 se arena_simplify nodes](sea_mlir_a2r10_se_arena_simplify_nodes.png) |
+| se_lin | sea (x) / arena (y) | ![a2r10 se_lin sea_arena time](sea_mlir_a2r10_se_lin_sea_arena_time.png) | ![a2r10 se_lin sea_arena reduction](sea_mlir_a2r10_se_lin_sea_arena_reduction.png) | ![a2r10 se_lin sea_arena nodes](sea_mlir_a2r10_se_lin_sea_arena_nodes.png) |
+| se_lin | sea (x) / simplify (y) | ![a2r10 se_lin sea_simplify time](sea_mlir_a2r10_se_lin_sea_simplify_time.png) | ![a2r10 se_lin sea_simplify reduction](sea_mlir_a2r10_se_lin_sea_simplify_reduction.png) | ![a2r10 se_lin sea_simplify nodes](sea_mlir_a2r10_se_lin_sea_simplify_nodes.png) |
+| se_lin | arena (x) / simplify (y) | ![a2r10 se_lin arena_simplify time](sea_mlir_a2r10_se_lin_arena_simplify_time.png) | ![a2r10 se_lin arena_simplify reduction](sea_mlir_a2r10_se_lin_arena_simplify_reduction.png) | ![a2r10 se_lin arena_simplify nodes](sea_mlir_a2r10_se_lin_arena_simplify_nodes.png) |
+| se_lin_la | sea (x) / arena (y) | ![a2r10 se_lin_la sea_arena time](sea_mlir_a2r10_se_lin_la_sea_arena_time.png) | ![a2r10 se_lin_la sea_arena reduction](sea_mlir_a2r10_se_lin_la_sea_arena_reduction.png) | ![a2r10 se_lin_la sea_arena nodes](sea_mlir_a2r10_se_lin_la_sea_arena_nodes.png) |
+| se_lin_la | sea (x) / simplify (y) | ![a2r10 se_lin_la sea_simplify time](sea_mlir_a2r10_se_lin_la_sea_simplify_time.png) | ![a2r10 se_lin_la sea_simplify reduction](sea_mlir_a2r10_se_lin_la_sea_simplify_reduction.png) | ![a2r10 se_lin_la sea_simplify nodes](sea_mlir_a2r10_se_lin_la_sea_simplify_nodes.png) |
+| se_lin_la | arena (x) / simplify (y) | ![a2r10 se_lin_la arena_simplify time](sea_mlir_a2r10_se_lin_la_arena_simplify_time.png) | ![a2r10 se_lin_la arena_simplify reduction](sea_mlir_a2r10_se_lin_la_arena_simplify_reduction.png) | ![a2r10 se_lin_la arena_simplify nodes](sea_mlir_a2r10_se_lin_la_arena_simplify_nodes.png) |

@@ -23150,3 +23150,52 @@ build         #####           153 s
 ```
 
 Observed: the rename recompiles every arena object (155 steps) but changes no output. No improvement is claimed; timings are a cold-rename baseline for the next incremental build.
+
+## N9.3-N9.6 and SEA_MLIR_COMPARE a2r10: 2026-12-28 (on top of 74c571917)
+
+Source identity: branch `arena`, parent 74c571917. Windows ARM64 Release, Ninja, `-j 8`, staged binaries t98 5B5B63D6 (N9.3), t99 09954C91 (N9.4), t100 F6F6F225 (N9.5), t101 3484E844 (N9.6). The WSL sea comparison was built from 74c571917 (sha256 `1f3f247662da0ecc`). Worker pools did not overlap: each check ran alone, apart from one run noted below that collided with another session's load.
+
+| phase | command / receipt | wall s | notes |
+|---|---|---:|---|
+| WSL build | `files/wsl_sync.sh` (incremental after rename) | 51.9 | 148 steps |
+| sea comparison | `wsl_a2r10.sh`: se / se_lin / se_lin_la / rw, tools arena,simplify,sea | 461 / 461 / 417 / 262 | 1,376 files, 16 jobs, best of 2 |
+| N9.3 VERIFY build | `ninja shell` | 13.7 | one object |
+| N9.3 VERIFY sweep | `verify93.py`, 5,709 runs | 209.1 | 0 failures |
+| N9.3 release build + test | `ninja shell test-arena`, `test-arena` | 20.2 + 7.0 | 14 PASS |
+| N9.3 exact | `exact98.py` t97 vs t98, bv logics + QF_BV_small, `a2n9_3_exact.json` | 653.5 | 2,957 files, 0 diffs |
+| N9.3 exact (lookahead) | `a2n9_3_exact_la.json` | 419.8 | 1,376 files, 0 diffs |
+| N9.3 gate | `gate98.py` | 117.0 | known diffs |
+| N9.3 extraction | `run.py extract` fstar_n9_3 | 12.4 | 1,144 PASS |
+| N9.3 band | `band98.py` | 30.4 | t98/t97 1.002 |
+| N9.4 build | `ninja shell test-arena` | 12.3 | 14 PASS |
+| N9.4 exact (failed) | `exact98.py` t98 vs t99 | 1,873.6 | crashed at collection (`communicate` timeout under foreign load); discarded |
+| N9.4 exact | same, after script fix, `a2n9_4_exact.json` | 783.2 | 2,957 files, 0 diffs |
+| N9.4 gate | `gate99.py` | 122.2 | known diffs |
+| N9.5 order study | `order95.py` / `order95pre.py`, QF_BV_small x 3 configs | (not timed) | node gm 1.0006-1.0008 |
+| N9.5 history count | t99 vs t100, LA+AS+LA per file | (not timed) | 63 to 28 sensitive files |
+| N9.6 exact | `exact98.py` t100 vs t101, 26 logics + QF_BV_small, `a2n9_6_exact.json` | 1,577.9 | 11,270 files, 0 diffs |
+| N9.6 gate | `gate101.py` | 115.8 | known diffs |
+| N9.6 band | `band101.py` | (about 30) | t101/t100 0.966 |
+
+Timing visualization (one `#` per 60 s, successful checks only):
+
+```
+a2r10 sea (4 configs)  ##########################  1601 s
+N9.6 exact             ##########################  1578 s
+N9.4 exact             #############                783 s
+N9.3 exact             ###########                  654 s
+N9.3 exact lookahead   #######                      420 s
+N9.3 verify sweep      ###                          209 s
+gates (3)              ######                       355 s
+```
+
+Observed hotspots (temporary timers, reverted):
+- mcm_182: BV sharing spent 232.7 of 235 ms in round setup, 204.6 ms of it in a full structural `measure` of a query with no n-ary operand lists.
+- bruttomesso lfsr_008_143_128: `candidates` 10.5-13 ms, of which the occurrence-index build took 7-8 ms. About 5 ms of the build was per-representative `structural_hash` calls and bucket vectors.
+- Still remaining on that file: initial normalization (12 ms) and renormalization after substitution (7-9 ms).
+
+Implemented improvements (all exact except N9.5, which affects only opt-in lookahead):
+- N9.3: an operand index for sharing trials.
+- N9.4: no `measure` when there are no operand lists. mcm 0.83-0.86, aggregate 0.977.
+- N9.5: structural visiting order in local lookahead.
+- N9.6: one-pass dense hashes and sorted buckets in the occurrence index. Aggregate 0.979; band 0.966.

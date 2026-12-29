@@ -295,7 +295,10 @@ vector<solve_eqs_arena::proposal> solve_eqs_arena::candidates() {
         u_map<unsigned> atom_id;                      // symbol id -> dense id
         svector<uint64_t> atom_total;
         unsigned_vector atom_begin, atom_edges;
-        u_map<vector<node_id>> term_buckets;
+        // (structural hash, representative), sorted by hash: one array instead of a vector
+        // per hash bucket.
+        svector<std::pair<unsigned, node_id>> term_buckets;
+        vector<node_id> term_reps;                    // dense id -> representative
     } occ;
     auto build = [&] {
         occ.built = true;
@@ -344,7 +347,7 @@ vector<solve_eqs_arena::proposal> solve_eqs_arena::candidates() {
             if (t == UINT_MAX) {
                 t = occ.term_total.size();
                 occ.term_total.push_back(0);
-                occ.term_buckets.insert_if_not_there(structural_hash(r), {}).push_back(r);
+                occ.term_reps.push_back(r);
             }
             occ.term_total[t] += weight;
             term_pairs.push_back({t, parent});
@@ -388,6 +391,25 @@ vector<solve_eqs_arena::proposal> solve_eqs_arena::candidates() {
                 add_edge(child, k, weight);
             }
         }
+        // Structural hashes of all nodes, children first (nodes lists parents before
+        // children), with structural_hash's formula; recorded in its memo for later lookups.
+        svector<unsigned> hashes;
+        hashes.resize(count, 0);
+        for (unsigned k = count; k-- > 0;) {
+            auto n = occ.nodes[k];
+            auto kind = m_arena.get_kind(n);
+            unsigned key = kind == AST_VAR ? m_arena.get_var_index(n) :
+                           kind == AST_QUANTIFIER ? 0 : m_arena.get_decl(n)->get_id();
+            auto args = b.args_view(n);
+            unsigned hn = hash_u_u(static_cast<unsigned>(kind), hash_u_u(key, args.size()));
+            for (auto child : args) hn = combine_hash(hn, hashes[number[m_arena.find(child)]]);
+            hashes[k] = hn;
+            term_hash.insert(n.index, hn);
+        }
+        occ.term_buckets.reserve(occ.term_reps.size());
+        for (auto r : occ.term_reps) occ.term_buckets.push_back({hashes[number[r]], r});
+        std::stable_sort(occ.term_buckets.begin(), occ.term_buckets.end(),
+                         [](auto const& x, auto const& y) { return x.first < y.first; });
         group(term_pairs, occ.term_total.size(), occ.term_begin, occ.term_edges);
         group(atom_pairs, occ.atom_total.size(), occ.atom_begin, occ.atom_edges);
         m_stats.term_use_visits += visits;
@@ -407,9 +429,11 @@ vector<solve_eqs_arena::proposal> solve_eqs_arena::candidates() {
         if (!occ.built) build();
         if (occ.exact) {
             uint64_t count = 0;
-            auto* bucket = occ.term_buckets.find_core(structural_hash(variable));
-            if (bucket)
-                for (auto r : bucket->get_data().m_value) {
+            unsigned h = structural_hash(variable);
+            auto it = std::lower_bound(occ.term_buckets.begin(), occ.term_buckets.end(), h,
+                                       [](auto const& x, unsigned h) { return x.first < h; });
+            for (; it != occ.term_buckets.end() && it->first == h; ++it) {
+                    auto r = it->second;
                     if (!b.equal(r, variable)) continue;
                     unsigned t = occ.term_id[r];
                     count += occ.term_total[t] - own_uses(occ.term_begin, occ.term_edges, t, except);

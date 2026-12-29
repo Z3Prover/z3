@@ -3903,6 +3903,26 @@ t87 imports legacy's array equality rules (extensionality for const/lambda, poin
 
 Output-identical speedup of arena2 solve-eqs (t96): a temporary root keeps a solved term's query count from dropping to zero between retaining its equation and substituting it, which walked whole definition chains (1.89M to 42k query visits on bruttomesso lfsr), and the occurrence index uses dense arrays and CSR edge lists instead of per-edge hash maps. 0 output diffs over 9,894 corpus files; aggregate pipeline time 0.956; QF_BV_small 5-50 ms band 0.929 (bruttomesso 0.749). The occurs filter itself measured 0.6 ms. See ARENA2_PLAN.md N9.2.
 
+### a2n9.3/a2n9.4: sharing-trial setup (2026-12-28)
+
+Output-identical changes to arena bit-vector sharing (`compress_bv`):
+- t98: an operand index lets each trial visit only the operand lists that contain both members of its pair. Verified against the old full scan on 5,709 runs.
+- t99: a round whose query has no n-ary sum or product skips the full structural `measure`; its trials cannot change anything. On mcm_182 this took 205 of 235 ms of sharing time.
+
+Exact checks over the corpus bit-vector logics plus QF_BV_small (2,957 files each): 0 output diffs. Aggregate pipeline time t98/t97 0.987, t99/t98 0.977. Large mcm files are 0.83-0.86x t98. The QF_BV_small 5-50 ms band is 1.002 and 0.992. See ARENA2_PLAN.md N9.3/N9.4.
+
+### a2n9.5/a2n9.6: lookahead order and occurrence index (2026-12-28)
+
+- **t100 (lookahead only):** local query lookahead visits the query in preorder from the roots instead of in query-update order. Arena node ids are recycled AST ids, so the old order depended on earlier commands in the session.
+  - Files whose second `apply` differs from the first: 63 to 28 of about 1,346 on QF_BV_small.
+  - Output against t99 on the first `apply`: node gm 1.0006.
+  - Lookahead is off by default, so default outputs are unchanged.
+- **t101:** the solve-eqs occurrence index computes structural hashes in one dense pass and keeps its buckets in a sorted array.
+  - Exact over 11,270 files with 0 output diffs; aggregate pipeline time 0.979.
+  - QF_BV_small 5-50 ms band 0.966 (bruttomesso 0.931).
+
+See ARENA2_PLAN.md N9.5/N9.6.
+
 ### Profiles behind the plan (r1 binary, ARM64 RelWithDebInfo)
 
 Sampled with VSDiagnostics/xperf on files at the median of each

@@ -7,6 +7,7 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/array_decl_plugin.h"
 #include "util/map.h"
 #include "ast/arena/arena_node_set.h"
+#include <algorithm>
 #include <map>
 #include <stdexcept>
 #include <tuple>
@@ -382,10 +383,31 @@ rewrite_session::compression_status rewrite_session::compress_bv() {
     unsigned max_trials = m_arena_params.max_trials();
     auto status = compression_status::trial_limit;
     while (m_trials < max_trials) {
+        auto nodes = postorder();
+        // The n-ary sums and products, in postorder. A trial replaces only these, and a
+        // replacement redirects only the replaced node, so no other node can become one
+        // during a trial: scanning them instead of the whole query is exact.
+        vector<node_id> lists;
+        for (auto n : nodes)
+            if (m_arena.num_args(n) >= 3 && (m_builder.is_bv(n, OP_BADD) || m_builder.is_bv(n, OP_BMUL)))
+                lists.push_back(n);
+        if (lists.empty()) {
+            // No pair can rewrite an operand list, so every trial of this round would leave
+            // the query unchanged: count the trials the round would run and stop.
+            uint64_t pairs = 0;
+            for (auto n : nodes)
+                if (m_builder.is_bv(n, OP_BADD) || m_builder.is_bv(n, OP_BMUL)) {
+                    uint64_t k = m_arena.num_args(n);
+                    pairs += k * (k - 1) / 2;
+                }
+            unsigned left = max_trials - m_trials;
+            m_trials += static_cast<unsigned>(std::min<uint64_t>(pairs, left));
+            status = pairs > left ? compression_status::trial_limit : compression_status::complete;
+            break;
+        }
         node_index_map<unsigned> ids;
         cost best_cost = measure(ids);
         pair best{};
-        auto nodes = postorder();
         // Built on the first trial that needs measuring: most trials change no list or are
         // decided without measuring.
         scoped_ptr<query_classes> classes;
@@ -401,28 +423,90 @@ rewrite_session::compression_status rewrite_session::compress_bv() {
             size_t operator()(binary_key const& k) const { return combine_hash(hash_u_u(k.decl, k.x), hash_u(k.y)); }
         };
         std::unordered_set<binary_key, binary_hash> binary;
-        // The n-ary sums and products, in postorder. A trial replaces only these, and a
-        // replacement redirects only the replaced node, so no other node can become one
-        // during a trial: scanning them instead of the whole query is exact.
-        vector<node_id> lists;
-        for (auto n : nodes)
-            if (m_arena.num_args(n) >= 3 && (m_builder.is_bv(n, OP_BADD) || m_builder.is_bv(n, OP_BMUL)))
-                lists.push_back(n);
         for (auto n : nodes)
             if (m_arena.num_args(n) == 2 && (m_builder.is_bv(n, OP_BADD) || m_builder.is_bv(n, OP_BMUL)))
                 binary.insert({m_arena.get_decl(n)->get_id(), ids.find(m_arena.find(m_arena.arg(n, 0)).index),
                                ids.find(m_arena.find(m_arena.arg(n, 1)).index)});
+        // Operand index: for each (decl, operand class) the positions in lists of the lists
+        // with that operand, with its multiplicity, in increasing position. Classes are the
+        // structural ids of measure, which agree with builder equality on query nodes. A
+        // trial cannot change whether a list has operands equal to the pair: a replacement
+        // changes only operands that contain the pair's operands strictly, before and after.
+        // So the lists a pair rewrites are those whose base operands contain both classes.
+        struct posting { unsigned position, count; };
+        vector<posting> postings;
+        std::unordered_map<uint64_t, std::pair<unsigned, unsigned>> posting_ranges;
+        {
+            struct entry { uint64_t key; unsigned position; };
+            vector<entry> entries;
+            unsigned_vector classes_of;
+            for (unsigned k = 0; k < lists.size(); ++k) {
+                auto n = lists[k];
+                uint64_t decl = m_arena.get_decl(n)->get_id();
+                classes_of.reset();
+                for (unsigned i = 0; i < m_arena.num_args(n); ++i)
+                    classes_of.push_back(ids.find(m_arena.arg(n, i).index));
+                for (auto c : classes_of) entries.push_back({(decl << 32) | c, k});
+            }
+            std::sort(entries.begin(), entries.end(), [](entry const& a, entry const& b) {
+                return a.key != b.key ? a.key < b.key : a.position < b.position;
+            });
+            for (unsigned i = 0; i < entries.size();) {
+                unsigned start = postings.size();
+                auto key = entries[i].key;
+                while (i < entries.size() && entries[i].key == key) {
+                    unsigned j = i;
+                    while (j < entries.size() && entries[j].key == key && entries[j].position == entries[i].position) ++j;
+                    postings.push_back({entries[i].position, j - i});
+                    i = j;
+                }
+                posting_ranges.emplace(key, std::make_pair(start, postings.size()));
+            }
+        }
+        // Positions in lists of the lists that contain both operands of p, increasing.
+        unsigned_vector matching;
+        auto match = [&](pair const& p) {
+            matching.reset();
+            uint64_t decl = p.decl->get_id();
+            unsigned cx = ids.find(m_arena.find(p.x).index), cy = ids.find(m_arena.find(p.y).index);
+            auto rx = posting_ranges.find((decl << 32) | cx);
+            auto ry = posting_ranges.find((decl << 32) | cy);
+            if (rx == posting_ranges.end() || ry == posting_ranges.end()) return;
+            if (cx == cy) {
+                for (unsigned i = rx->second.first; i < rx->second.second; ++i)
+                    if (postings[i].count >= 2) matching.push_back(postings[i].position);
+                return;
+            }
+            unsigned i = rx->second.first, j = ry->second.first;
+            while (i < rx->second.second && j < ry->second.second) {
+                if (postings[i].position < postings[j].position) ++i;
+                else if (postings[j].position < postings[i].position) ++j;
+                else { matching.push_back(postings[i].position); ++i; ++j; }
+            }
+        };
         // Returns the number of rewritten operand lists; fresh reports whether the shared
-        // pair is a new row with no structurally equal binary node in the query.
+        // pair is a new row with no structurally equal binary node in the query. With
+        // skip_single, a fresh pair shared by a single list returns 1 without rewriting it.
         vector<node_id> changed_lists;
-        auto apply = [&](pair const& p, bool& fresh) {
+        auto apply = [&](pair const& p, bool& fresh, bool skip_single) {
             changed_lists.reset();
+            fresh = false;
+            match(p);
+            if (matching.empty()) return 0u;
             size_t before = m_arena.num_nodes();
             auto shared = m_builder.mk_app(p.decl, {p.x, p.y});
             fresh = m_arena.num_nodes() > before &&
                 !binary.contains({p.decl->get_id(), ids.find(m_arena.find(p.x).index), ids.find(m_arena.find(p.y).index)});
+            if (skip_single && fresh && matching.size() == 1) return 1u;
             unsigned changed = 0;
-            for (auto list : lists) {
+#ifdef ARENA_VERIFY_SHARING_INDEX
+            unsigned_vector scanned;
+            for (unsigned position = 0; position < lists.size(); ++position) {
+                auto list = lists[position];
+#else
+            for (auto position : matching) {
+                auto list = lists[position];
+#endif
                 if (!m_builder.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
                 auto n = m_arena.find(list);
                 if (m_arena.get_decl(n) != p.decl) continue;
@@ -439,8 +523,14 @@ rewrite_session::compression_status rewrite_session::compress_bv() {
                 auto replacement = m_builder.mk_app(p.decl, next);
                 m_arena.replace(n, replacement, symbol("arena.bv.share"));
                 changed_lists.push_back(list);
+#ifdef ARENA_VERIFY_SHARING_INDEX
+                scanned.push_back(position);
+#endif
                 ++changed;
             }
+#ifdef ARENA_VERIFY_SHARING_INDEX
+            VERIFY(scanned == matching);
+#endif
             return changed;
         };
         bool exhausted = false;
@@ -455,7 +545,7 @@ rewrite_session::compression_status rewrite_session::compress_bv() {
                     trial candidate(m_arena);
                     pair p{args[i], args[j], m_arena.get_decl(n)};
                     bool fresh;
-                    unsigned changed = apply(p, fresh);
+                    unsigned changed = apply(p, fresh, true);
                     // A new pair node shared by a single operand list adds a node and an edge
                     // and keeps the gate weight (w + w(k-2) = w(k-1)), so it cannot improve
                     // the cost; skip measuring the whole query.
@@ -468,7 +558,7 @@ rewrite_session::compression_status rewrite_session::compress_bv() {
                             candidate.restart();
                             classes = alloc(query_classes, m_arena, m_builder, nodes);
                             SASSERT(classes->base_cost() == best_cost);
-                            VERIFY(apply(p, fresh) == changed);
+                            VERIFY(apply(p, fresh, false) == changed);
                         }
                         if (!classes->trial_cost(changed_lists, c)) c = measure();
                         SASSERT(c == measure());
@@ -486,7 +576,7 @@ rewrite_session::compression_status rewrite_session::compress_bv() {
         step();
         trial candidate(m_arena);
         bool fresh;
-        if (!apply(best, fresh) || !(measure() == best_cost))
+        if (!apply(best, fresh, false) || !(measure() == best_cost))
             throw std::logic_error("arena candidate changed during replay");
         m_rewriter.check_state();
         candidate.commit();

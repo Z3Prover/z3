@@ -3294,6 +3294,72 @@ a2r9 leaves arena2 at 1.33-1.41x sea on QF_BV_small files of 5-50 ms (0.65x belo
 - Band (617 QF_BV_small files at 5-50 ms in a2r9 `se`, best of 3, Windows): t96/t94 0.929; bruttomesso (96 files) 0.749, mcm 0.929, log-slicing 0.936. Sea ratios need same-host runs (a2r10).
 - Remaining: initial normalization (13 ms on the file above) and the sharing trials (1.130 to 1.225 in N9.1).
 
+**N9.3 operand index for sharing trials (DONE 2026-12-28).** Exact; t98 5B5B63D6 (`arena_session.cpp`, `compress_bv`).
+- Before: every trial's `apply` scanned every n-ary sum/product of the query, with builder equality on each operand, so a round cost pairs x total list size even when a pair occurred in one list.
+- Now each round builds a CSR index from (decl, structural class from `measure`) to the lists containing that operand, with multiplicities. A pair visits only the lists that contain both classes (multiplicity at least 2 when the classes coincide), in the same postorder and with the same `equal`-based positions.
+  - Pairs with no list skip the trial entirely. The single-fresh-list case is decided before any list is rewritten.
+  - Exact because a trial never changes whether a list contains the pair: the classes agree with builder equality on query nodes, and any operand whose structure a replacement changes contains a copy of the pair's operands, both before and after, so it never equals them.
+- Validation:
+  - A build with `ARENA_VERIFY_SHARING_INDEX` runs the old full scan and VERIFYs that the changed positions equal the index's on every trial. It covered QF_BV_small `se`, `se_lin` and `se_lin_la` plus `arena-pipeline` on the corpus bv logics: 5,709 runs, 0 failures (43 timeouts), 209 s.
+  - test-arena 14 PASS.
+  - Exact check t97 vs t98 (`exact98.py`, `a2n9_3_exact.json`, 12 workers, 654 s): corpus QF_ABV/QF_AUFBV/QF_BV/QF_UFBV plus QF_BV_small with drop-defs and linear, 2,957 files, 0 output diffs. One status flip (float_mult1.c.50) was identical when rerun alone at `-T:120`.
+  - Exact check with lookahead on QF_BV_small (`a2n9_3_exact_la.json`, 420 s): 0 output diffs. One flip (float_sin2.c.10) was identical when rerun alone.
+  - Gate t97 vs t98 (`gate98.py`, 117.0 s, `a2n9_3_gate_a2t29.json`): default 1169/1175, cert 1168/1175. The diffs are timeout pairs with different partial text (grep0095, ponylink x2, Certora 3106, certora lia 0048, picorv mutAX cert), plus picorv mutBX, which timed out under load on t98 only and was identical rerun alone (13 s on both).
+  - Extraction `fstar_n9_3`: 1,144 PASS; only `extracted.json` and `native.tsv` differ from `fstar_ren`.
+- Timing:
+  - Band (617 files, best of 3): t98/t97 1.002, and 0.989 in a second interleaved run. Serial reruns of the files that looked slower were equal.
+  - Exact-check aggregates: QF_BV 0.961, QF_BV_small 0.989, all 0.987.
+  - Without trials the band is 0.948 of t98: the trials now cost about 5% (about 8% in N9.1). On the largest files the trials still take 240 ms of 1,399 ms on mcm_182; the scan was a small part of that, so the remaining cost is in applying, measuring and undoing trials.
+
+**N9.4 skip the sharing round's measure when there are no operand lists (DONE 2026-12-28).** Exact; t99 09954C91.
+- Profile (temporary timers, `arena-pipeline` with drop-defs on mcm_182): `compress_bv` 235 ms, of which 232.7 ms was round setup and 204.6 ms the structural `measure` of 431,784 query nodes. The query has no n-ary sums or products: all 128 trials come from binary nodes and change nothing.
+- Change: each round now computes the postorder and the operand lists first. With no lists, it adds the trials the round would run (min(pairs, remaining)) and sets the status exactly as the old loop did (`trial_limit` iff pairs exceed the remaining trials). `measure`, the binary-pair set and the index are skipped. On mcm_182 `compress_bv` takes 19.7 ms.
+- Files with lists, for comparison (fft Sz1024: 7.1 ms in total, classes 2.6, replay 1.4, measure 1.3) are left as they are.
+- Validation:
+  - test-arena 14 PASS.
+  - Exact check t98 vs t99 (`a2n9_4_exact.json`, same scope as N9.3, 783 s): 0 output diffs. Two status flips (corpus fft Sz1024 and mcm_179, both t98 err under load) were identical rerun alone at `-T:120`.
+  - A first attempt of this check crashed at collection when a t98 process outlived the 30 s `communicate` limit while another session loaded the host; the script now records that as err.
+  - Gate t98 vs t99 (`gate99.py`, 122.2 s, `a2n9_4_gate_a2t29.json`): 1167/1175 identical, no new errors. The diffs are timeout pairs, plus Certora 63058, which timed out on t99 only and was identical rerun alone (15 s on both, default and certified).
+  - Extraction `fstar_n9_4`: 1,144 PASS; only `extracted.json`/`native.tsv` differ.
+- Timing:
+  - Exact-check aggregate t99/t98 0.977 (QF_BV 0.969, QF_BV_small 0.978).
+  - Band 0.992 (mcm 0.926).
+  - Large mcm files, best of 3 serial: mcm_182 1311 to 1093 ms (0.834), mcm_183 0.842, mcm_181 0.836, mcm_179 0.855.
+- Remaining sharing cost on files with lists: per-round `measure` and `query_classes`, and the replay's verifying `measure`.
+
+**N9.5 query lookahead in a structural order (DONE 2026-12-28; found by SEA_MLIR_COMPARE a2r10).** Not exact by design; affects only `arena_query_lookahead true` (default false). t100 F6F6F225.
+- Symptom: repeated `apply` of the `se_lin_la` pipeline in one z3 session gave 12,974, 13,030 and 13,031 nodes on Sydr 10217. A prior `arena-simplify` gave 12,971. A prior `simplify`, `skip`, non-lookahead pipeline or extra declaration did not change it, and without lookahead the repeats are identical. The sea comparison counts nodes in a second `apply`, which explains 22 small se_lin_la differences between a2r9 and a2r10.
+- Cause, from a temporary trace of every local-lookahead trial:
+  - Arena node ids are AST ids (`node_id{e->get_id()}`), and the `ast_manager` recycles freed ids, so trial nodes get different ids after earlier commands.
+  - `run_local` visited the query in `query_nodes()` order. That order follows the history of query updates, and it diverged after three identical trials.
+  - `cache_all`, the node quota (counts nodes, not ids) and the arena size at lookahead start (the same in both runs) were ruled out.
+- Change: each pass of `run_local` visits the query in preorder from the root slots, in argument order.
+- Effect on reproducibility: on QF_BV_small, an `apply` after a lookahead `apply` and an `arena-simplify` gives a different node count on 28 of 1,346 files (t99: 63 of 1,347). On Sydr 10217, 8063 and 9019 every history now gives the same result. float_sqrt.c.10 and the other remaining files still vary.
+  - Likely remaining source: `rewrite_builder::compare` orders AC operands by declaration id, like `ast_lt`, and bit-vector numeral declarations are freed and recycled between commands. Making that order id-independent would change every arena output, so it is left as a separate item.
+- Effect on output: alternative structural orders were measured as the first `apply` against t99 on QF_BV_small (`a2n9_5_order*.json`):
+  - Postorder: node gm 1.0007 (29 smaller, 100 larger).
+  - Reverse postorder: 1.0008 (49 / 89).
+  - Preorder: 1.0006 (41 / 80), summed nodes 25.30M against 25.29M, time 560 s against 555 s.
+  - Preorder was kept. Sydr 10217 goes from 12,974 to 13,351.
+- Validation: test-arena 14 PASS (including the local-lookahead cases of `arena_rewriter`). Outside lookahead the change is unreachable, so default exact checks, gates and extraction are unaffected by construction and were not rerun.
+
+**N9.6 structural hashes and buckets of the occurrence index (DONE 2026-12-28).** Exact; t101 3484E844 (`arena_solve_eqs.cpp`, `candidates`).
+- Profile (temporary timers, `arena-pipeline` with drop-defs on bruttomesso lfsr_008_143_128, t100):
+  - `reduce` 38.9 ms = initial normalization 12-13.7 ms + phases 22-25 ms.
+  - Within the phases: `candidates` 10.5-13 ms (of which the occurrence index `build` 7.2-8.2 ms), the plan about 1 ms, solving 0.5 ms, the definition loop 2.1-3.5 ms, and renormalization after the substitutions 6.7-8.7 ms.
+  - Inside `build`, the DFS takes 0.7-1.3 ms. The new-representative path (a `structural_hash` call with its own work vector per representative, plus a `u_map` bucket vector per hash) takes about 5 ms.
+- Change: `build` computes the structural hash of every node in one pass, children first, over its dense numbering. It uses `structural_hash`'s formula and records the values in its memo for later lookups. The buckets are a hash-sorted array of (hash, representative) searched with `lower_bound`. `term_uses` sums over the same representatives, so the counts are unchanged.
+- Validation:
+  - test-arena 14 PASS.
+  - Exact check t100 vs t101 over all 26 corpus logics plus QF_BV_small with drop-defs and linear (`a2n9_6_exact.json`, 11,270 files, 12 workers, 1,578 s): 0 output diffs. Two status flips (arctic-matrix 1546761, certora lia-splits 0028) were identical rerun alone at `-T:120`.
+  - Gate t100 vs t101 (`gate101.py`, 115.8 s, `a2n9_6_gate_a2t29.json`): 1,169/1,175 default and 1,168 cert identical. The diffs are timeout pairs. The two certified-only timeouts are picorv mutAX/mutBX, as in earlier gates.
+  - Extraction `fstar_n9_6`: 1,144 PASS; only `extracted.json`/`native.tsv` differ.
+- Timing:
+  - Aggregate pipeline time 0.979 (QF_UFLRA 0.913, QF_UF 0.936, QF_BV_small 0.969).
+  - Band (617 files) 0.966: bruttomesso 0.931, mcm 0.942.
+  - Bruttomesso files, best of 5: 0.85-0.94.
+- Remaining on that file: initial normalization (12 ms, about 1 ?s per node, spread over the engine steps; legacy `simplify` rewrites the same query in 1.5 ms) and renormalization after substitution (7-9 ms).
+
 ### 19.11 N10: importing legacy array rules into `arena2_array_rewriter`
 
 Order from section 19.10 ("If we keep `arena2_array_rewriter`, import from legacy"); one rule group per round, each with a rule symbol.
