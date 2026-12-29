@@ -435,7 +435,7 @@ namespace smt {
         if (st.m_num_uninterpreted_functions == 0) {
             m_params.m_arith_eq2ineq        = true;
             m_params.m_arith_propagate_eqs  = false;
-            if (st.is_dense()) {
+            if (!m_params.m_arith_auto_config_simplex && st.is_dense()) {
                 m_params.m_arith_small_lemma_size = 128;
                 m_params.m_lemma_gc_half          = true;
                 m_params.m_restart_strategy       = RS_GEOMETRIC;
@@ -665,7 +665,9 @@ namespace smt {
         bool fixnum = st.arith_k_sum_is_small() && m_params.m_arith_fixnum;
         bool int_only = !st.m_has_rational && !st.m_has_real && m_params.m_arith_int_only;
         auto mode = m_params.m_arith_mode;
-        if (m_logic == "QF_LIA") {
+        if (m_logic == "QF_LIA" ||
+            (m_params.m_arith_auto_config_simplex &&
+             (mode == arith_solver_id::AS_DIFF_LOGIC || mode == arith_solver_id::AS_DENSE_DIFF_LOGIC))) {
             mode = arith_solver_id::AS_NEW_ARITH;
         }
         switch(mode) {
