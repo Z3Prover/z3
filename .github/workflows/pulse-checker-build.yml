@@ -51,7 +51,7 @@ jobs:
       - name: Checkout Z3
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ (github.event_name == 'workflow_run' || github.event_name == 'workflow_dispatch') && 'arena' || github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ github.event.workflow_run.head_sha || github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
 
       - name: Prepare build report directory
@@ -116,6 +116,8 @@ jobs:
       - name: Verify and build the independent OCaml checker
         if: ${{ github.event_name == 'workflow_run' || github.event_name == 'workflow_dispatch' }}
         timeout-minutes: 60
+        env:
+          SOURCE_REF: ${{ github.event.workflow_run.head_branch || github.ref_name }}
         run: |
           set -euo pipefail
           eval "$(opam env --switch="$OPAM_SWITCH")"
@@ -173,7 +175,7 @@ jobs:
           ], check=True)
           source = Path(os.environ["REPORT_DIR"]) / "source.json"
           metadata = json.loads(source.read_text())
-          metadata.update(source_ref="arena",
+          metadata.update(source_ref=os.environ["SOURCE_REF"],
                           ocaml_checker="independent-definition")
           source.write_text(json.dumps(metadata) + "\n")
           (source.parent / "build.json").write_text(json.dumps({

@@ -10,7 +10,10 @@ on:
       - "src/**"
       - "fstar/**"
       - "!fstar/audits/**"
-  roles: all
+  roles:
+    - admin
+    - maintainer
+    - write
 permissions:
   contents: read
   pull-requests: read

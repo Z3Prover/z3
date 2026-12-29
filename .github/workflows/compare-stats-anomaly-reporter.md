@@ -33,7 +33,7 @@ safe-outputs:
     title-prefix: "[Compare Stats] "
     category: "agentic workflows"
     close-older-discussions: true
-  missing-tool:
+  report-missing-tool:
     create-issue: true
   noop:
     report-as-issue: false
