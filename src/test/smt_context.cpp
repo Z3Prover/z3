@@ -42,6 +42,22 @@ Copyright (c) 2015 Microsoft Corporation
 #include <cstring>
 #include <sstream>
 
+// #12319: every integer in [10, 20] has exactly two decimal digits.
+static void check_optinf_itos_length() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    seq_util seq(m);
+    arith_util a(m);
+    smt_params params;
+    params.m_arith_mode = arith_solver_id::AS_OPTINF;
+    smt::context ctx(m, params);
+    expr_ref x(m.mk_const("x", a.mk_int()), m);
+    ctx.assert_expr(m.mk_eq(x, seq.str.mk_length(seq.str.mk_itos(x))));
+    ctx.assert_expr(a.mk_ge(x, a.mk_int(10)));
+    ctx.assert_expr(a.mk_le(x, a.mk_int(20)));
+    ENSURE(ctx.check() == l_false);
+}
+
 // The context must own the reason for unknown: callers pass text that they free
 // right after, such as ex.what() or the reason found by a worker of smt.threads.
 static void check_reason_unknown_lifetime() {
@@ -4137,6 +4153,7 @@ void tst_smt_context()
     check_nseq_fresh_value_model();
     check_nseq_ambient_literal_proof();
     check_nseq_ambient_bound_dependencies();
+    check_optinf_itos_length();
     check_reason_unknown_lifetime();
     check_sequence_solver_aliases();
     check_arithmetic_normalization();
