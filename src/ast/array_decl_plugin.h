@@ -65,6 +65,7 @@ enum array_op_kind {
     OP_SET_SUBSET,
     OP_AS_ARRAY, // used for model construction
     OP_CHOICE,
+    OP_PEQ,
     LAST_ARRAY_OP
 };
 
@@ -82,6 +83,7 @@ class array_decl_plugin : public decl_plugin {
     symbol m_array_ext_sym;
     symbol m_as_array_sym;
     symbol m_choice_sym;
+    symbol m_peq_sym;
 
     bool check_set_arguments(unsigned arity, sort * const * domain);
 
@@ -110,6 +112,8 @@ class array_decl_plugin : public decl_plugin {
     func_decl * mk_as_array(func_decl * f);
 
     func_decl * mk_choice(unsigned arity, sort* const* domain);
+
+    func_decl * mk_peq(unsigned arity, sort* const* domain);
 
     bool is_array_sort(sort* s) const;
  public:
@@ -170,6 +174,7 @@ public:
     bool is_complement(expr* n) const { return is_app_of(n, m_fid, OP_SET_COMPLEMENT); }
     bool is_as_array(expr * n) const { return is_app_of(n, m_fid, OP_AS_ARRAY); }
     bool is_choice(expr* n) const { return is_app_of(n, m_fid, OP_CHOICE); }
+    bool is_peq(expr const* n) const { return is_app_of(n, m_fid, OP_PEQ); }
     bool is_as_array(expr * n, func_decl*& f) const { return is_as_array(n) && (f = get_as_array_func_decl(n), true); }
     bool is_select(func_decl* f) const { return is_decl_of(f, m_fid, OP_SELECT); }
     bool is_store(func_decl* f) const { return is_decl_of(f, m_fid, OP_STORE); }
@@ -179,6 +184,7 @@ public:
     bool is_intersect(func_decl* f) const { return is_decl_of(f, m_fid, OP_SET_INTERSECT); }
     bool is_as_array(func_decl* f) const { return is_decl_of(f, m_fid, OP_AS_ARRAY); }
     bool is_choice(func_decl* f) const { return is_decl_of(f, m_fid, OP_CHOICE); }
+    bool is_peq(func_decl const* f) const { return is_decl_of(f, m_fid, OP_PEQ); }
     bool is_default(func_decl* f) const { return is_decl_of(f, m_fid, OP_ARRAY_DEFAULT); }
     bool is_default(expr* n) const { return is_app_of(n, m_fid, OP_ARRAY_DEFAULT); }
     bool is_subset(expr const* n) const { return is_app_of(n, m_fid, OP_SET_SUBSET); }
@@ -319,6 +325,10 @@ public:
 
     app* mk_choice(expr* p) const {
         return m_manager.mk_app(m_fid, OP_CHOICE, p);
+    }
+
+    app* mk_peq(unsigned num_args, expr* const* args) const {
+        return m_manager.mk_app(m_fid, OP_PEQ, 0, nullptr, num_args, args);
     }
 
     sort* get_array_range_rec(sort* s) {
