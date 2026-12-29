@@ -340,7 +340,6 @@ let lemma_power (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier
   | _ -> ()
 #pop-options
 
-#push-options "--z3rlimit_factor 4"
 let lemma_leaf (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
                (model:T.scalar_model base) (other:V.interpretation base (S.signature s)) (a b:expr)
   : Lemma (requires D.scoped [] a /\ D.scoped [] b /\ leaf a b)
@@ -374,7 +373,6 @@ let lemma_leaf (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier 
     T.lemma_boolean_iff (T.truth s bc model other a) (T.truth s bc model other b);
     T.lemma_boolean s bc (T.evaluate s bc model other a);
     T.lemma_boolean s bc (T.evaluate s bc model other b))
-#pop-options
 
 let rec lemma_check (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
                     (model:T.scalar_model base) (other:V.interpretation base (S.signature s))

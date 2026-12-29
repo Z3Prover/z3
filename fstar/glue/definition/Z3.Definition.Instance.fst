@@ -14,7 +14,6 @@ module Pair = Z3.Definition.Pair
 module Dependent = Z3.Quantifier.DependentSkolem
 module L = FStar.List.Tot
 
-#push-options "--z3rlimit_factor 4"
 let lemma_instance (#base:sort -> Type0) (s:S.checked_schema)
   (bc:S.boolean_carrier base) (eq:T.scalar_model base)
   (other:V.interpretation base (S.signature s))
@@ -54,4 +53,3 @@ let lemma_instance (#base:sort -> Type0) (s:S.checked_schema)
   T.lemma_evaluate_nonconstructor_at s bc eq other scope rho d.D.symbol [arg];
   assert_norm (T.evaluate_arguments_at s bc eq other [t] env [Var 0 t] [t] == [value]);
   assert_norm (T.evaluate_arguments_at s bc eq other scope rho [arg] [t] == [value])
-#pop-options

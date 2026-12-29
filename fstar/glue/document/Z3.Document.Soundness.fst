@@ -556,7 +556,6 @@ let rec lemma_witness_safe (sch:S.checked_schema) (ws:list SK.witness) (f:func_d
   | (_, g) :: rest -> if f <> g then lemma_witness_safe sch rest f
 
 (* An uninterpreted declaration is outside every root theory operator. *)
-#push-options "--z3rlimit_factor 4"
 let lemma_free_declaration (sigma:V.signature) (f:func_decl)
   : Lemma (requires f.interp == None) (ensures TR.classify sigma f == TR.Other) =
   assert (TR.connective f == TR.Other);
@@ -568,7 +567,6 @@ let lemma_free_declaration (sigma:V.signature) (f:func_decl)
    | _ -> ());
   assert (TR.numeric sigma f == TR.Other);
   assert (TR.array_op sigma f == TR.Other)
-#pop-options
 
 let lemma_override_application (u:TR.uninterpreted) (sch:S.checked_schema) (d:E.definition sch)
                                (vs:V.arguments (TR.carrier u) (S.signature sch) (L.rev d.SK.bound_sorts))
@@ -862,7 +860,6 @@ let lemma_epsilon_real_laws (u:TR.uninterpreted) (sch:S.checked_schema) (i:TR.in
   lemma_root_epsilon_extension u sch i doc;
   RR.lemma_root_real_laws u sch (epsilon_extension u sch i doc)
 
-#push-options "--z3rlimit_factor 4"
 let lemma_epsilon_real_agreement (u:TR.uninterpreted) (sch:S.checked_schema) (i:TR.interp u sch)
                                  (doc:P.document) (f:func_decl) (xs:TR.targuments u sch f.domain)
   : Lemma (requires TR.root_model u sch i /\ RL.real_primitive sch /\
@@ -880,7 +877,6 @@ let lemma_epsilon_real_agreement (u:TR.uninterpreted) (sch:S.checked_schema) (i:
     TR.lemma_operator i f xs;
     TR.lemma_operator j f xs
   | _ -> ()
-#pop-options
 
 (* 6e. The root gate of the epsilon route (pure, OFF the default route): the
    decision of SP.check_document_epsilon is reused unchanged; coverage is

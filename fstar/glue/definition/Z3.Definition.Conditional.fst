@@ -134,7 +134,6 @@ let lemma_branch_guard (formula:expr) (branch:ite_branch)
      | _ -> lemma_branch_fields guard false guard equation branch)
   | _ -> ()
 
-#push-options "--z3rlimit_factor 4"
 let lemma_branch_axiom (#base:sort -> Type0) (s:S.checked_schema)
   (bc:S.boolean_carrier base) (model:T.scalar_model base)
   (other:V.interpretation base (S.signature s)) (formula:expr) (branch:ite_branch)
@@ -204,7 +203,6 @@ let lemma_branch_axiom (#base:sort -> Type0) (s:S.checked_schema)
                    T.evaluate s bc model other branch.right));
         assert (T.truth s bc model other branch.equation)));
   assert (T.truth s bc model other formula)
-#pop-options
 
 let lemma_ite_definition_axiom (#base:sort -> Type0) (s:S.checked_schema)
   (bc:S.boolean_carrier base) (model:T.scalar_model base)

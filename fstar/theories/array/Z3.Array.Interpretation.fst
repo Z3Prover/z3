@@ -40,7 +40,6 @@ let lemma_preserves_other (u:TR.uninterpreted) (sch:S.checked_schema)
   : Lemma (requires None? (target (S.signature sch) f))
           (ensures (symbols u sch uf).TR.apply f xs == uf.TR.apply f xs) = ()
 
-#push-options "--z3rlimit_factor 4"
 let lemma_preserves_application (u:TR.uninterpreted) (sch:S.checked_schema)
                                 (uf:TR.symbols u sch) (f:func_decl)
                                 (xs:TR.targuments u sch f.domain)
@@ -59,7 +58,6 @@ let lemma_preserves_application (u:TR.uninterpreted) (sch:S.checked_schema)
           lemma_preserves_other u sch uf f [v]
         | _ -> ())
      | None -> lemma_preserves_other u sch uf f xs)
-#pop-options
 
 let lemma_preserves_quantification (u:TR.uninterpreted) (sch:S.checked_schema)
                                    (uf:TR.symbols u sch) (k:quantifier_kind)

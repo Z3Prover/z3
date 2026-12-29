@@ -274,7 +274,6 @@ let lemma_divisible_layer (u:TR.uninterpreted) (sch:S.checked_schema) (i:TR.inte
     lemma_bool_ext sch (i.V.application f [x]) (TR.int_of sch x % k = 0)
   | _ -> ()
 
-#push-options "--z3rlimit_factor 4"
 let lemma_integer_layer (u:TR.uninterpreted) (sch:S.checked_schema) (i:TR.interp u sch)
                         (f:func_decl) (xs:TR.targuments u sch f.domain)
   : Lemma (requires TR.root_model u sch i /\ T.Other? (T.classify f))
@@ -321,7 +320,6 @@ let lemma_integer_layer (u:TR.uninterpreted) (sch:S.checked_schema) (i:TR.interp
        lemma_int_ext sch (i.V.application f [x; y])
          (Z3.Arith.Integer.Indexed.value w op (TR.int_of sch x) (TR.int_of sch y))
      | _ -> ())
-#pop-options
 
 (* Core layer (Z3.Semantics.Core.application), one lemma per operation class. *)
 let lemma_connective_layer (u:TR.uninterpreted) (sch:S.checked_schema) (i:TR.interp u sch)

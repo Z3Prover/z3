@@ -121,8 +121,12 @@ def build(args):
         shutil.copyfile(ROOT / "runtime/ocaml" / name, output / name)
     contextual_source = (extract / "Z3_Bool_Context.ml").read_text(encoding="utf-8")
     scope_source = (extract / "Z3_Checker_ScopeLookup.ml").read_text(encoding="utf-8")
+    # OCaml module names ignore the case of the first letter: F* may extract
+    # FStar_UInt.ml where the runtime provides fStar_UInt.ml.
+    runtime_modules = {name[:1].upper() + name[1:] for name in RUNTIME}
     for source in extract.glob("*.ml"):
-        if source.name in RUNTIME or source.name == "Z3_Bool_Context.ml":
+        if (source.name[:1].upper() + source.name[1:] in runtime_modules
+                or source.name == "Z3_Bool_Context.ml"):
             continue
         rendered = prepare_extracted_source(
             source.name, source.read_text(encoding="utf-8"),

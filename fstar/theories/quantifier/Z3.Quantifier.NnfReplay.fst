@@ -1301,7 +1301,6 @@ let lemma_merged (#base:sort -> Type0) (sigma:V.signature) (fill:(t:sort -> GTot
    environment: (Q bs. body) and its reduced form have one truth. The
    removed binders range over carriers inhabited by the interpretation
    (fill); the universal and existential laws are those of the root model. *)
-#push-options "--z3rlimit_factor 4"
 let lemma_eliminated_at (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
                         (eq:T.scalar_model base) (other:V.interpretation base (S.signature s))
                         (scope:list sort) (rho:V.environment base (S.signature s) scope) (q e:expr)
@@ -1359,7 +1358,6 @@ let lemma_eliminated_at (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean
     );
     lemma_same_truth s bc eq other scope rho q e
   | _ -> ()
-#pop-options
 
 (* An elim-unused entry at ANY scope where both sides are typed, at ANY
    typed environment of it (the check reads no environment). *)

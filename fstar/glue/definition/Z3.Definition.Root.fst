@@ -50,7 +50,6 @@ let lemma_accessor (u:TR.uninterpreted) (s:S.checked_schema)
                    V.has_sort (S.signature s) r.S.matched_case.S.constructor.range v);
       Model.lemma_override_application s bc eq other inputs d.formula d.definition f [v])
 
-#push-options "--z3rlimit_factor 4"
 let lemma_override_root (u:TR.uninterpreted) (s:S.checked_schema)
   (bc:S.boolean_carrier (TR.carrier u)) (eq:T.scalar_model (TR.carrier u))
   (inputs:list expr) (d:Context.item s inputs) (other:TR.interp u s)
@@ -91,7 +90,6 @@ let lemma_override_root (u:TR.uninterpreted) (s:S.checked_schema)
       if g = d.definition.D.symbol then Root.lemma_free_declaration (S.signature s) g
       else Model.lemma_override_application s bc eq other inputs d.formula d.definition g xs;
       assert (TR.remainder_zero_case u s other f xs)))
-#pop-options
 
 let rec lemma_build_root (u:TR.uninterpreted) (s:S.checked_schema)
   (bc:S.boolean_carrier (TR.carrier u)) (eq:T.scalar_model (TR.carrier u))
