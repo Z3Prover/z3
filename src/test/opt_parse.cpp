@@ -99,6 +99,16 @@ void tst_opt_parse() {
         "End\n",
         rational(405, 2));
 
+    // Compact terms with a negative zero coefficient
+    check_lp(
+        "Maximize\n"
+        " obj: x\n"
+        "Subject To\n"
+        " c1: x -0y <= 3\n"
+        " c2: x -0.0y <= 4\n"
+        "End\n",
+        rational(3));
+
     // Indicator constraint arrow '->' and leading '-x' in objective/constraint
     // Max (-x + 2y) = (-x + y) + y <= 4 + 5 = 9 (at x = 1, y = 5)
     check_lp(

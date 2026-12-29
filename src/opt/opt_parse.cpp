@@ -359,11 +359,12 @@ void parse_opb(opt::context& opt, std::istream& is, unsigned_vector& h) {
 
 struct asymbol {
     bool     m_is_num;
+    bool     m_is_neg = false;  // the numeral is written with a minus sign, as also -0 is
     symbol   m_sym;
     rational m_num;
     unsigned m_line;
     asymbol(symbol const& s, unsigned l): m_is_num(false), m_sym(s), m_line(l) {}
-    asymbol(rational const& r, unsigned l): m_is_num(true), m_num(r), m_line(l) {}
+    asymbol(rational const& r, bool neg, unsigned l): m_is_num(true), m_is_neg(neg), m_num(r), m_line(l) {}
 };
 
 std::ostream& operator<<(std::ostream& out, asymbol const& c) {
@@ -398,6 +399,10 @@ public:
             return false;
         }
         return m_tokens[i + m_pos].m_is_num;        
+    }
+
+    bool peek_neg_num(unsigned i) {
+        return peek_num(i) && m_tokens[i + m_pos].m_is_neg;
     }
 
     rational const& get_num(unsigned i) {
@@ -483,7 +488,7 @@ private:
                 }
                 if (div > rational(1)) n = n / div;
                 if (neg) n.neg();
-                m_tokens.push_back(asymbol(n, in.line()));
+                m_tokens.push_back(asymbol(n, neg, in.line()));
                 IF_VERBOSE(10, verbose_stream() << "num: " << m_tokens.back() << "\n");
                 continue;
             }
@@ -700,7 +705,7 @@ private:
         }
         terms.push_back(parse_term());
         if (!pos) terms.back().first = -terms.back().first; 
-        while (peek(0) == "+" || peek(0) == "-" || (tok.peek_num(0) && tok.get_num(0).is_neg())) {
+        while (peek(0) == "+" || peek(0) == "-" || tok.peek_neg_num(0)) {
             bool pos = true;
             if (peek(0) == "+" || peek(0) == "-") {
                 pos = peek(0) == "+";
