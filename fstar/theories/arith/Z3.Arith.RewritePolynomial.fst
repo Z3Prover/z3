@@ -38,6 +38,14 @@ let lemma_times_sum (a x y z:real)
   lemma_times_distributive z (a *. x) y;
   lemma_times_commutative z (a *. x);
   lemma_times_commutative z y
+
+let lemma_product_congruence (a a' x x' tail:real)
+  : Lemma (requires a == a' /\ x == x')
+          (ensures a *. x +. tail == a' *. x' +. tail) = ()
+
+let lemma_sum_congruence (head tail tail':real)
+  : Lemma (requires tail == tail')
+          (ensures head +. tail == head +. tail') = ()
 #pop-options
 
 #push-options "--fuel 0 --ifuel 1"
@@ -105,30 +113,38 @@ let rec lemma_negate (p:polynomial) (rho:expr -> real)
 
 #push-options "--fuel 0 --ifuel 1"
 let rec lemma_times_row (n:int) (xs:list expr) (q:polynomial) (rho:expr -> real)
-  : Lemma (value (L.map (fun (m, ys) -> (n * m, xs @ ys)) q) rho ==
+  : Lemma (value (L.map (scale_row n xs) q) rho ==
            of_int n *. monomial xs rho *. value q rho)
           (decreases q) =
   match q with
   | [] ->
-    assert_norm (L.map (fun (m, ys) -> (n * m, xs @ ys)) [] == []);
+    assert_norm (L.map (scale_row n xs) [] == []);
     assert_norm (value [] rho == 0.0R)
   | (m, ys) :: rest ->
     P.lemma_of_int_product n m;
     lemma_monomial_append xs ys rho;
     lemma_times_row n xs rest rho;
-    assert_norm (L.map (fun (m, ys) -> (n * m, xs @ ys)) ((m, ys) :: rest) ==
-      (n * m, xs @ ys) :: L.map (fun (m, ys) -> (n * m, xs @ ys)) rest);
+    assert_norm (L.map (scale_row n xs) ((m, ys) :: rest) ==
+      (n * m, xs @ ys) :: L.map (scale_row n xs) rest);
     assert_norm (value ((m, ys) :: rest) rho ==
       of_int m *. monomial ys rho +. value rest rho);
     assert_norm (value ((n * m, xs @ ys) ::
-      L.map (fun (m, ys) -> (n * m, xs @ ys)) rest) rho ==
+      L.map (scale_row n xs) rest) rho ==
       of_int (n * m) *. monomial (xs @ ys) rho +.
-      value (L.map (fun (m, ys) -> (n * m, xs @ ys)) rest) rho);
+      value (L.map (scale_row n xs) rest) rho);
     calc (==) {
-      value (L.map (fun (m, ys) -> (n * m, xs @ ys)) q) rho;
+      value (L.map (scale_row n xs) q) rho;
       == {} of_int (n * m) *. monomial (xs @ ys) rho +.
-        value (L.map (fun (m, ys) -> (n * m, xs @ ys)) rest) rho;
-      == {} (of_int n *. of_int m) *. (monomial xs rho *. monomial ys rho) +.
+        value (L.map (scale_row n xs) rest) rho;
+      == { lemma_product_congruence (of_int (n * m)) (of_int n *. of_int m)
+             (monomial (xs @ ys) rho) (monomial xs rho *. monomial ys rho)
+             (value (L.map (scale_row n xs) rest) rho) }
+        (of_int n *. of_int m) *. (monomial xs rho *. monomial ys rho) +.
+        value (L.map (scale_row n xs) rest) rho;
+      == { lemma_sum_congruence ((of_int n *. of_int m) *. (monomial xs rho *. monomial ys rho))
+             (value (L.map (scale_row n xs) rest) rho)
+             (of_int n *. monomial xs rho *. value rest rho) }
+        (of_int n *. of_int m) *. (monomial xs rho *. monomial ys rho) +.
         of_int n *. monomial xs rho *. value rest rho;
       == { lemma_times_step (of_int n) (of_int m) (monomial xs rho)
              (monomial ys rho) (value rest rho) }
@@ -149,12 +165,12 @@ let rec lemma_times (p q:polynomial) (rho:expr -> real)
     assert_norm (value ((n, xs) :: rest) rho ==
       of_int n *. monomial xs rho +. value rest rho);
     assert_norm (times ((n, xs) :: rest) q ==
-      L.map (fun (m, ys) -> (n * m, xs @ ys)) q @ times rest q);
-    P.lemma_append (L.map (fun (m, ys) -> (n * m, xs @ ys)) q)
-      (times rest q) (fun ys -> monomial ys rho);
+      L.map (scale_row n xs) q @ times rest q);
+    P.lemma_append (L.map (scale_row n xs) q)
+      (times rest q) (monomial_weight rho);
     calc (==) {
       value (times p q) rho;
-      == {} value (L.map (fun (m, ys) -> (n * m, xs @ ys)) q) rho +.
+      == {} value (L.map (scale_row n xs) q) rho +.
         value (times rest q) rho;
       == {} of_int n *. monomial xs rho *. value q rho +. value rest rho *. value q rho;
       == { lemma_times_sum (of_int n) (monomial xs rho) (value rest rho) (value q rho) }
@@ -169,7 +185,7 @@ let rec lemma_sum (ps:list polynomial) (rho:expr -> real)
   match ps with
   | [] -> ()
   | p :: rest ->
-    P.lemma_append p (sum rest) (fun xs -> monomial xs rho);
+    P.lemma_append p (sum rest) (monomial_weight rho);
     lemma_sum rest rho
 
 let rec lemma_product (ps:list polynomial) (p:polynomial) (rho:expr -> real)
@@ -196,7 +212,7 @@ let lemma_combine (op:A.operation) (ps:list polynomial) (p:polynomial) (rho:expr
      | q :: rest ->
        lemma_sum rest rho;
        lemma_negate (sum rest) rho;
-       P.lemma_append q (negate (sum rest)) (fun xs -> monomial xs rho))
+       P.lemma_append q (negate (sum rest)) (monomial_weight rho))
   | A.ToReal -> (match ps with [_] -> () | _ -> ())
   | _ -> ()
 
@@ -250,6 +266,6 @@ let lemma_check (scope:list sort) (rho:expr -> real) (a b:expr)
   lemma_normalize scope rho 64 a p;
   lemma_normalize scope rho 64 b q;
   lemma_negate q rho;
-  P.lemma_append p (negate q) (fun xs -> monomial xs rho);
+  P.lemma_append p (negate q) (monomial_weight rho);
   lemma_collect (p @ negate q) [] rho;
-  P.lemma_all_zero (collect (p @ negate q) []) (fun xs -> monomial xs rho)
+  P.lemma_all_zero (collect (p @ negate q) []) (monomial_weight rho)
