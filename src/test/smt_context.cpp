@@ -2170,6 +2170,25 @@ static void check_nseq_fixed_itos() {
     }
 }
 
+// The default axiom of a map makes the map relevant. An if-then-else needs its array variable by then.
+static void check_array_map_of_ite() {
+    cmd_context cmd;
+    std::ostringstream output;
+    cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+    cmd.set_regular_stream(output);
+    std::istringstream input(R"(
+(declare-const a (Array Int Int))
+(declare-const b (Array Int Int))
+(declare-const c (Array Int Int))
+(declare-const p Bool)
+(push 1)
+(assert (= c ((_ map (- (Int Int) Int)) (ite p a b) (ite p a b))))
+(check-sat)
+)");
+    ENSURE(parse_smt2_commands(cmd, input));
+    ENSURE(output.str() == "sat\n");
+}
+
 static void check_nseq_shared_ite_model() {
     for (bool proofs : {false, true}) {
         for (bool regular : {false, true}) {
@@ -4207,6 +4226,7 @@ void tst_smt_context()
     check_qe2_false_answer();
     check_real_power_bounds();
     check_symbolic_regex_substring();
+    check_array_map_of_ite();
     check_nseq_shared_ite_model();
     check_nseq_decimal_bound_regex();
     check_nseq_generic_contains_regex();
