@@ -297,6 +297,7 @@ let lemma_congruent_boolean_shape (arithmetic:bool) (search_atoms:bool) (scope:l
      else N.shape_equal_by (congruent_atom arithmetic scope fuel)
        32 (N.normalize false (T.cut 64 a)) (N.normalize false (T.cut 64 b))))
 
+#push-options "--z3rlimit_factor 4"
 let rec lemma_congruent (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
                         (eq:T.scalar_model base) (other:V.interpretation base (S.signature s))
                         (scope:list sort) (rho:V.environment base (S.signature s) scope)
@@ -442,6 +443,7 @@ and lemma_congruent_boolean (#base:sort -> Type0) (s:S.checked_schema)
   T.lemma_cut_with_boundaries_at s bc eq other scope rho [] 64 b;
   T.lemma_boolean s bc (T.evaluate_at s bc eq other scope rho a);
   T.lemma_boolean s bc (T.evaluate_at s bc eq other scope rho b)
+#pop-options
 
 let rec lemma_equal_core (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
                     (eq:T.scalar_model base) (other:V.interpretation base (S.signature s))
@@ -2305,6 +2307,7 @@ let lemma_real_contradiction (#base:sort -> Type0) (s:S.checked_schema) (bc:S.bo
 
 (* An accepted Real rewrite equation is true in every Sorted model
    satisfying the Real laws. *)
+#push-options "--z3rlimit_factor 4"
 let lemma_real_rewrite (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
                        (eq:T.scalar_model base) (other:V.interpretation base (S.signature s))
                        (node:U.proof_node)
@@ -2385,6 +2388,7 @@ let lemma_real_rewrite (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_
                       else RB.lemma_check s bc eq other reals b a);
       T.lemma_boolean_equality s bc eq other a b)
   | U.Holds _ -> ()
+#pop-options
 
 let lemma_int_bounds_rewrite (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
                              (eq:T.scalar_model base) (other:V.interpretation base (S.signature s))

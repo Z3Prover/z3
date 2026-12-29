@@ -180,6 +180,7 @@ let lemma_rewrite (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carri
     T.lemma_boolean s bc (T.evaluate s bc eq other result)
   | _ -> ()
 
+#push-options "--z3rlimit_factor 4"
 let rec lemma_normalize (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
                         (eq:T.scalar_model base) (other:V.interpretation base (S.signature s))
                         (fuel:nat) (e result:expr)
@@ -217,6 +218,7 @@ and lemma_normalize_args (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolea
     V.lemma_sort_eq (get_sort y) t;
     lemma_normalize_args s bc eq other fuel rest tail remaining
   | _, _, _ -> ()
+#pop-options
 
 let rec lemma_subject (s:S.checked_schema) (es:list expr)
   : Lemma (requires Scope.scoped_args [] es /\ Some? (subject_of s es))

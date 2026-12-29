@@ -340,6 +340,7 @@ let lemma_power (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier
   | _ -> ()
 #pop-options
 
+#push-options "--z3rlimit_factor 4"
 let lemma_leaf (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
                (model:T.scalar_model base) (other:V.interpretation base (S.signature s)) (a b:expr)
   : Lemma (requires D.scoped [] a /\ D.scoped [] b /\ leaf a b)
@@ -362,12 +363,18 @@ let lemma_leaf (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier 
     if rounded a b then (
       if T.truth s bc model other a then lemma_implication s bc model other a b;
       if T.truth s bc model other b then lemma_implication s bc model other b a)
+    else if b = C.false_expr then (
+      lemma_indivisible s bc model other a;
+      match C.false_expr with App f [] -> T.lemma_evaluate_core s bc model other f [] | _ -> ())
     else (
-      let e = if b = C.false_expr then a else b in
-      lemma_indivisible s bc model other e;
+      assert (a = C.false_expr /\ indivisible b);
+      lemma_indivisible s bc model other b;
       match C.false_expr with App f [] -> T.lemma_evaluate_core s bc model other f [] | _ -> ());
+    assert (T.truth s bc model other a <==> T.truth s bc model other b);
+    T.lemma_boolean_iff (T.truth s bc model other a) (T.truth s bc model other b);
     T.lemma_boolean s bc (T.evaluate s bc model other a);
     T.lemma_boolean s bc (T.evaluate s bc model other b))
+#pop-options
 
 let rec lemma_check (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
                     (model:T.scalar_model base) (other:V.interpretation base (S.signature s))

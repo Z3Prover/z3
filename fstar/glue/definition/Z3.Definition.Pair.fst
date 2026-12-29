@@ -149,6 +149,7 @@ let lemma_pair_at_arguments (#base:sort -> Type0) (s:S.checked_schema)
   lemma_negation s bc eq other [t] env name;
   lemma_negation s bc eq other [t] env d.D.body
 
+#push-options "--z3rlimit_factor 4"
 let lemma_pair_pointwise (#base:sort -> Type0) (s:S.checked_schema)
   (bc:S.boolean_carrier base) (eq:T.scalar_model base)
   (other:V.interpretation base (S.signature s))
@@ -167,6 +168,7 @@ let lemma_pair_pointwise (#base:sort -> Type0) (s:S.checked_schema)
   FStar.Classical.forall_intro at;
   Q.lemma_free_environments (S.signature s) (T.interpretation s bc eq other) [t] env rho name;
   Q.lemma_free_environments (S.signature s) (T.interpretation s bc eq other) [t] env rho d.D.body
+#pop-options
 
 let lemma_scalar_pair_truth (#base:sort -> Type0) (s:S.checked_schema)
   (bc:S.boolean_carrier base) (eq:T.scalar_model base)

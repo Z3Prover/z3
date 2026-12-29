@@ -50,6 +50,7 @@ let lemma_accessor (u:TR.uninterpreted) (s:S.checked_schema)
                    V.has_sort (S.signature s) r.S.matched_case.S.constructor.range v);
       Model.lemma_override_application s bc eq other inputs d.formula d.definition f [v])
 
+#push-options "--z3rlimit_factor 4"
 let lemma_override_root (u:TR.uninterpreted) (s:S.checked_schema)
   (bc:S.boolean_carrier (TR.carrier u)) (eq:T.scalar_model (TR.carrier u))
   (inputs:list expr) (d:Context.item s inputs) (other:TR.interp u s)
@@ -78,7 +79,19 @@ let lemma_override_root (u:TR.uninterpreted) (s:S.checked_schema)
   introduce forall (f:func_decl). TR.recognizer_at u s j f
   with (assert (TR.recognizer_at u s other f); lemma_recognizer u s bc eq inputs d other f);
   introduce forall (f:func_decl). TR.accessor_at u s j f
-  with (assert (TR.accessor_at u s other f); lemma_accessor u s bc eq inputs d other f)
+  with (assert (TR.accessor_at u s other f); lemma_accessor u s bc eq inputs d other f);
+  introduce forall (f:func_decl) (xs:TR.targuments u s f.domain).
+    TR.remainder_zero_case u s j f xs
+  with (
+    if TR.classify (S.signature s) f = TR.IntRem then (
+      TR.lemma_int_rem_alias s f;
+      let g = TR.modulo_alias f in
+      if f = d.definition.D.symbol then Root.lemma_free_declaration (S.signature s) f
+      else Model.lemma_override_application s bc eq other inputs d.formula d.definition f xs;
+      if g = d.definition.D.symbol then Root.lemma_free_declaration (S.signature s) g
+      else Model.lemma_override_application s bc eq other inputs d.formula d.definition g xs;
+      assert (TR.remainder_zero_case u s other f xs)))
+#pop-options
 
 let rec lemma_build_root (u:TR.uninterpreted) (s:S.checked_schema)
   (bc:S.boolean_carrier (TR.carrier u)) (eq:T.scalar_model (TR.carrier u))
