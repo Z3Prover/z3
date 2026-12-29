@@ -46,12 +46,8 @@ namespace sat {
     void ddfw_wrapper::reinit(solver& s, bool_vector const& phase) {
         add(s);
         m_ddfw.add_assumptions();
-        for (unsigned v = 0; v < phase.size(); ++v) {
+        for (unsigned v = 0; v < phase.size(); ++v)
             m_ddfw.value(v) = phase[v];
-            m_ddfw.set_reward(v, 0);
-            m_ddfw.make_count(v) = 0;
-        }
-        m_ddfw.init_clause_data();
         m_ddfw.flatten_use_list();
     }
 
@@ -59,6 +55,9 @@ namespace sat {
         m_ddfw.set_seed(s.get_config().m_random_seed);
         m_ddfw.m_clauses.reset(); 
         m_ddfw.m_use_list.reset();
+        // A replacement formula can have the same number of variables and clauses.
+        m_ddfw.m_use_list_index.reset();
+        m_ddfw.reserve_vars(s.num_vars());
         m_ddfw.m_num_non_binary_clauses = 0;
 
         unsigned trail_sz = s.init_trail_size();
