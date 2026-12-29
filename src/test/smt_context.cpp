@@ -706,6 +706,38 @@ static void check_sat_core_recfun_user_pop() {
     }
 }
 
+// A recursive function that is popped and defined again (issue #12201), for the simplifiers that
+// keep a rewriter, or a pipeline that contains one. The simplify simplifier is part of the
+// preprocessing of sat.smt.
+static void check_recfun_redefined_after_simplifier_pop() {
+    auto check = [](std::string const& prefix) {
+        // After the pop f(3) = 9.
+        check_recfun_output((prefix +
+            "(push 1)\n"
+            "(define-fun-rec f ((x Int)) Int (ite (<= x 0) 0 (+ 2 (f (- x 1)))))\n"
+            "(assert (= (f 3) 6))\n"
+            "(check-sat)\n"
+            "(pop 1)\n"
+            "(define-fun-rec f ((x Int)) Int (ite (<= x 0) 0 (+ 3 (f (- x 1)))))\n"
+            "(assert (= (f 3) 9))\n"
+            "(check-sat)\n").c_str(), "sat\nsat\n");
+        // After the pop p(5) unfolds to p(-1), which is false.
+        check_recfun_output((prefix +
+            "(push 1)\n"
+            "(define-fun-rec p ((x Int)) Bool (ite (<= x 0) true (p (- x 2))))\n"
+            "(assert (p 5))\n"
+            "(check-sat)\n"
+            "(pop 1)\n"
+            "(define-fun-rec p ((x Int)) Bool (ite (<= x 0) (= x 0) (p (- x 2))))\n"
+            "(assert (p 5))\n"
+            "(check-sat)\n").c_str(), "sat\nunsat\n");
+    };
+    for (char const* simplifier : {"simplify", "fold-unfold", "propagate-ineqs", "ff-simplify"})
+        check(std::string("(set-simplifier ") + simplifier + ")\n");
+    scoped_set_gparam _core("sat.smt", "true");
+    check("");
+}
+
 // The default core (theory_recfun) asserts the clauses that tie the case predicate of an enabled
 // guard to its conditions when a round of iterative deepening starts. A guard enabled in a check
 // inside a user scope stayed enabled after the pop, but its clauses were popped: the case predicate
@@ -4612,6 +4644,7 @@ void tst_smt_context()
         VERIFY(cmd.cs_state() == cmd_context::css_sat);
     }
 
+    check_recfun_redefined_after_simplifier_pop();
     check_sat_core_recfun_user_pop();
     check_smt_recfun_user_pop_enabled_guards();
     check_recfun_redefined_after_user_pop();
