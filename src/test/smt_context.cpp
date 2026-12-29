@@ -793,6 +793,33 @@ static void check_euf_completion_canonical() {
     }
 }
 
+// The side condition solver of euf-completion popped its trail in push and pushed it in pop:
+// any push crashed. The rewriter of euf-completion also kept unfoldings of popped definitions.
+static void check_euf_completion_user_scopes() {
+    std::string simplifier = "(set-simplifier euf-completion)\n";
+    check_recfun_output((simplifier +
+        "(declare-const x Int)\n"
+        "(assert (> x 0))\n"
+        "(push 2)\n"
+        "(assert (< x 0))\n"
+        "(check-sat)\n"
+        "(pop 1)\n"
+        "(assert (= x 1))\n"
+        "(check-sat)\n"
+        "(pop 1)\n"
+        "(assert (= x 2))\n"
+        "(check-sat)\n").c_str(), "unsat\nsat\nsat\n");
+    check_recfun_output((simplifier +
+        "(push 1)\n"
+        "(define-fun-rec f ((x Int)) Int (ite (<= x 0) 0 (+ 2 (f (- x 1)))))\n"
+        "(assert (= (f 3) 6))\n"
+        "(check-sat)\n"
+        "(pop 1)\n"
+        "(define-fun-rec f ((x Int)) Int (ite (<= x 0) 0 (+ 3 (f (- x 1)))))\n"
+        "(assert (= (f 3) 9))\n"
+        "(check-sat)\n").c_str(), "sat\nsat\n");
+}
+
 static void check_polymorphic_sorts() {
     // (Array Bool Bool) has 4 elements, also when an instance of f creates it.
     check_recfun_output(
@@ -4225,6 +4252,7 @@ void tst_smt_context()
     check_nseq_quantified_word_scopes();
     check_inactive_nseq();
     check_euf_completion_canonical();
+    check_euf_completion_user_scopes();
     check_polymorphic_instance_chain();
     check_polymorphic_sorts();
     VERIFY(check_sat_smt_result(
