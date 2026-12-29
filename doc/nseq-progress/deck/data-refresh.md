@@ -21,4 +21,4 @@ Paths below are relative to the folder holding the layout's `slides` file (`doc/
 | nseq: Z3's sequence solver | `refresh/nseq-z3s-sequence-solver.md` |
 | One cut reaches seven of twelve facets; arithmetic gets only its length | `refresh/one-cut-reaches-seven-of-twelve-facets-arithmetic-gets-only-its-length.md` |
 | One derivative per letter: ∅ refutes, a variable halts the scan | `refresh/one-derivative-per-letter-refutes-a-variable-halts-the-scan.md` |
-| One obligation per proof step: none invalid in an audit, and the hypothesis of Lean's walk proof | `refresh/one-obligation-per-proof-step-none-invalid-in-an-audit-and-the-hypothesis-of-leans-walk-proof.md` |
+| Each proof step yields one obligation: an audit found none invalid, and Lean's walk proof assumes each holds | `refresh/each-proof-step-yields-one-obligation-an-audit-found-none-invalid-and-leans-walk-proof-assumes-each-holds.md` |
