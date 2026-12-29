@@ -414,7 +414,9 @@ public:
                 m_fmls.update(i, dependent_expr(m, new_f, p, d));
             }
         }
-        mk_mc(decl2args, ctx.m_decl2arg2funcs, removed);
+        // the rewriter can drop all candidates, such as (p 1) in (ite true a (p 1))
+        if (!ctx.m_decl2arg2funcs.empty())
+            mk_mc(decl2args, ctx.m_decl2arg2funcs, removed);
     }
 
 };

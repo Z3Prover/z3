@@ -213,6 +213,9 @@ namespace {
             check(decls + "(assert (r A B))(assert (r B C))" + tc_ac + check_sat, "sat\n");
             check(decls + "(assert (r A B))(assert (not (r A C)))" + tc_ac + check_sat, "sat\n");
         }
+        // the rewriter drops the only application of p, so no function is specialized
+        for (char const* t : { "reduce-args", "reduce-args2" })
+            check(std::string("(declare-fun p (Int) Bool)(assert (ite true true (p 1)))(check-sat-using (then ") + t + " smt))", "sat\n");
         // r is still specialized when nothing refers to it through a parameter
         std::string applied = decls + "(assert (r A B))(assert (not (r A C)))";
         ENSURE(eval(applied + "(apply reduce-args)").find("(r A B)") == std::string::npos);
