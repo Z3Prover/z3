@@ -29,9 +29,9 @@ Revision History:
  * I holds iff (forall i :: i \not\in I => a[i] == b[i]). In other words, peq is
  * a restricted form of the extensionality axiom
  *
- * Using this class, we denote (a =I b) as f(a,b,i0,i1,...),
- * where f is an uninterpreted skolem predicate with the name PARTIAL_EQ and
- * I = {i0,i1,...}
+ * Using this class, we denote (a =I b) as f(a,b,i0,i1,...), where f is an
+ * uninterpreted skolem predicate with a dedicated declaration kind and
+ * I = {i0,i1,...}.
  */
 
 class peq {

@@ -20,10 +20,11 @@ Revision History:
 #include "ast/array_peq.h"
 
 #define PARTIAL_EQ "!partial_eq"
+static constexpr decl_kind OP_PARTIAL_EQ = 0;
+
 bool is_partial_eq(const func_decl *f) {
     SASSERT(f);
-    // A declaration from the input can have the same name, but it is not a skolem.
-    return f->is_skolem() && f->get_name() == PARTIAL_EQ;
+    return f->is_decl_of(null_family_id, OP_PARTIAL_EQ);
 }
 
 bool is_partial_eq(const expr *a) {
@@ -85,7 +86,7 @@ peq::peq(expr *lhs, expr *rhs, vector<expr_ref_vector> const &diff_indices,
         SASSERT(v.size() == get_array_arity(m_lhs->get_sort()));
         for (expr *e : v) sorts.push_back(e->get_sort());
     }
-    func_decl_info info(null_family_id, null_decl_kind);
+    func_decl_info info(null_family_id, OP_PARTIAL_EQ);
     info.set_skolem(true);
     m_decl = m.mk_func_decl(symbol(PARTIAL_EQ), sorts.size(), sorts.data(),
                             m.mk_bool_sort(), info);
