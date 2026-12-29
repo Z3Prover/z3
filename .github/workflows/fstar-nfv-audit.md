@@ -10,7 +10,10 @@ on:
       - "src/**"
       - "fstar/**"
       - "!fstar/audits/**"
-  roles: all
+  roles:
+    - admin
+    - maintainer
+    - write
 permissions:
   contents: read
   pull-requests: read
@@ -123,7 +126,7 @@ steps:
 # F* neuro-formal audit of the triggering pull request
 
 Audit the exact head SHA in `/tmp/gh-aw/agent/fstar-pr.json`. Read
-`fstar/README.md` and `fstar/SOURCE_AUDITS.md` on the trusted base for the
+`fstar/README.md` and `fstar/docs/SOURCE_AUDITS.md` on the trusted base for the
 distinction between a semantic source audit, theory formalization, and proof
 checking. This workflow complements, not replaces, the external Dafny NFV audit.
 

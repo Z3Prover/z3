@@ -83,6 +83,7 @@ namespace smt {
             auto set = n->get_arg(1);
             auto v = set->get_root()->get_th_var(get_id());
             SASSERT(v != null_theory_var);
+            v = find(v); // merge_eh collects the data of a class in its union-find root
             m_var_data[v]->m_parent_in.push_back(n);
             ctx.push_trail(push_back_trail(m_var_data[v]->m_parent_in));
             add_in_axioms(n, m_var_data[v]);  // add axioms x in S x S ~ T, T := setop, or T is arg of setop.
@@ -103,6 +104,7 @@ namespace smt {
                     continue;
                 auto v = arg->get_root()->get_th_var(get_id());
                 SASSERT(v != null_theory_var);
+                v = find(v); // merge_eh collects the data of a class in its union-find root
                 // add axioms for x in S, e := setop S T ...
                 for (auto in : m_var_data[v]->m_parent_in)
                     add_membership_axioms(in->get_arg(0)->get_expr(), n->get_expr());
@@ -372,7 +374,7 @@ namespace smt {
                     }
                 }
             }
-            if (members.size() < 2)
+            if (members.empty())
                 continue;
             for (auto p : enode::parents(s)) {
                 if (!u.is_size(p->get_expr()) || p->get_arg(0)->get_root() != s)
@@ -381,8 +383,12 @@ namespace smt {
                 if (!av.get_value_equiv(p->get_expr(), size) || size >= rational(members.size()))
                     continue;
                 literal_vector lemma;
-                for (auto q : members)
+                for (auto q : members) {
                     lemma.push_back(~mk_literal(q->get_expr()));
+                    // q is a member of a set that is only equal to the sized set in the current branch
+                    if (q->get_arg(1) != p->get_arg(0))
+                        lemma.push_back(~mk_literal(m.mk_eq(q->get_arg(1)->get_expr(), p->get_arg(0)->get_expr())));
+                }
                 for (unsigned i = 0; i < members.size(); ++i)
                     for (unsigned j = 0; j < i; ++j)
                         lemma.push_back(mk_literal(m.mk_eq(members[i]->get_arg(0)->get_expr(), members[j]->get_arg(0)->get_expr())));
@@ -1026,10 +1032,15 @@ namespace smt {
         expr *unit = nullptr;
         unsigned undef_count = 0;
         auto &clause = ax->clause;
+        expr *irrelevant_true = nullptr;
         for (auto e : clause) {
             switch (ctx.find_assignment(e)) {
             case l_true:
-                return false; // clause is already satisfied
+                // A true literal that is not relevant is ignored by congruence and model construction.
+                if (!ctx.relevancy() || ctx.is_relevant(mk_literal(e)))
+                    return false; // clause is already satisfied
+                irrelevant_true = e;
+                break;
             case l_false:
                 break;
             case l_undef:
@@ -1038,10 +1049,15 @@ namespace smt {
                 break;
             }
         }
+        if (irrelevant_true) {
+            ctx.mark_as_relevant(mk_literal(irrelevant_true));
+            return true;
+        }
 
         if (undef_count == 1) {
             TRACE(finite_set, tout << "propagate unit:" << clause << "\n";);
             auto lit = mk_literal(unit);
+            ctx.mark_as_relevant(lit);
             literal_vector antecedent;
             for (auto e : clause) {
                 if (e != unit)
@@ -1076,8 +1092,11 @@ namespace smt {
             m_stats.m_num_axioms_case_splits++;
         TRACE(finite_set, tout << "assert " << (is_conflict ? "conflict" : "case split") << clause << "\n";);
         literal_vector lclause;
-        for (auto e : clause)
-            lclause.push_back(mk_literal(e));
+        for (auto e : clause) {
+            auto lit = mk_literal(e);
+            ctx.mark_as_relevant(lit);
+            lclause.push_back(lit);
+        }
         ctx.mk_th_axiom(get_id(), lclause, ax->params.size(), ax->params.data());
         return true;
     }

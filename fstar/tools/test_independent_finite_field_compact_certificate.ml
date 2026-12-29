@@ -1,13 +1,13 @@
-module A = Z3AstTheory
-module T = Z3OperatorTags
-module Canonical = Z3CanonicalOps
-module F = Z3SortedFiniteField
-module C = Z3FiniteFieldCertificate
-module W = Z3IndependentFiniteFieldWitness
-module K = Z3IndependentFiniteFieldCompactCertificate
-module I = Z3ProofIndex
-module P = Z3IndependentFiniteFieldCompactPac
-module M = Z3IndependentFiniteFieldCompactPacMetered
+module A = Z3_Ast_Syntax
+module T = Z3_Ast_Tags
+module Canonical = Z3_Ast_Operators
+module F = Z3_FiniteField_Soundness
+module C = Z3_FiniteField_Certificate
+module W = Z3_FiniteField_Witness
+module K = Z3_FiniteField_CompactCertificate
+module I = Z3_Proof_Index
+module P = Z3_FiniteField_CompactPac
+module M = Z3_FiniteField_CompactPacMetered
 
 let zi = Z.of_int
 let require value message = if not value then failwith message

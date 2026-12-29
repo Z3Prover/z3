@@ -1,0 +1,7 @@
+(declare-const x Real)
+(declare-const y Real)
+(declare-const z Real)
+(declare-fun h (Real) Real)
+(assert (or (= z (h (- x y))) (= z (+ 1.5 (h (- x y))))))
+(assert (> z (+ 2.0 (h (- x y)))))
+(check-sat)

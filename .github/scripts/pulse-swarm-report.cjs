@@ -131,10 +131,12 @@ function baselineReport({output, meta, origin = 'immutable-pre-agent'}) {
 
 function failure(output, validation) {
     const log = read(path.join(output, validation ? 'validation-build.log' : 'preparation-build.log'), true);
-    const moduleError = /\* Error (\d+) at (Z3\w+\.fsti?)\((\d+),/.exec(log);
-    if (moduleError && modules.has(moduleError[2])) return {phase: validation ? 'candidate-verification' : 'preparation',
+    const moduleError = /\* Error (\d+) at ((?:[\w.-]+\/)*Z3[\w.]+\.fsti?)\((\d+),/.exec(log);
+    const candidates = moduleError ? [...modules].filter(module =>
+        module === moduleError[2] || path.posix.basename(module) === moduleError[2]) : [];
+    if (candidates.length === 1) return {phase: validation ? 'candidate-verification' : 'preparation',
         code: /The SMT query timed out/.test(log) ? 'fstar-resource-timeout' : 'fstar-verification-failed',
-        module: `fstar/${moduleError[2]}`, line: Number(moduleError[3]), error_number: Number(moduleError[1])};
+        module: `fstar/${candidates[0]}`, line: Number(moduleError[3]), error_number: Number(moduleError[1])};
     return {phase: validation ? 'candidate-verification' : 'preparation', code: 'build-or-smoke-failed'};
 }
 

@@ -4541,6 +4541,36 @@ class TestClauseLogDependencies(unittest.TestCase):
                 with self.assertRaisesRegex(proof_certificate.ProofExportError, message):
                     proof_clause_log._dependency_core(bad)
 
+    def test_dependency_core_preserves_quoted_names_and_nested_aliases(self):
+        log = _DEPENDENCY_LOG.replace("(assume p d0)", """\
+(define-const |base ; ()| Bool p)
+(define-const |alias )| Bool (or |base ; ()|))
+(define-const |d 7 (| Proof (deps 7))
+(assume |alias )| ; ignore unmatched )(
+  |d 7 (| )
+""").replace("(deps 4 0 1)", "(deps 4 7 1)").replace(
+            "(assume q d2)", '(assume (f (g "a"";(" #x0)) d2)')
+        core = proof_clause_log._dependency_core(log)
+        self.assertIn("(define-const |base ; ()| Bool p)\n"
+                      "(define-const |alias )| Bool (or |base ; ()|))\n"
+                      "(define-const |d 7 (| Proof (deps 7))\n"
+                      "(assume |alias )| |d 7 (|)\n", core)
+        self.assertNotIn("(assume (f", core)
+        self.assertNotIn("(define-const d0 ", core)
+
+    def test_dependency_core_validates_even_discarded_commands(self):
+        for discarded, message in [
+            ("(assume (f #z) d2)", "unsupported token"),
+            ("(assume (f |bad\\symbol|) d2)", "unsupported token"),
+            ("(assume (f q) d2", "unterminated"),
+            ("(assume q (d2))", "missing trimmed-log dependency annotation"),
+            ("(assume ; d2\n )", "missing trimmed-log dependency annotation"),
+        ]:
+            with self.subTest(discarded=discarded):
+                log = _DEPENDENCY_LOG.replace("(assume q d2)", discarded)
+                with self.assertRaisesRegex(proof_certificate.ProofExportError, message):
+                    proof_clause_log._dependency_core(log)
+
     def test_dependencies_do_not_authorize_invalid_rup(self):
         log = _DEPENDENCY_LOG.replace("(assume (not p) d1)", "(assume q d1)")
         source = "(declare-const p Bool)(declare-const q Bool)(assert p)(assert q)"

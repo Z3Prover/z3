@@ -14,8 +14,8 @@ async function publish({ github, context, core, artifactDir }) {
         throw new Error("Publication requires a successful default-branch nightly build");
 
     const source = JSON.parse(fs.readFileSync(path.join(artifactDir, "build", "source.json"), "utf8"));
-    if (!/^[0-9a-f]{40}$/.test(source.source_sha) ||
-        source.source_ref !== "arena" ||
+    if (source.source_sha !== run.head_sha ||
+        source.source_ref !== context.payload.repository.default_branch ||
         source.ocaml_checker !== "independent-definition")
         throw new Error("Publication requires independent checker source metadata");
 

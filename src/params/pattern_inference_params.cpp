@@ -32,6 +32,7 @@ void pattern_inference_params::updt_params(params_ref const & _p) {
     m_pi_pull_quantifiers        = p.pull_quantifiers();
     m_pi_warnings                = p.warnings();
     m_pi_avoid_skolems = p.avoid_skolems();
+    m_pi_curried_patterns = p.curried_patterns();
 }
 
 #define DISPLAY_PARAM(X) out << #X"=" << X << '\n';
@@ -50,4 +51,5 @@ void pattern_inference_params::display(std::ostream & out) const {
     DISPLAY_PARAM(m_pi_avoid_skolems);
     DISPLAY_PARAM(m_pi_warnings);
     DISPLAY_PARAM(m_pi_avoid_skolems);
+    DISPLAY_PARAM(m_pi_curried_patterns);
 }

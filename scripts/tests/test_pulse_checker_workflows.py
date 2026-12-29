@@ -14,6 +14,7 @@ _INSTALL = ".github/scripts/install-pulse-checker-toolchains.sh"
 _NIGHTLY_GUARD = """\
       github.event_name != 'workflow_run' ||
       (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.display_title != 'Nightly Build (artifacts only)' &&
        github.event.workflow_run.path == '.github/workflows/nightly.yml' &&
        github.event.workflow_run.head_repository.full_name == github.repository &&
        github.event.workflow_run.head_branch == github.event.repository.default_branch &&
@@ -113,7 +114,7 @@ class TestPulseCheckerWorkflows(unittest.TestCase):
         self.assertNotIn("contents: write", self.full)
         self.assertNotIn("publish", self.full)
 
-    def test_publisher_is_unchanged_and_the_only_writer(self):
+    def test_nightly_publisher_is_the_only_writer(self):
         publish = _jobs(self.build)["publish-nightly"]
         self.assertIn("needs: build", publish)
         self.assertIn("if: ${{ github.event_name == 'workflow_run' }}", publish)
@@ -121,6 +122,16 @@ class TestPulseCheckerWorkflows(unittest.TestCase):
         self.assertIn("group: nightly-release", publish)
         self.assertIn("ref: ${{ github.workflow_sha }}", publish)
         self.assertEqual(self.build.count("contents: write"), 1)
+
+    def test_scheduled_builds_produce_independent_checker_artifacts(self):
+        self.assertIn("  schedule:\n    - cron:", _top(self.build, "on"))
+        build = _jobs(self.build)["build"]
+        for name in ("Verify and build the independent OCaml checker",
+                     "Build the Cherry baseline from the same source revision"):
+            step = build.split(f"      - name: {name}\n", 1)[1]
+            self.assertTrue(step.startswith(
+                "        if: ${{ github.event_name != 'push' && github.event_name != 'pull_request' }}\n"))
+        self.assertIn("SOURCE_REF: ${{ github.event.workflow_run.head_branch || github.ref_name }}", build)
 
     def test_shared_triggers_guards_pins_and_read_only_checkouts(self):
         build, verify = _jobs(self.build)["build"], _jobs(self.full)["backend"]
@@ -136,11 +147,7 @@ class TestPulseCheckerWorkflows(unittest.TestCase):
                     for path in ("fstar/**", f".github/workflows/{name}", _INSTALL):
                         self.assertIn(f"- '{path}'", paths)
                 self.assertIn(_NIGHTLY_GUARD, job)
-                source_ref = (
-                    "(github.event_name == 'workflow_run' || github.event_name == 'workflow_dispatch') && "
-                    "'arena'"
-                    if name == "pulse-checker-build.yml" else "github.event.workflow_run.head_sha")
-                self.assertIn(f"ref: ${{{{ {source_ref} || "
+                self.assertIn("ref: ${{ github.event.workflow_run.head_sha || "
                               "github.event.pull_request.head.sha || github.sha }}", job)
                 self.assertIn("persist-credentials: false", job)
                 self.assertNotIn("permissions:", job)

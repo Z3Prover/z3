@@ -437,9 +437,50 @@ void test_factorization_multivariate_missing_factors() {
     VERIFY(eq(reconstructed, p));
 }
 
+// Cancels a bivariate factorization at every point. With a leak checker, this also tests that
+// the lifting releases its coefficient vectors.
+static void test_factorization_multivariate_canceled() {
+    std::cout << "test_factorization_multivariate_canceled\n";
+
+    reslimit rl;
+    numeral_manager nm;
+    manager m(rl, nm);
+
+    polynomial_ref x(m), y(m), p(m);
+    x = m.mk_polynomial(m.mk_var());
+    y = m.mk_polynomial(m.mk_var());
+    p = (x + y) * (x + (2 * y)) * (x + (3 * y));
+
+    unsigned num_canceled = 0;
+    bool canceled = true;
+    for (unsigned budget = 1; canceled; ++budget) {
+        canceled = false;
+        factors fs(m);
+        {
+            scoped_rlimit limit(rl, budget);
+            try {
+                factor(p, fs);
+            }
+            catch (z3_exception const&) {
+                ENSURE(rl.is_canceled());
+                canceled = true;
+                ++num_canceled;
+            }
+        }
+        if (!canceled) {
+            ENSURE(fs.distinct_factors() == 3);
+            polynomial_ref reconstructed(m);
+            fs.multiply(reconstructed);
+            ENSURE(eq(reconstructed, p));
+        }
+    }
+    ENSURE(num_canceled > 0);
+}
+
 void test_polynomial_factorization() {
     test_factorization_large_multivariate_missing_factors();
     test_factorization_multivariate_missing_factors();
+    test_factorization_multivariate_canceled();
     test_factorization_basic();
     test_factorization_irreducible();
     test_factorization_cubic();

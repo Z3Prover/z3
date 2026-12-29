@@ -42,6 +42,35 @@ Copyright (c) 2015 Microsoft Corporation
 #include <cstring>
 #include <sstream>
 
+// #12319: every integer in [10, 20] has exactly two decimal digits.
+static void check_optinf_itos_length() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    seq_util seq(m);
+    arith_util a(m);
+    smt_params params;
+    params.m_arith_mode = arith_solver_id::AS_OPTINF;
+    smt::context ctx(m, params);
+    expr_ref x(m.mk_const("x", a.mk_int()), m);
+    ctx.assert_expr(m.mk_eq(x, seq.str.mk_length(seq.str.mk_itos(x))));
+    ctx.assert_expr(a.mk_ge(x, a.mk_int(10)));
+    ctx.assert_expr(a.mk_le(x, a.mk_int(20)));
+    ENSURE(ctx.check() == l_false);
+}
+
+// The context must own the reason for unknown: callers pass text that they free
+// right after, such as ex.what() or the reason found by a worker of smt.threads.
+static void check_reason_unknown_lifetime() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    ref<solver> s = mk_smt_solver(m, params_ref(), symbol::null);
+    std::string expected(64, 'x');
+    std::string reason = expected;
+    s->set_reason_unknown(reason.c_str());
+    reason.assign(64, 'y');
+    ENSURE(s->reason_unknown() == expected);
+}
+
 static void check_sequence_solver_aliases() {
     for (char const* solver : {"nseq", "seq", "auto", "empty"}) {
         for (bool qf_s : {false, true}) {
@@ -677,6 +706,99 @@ static void check_sat_core_recfun_user_pop() {
     }
 }
 
+// A recursive function that is popped and defined again (issue #12201), for the simplifiers that
+// keep a rewriter, or a pipeline that contains one. The simplify simplifier is part of the
+// preprocessing of sat.smt.
+static void check_recfun_redefined_after_simplifier_pop() {
+    auto check = [](std::string const& prefix) {
+        // After the pop f(3) = 9.
+        check_recfun_output((prefix +
+            "(push 1)\n"
+            "(define-fun-rec f ((x Int)) Int (ite (<= x 0) 0 (+ 2 (f (- x 1)))))\n"
+            "(assert (= (f 3) 6))\n"
+            "(check-sat)\n"
+            "(pop 1)\n"
+            "(define-fun-rec f ((x Int)) Int (ite (<= x 0) 0 (+ 3 (f (- x 1)))))\n"
+            "(assert (= (f 3) 9))\n"
+            "(check-sat)\n").c_str(), "sat\nsat\n");
+        // After the pop p(5) unfolds to p(-1), which is false.
+        check_recfun_output((prefix +
+            "(push 1)\n"
+            "(define-fun-rec p ((x Int)) Bool (ite (<= x 0) true (p (- x 2))))\n"
+            "(assert (p 5))\n"
+            "(check-sat)\n"
+            "(pop 1)\n"
+            "(define-fun-rec p ((x Int)) Bool (ite (<= x 0) (= x 0) (p (- x 2))))\n"
+            "(assert (p 5))\n"
+            "(check-sat)\n").c_str(), "sat\nunsat\n");
+    };
+    for (char const* simplifier : {"simplify", "fold-unfold", "propagate-ineqs", "ff-simplify"})
+        check(std::string("(set-simplifier ") + simplifier + ")\n");
+    scoped_set_gparam _core("sat.smt", "true");
+    check("");
+}
+
+// The default core (theory_recfun) asserts the clauses that tie the case predicate of an enabled
+// guard to its conditions when a round of iterative deepening starts. A guard enabled in a check
+// inside a user scope stayed enabled after the pop, but its clauses were popped: the case predicate
+// was then free, and the next check could pick the body of a case whose conditions do not hold.
+// f(0) = 2, f(1) = 1, f(2) = 1, f(3) = 0, f(4) = 0, f(5) = -1, f(6) = -1.
+static void check_smt_recfun_user_pop_enabled_guards() {
+    char const* def =
+        "(declare-const x Int)\n"
+        "(declare-const y Int)\n"
+        "(define-fun-rec f ((n Int)) Int (ite (<= n 0) 2 (ite (= (mod n 2) 0) (f (- n 1)) (- (f (- n 2)) 1))))\n"
+        "(assert (and (<= 0 x) (<= x 6)))\n"
+        "(assert (= (f x) y))\n";
+    check_recfun_output((std::string(def) +
+        "(push)\n(assert (= (f 5) y))\n(check-sat)\n(pop)\n(assert (= y 7))\n(check-sat)\n").c_str(),
+        "sat\nunsat\n");
+    check_recfun_output((std::string(def) +
+        "(push)\n(assert (<= y (f y)))\n(check-sat)\n(pop)\n(assert (= y 7))\n(check-sat)\n").c_str(),
+        "sat\nunsat\n");
+    check_recfun_output((std::string(def) +
+        "(push)\n(check-sat)\n(pop)\n(push)\n(assert (= y 7))\n(check-sat)\n(pop)\n(assert (= y (- 1)))\n(check-sat)\n").c_str(),
+        "sat\nunsat\nsat\n");
+}
+
+// A recursive function that is popped and then defined again with the same name and
+// signature but another body was still unfolded with the popped body: the rewriter of the
+// context caches unfoldings and a user pop did not reset it (issue #12201).
+static void check_recfun_redefined_after_user_pop() {
+    // After the pop f(3) = 6, so the second query is sat.
+    check_recfun_output(
+        "(set-logic ALL)\n"
+        "(declare-fun g (Int) Int)\n"
+        "(push 1)\n"
+        "(define-fun-rec f ((x Int)) Int (ite (<= x 0) 0 (+ 1 (f (- x 1)))))\n"
+        "(assert (forall ((x Int)) (= (g x) (f x))))\n"
+        "(assert (= (g 3) 3))\n"
+        "(check-sat)\n"
+        "(pop 1)\n"
+        "(define-fun-rec f ((x Int)) Int (ite (<= x 0) 0 (+ 2 (f (- x 1)))))\n"
+        "(assert (forall ((x Int)) (= (g x) (f x))))\n"
+        "(assert (= (g 3) 6))\n"
+        "(check-sat)\n",
+        "sat\nsat\n");
+    // Ground variant. After the pop f(3) = 6 and k = 1, so h(k) = 36 and not 9.
+    check_recfun_output(
+        "(set-logic ALL)\n"
+        "(declare-const k Int)\n"
+        "(push 1)\n"
+        "(define-fun-rec f ((x Int)) Int (ite (<= x 0) 0 (+ 1 (f (- x 1)))))\n"
+        "(define-fun-rec h ((x Int)) Int (ite (<= x 0) (* (f 3) (f 3)) (h (- x 1))))\n"
+        "(assert (and (> k 0) (< k 2)))\n"
+        "(assert (= (h k) 9))\n"
+        "(check-sat)\n"
+        "(pop 1)\n"
+        "(define-fun-rec f ((x Int)) Int (ite (<= x 0) 0 (+ 2 (f (- x 1)))))\n"
+        "(define-fun-rec h ((x Int)) Int (ite (<= x 0) (* (f 3) (f 3)) (h (- x 1))))\n"
+        "(assert (and (> k 0) (< k 2)))\n"
+        "(assert (= (h k) 9))\n"
+        "(check-sat)\n",
+        "sat\nunsat\n");
+}
+
 static void check_euf_completion_canonical() {
     for (char const* term : {"(cos 0.0)", "(^ 2.0 0.0)"}) {
         for (char const* prefix : {
@@ -701,6 +823,69 @@ static void check_euf_completion_canonical() {
             VERIFY(out.str() == expected);
         }
     }
+}
+
+// The side condition solver of euf-completion popped its trail in push and pushed it in pop:
+// any push crashed. The rewriter of euf-completion also kept unfoldings of popped definitions.
+static void check_euf_completion_user_scopes() {
+    std::string simplifier = "(set-simplifier euf-completion)\n";
+    check_recfun_output((simplifier +
+        "(declare-const x Int)\n"
+        "(assert (> x 0))\n"
+        "(push 2)\n"
+        "(assert (< x 0))\n"
+        "(check-sat)\n"
+        "(pop 1)\n"
+        "(assert (= x 1))\n"
+        "(check-sat)\n"
+        "(pop 1)\n"
+        "(assert (= x 2))\n"
+        "(check-sat)\n").c_str(), "unsat\nsat\nsat\n");
+    check_recfun_output((simplifier +
+        "(push 1)\n"
+        "(define-fun-rec f ((x Int)) Int (ite (<= x 0) 0 (+ 2 (f (- x 1)))))\n"
+        "(assert (= (f 3) 6))\n"
+        "(check-sat)\n"
+        "(pop 1)\n"
+        "(define-fun-rec f ((x Int)) Int (ite (<= x 0) 0 (+ 3 (f (- x 1)))))\n"
+        "(assert (= (f 3) 9))\n"
+        "(check-sat)\n").c_str(), "sat\nsat\n");
+}
+
+static void check_polymorphic_sorts() {
+    // (Array Bool Bool) has 4 elements, also when an instance of f creates it.
+    check_recfun_output(
+        "(declare-type-var A)\n"
+        "(declare-fun f (A) (Array Bool A))\n"
+        "(assert (= (f true) (f true)))\n"
+        "(define-fun pair ((x Bool) (y Bool)) (Array Bool Bool)\n"
+        "  (store ((as const (Array Bool Bool)) x) true y))\n"
+        "(define-sort M () (Array (Array Bool Bool) Int))\n"
+        "(assert (= ((as const M) 2)\n"
+        "  (store (store (store (store ((as const M) 1)\n"
+        "    (pair false false) 2) (pair false true) 2) (pair true false) 2) (pair true true) 2)))\n"
+        "(check-sat)\n", "sat\n");
+
+    // The operators on finite sets are polymorphic too: set.singleton creates (FiniteSet Bool).
+    check_recfun_output(
+        "(declare-const x Bool)\n"
+        "(assert (set.in x (set.singleton x)))\n"
+        "(declare-const a (FiniteSet Bool))\n"
+        "(declare-const b (FiniteSet Bool))\n"
+        "(declare-const c (FiniteSet Bool))\n"
+        "(declare-const d (FiniteSet Bool))\n"
+        "(assert (forall ((s (FiniteSet Bool))) (or (= s a) (= s b) (= s c) (= s d))))\n"
+        "(check-sat)\n", "sat\n");
+
+    // An instance with A = Unicode still matches (Seq A).
+    check_recfun_output(
+        "(declare-type-var A)\n"
+        "(declare-fun f (A) (Seq A))\n"
+        "(declare-fun g ((Seq A)) A)\n"
+        "(declare-const c Unicode)\n"
+        "(assert (forall ((x A)) (= (g (f x)) x)))\n"
+        "(assert (distinct (g (f c)) c))\n"
+        "(check-sat)\n", "unsat\n");
 }
 
 static void check_polymorphic_instance_chain() {
@@ -2070,6 +2255,25 @@ static void check_nseq_fixed_itos() {
     }
 }
 
+// The default axiom of a map makes the map relevant. An if-then-else needs its array variable by then.
+static void check_array_map_of_ite() {
+    cmd_context cmd;
+    std::ostringstream output;
+    cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+    cmd.set_regular_stream(output);
+    std::istringstream input(R"(
+(declare-const a (Array Int Int))
+(declare-const b (Array Int Int))
+(declare-const c (Array Int Int))
+(declare-const p Bool)
+(push 1)
+(assert (= c ((_ map (- (Int Int) Int)) (ite p a b) (ite p a b))))
+(check-sat)
+)");
+    ENSURE(parse_smt2_commands(cmd, input));
+    ENSURE(output.str() == "sat\n");
+}
+
 static void check_nseq_shared_ite_model() {
     for (bool proofs : {false, true}) {
         for (bool regular : {false, true}) {
@@ -2409,6 +2613,27 @@ static void check_nseq_generic_contains_regex() {
                 check();
             }
         }
+    }
+}
+
+// The first check stops at the limit, and the second one goes on with the state that it leaves behind.
+static void check_nla_propagation_rlimits() {
+    std::string result;
+    for (unsigned limit = 1; result != "sat\nsat\n"; ++limit) {
+        ast_manager m;
+        reg_decl_plugins(m);
+        cmd_context cmd(false, &m);
+        cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+        std::ostringstream out;
+        cmd.set_regular_stream(out);
+        std::istringstream is(
+            "(declare-const x Int) (declare-const y Int) (push 1)\n"
+            "(assert (> (mod y 7) (* x (+ y 1)))) (assert (> x 5)) (assert (> y (- 2)))\n"
+            "(set-option :rlimit " + std::to_string(limit) + ") (check-sat)\n"
+            "(set-option :rlimit 0) (check-sat)\n");
+        VERIFY(parse_smt2_commands(cmd, is));
+        result = out.str();
+        ENSURE(result == "unknown\nsat\n" || result == "sat\nsat\n");
     }
 }
 
@@ -2959,6 +3184,42 @@ static void check_proof_mode_guards() {
         ENSURE(changed);
         t->cleanup();
     }
+}
+
+// ctx-solver-simplify merges the goal into one formula without dependencies,
+// so it has to leave goals that track unsat cores unchanged.
+static void check_ctx_solver_simplify_unsat_core() {
+    {
+        ast_manager m;
+        reg_decl_plugins(m);
+        cmd_context cmd(false, &m);
+        std::ostringstream out;
+        cmd.set_regular_stream(out);
+        std::istringstream input(
+            "(set-option :produce-unsat-cores true)\n"
+            "(declare-const x Int)\n"
+            "(assert (! (> x 5) :named p0))\n"
+            "(assert (! (< x 3) :named p1))\n"
+            "(check-sat-using (then ctx-solver-simplify smt))\n"
+            "(get-unsat-core)\n");
+        ENSURE(parse_smt2_commands(cmd, input));
+        ENSURE(out.str() == "unsat\n(p0 p1)\n" || out.str() == "unsat\n(p1 p0)\n");
+    }
+    // It still simplifies goals without cores.
+    ast_manager m;
+    reg_decl_plugins(m);
+    tactic_manager tactics;
+    install_tactics(tactics);
+    arith_util a(m);
+    expr_ref x(m.mk_const("x", a.mk_int()), m);
+    goal_ref g = alloc(goal, m, false, true, false);
+    g->assert_expr(a.mk_gt(x, a.mk_int(5)));
+    g->assert_expr(a.mk_lt(x, a.mk_int(3)));
+    tactic_ref t = tactics.find_tactic_cmd(symbol("ctx-solver-simplify"))->mk(m);
+    goal_ref_buffer result;
+    (*t)(g, result);
+    ENSURE(result.size() == 1 && result[0]->inconsistent());
+    t->cleanup();
 }
 
 class counting_proof_converter : public proof_converter {
@@ -3813,6 +4074,140 @@ static void check_unary_concat_rewrite() {
     ENSURE(out.str() == "sat\nc\nunsat\n");
 }
 
+static void check_bv1_blast_single_bits() {
+    // One-bit results of extract, ite and bvxor are bits, not unary concats.
+    ast_manager m;
+    reg_decl_plugins(m);
+    cmd_context cmd(false, &m);
+    std::ostringstream out;
+    cmd.set_regular_stream(out);
+    std::istringstream is(
+        "(declare-const x (_ BitVec 2))\n"
+        "(declare-const c Bool)\n"
+        "(declare-fun f ((_ BitVec 1)) Bool)\n"
+        "(assert (f ((_ extract 0 0) x)))\n"
+        "(assert (f (ite c ((_ extract 1 1) x) #b1)))\n"
+        "(assert (f (bvxor ((_ extract 1 1) x) ((_ extract 0 0) x))))\n"
+        "(apply bv1-blast)\n");
+    ENSURE(parse_smt2_commands(cmd, is));
+    ENSURE(out.str().find("(f k!") != std::string::npos);
+    ENSURE(out.str().find("concat") == std::string::npos);
+}
+
+static std::string run_bv1_blast_commands(char const* script) {
+    ast_manager m;
+    reg_decl_plugins(m);
+    cmd_context cmd(false, &m);
+    cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+    std::ostringstream out;
+    cmd.set_regular_stream(out);
+    std::istringstream is(script);
+    ENSURE(parse_smt2_commands(cmd, is));
+    return out.str();
+}
+
+static void check_bv1_blast_scopes() {
+    // The bits of x blasted inside a scope must not be reused after pop,
+    // where x is no longer defined by them.
+    ENSURE(run_bv1_blast_commands(
+        "(set-option :model_validate true)\n"
+        "(set-simplifier bv1-blast)\n"
+        "(declare-const x (_ BitVec 2))\n"
+        "(push 1)\n"
+        "(assert (= x #b01))\n"
+        "(check-sat)\n"
+        "(pop 1)\n"
+        "(assert (= x #b10))\n"
+        "(check-sat-assuming ((= x #b01)))\n"
+        "(check-sat)\n"
+        "(get-value (x))\n") == "sat\nunsat\nsat\n((x #b10))\n");
+    // y is blasted at the base level and keeps its bits across the inner scopes.
+    ENSURE(run_bv1_blast_commands(
+        "(set-option :model_validate true)\n"
+        "(set-simplifier bv1-blast)\n"
+        "(declare-const x (_ BitVec 2))\n"
+        "(declare-const y (_ BitVec 2))\n"
+        "(assert (= y #b11))\n"
+        "(push 1)\n"
+        "(assert (= x y))\n"
+        "(push 1)\n"
+        "(assert (= ((_ extract 0 0) x) #b0))\n"
+        "(check-sat)\n"
+        "(pop 2)\n"
+        "(assert (= x #b00))\n"
+        "(check-sat)\n"
+        "(get-value (x y))\n") == "unsat\nsat\n((x #b00)\n (y #b11))\n");
+}
+
+static void check_bv1_blast_undecomposed_terms() {
+    // Extracts of terms that bv1-blast does not decompose used to take the whole
+    // term as a single bit, give wrong answers or read outside the bits.
+    ENSURE(run_bv1_blast_commands(
+        "(set-logic QF_BV)\n"
+        "(declare-const x (_ BitVec 2))\n"
+        "(assert (= ((_ extract 1 1) (bvadd x x)) (_ bv0 1)))\n"
+        "(check-sat-using bv1-blast)\n") == "unknown\n");
+    struct {
+        char const* term;
+        char const* value;
+        unsigned high;
+    } cases[] = {
+        {"(bvadd x y)", "#b11", 1},
+        {"(bvsub x y)", "#b11", 1},
+        {"(bvmul x y)", "#b10", 1},
+        {"(bvor x y)", "#b11", 1},
+        {"(bvand x y)", "#b00", 1},
+        {"((_ zero_extend 1) x)", "#b001", 2},
+        {"((_ sign_extend 1) y)", "#b110", 2},
+    };
+    for (auto const& c : cases) {
+        for (auto tactic : {"(then bv1-blast smt)", "(then bv1-blast qfbv)"}) {
+            for (unsigned high = 0; high <= c.high; ++high) {
+                for (unsigned low = 0; low <= high; ++low) {
+                    std::ostringstream script;
+                    script << "(set-logic QF_BV)\n"
+                           << "(declare-const x (_ BitVec 2))\n"
+                           << "(declare-const y (_ BitVec 2))\n"
+                           << "(assert (= x #b01))\n"
+                           << "(assert (= y #b10))\n"
+                           << "(push)\n"
+                           << "(assert (= ((_ extract " << high << " " << low << ") " << c.term
+                           << ") ((_ extract " << high << " " << low << ") " << c.value << ")))\n"
+                           << "(check-sat-using " << tactic << ")\n"
+                           << "(pop)\n"
+                           << "(assert (distinct ((_ extract " << high << " " << low << ") " << c.term
+                           << ") ((_ extract " << high << " " << low << ") " << c.value << ")))\n"
+                           << "(check-sat-using " << tactic << ")\n";
+                    ENSURE(run_bv1_blast_commands(script.str().c_str()) == "sat\nunsat\n");
+                }
+            }
+        }
+    }
+    ENSURE(run_bv1_blast_commands(
+        "(declare-const x (_ BitVec 2))\n"
+        "(declare-const y (_ BitVec 2))\n"
+        "(assert (= x #b01))\n"
+        "(assert (= y #b00))\n"
+        "(assert (= ((_ extract 0 0) (bvadd x x)) ((_ extract 0 0) (bvadd y y))))\n"
+        "(check-sat-using (then bv1-blast smt))\n") == "sat\n");
+    ENSURE(run_bv1_blast_commands(
+        "(set-option :model_validate true)\n"
+        "(declare-const z (_ BitVec 2))\n"
+        "(declare-const w (_ BitVec 2))\n"
+        "(assert (= z #b01))\n"
+        "(assert (= ((_ extract 1 1) (bvadd z w)) #b0))\n"
+        "(assert (= ((_ extract 0 0) (bvadd z w)) #b0))\n"
+        "(check-sat-using (then bv1-blast smt))\n"
+        "(get-value (w))\n") == "sat\n((w #b11))\n");
+    // Bound bit-vector variables are split into extracts as well.
+    ENSURE(run_bv1_blast_commands(
+        "(declare-const x (_ BitVec 2))\n"
+        "(assert (= x #b10))\n"
+        "(assert (exists ((z (_ BitVec 2))) (= ((_ extract 1 1) z) ((_ extract 0 0) x))))\n"
+        "(assert (forall ((z (_ BitVec 2))) (not (= ((_ extract 1 1) z) (bvnot ((_ extract 1 1) z))))))\n"
+        "(check-sat-using (then bv1-blast smt))\n") == "sat\n");
+}
+
 void tst_smt_context_long() {
     check_ematching_parent_rlimit();
     check_intblast_signed_mod();
@@ -3823,9 +4218,111 @@ void tst_smt_context_long() {
     check_issue_12066_negated_divisor();
 }
 
+// #12349: instantiation can rewrite subset into a quantified ITE condition.
+static void check_lra_quantified_ite() {
+    cmd_context cmd;
+    cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+    std::ostringstream out;
+    cmd.set_regular_stream(out);
+    std::istringstream is(R"(
+(assert (forall ((x0 (Set Int)) (x1 (Set Int)))
+  (not (and
+    (select (store x1 (- (ite (select x1 1) 1 2)
+                         (ite (subset x1 x0) 3 4)) true) 0)
+    (select x0 2)))))
+(check-sat)
+)");
+    ENSURE(parse_smt2_commands(cmd, is));
+    ENSURE(out.str() == "unsat\n");
+}
+
+// #12354: Spacer needs a proof of x != x + 1 to rule out a spurious model.
+static void check_spacer_arith_distinct_proof() {
+    cmd_context cmd;
+    std::ostringstream out;
+    cmd.set_regular_stream(out);
+    cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+    std::istringstream is(R"(
+(set-logic HORN)
+(declare-fun P ((Array Int Int) Int Bool Int) Bool)
+
+(assert (forall ((a (Array Int Int)) (x Int) (b Bool) (c Int))
+  (=> (= c 0) (P a x b c))))
+
+(assert (forall ((a (Array Int Int)) (x Int) (b Bool) (c Int))
+  (=> (and (P a x b c)
+           (= x (select a 0))
+           (= b (distinct a (store a 0 (+ x 1)))))
+      (P a x b (+ c 1)))))
+
+(assert (forall ((a (Array Int Int)) (x Int) (b Bool) (c Int))
+  (=> (and (P a x b c) (>= c 1) (or (not b) (= x 0)))
+      false)))
+
+(check-sat)
+)");
+    ENSURE(parse_smt2_commands(cmd, is));
+    ENSURE(out.str() == "unsat\n");
+}
+
+static void check_eq2bv_under_integer_logic() {
+    for (char const* logic : {"QF_LIA", "QF_AUFLIA"}) {
+        ast_manager m;
+        reg_decl_plugins(m);
+        cmd_context cmd(false, &m);
+        cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+        std::ostringstream out;
+        cmd.set_regular_stream(out);
+        std::istringstream input(std::string("(set-logic ") + logic + R"()
+(set-option :model_validate true)
+(declare-const x Int)
+(assert (distinct x 0))
+(check-sat-using (then eq2bv smt))
+(get-value ((distinct x 0)))
+)");
+        ENSURE(parse_smt2_commands(cmd, input));
+        ENSURE(out.str() == "sat\n(((distinct x 0) true))\n");
+    }
+}
+
+static void check_regex_precheck_with_word_constraints() {
+    scoped_set_gparam restore_eq2ineq("rewriter.eq2ineq", "true");
+    ast_manager m;
+    reg_decl_plugins(m);
+    cmd_context cmd(false, &m);
+    cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+    std::ostringstream out;
+    cmd.set_regular_stream(out);
+    std::istringstream input(R"(
+(set-option :model_validate true)
+(declare-fun v4 () Bool)
+(declare-fun v7 () Bool)
+(declare-fun v8 () Bool)
+(declare-fun str0 () String)
+(declare-fun str1 () String)
+(declare-fun str3 () String)
+(declare-fun str4 () String)
+(declare-fun str5 () String)
+(declare-fun str7 () String)
+(assert (and v8 (str.in_re (str.++ str5 str4 str3 str7 str3) (re.+ (str.to_re "rl")))))
+(assert (str.contains str0 str5))
+(push)
+(declare-fun v49 () Bool)
+(assert (not (str.in_re str7 (str.to_re str3))))
+(assert (and v7 (str.prefixof str1 str3) (= v4 v49)))
+(check-sat)
+)");
+    ENSURE(parse_smt2_commands(cmd, input));
+    ENSURE(out.str() == "sat\n");
+}
+
 void tst_smt_context()
 {
     check_bv_roundtrip_propagation();
+    check_regex_precheck_with_word_constraints();
+    check_eq2bv_under_integer_logic();
+    check_lra_quantified_ite();
+    check_spacer_arith_distinct_proof();
     check_nseq_bounded_replace_search();
     check_const_array_store_chain(false);
     check_const_array_store_chain(true);
@@ -3834,6 +4331,8 @@ void tst_smt_context()
     check_nseq_fresh_value_model();
     check_nseq_ambient_literal_proof();
     check_nseq_ambient_bound_dependencies();
+    check_optinf_itos_length();
+    check_reason_unknown_lifetime();
     check_sequence_solver_aliases();
     check_arithmetic_normalization();
     check_nseq_symbolic_ncontains();
@@ -3844,7 +4343,9 @@ void tst_smt_context()
     check_nseq_quantified_word_scopes();
     check_inactive_nseq();
     check_euf_completion_canonical();
+    check_euf_completion_user_scopes();
     check_polymorphic_instance_chain();
+    check_polymorphic_sorts();
     VERIFY(check_sat_smt_result(
         "(declare-const x Int)\n"
         "(assert (<= x 4))\n"
@@ -3858,6 +4359,7 @@ void tst_smt_context()
 
     check_late_equality_justification();
     check_proof_mode_guards();
+    check_ctx_solver_simplify_unsat_core();
     check_solver2tactic_proof_mode();
     check_horn_proof_mode();
     check_proof_mode_compositions();
@@ -3878,11 +4380,13 @@ void tst_smt_context()
     check_mbqi_division_by_zero();
     check_mbqi_lambda_arrays();
     check_special_relation_logic();
+    check_nla_propagation_rlimits();
     check_nonlinear_to_int();
     check_nonlinear_to_int_nra_model();
     check_qe2_false_answer();
     check_real_power_bounds();
     check_symbolic_regex_substring();
+    check_array_map_of_ite();
     check_nseq_shared_ite_model();
     check_nseq_decimal_bound_regex();
     check_nseq_generic_contains_regex();
@@ -4195,7 +4699,10 @@ void tst_smt_context()
         VERIFY(cmd.cs_state() == cmd_context::css_sat);
     }
 
+    check_recfun_redefined_after_simplifier_pop();
     check_sat_core_recfun_user_pop();
+    check_smt_recfun_user_pop_enabled_guards();
+    check_recfun_redefined_after_user_pop();
 
     check_sat_smt_model(
         "(declare-sort H 0)\n"
@@ -4388,4 +4895,7 @@ void tst_smt_context()
         VERIFY(l_false == qctx.check());
     }
     check_unary_concat_rewrite();
+    check_bv1_blast_single_bits();
+    check_bv1_blast_scopes();
+    check_bv1_blast_undecomposed_terms();
 }

@@ -93,6 +93,9 @@ namespace euf {
             return "fold-unfold";
         }
 
+        // see rewriter_simplifier::pop
+        void pop(unsigned n) override { m_rewriter.reset(); dependent_expr_simplifier::pop(n); }
+
         void reduce() override;
 
         void updt_params(params_ref const &p) override;

@@ -6,8 +6,9 @@ on:
   workflow_run:
     workflows: [Pulse verification and native checker regressions, Build Pulse native checkers, Verify all Pulse checker files]
     types: [completed]
-    # Every producer branch is a data input; executable code comes only from the trusted workflow SHA.
-    branches: ["**"]
+    # Producer runs are data inputs; executable code comes only from the trusted workflow SHA.
+    # Runs on other branches can be repaired via workflow_dispatch with their run_id.
+    branches: [master]
   workflow_dispatch:
     inputs:
       run_id:
@@ -233,7 +234,6 @@ post-steps:
         await writeRunReport({
           github, context, core, baseSha: process.env.TRUSTED_SHA,
           directory: "/tmp/gh-aw/agent/pulse-repair",
-          outputFile: "/tmp/gh-aw/agent_output.json",
           reportDirectory: path.join(process.env.RUNNER_TEMP, "pulse-repair-analysis"),
         });
   - name: Upload repair report and candidate even when publication fails

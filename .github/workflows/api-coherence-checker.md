@@ -21,7 +21,6 @@ tools:
     toolsets: [default]
   bash: [":*"]
   edit: {}
-  web-search: {}
 
 safe-outputs:
   report-failure-as-issue: false

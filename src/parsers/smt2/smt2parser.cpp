@@ -418,21 +418,23 @@ namespace smt2 {
         bool curr_is_float() const { return curr() == scanner::FLOAT_TOKEN; }
         bool curr_is_bv() const { return curr() == scanner::BV_TOKEN; }
 
-        bool curr_id_is_underscore() const { SASSERT(curr_is_identifier()); return curr_id() == m_underscore; }
-        bool curr_id_is_as() const { SASSERT(curr_is_identifier()); return curr_id() == m_as; }
+        // A reserved word is a token on its own; a quoted symbol such as |_| or |let| is just a symbol.
+        bool curr_id_is_reserved_word(symbol const & w) const { SASSERT(curr_is_identifier()); return curr_id() == w && !m_scanner.is_quoted(); }
+        bool curr_id_is_underscore() const { return curr_id_is_reserved_word(m_underscore); }
+        bool curr_id_is_as() const { return curr_id_is_reserved_word(m_as); }
         bool curr_id_is_reserved() const { return curr_id_is_underscore() || curr_id_is_as(); }
-        bool curr_id_is_match() const { SASSERT(curr_is_identifier()); return curr_id() == m_match; }
+        bool curr_id_is_match() const { return curr_id_is_reserved_word(m_match); }
         bool curr_id_is_case() const { return curr_id() == m_case; }
-        bool curr_id_is_forall() const { SASSERT(curr_is_identifier()); return curr_id() == m_forall; }
-        bool curr_id_is_exists() const { SASSERT(curr_is_identifier()); return curr_id() == m_exists; }
-        bool curr_id_is_lambda() const { SASSERT(curr_is_identifier()); return curr_id() == m_lambda; }
+        bool curr_id_is_forall() const { return curr_id_is_reserved_word(m_forall); }
+        bool curr_id_is_exists() const { return curr_id_is_reserved_word(m_exists); }
+        bool curr_id_is_lambda() const { return curr_id_is_reserved_word(m_lambda); }
         bool curr_id_is_choice() const {
             SASSERT(curr_is_identifier());
             return curr_id() == m_choice;
         }
         
-        bool curr_id_is_bang() const { SASSERT(curr_is_identifier()); return curr_id() == m_bang; }
-        bool curr_id_is_let() const { SASSERT(curr_is_identifier()); return curr_id() == m_let; }
+        bool curr_id_is_bang() const { return curr_id_is_reserved_word(m_bang); }
+        bool curr_id_is_let() const { return curr_id_is_reserved_word(m_let); }
         bool curr_id_is_root_obj() const { SASSERT(curr_is_identifier()); return curr_id() == m_root_obj; }
         void check_lparen(char const * msg) { if (!curr_is_lparen()) throw parser_exception(msg); }
         void check_lparen_next(char const * msg) { check_next(scanner::LEFT_PAREN, msg); }
