@@ -512,6 +512,11 @@ bool term_graph::is_cgr(expr *e) {
     return (!t->is_eq_or_peq() && t->is_cgr());
 }
 
+bool term_graph::are_equal(expr *a, expr *b) {
+    term *ta = get_term(a), *tb = get_term(b);
+    return ta && tb && ta->get_root().get_id() == tb->get_root().get_id();
+}
+
 bool term_graph::is_internalized(expr *a) {
     return m_app2term.contains(a->get_id());
 }
