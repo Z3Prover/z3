@@ -26,6 +26,7 @@ let check (lhs rhs:expr) : bool =
     k = k1 && k = k2 && k = k3
   | _, _ -> false
 
+#push-options "--z3rlimit_factor 4"
 let lemma_add (#base:sort -> Type0) (s:S.checked_schema)
   (bc:S.boolean_carrier base) (model:T.scalar_model base)
   (other:V.interpretation base (S.signature s))
@@ -36,6 +37,7 @@ let lemma_add (#base:sort -> Type0) (s:S.checked_schema)
                    AR.integer s bc model other scope rho x + AR.integer s bc model other scope rho y) =
   I.lemma_argument_sorts [x; y] f.domain;
   AR.lemma_application s bc model other scope rho f [x; y]
+#pop-options
 
 let lemma_ite_integer (#base:sort -> Type0) (s:S.checked_schema)
   (bc:S.boolean_carrier base) (model:T.scalar_model base)
