@@ -872,6 +872,8 @@ namespace smt {
 
         bool has_lambda();
 
+        bool has_lambda_argument();
+
         void internalize_lambda(quantifier * q);
 
         void internalize_formula_core(app * n, bool gate_ctx);
