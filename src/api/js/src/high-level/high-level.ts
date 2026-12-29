@@ -191,7 +191,9 @@ export function createApi(Z3: Z3Core, em?: any): Z3HighLevel {
       if (em?.[threadsTerminated]) throw new Error('Z3 threads were terminated');
       asyncCallsInFlight++;
       try {
-        return await fn();
+        const result = await fn();
+        if (em?.[threadsTerminated]) throw new Error('Z3 threads were terminated');
+        return result;
       } finally {
         asyncCallsInFlight--;
         flushPendingFinalizers();

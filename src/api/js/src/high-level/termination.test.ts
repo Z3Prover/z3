@@ -2,6 +2,39 @@ import { killThreads } from '../kill-threads';
 import { createApi } from './high-level';
 
 describe('termination cleanup', () => {
+  it('rejects a result delivered after termination starts', async () => {
+    let resolveCall!: (value: number) => void;
+    const em = {
+      PThread: {
+        terminateAllThreads: jest.fn(),
+        unusedWorkers: [],
+        runningWorkers: [],
+      },
+    };
+    const functions: Record<string, jest.Mock> = {};
+    const z3 = new Proxy(functions, {
+      get(target, name: string) {
+        return (target[name] ??= jest.fn(() => (name === 'get_error_code' ? 0 : 1)));
+      },
+    });
+    z3.solver_check_assumptions = jest.fn(
+      () =>
+        new Promise(resolve => {
+          resolveCall = resolve;
+        }),
+    );
+    const api = createApi(z3 as any, em);
+    const ctx = new api.Context('test');
+    const solver = new ctx.Solver();
+    const result = expect(solver.check()).rejects.toThrow('Z3 threads were terminated');
+    await new Promise(resolve => setImmediate(resolve));
+
+    const killing = killThreads(em);
+    resolveCall(1);
+    await result;
+    await killing;
+  });
+
   it('skips finalizers and rejects queued calls without touching the terminated heap', async () => {
     const originalRegistry = globalThis.FinalizationRegistry;
     const registries: TestRegistry[] = [];
