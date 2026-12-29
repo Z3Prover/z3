@@ -2150,12 +2150,17 @@ void pred_transformer::frames::simplify_formulas ()
         // simplify lemmas of the current level
         // XXX lemmas of higher levels can be assumed in background
         // XXX decide what to do with non-ground lemmas!
+        // The goal splits a lemma that is a conjunction (normalizing the cube of a
+        // lemma can produce a disjunction), so record the goal formulas of every lemma.
         unsigned begin = j;
+        unsigned_vector first_form;
         for (; j < lemmas_size && m_lemmas[j]->level() <= level; ++j) {
+            first_form.push_back(g->size());
             if (m_lemmas[j]->level() == level) {
                 g->assert_expr(m_lemmas[j]->get_expr());
             }
         }
+        first_form.push_back(g->size());
         unsigned end = j;
 
         unsigned sz = end - begin;
@@ -2164,48 +2169,34 @@ void pred_transformer::frames::simplify_formulas ()
 
         // exactly one lemma at current level, nothing to
         // simplify. move to next level
-        if (sz == 1) {
-            new_lemmas.push_back(m_lemmas[begin]);
+        if (sz == 1 || g->inconsistent()) {
+            for (unsigned n = begin; n < end; ++n)
+                new_lemmas.push_back(m_lemmas[n]);
             continue;
         }
+
+        expr_ref_vector forms(m);
+        for (unsigned k = 0; k < g->size(); ++k)
+            forms.push_back(g->form(k));
 
         // more than one lemma at current level. simplify.
         (*simplifier)(g, result);
         SASSERT(result.size () == 1);
         goal *r = result[0];
 
-        // no simplification happened, copy all the lemmas
-        if (r->size () == sz) {
-            for (unsigned n = begin; n < end; ++n) {
-                new_lemmas.push_back (m_lemmas[n]);
-            }
-        }
-        // something got simplified, find out which lemmas remain
-        else {
-            // For every expression in the result, copy corresponding
-            // lemma into new_lemmas
-            // XXX linear search. optimize if needed.
-            unsigned num_new = new_lemmas.size();
-            bool found = true;
-            for (unsigned k = 0; found && k < r->size(); ++k) {
-                found = false;
-                for (unsigned n = begin; n < end; ++n) {
-                    if (m_lemmas[n]->get_expr() == r->form(k)) {
-                        new_lemmas.push_back(m_lemmas[n]);
-                        found = true;
-                        break;
-                    }
-                }
-            }
-            if (found)
-                num_sumbsumed += (sz - r->size());
-            else {
-                // The goal splits a lemma that is a conjunction, and its conjuncts
-                // are not lemmas. Keep all lemmas of this level.
-                new_lemmas.shrink(num_new);
-                for (unsigned n = begin; n < end; ++n)
-                    new_lemmas.push_back(m_lemmas[n]);
-            }
+        // The simplifier only removes formulas. A lemma is subsumed when all of its
+        // formulas were removed.
+        obj_hashtable<expr> remaining;
+        for (unsigned k = 0; k < r->size(); ++k)
+            remaining.insert(r->form(k));
+        for (unsigned n = begin; n < end; ++n) {
+            bool keep = m_lemmas[n]->level() != level;
+            for (unsigned k = first_form[n - begin]; !keep && k < first_form[n - begin + 1]; ++k)
+                keep = remaining.contains(forms.get(k));
+            if (keep)
+                new_lemmas.push_back(m_lemmas[n]);
+            else
+                ++num_sumbsumed;
         }
     }
 
