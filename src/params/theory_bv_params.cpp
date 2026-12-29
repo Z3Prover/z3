@@ -31,6 +31,14 @@ void theory_bv_params::updt_params(params_ref const & _p) {
     m_bv_solver = p.bv_solver();
 }
 
+bool theory_bv_params::is_intblast(params_ref const & p) {
+    return smt_params_helper(p).bv_solver() == 2;
+}
+
+void theory_bv_params::set_intblast_defaults(params_ref & p) {
+    p.set_default_bool("bv_le2extract", false);
+}
+
 #define DISPLAY_PARAM(X) out << #X"=" << X << '\n';
 
 void theory_bv_params::display(std::ostream & out) const {

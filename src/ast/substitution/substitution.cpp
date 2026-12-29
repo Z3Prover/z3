@@ -34,6 +34,7 @@ void substitution::reset() {
     m_vars.reset();
     m_refs.reset();
     m_scopes.reset();
+    m_todo.reset();
     reset_cache();
 }
 
@@ -287,8 +288,10 @@ bool substitution::acyclic(expr_offset p) {
             }
             break;
         case Grey:
-            if (!visit_children(p))
+            if (!visit_children(p)) {
+                m_todo.reset();
                 return false;
+            }
             set_color(p, Black);
             SASSERT(m_todo.back() == p);
             m_todo.pop_back();

@@ -1068,11 +1068,11 @@ class elim_uncnstr_tactic : public tactic {
         m_disabled.reset();
         m_pinned.reset();
 
-        for (unsigned idx = 0; idx < g->size(); ++idx) {
-            expr *f = g->form(idx);
-            for (expr *e : subterms::all(expr_ref(f, m())))
-                if (is_quantifier(e))
-                    disable(to_quantifier(e)->get_expr());
+        expr_ref_vector fmls(m());
+        g->get_formulas(fmls);
+        for (expr *e : subterms::all(fmls)) {
+            if (is_quantifier(e))
+                disable(to_quantifier(e)->get_expr());
         }
     }
     

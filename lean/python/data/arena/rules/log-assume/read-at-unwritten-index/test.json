@@ -1,0 +1,12 @@
+{
+ "rule": "log assume",
+ "description": "Z3 removes a store under a function argument that reads a provably different index",
+ "expect": {
+  "scripts": {
+   "Int, unit, with applications": "ACCEPT"
+  },
+  "verified": {
+   "Int, unit, with applications": "ACCEPT"
+  }
+ }
+}

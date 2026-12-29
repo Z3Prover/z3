@@ -17,9 +17,9 @@
     derive <code>(A implies B) ~ (A' or B')</code>. A small constructor/polarity check suffices for
     this local step. Premise order, sorts and exact declarations are still part of that check.</p>
   <h2>What the checker already proves</h2>
-  <p>Pinned <a href="https://github.com/Z3Prover/z3/blob/2330c93b7647feac4955824644114c0920fba521/fstar/Z3NnfReplay.fst#L350-L386"><code>boolean_ok</code>,
+  <p>Pinned <a href="https://github.com/Z3Prover/z3/blob/2330c93b7647feac4955824644114c0920fba521/fstar/theories/quantifier/Z3.Quantifier.NnfReplay.fst#L350-L386"><code>boolean_ok</code>,
     <code>quantifier_ok</code> and <code>nnf_ok</code></a> recognize these cases.
-    <a href="https://github.com/Z3Prover/z3/blob/2330c93b7647feac4955824644114c0920fba521/fstar/Z3NnfReplay.fst#L1072-L1142"><code>entry_ok</code></a>
+    <a href="https://github.com/Z3Prover/z3/blob/2330c93b7647feac4955824644114c0920fba521/fstar/theories/quantifier/Z3.Quantifier.NnfReplay.fst#L1072-L1142"><code>entry_ok</code></a>
     uses <code>nnf_ok true</code> for nnf-pos. Existing semantic induction proves these recognizers
     sound; another generic truth-table lemma is not the first missing component to assume.</p>
   <h2>First experiment for any newly observed residual</h2>

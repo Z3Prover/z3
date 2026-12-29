@@ -44,6 +44,7 @@ Notes:
 #include "tactic/smtlogics/qfauflia_tactic.h"
 #include "tactic/fd_solver/fd_solver.h"
 #include "tactic/smtlogics/smt_tactic.h"
+#include "params/theory_bv_params.h"
 namespace {
 class automatic_seq_regular_tactic : public dependent_expr_state_tactic {
     params_ref m_params;
@@ -82,11 +83,15 @@ public:
 
 tactic * mk_default_tactic(ast_manager & m, params_ref const & p) {
     tactic* regular = alloc(automatic_seq_regular_tactic, m, p);
+    // set here, for all steps: the first simplify runs before the probes select a tactic
+    params_ref main_p = p;
+    if (theory_bv_params::is_intblast(p))
+        theory_bv_params::set_intblast_defaults(main_p);
     tactic * st = using_params(and_then(regular, mk_simplify_tactic(m, p),
                                         cond(mk_and(mk_is_propositional_probe(), mk_not(mk_produce_proofs_probe())),
                                              mk_lazy_tactic(m, p, [&](auto& m, auto const& p) { return mk_fd_tactic(m, p); }),
-                                        cond(mk_is_qfbv_probe(), mk_lazy_tactic(m, p, [&](auto& m, auto const& p) { return mk_qfbv_tactic(m, p); }, qfbv_tactic_params::collect_param_descrs),
-                                        cond(mk_is_qfaufbv_probe(), mk_lazy_tactic(m, p, [&](auto& m, auto const& p) { return mk_qfaufbv_tactic(m, p); }),
+                                        cond(mk_is_qfbv_probe(), mk_lazy_tactic(m, p, [&](auto& m, auto const& p) { return theory_bv_params::is_intblast(p) ? mk_intblast_tactic(m, p) : mk_qfbv_tactic(m, p); }, qfbv_tactic_params::collect_param_descrs),
+                                        cond(mk_is_qfaufbv_probe(), mk_lazy_tactic(m, p, [&](auto& m, auto const& p) { return theory_bv_params::is_intblast(p) ? mk_intblast_tactic(m, p) : mk_qfaufbv_tactic(m, p); }),
                                         cond(mk_is_qflia_probe(), mk_lazy_tactic(m, p, [&](auto& m, auto const& p) { return mk_qflia_tactic(m, p); }),
                                         cond(mk_is_qfauflia_probe(), mk_lazy_tactic(m, p, [&](auto& m, auto const& p) { return mk_qfauflia_tactic(m, p); }),
                                         cond(mk_is_qflra_probe(), mk_lazy_tactic(m, p, [&](auto& m, auto const& p) { return mk_qflra_tactic(m, p); }),
@@ -99,7 +104,7 @@ tactic * mk_default_tactic(ast_manager & m, params_ref const & p) {
                                         //cond(mk_is_qfufnra_probe(), mk_qfufnra_tactic(m, p),
                                              // Keep private concatenations intact until unconstrained elimination.
                                              and_then(mk_elim_uncnstr_seq_concat_tactic(m, p), mk_preamble_tactic(m), mk_lazy_tactic(m, p, [&](auto& m, auto const& p) { return mk_smt_tactic(m, p);}))))))))))))))),
-                               p);
+                               main_p);
     // Preserve native equality/Boolean reasoning on residual field goals;
     // the field theory itself supplies exact BV fallback when needed.
     if (m.proofs_enabled())
