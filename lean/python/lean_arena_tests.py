@@ -5,9 +5,10 @@ script written to make Z3 use the rule SLUG), and test.json (the rule, what the 
 and "expect": {route: {class: status}}, the status each class of the rule's steps must reach at
 least). This module only runs them: test_SLUG__TEST solves the input, cuts the rule's steps out
 of its proof and clause log, checks them on both routes (the scripts, proof_to_lean.py and Lean's
-kernel; and for clause-log steps the verified checker z3check, built here by `lake build
-z3check`), and fails when the input does not make Z3 use its rule, a mutant is accepted, or a class
-falls below its expectation.
+kernel; and for clause-log steps and selected legacy steps the verified checker z3check, built
+here by `lake build z3check`), and fails when the input does not make Z3 use its rule, a mutant is
+accepted, or a class falls below its expectation. Optional `verified_instances` names conclusions
+whose individual verified checks must accept the original and reject the mutant.
 
 Run as a module (or by explicit discovery), every test is checked in one campaign; run by id
 (`python3 -m unittest lean_arena_tests.TestLeanArena.test_log_euf_cc__unary_congruence`),
@@ -74,9 +75,14 @@ class TestLeanArena(unittest.TestCase):
                     wrong.append("%s: needs %s and %s" % (where, lean_arena.INPUT, lean_arena.SPEC))
                     continue
                 spec = lean_arena.spec(test)
-                if set(spec) != _SPEC_KEYS or spec["rule"] != rules[directory.name]:
-                    wrong.append("%s: test.json must have exactly %s, with rule %r"
+                if set(spec) - {"verified_instances"} != _SPEC_KEYS or spec["rule"] != rules[directory.name]:
+                    wrong.append("%s: test.json needs %s, with rule %r and optional verified_instances"
                                  % (where, sorted(_SPEC_KEYS), rules[directory.name]))
+                if "verified_instances" in spec:
+                    instances = spec["verified_instances"]
+                    if not isinstance(instances, list) or not instances or \
+                            any(not isinstance(item, str) or not item for item in instances):
+                        wrong.append("%s: verified_instances must be a nonempty list of conclusions" % where)
                 for route, by_kind in (spec.get("expect") or {}).items():
                     if route not in lean_arena.ROUTES or not isinstance(by_kind, dict) \
                             or set(by_kind.values()) - {"ACCEPT", "PARTIAL"}:

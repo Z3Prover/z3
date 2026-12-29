@@ -3278,6 +3278,18 @@ def normalized(source, log_text, unit_resolution, reading=True):
     norm = Normalizer(graph, assertions, log)
     norm.unit_resolution, norm.reading = unit_resolution, reading
     done = norm.run()
+    lines = certificate_header(graph, assertions)
+    lines.extend(norm.out)
+    stats = {}
+    for line in norm.out:
+        stats[line[0]] = stats.get(line[0], 0) + 1
+    if "fail_reasons" in norm.stats:
+        stats["fail_reasons"] = norm.stats["fail_reasons"]
+    return ("\n".join(lines) + "\n", stats, done, norm.unit_resolved,
+            norm.read_as_another, norm.respelled_assumptions)
+
+
+def certificate_header(graph, assertions):
     lines = ["z3cert 1"]
     for i, (kind, args) in enumerate(graph.nodes):
         # a name is joined on whitespace: a quoted symbol with a line break is not to end the line
@@ -3291,14 +3303,113 @@ def normalized(source, log_text, unit_resolution, reading=True):
     # sort with a store, that its select and store satisfy read-over-write (Graph.store), and the
     # instances of extensionality (Graph.extensionality)
     lines.extend("A %d" % node for node in graph.added)
-    lines.extend(norm.out)
-    stats = {}
-    for line in norm.out:
-        stats[line[0]] = stats.get(line[0], 0) + 1
-    if "fail_reasons" in norm.stats:
-        stats["fail_reasons"] = norm.stats["fail_reasons"]
-    return ("\n".join(lines) + "\n", stats, done, norm.unit_resolved,
-            norm.read_as_another, norm.respelled_assumptions)
+    return lines
+
+
+def legacy_certificate(source, proof):
+    """Lower a propositional asserted cut-out and its closing unit-resolution to a/r steps.
+
+    Only the source contributes assertions. Intern the proof's term DAG alongside
+    an independently encoded source so that an asserted leaf must name the exact
+    source formula, not just a clause implied by a different assertion.
+    """
+    import proof_certificate
+    if proof.get("format") != "z3-native-proof-dag" or proof.get("format_version") != 2:
+        raise ValueError("unsupported legacy proof format")
+    try:
+        context = z3.Context()
+        parsed = proof_certificate.parse_propositional_assertions(source, context)
+        builder = proof_certificate.DagBuilder()
+        source_terms = [builder.expression(a) for a in parsed]
+        false = builder.expression(z3.BoolVal(False, ctx=context))
+    except proof_certificate.ProofExportError as error:
+        raise ValueError("unsupported legacy source: %s" % error) from error
+
+    graph, memo = Graph(), {}
+    assertions = [from_z3(graph, a, memo) for a in parsed]
+    source_index = {term: i for i, term in enumerate(source_terms)}
+    nodes, declarations = proof["nodes"], proof["declarations"]
+
+    def index(i, end):
+        if type(i) is not int or not 0 <= i < end:
+            raise ValueError("invalid legacy DAG index: %r" % i)
+        return i
+
+    def read(i):
+        node = nodes[index(i, len(nodes))]
+        decl = declarations[index(node["declaration"], len(declarations))]
+        return decl, [index(arg, i) for arg in node["arguments"]]
+
+    terms = {}
+    for i in range(len(nodes)):
+        decl, args = read(i)
+        if decl["range"] == "Bool" and all(arg in terms for arg in args):
+            d = builder.declaration(decl["kind"], decl["name"], decl["domain"],
+                                    decl["range"], decl["parameters"])
+            terms[i] = builder.node(d, [terms[arg] for arg in args])
+    if [terms.get(index(i, len(nodes))) for i in proof["assertions"]] != source_terms:
+        raise ValueError("legacy assertion table does not match the source")
+
+    def step(i, kind, name, premises):
+        decl, args = read(i)
+        if decl != dict(kind=kind, name=name, domain=["Proof"] * premises + ["Bool"],
+                        range="Proof", parameters=[]) or len(args) != premises + 1:
+            raise ValueError("unsupported legacy proof step: %s" % decl["name"])
+        return args
+
+    def assumed(i):
+        term, = step(i, z3.Z3_OP_PR_ASSERTED, "asserted", 0)
+        a = source_index.get(terms.get(term))
+        if a is None:
+            raise ValueError("legacy asserted node %d is not an original assertion" % i)
+        return a
+
+    def literal(node):
+        atom, positive = strip(graph, node + 1)
+        return atom + 1 if positive else -(atom + 1)
+
+    root = proof["proof"]
+    decl, args = read(root)
+    steps = []
+    if decl["kind"] == z3.Z3_OP_PR_ASSERTED:
+        a = assumed(root)
+        if terms.get(args[0]) != false:
+            raise ValueError("legacy asserted root does not conclude false")
+        steps.append("a 0 %d" % a)
+    else:
+        if len(args) < 3:
+            raise ValueError("unsupported legacy refutation root: %s" % decl["name"])
+        first, *units, conclusion = step(root, z3.Z3_OP_PR_UNIT_RESOLUTION, "unit-resolution", len(args) - 1)
+        if terms.get(conclusion) != false:
+            raise ValueError("legacy unit-resolution root does not conclude false")
+        a = assumed(first)
+        # Flatten only positive disjunctions of the main premise. A disjunction
+        # supplied as a unit (e.g. to refute its negation) is one signed formula.
+        pending, lits, expected = [parsed[a]], {}, set()
+        while pending:
+            formula = pending.pop()
+            if z3.is_or(formula):
+                pending.extend(reversed(formula.children()))
+            else:
+                lits[literal(memo[formula.get_id()])] = None
+                expected.add(formula.arg(0) if z3.is_not(formula) else z3.Not(formula))
+        steps.append("a 0 %d %s" % (a, " ".join(map(str, lits))))
+        seen, matched = set(), set()
+        for unit in units:
+            a = assumed(unit)
+            if parsed[a] not in expected:
+                raise ValueError("legacy unit-resolution unit does not complement a main-clause literal")
+            matched.add(parsed[a])
+            lit = literal(assertions[a])
+            if lit not in seen:
+                steps.append("a %d %d %d" % (len(steps), a, lit))
+                seen.add(lit)
+        if matched != expected:
+            raise ValueError("legacy unit-resolution leaves a nonempty residual clause")
+        hints = list(range(1, len(steps))) + [0]
+        steps.append("r %d ; %s" % (len(steps), " ".join(map(str, hints))))
+    stats = {"a": len(steps) - 1, "r": 1} if len(steps) > 1 else {"a": 1}
+    return "\n".join(certificate_header(graph, assertions) + steps) + "\n", stats, True
 
 
 def main():

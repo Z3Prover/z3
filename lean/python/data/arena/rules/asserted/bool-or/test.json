@@ -5,6 +5,10 @@
   "scripts": {
    "atom over Bool": "ACCEPT",
    "or": "ACCEPT"
+  },
+  "verified": {
+   "atom over Bool": "ACCEPT",
+   "or": "ACCEPT"
   }
  }
 }

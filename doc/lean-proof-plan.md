@@ -8455,6 +8455,14 @@ before milestone 3 can claim checked arithmetic. Known defects:
   hint instead of calling a solver. Lemmas without a certified schema stay in
   the `unverified-fallback` class of the matrix until they are covered.
 
+## 2026-12-29: verified legacy Boolean assumptions
+
+The Lean Arena now sends propositional `asserted / atom over Bool` and `or`
+cut-outs from the legacy proof DAG to `z3check`. The normalizer matches each
+leaf to the isolated source and emits a checked assumption. The closing
+`unit-resolution` emits checked RUP; a negated disjunction remains one
+negative literal. Other legacy rule rows remain outside this route.
+
 ## Completed first-milestone evidence
 
 - CMake/Ninja Release build with local Python bindings; full native build

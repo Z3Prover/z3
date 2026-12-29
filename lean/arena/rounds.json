@@ -680,5 +680,27 @@
    "UNSOUND": 0
   },
   "note": "Verify native two-bit bit2eq clauses"
+ },
+ {
+  "round": "197",
+  "timestamp": "2026-12-29T18:52:09.394026+00:00",
+  "revision": "e18258c7f3ed778e646c2ddee3057cdce81b9338",
+  "counts": {
+   "ACCEPT": 31,
+   "PARTIAL": 8,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 21,
+   "PARTIAL": 0,
+   "FAIL": 0,
+   "UNSUPPORTED": 4,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "Verify propositional legacy asserted cut-outs from the proof DAG"
  }
 ]

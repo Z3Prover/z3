@@ -29,7 +29,8 @@ step that concludes false is the root itself). proof_to_lean reconstructs the ce
 checks it, so only that step is checked; the steps that derived its premises are not. A lemma
 keeps its whole subproof, because its hypotheses are only meaningful inside it; the hypothesis row
 is checked through the same subproofs. A clause-log step is cut out the same way, as a small clause
-log, and checked on two routes: the scripts and the verified checker z3check.
+log, and checked on two routes: the scripts and the verified checker z3check. The verified
+route also reads propositional asserted cut-outs of the legacy proof object.
 
 Each instance also has a mutant: the same step claiming the negation of its conclusion (or, for a
 step that concludes false, missing its last premise), kept only when Z3 confirms the claim does not
@@ -136,7 +137,7 @@ def shared_inputs():
 
 
 def spec(directory):
-    """A unit test's test.json: {"rule", "description", "expect": {route: {class: status}}}."""
+    """Read test.json, including optional `verified_instances` (required checked conclusions)."""
     return json.loads((Path(directory) / SPEC).read_text(encoding="utf-8"))
 
 
@@ -450,7 +451,7 @@ def _follows(source):
 
 def check(job):
     """Check one unit test on one route. A job is
-    ("proof", source, certificate, mutant) for a step of the legacy proof object, or
+    ("proof" | "proof-verified", source, certificate, mutant) for a step of the legacy proof object, or
     ("log-scripts" | "log-verified", source, clause log, mutant) for a clause-log step."""
     route, source, payload, mutant = job
     start = time.perf_counter()
@@ -459,8 +460,8 @@ def check(job):
         return dict(outcome="UNSUPPORTED" if unsupported and not mutant else "REJECTED", by=by,
                     detail=str(error)[:300], ms=round(1000 * (time.perf_counter() - start), 1))
 
-    if route == "log-verified":
-        return _check_verified(source, payload, mutant, start, refused)
+    if route in ("log-verified", "proof-verified"):
+        return _check_verified(source, payload, route == "proof-verified", start, refused)
     certificate = payload
     if route == "log-scripts":
         context = z3.Context()
@@ -489,13 +490,14 @@ def check(job):
     return dict(outcome="REJECTED", by="lean", detail=("\n".join(errors[:3]) or output[-300:])[:300], ms=ms)
 
 
-def _check_verified(source, log, mutant, start, refused):
-    """The verified route: z3cert.py (untrusted) normalizes the clause log, z3check checks it."""
+def _check_verified(source, payload, legacy, start, refused):
+    """The verified route: z3cert.py (untrusted) normalizes the payload, z3check checks it."""
     if str(CHECKER_DIR) not in sys.path:
         sys.path.insert(0, str(CHECKER_DIR))
     import z3cert
     try:
-        text, stats, done = z3cert.certificate(source, log)
+        normalize = z3cert.legacy_certificate if legacy else z3cert.certificate
+        text, stats, done = normalize(source, payload)
     except (ValueError, KeyError, z3.Z3Exception) as error:
         return refused("normalizer", error, "unsupported" in str(error))
     if not done or stats.get("x"):
@@ -1068,24 +1070,30 @@ def plan(row, candidates):
                     jobs.append(entry)
             continue
         _, step = step
+        verified = row["kind"] == z3.Z3_OP_PR_ASSERTED and kind in ("atom over Bool", "or")
+        explanation = _explain_step(step, keep)
         for mutant in (False, True):
-            entry = dict(row=row["key"], index=index, test=case, route="scripts",
+            entry = dict(row=row["key"], index=index, test=case,
                          conclusion=_conclusion(step).sexpr()[:400], mutant=mutant, kind=kind,
-                         explanation=_explain_step(step, keep))
+                         explanation=explanation)
+            certificate = None
             try:
                 source, certificate = isolate(step, keep, mutant)
                 if mutant and _follows(source):
                     entry["skip"] = "the mutated claim still follows"
                 else:
                     entry["job"] = ("proof", source, certificate, mutant)
-            except Unsupported as error:
-                entry["result"] = dict(outcome="UNSUPPORTED", by="exporter", detail=str(error)[:300])
-            except z3.Z3Exception as error:
+            except (Unsupported, z3.Z3Exception) as error:
                 entry["result"] = dict(outcome="UNSUPPORTED", by="exporter", detail=str(error)[:300])
             except proof_certificate.ProofExportError as error:
                 entry["result"] = dict(outcome="UNSUPPORTED" if not mutant else "REJECTED",
                                        by="exporter", detail=str(error)[:300])
-            jobs.append(entry)
+            jobs.append(dict(entry, route="scripts"))
+            if verified and (certificate is None or certificate["fragment"] == "propositional"):
+                checked = dict(entry, route="verified")
+                if "job" in checked:
+                    checked["job"] = ("proof-verified", source, certificate, mutant)
+                jobs.append(checked)
     return jobs
 
 
@@ -1111,13 +1119,16 @@ def _route(item, route):
 
 
 def route_status(row, route):
-    """The status of a rule on a route, or N/A for the verified route on legacy proof rules."""
-    if route == "verified" and row["group"] != CLAUSE_GROUP:
-        return "N/A"
+    """The status of a rule over its routed instances, or N/A for unrouted legacy steps."""
     pairs = []
     for item in row["instances"]:
-        result = _route(item, route) or {}
+        result = _route(item, route)
+        if result is None and row["group"] != CLAUSE_GROUP:
+            continue
+        result = result or {}
         pairs.append((result.get("outcome"), (result.get("mutant") or {}).get("outcome")))
+    if not pairs and route == "verified" and row["group"] != CLAUSE_GROUP:
+        return "N/A"
     return _row_status(pairs)
 
 
@@ -1176,12 +1187,12 @@ def campaign(jobs=4, keys=None, selected=None):
                       missed=missed[row["key"]], instances=instances)
         result["tests"] = [dict(name=name, description=test.get("description", ""),
                                 expect=test.get("expect") or {}, observed=observed(result, name),
+                                problems=problems(result, name, test.get("expect"),
+                                                  test.get("verified_instances", ())),
                                 shared_with=shared.get("%s/%s" % (row["slug"], name), []))
                            for name, path in tests(row).items()
                            if selected is None or "%s/%s" % (row["slug"], name) in selected
                            for test in [spec(path)]]
-        for test in result["tests"]:
-            test["problems"] = problems(result, test["name"], test["expect"])
         result["status"] = route_status(result, "scripts")
         result["verified"] = route_status(result, "verified")
         result["classes"] = classes(result)
@@ -1207,9 +1218,9 @@ def observed(row, name):
 _RANK = {"ACCEPT": 2, "PARTIAL": 1}
 
 
-def problems(row, name, expect):
+def problems(row, name, expect, verified_instances=()):
     """Why a test does not meet its test.json: it misses its rule, a mutant was accepted, or a
-    class it expects is missing or below its expected status. An empty list when it passes."""
+    required class or verified instance did not meet its expectation."""
     if name in (row.get("missed") or {}):
         return ["%s: %s" % (name, row["missed"][name])]
     found, out = observed(row, name), []
@@ -1226,6 +1237,17 @@ def problems(row, name, expect):
                 details = [((_route(item, route) or {}).get("outcome"), ((_route(item, route) or {}).get("detail") or "")[:200])
                            for item in row["instances"] if item["test"] == name and item["kind"] == kind]
                 out.append("%s, %s / %s: expected %s, got %s %s" % (name, route, kind, wanted, got, details))
+    for conclusion in verified_instances:
+        results = [item.get("verified") or {} for item in row["instances"]
+                   if item["test"] == name and item["conclusion"] == conclusion]
+        if not results:
+            out.append("%s, verified instance %s: missing" % (name, conclusion))
+        for result in results:
+            mutant = result.get("mutant") or {}
+            if (result.get("outcome"), result.get("by")) != ("ACCEPTED", "z3check") or \
+                    mutant.get("outcome") != "REJECTED" or mutant.get("by") not in ("normalizer", "z3check"):
+                out.append("%s, verified instance %s: expected acceptance by z3check and a rejected mutant, "
+                           "got %s / %s" % (name, conclusion, result or "not routed", mutant or "not routed"))
     return out
 
 
@@ -1535,7 +1557,7 @@ def picture(data):
         % (_TEXT, html.escape(data["round"]), len(rows), sum(bool(row.get("tests")) for row in rows),
            _count(rows), _count(rows, True), _count(rows) - _count(rows, True)),
         '<text x="24" y="84" font-size="15" fill="%s">Rules on the scripts route: %s.</text>' % (_TEXT, tally("scripts")),
-        '<text x="24" y="106" font-size="15" fill="%s">Rules on the verified checker (clause-log rules only): %s.</text>'
+        '<text x="24" y="106" font-size="15" fill="%s">Rules on the verified checker: %s.</text>'
         % (_TEXT, tally("verified")),
     ] + _legend(156)
     return "\n".join(head + parts + ["</g>", "</svg>"]) + "\n"
@@ -1689,20 +1711,21 @@ def section(data, rounds):
     lines += ["| %s | %d | %d |" % (status, scripts[status], verified[status]) for status in STATUS_ORDER]
     covered = sum(bool(row["instances"]) for row in rows)
     gaps = [row for row in rows if not row["instances"]]
-    lines += ["| not applicable | 0 | %d |" % sum(row.get("verified", "N/A") == "N/A" for row in rows),
+    not_applicable = sum(row.get("verified", "N/A") == "N/A" for row in rows)
+    lines += ["| not applicable | 0 | %d |" % not_applicable,
               "", "Status: **ACCEPT**: every unit test of the rule checks and every mutant is rejected. "
               "**PARTIAL**: some unit tests check. **FAIL**: the route rejects them. **UNSUPPORTED**: the "
               "route does not handle the formulas or the rule yet (for example quantifiers, or bit-vectors "
               "and constant arrays in the verified checker). **NO CASE**: no test makes Z3 use the "
               "rule yet, a gap of "
               "the catalog. "
-              "**UNSOUND**: a mutant was accepted. The verified checker reads clause logs only, so it does not "
-              "apply to the rules of the legacy proof object.", "",
+              "**UNSOUND**: a mutant was accepted. The verified checker reads clause logs and selected "
+              "legacy proof steps. Verified statuses count only the instances sent to that route.", "",
               "Coverage of the catalog: %d of %d inference rules have a unit test (%d tests: %d aimed at their "
               "rule, %d with an input shared by several rules); the scripts accept %d of the rules, the verified "
-              "checker %d of the %d clause-log rules." % (
+              "checker %d of the %d applicable rules." % (
                   covered, len(rows), _count(rows), _count(rows, True), _count(rows) - _count(rows, True),
-                  scripts["ACCEPT"], verified["ACCEPT"], sum(row["group"] == CLAUSE_GROUP for row in rows)), ""]
+                  scripts["ACCEPT"], verified["ACCEPT"], len(rows) - not_applicable), ""]
     if gaps:
         lines += ["Rules without a unit test (add one to `%s/SLUG/TEST/`): %s." % (
             data.get("test_dir", "lean/python/data/arena/rules"),
@@ -1829,6 +1852,7 @@ def main(argv=None):
     commands.add_parser("report", help="regenerate LeanArena.md and the picture from results.json")
     args = parser.parse_args(argv)
     if args.command == "run":
+        build_z3check()
         rows, unlisted = campaign(args.jobs)
         now = datetime.now(timezone.utc).isoformat()
         data = dict(version=2, timestamp=now, round=args.round or now[:10], revision=_revision(),
@@ -1861,8 +1885,10 @@ def main(argv=None):
             print("recorded", name)
         for row in data["rows"]:  # the report shows the tests against their new test.json
             for test in row["tests"]:
-                test["expect"] = spec(TEST_DIR / row["slug"] / test["name"]).get("expect") or {}
-                test["problems"] = problems(row, test["name"], test["expect"])
+                fixture = spec(TEST_DIR / row["slug"] / test["name"])
+                test["expect"] = fixture.get("expect") or {}
+                test["problems"] = problems(row, test["name"], test["expect"],
+                                            fixture.get("verified_instances", ()))
         RESULTS.write_text(json.dumps(data, indent=1) + "\n", encoding="utf-8")
         report()
     else:
