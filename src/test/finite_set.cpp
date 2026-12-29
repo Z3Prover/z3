@@ -521,6 +521,79 @@ static void tst_finite_set_size_regressions() {
     Z3_del_context(ctx);
 }
 
+static void tst_finite_set_size_incremental() {
+    struct test_case {
+        char const* spec;
+        char const* expected;
+    };
+    test_case const cases[] = {
+        {
+            "(push 1)"
+            "(declare-const C (FiniteSet Int))(assert (= (set.size C) 1))(check-sat)"
+            "(declare-const A (FiniteSet Int))(declare-const B (FiniteSet Int))"
+            "(assert (= (set.size A) 2))(assert (= (set.size B) 2))"
+            "(assert (= (set.size (set.union A B)) 2))(assert (= (set.size (set.intersect A B)) 1))"
+            "(check-sat)",
+            "sat\nunsat\n"
+        },
+        {
+            "(push 1)"
+            "(declare-const C (FiniteSet Int))(assert (= (set.size C) 1))(check-sat)"
+            "(declare-const A (FiniteSet Int))(declare-const B (FiniteSet Int))"
+            "(assert (= (set.size A) 100))(assert (= (set.size B) 100))"
+            "(assert (= (set.size (set.union A B)) 100))(assert (= (set.size (set.intersect A B)) 0))"
+            "(check-sat)",
+            "sat\nunsat\n"
+        },
+        {
+            "(push 1)"
+            "(declare-const A (FiniteSet Int))(declare-const B (FiniteSet Int))"
+            "(assert (= (set.size A) 100))(assert (= (set.size B) 100))"
+            "(assert (= (set.size (set.union A B)) 100))(check-sat)"
+            "(assert (not (= A B)))(check-sat)",
+            "sat\nunsat\n"
+        },
+        {
+            "(push 1)"
+            "(declare-const A (FiniteSet Int))(declare-const B (FiniteSet Int))"
+            "(assert (= (set.size A) 1))(assert (= (set.size B) 1))"
+            "(assert (= (set.size (set.union A B)) 2))(check-sat)"
+            "(assert (= A B))(check-sat)",
+            "sat\nunsat\n"
+        },
+        {
+            "(push 1)"
+            "(declare-const A (FiniteSet Int))(declare-const B (FiniteSet Int))"
+            "(assert (= (set.size (set.union A B)) 2))(check-sat)"
+            "(assert (= (set.size A) 5))(check-sat)",
+            "sat\nunsat\n"
+        },
+        {
+            "(push 1)"
+            "(declare-const A (FiniteSet Int))(declare-const B (FiniteSet Int))"
+            "(assert (= (set.size A) 1))(assert (= (set.size B) 1))"
+            "(assert (= (set.size (set.union A B)) 1))(check-sat)"
+            "(assert (set.in 1 A))(assert (not (set.in 1 B)))(check-sat)",
+            "sat\nunsat\n"
+        },
+        {
+            "(push 1)"
+            "(declare-const C (FiniteSet Int))(assert (= (set.size C) 1))(check-sat)"
+            "(declare-const A (FiniteSet Int))(declare-const B (FiniteSet Int))"
+            "(assert (= (set.size A) 2))(assert (= (set.size B) 2))"
+            "(assert (= (set.size (set.union A B)) 3))(check-sat)"
+            "(push 1)(assert (= (set.size (set.intersect A B)) 0))(check-sat)(pop 1)"
+            "(assert (= (set.size (set.intersect A B)) 1))(check-sat)",
+            "sat\nsat\nunsat\nsat\n"
+        },
+    };
+    for (auto const& test : cases) {
+        Z3_context ctx = Z3_mk_context(nullptr);
+        ENSURE(std::string(Z3_eval_smtlib2_string(ctx, test.spec)) == test.expected);
+        Z3_del_context(ctx);
+    }
+}
+
 // A size lemma that was learned while x = y must not be used when x != y.
 static void tst_finite_set_size_element_eq() {
     for (char const* sort : { "Int", "String", "(_ BitVec 8)" }) {
@@ -1091,6 +1164,7 @@ void tst_finite_set() {
     tst_finite_set_size_three_members();
     tst_finite_set_size_union_singletons();
     tst_finite_set_size_relevancy();
+    tst_finite_set_size_incremental();
     tst_finite_set_size_element_eq();
     tst_finite_set_size_regressions();
     tst_finite_set_quantified_membership();
