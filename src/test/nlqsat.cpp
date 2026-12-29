@@ -61,6 +61,40 @@ static void check_params(std::string const& problem) {
     Z3_del_context(ctx);
 }
 
+// The goals of a check are run one by one. The statistics have the sum over the goals, not one entry for each.
+static void check_statistics() {
+    Z3_config cfg = Z3_mk_config();
+    Z3_context ctx = Z3_mk_context(cfg);
+    Z3_del_config(cfg);
+    Z3_tactic split = Z3_mk_tactic(ctx, "split-clause");
+    Z3_tactic_inc_ref(ctx, split);
+    Z3_tactic nlqsat = Z3_mk_tactic(ctx, "nlqsat");
+    Z3_tactic_inc_ref(ctx, nlqsat);
+    Z3_tactic t = Z3_tactic_and_then(ctx, split, nlqsat);
+    Z3_tactic_inc_ref(ctx, t);
+    Z3_solver s = Z3_mk_solver_from_tactic(ctx, t);
+    Z3_solver_inc_ref(ctx, s);
+    Z3_solver_from_string(ctx, s,
+        "(declare-const x Real)"
+        "(assert (< x 0.0))"
+        // the first goal is unsat, the second one is sat
+        "(assert (or (forall ((y Real)) (>= (+ (* y y) x) 0.0)) (forall ((y Real)) (>= (+ (* y y) (* (- 1.0) x)) 0.0))))");
+    ENSURE(Z3_solver_check(ctx, s) == Z3_L_TRUE);
+    Z3_stats st = Z3_solver_get_statistics(ctx, s);
+    Z3_stats_inc_ref(ctx, st);
+    unsigned entries = 0;
+    for (unsigned i = 0; i < Z3_stats_size(ctx, st); ++i)
+        if (std::string(Z3_stats_get_key(ctx, st, i)) == "qsat num rounds")
+            ++entries;
+    ENSURE(entries == 1);
+    Z3_stats_dec_ref(ctx, st);
+    Z3_solver_dec_ref(ctx, s);
+    Z3_tactic_dec_ref(ctx, t);
+    Z3_tactic_dec_ref(ctx, nlqsat);
+    Z3_tactic_dec_ref(ctx, split);
+    Z3_del_context(ctx);
+}
+
 void tst_nlqsat() {
     std::string bool_problem =
         "(set-logic NRA)(declare-const q Bool)(declare-const r Bool)"
@@ -84,6 +118,7 @@ void tst_nlqsat() {
                 "(assert (forall ((y Real)) (>= (+ (* y y) (f x)) 0.0)))"
                 "(assert (or a b))(assert (or a (not b)))(assert (or (not a) b))(assert (or (not a) (not b)))"
                 "(check-sat-using (using-params (or-else nlqsat smt) :max_conflicts 0))") == "unknown\n");
+    check_statistics();
     check_limits(bool_problem);
     check_limits(real_problem);
 }
