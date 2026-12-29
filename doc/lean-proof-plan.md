@@ -8463,6 +8463,15 @@ leaf to the isolated source and emits a checked assumption. The closing
 `unit-resolution` emits checked RUP; a negated disjunction remains one
 negative literal. Other legacy rule rows remain outside this route.
 
+## 2026-12-29: native trimming follows dependency IDs
+
+The native trimmer emits the backward dependency closure by proof ID, not
+every copy of a needed clause. Its output has no deletions, so dependencies
+can refer to the first occurrence of a clause even after deletion and
+reinsertion. Backward propagation still undoes every attachment and
+deletion in the original log. The certificate checker and its trust boundary
+are unchanged.
+
 ## Completed first-milestone evidence
 
 - CMake/Ninja Release build with local Python bindings; full native build
