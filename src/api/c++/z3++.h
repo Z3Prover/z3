@@ -3324,6 +3324,7 @@ namespace z3 {
                 m_end(end),
                 m_empty(false) {
                 if (!m_end) {
+                    m_cutoff = 0; // start a new enumeration
                     inc();
                 }
             }
@@ -3373,7 +3374,7 @@ namespace z3 {
 
             cube_iterator begin() { return cube_iterator(m_solver, m_vars, m_cutoff, false); }
             cube_iterator end() { return cube_iterator(m_solver, m_vars, m_cutoff, true); }
-            void set_cutoff(unsigned c) noexcept { m_cutoff = c; }
+            void set_cutoff(unsigned c) noexcept { m_cutoff = c == 0 ? 0xFFFFFFFF : c; }
         };
 
         cube_generator cubes() { return cube_generator(*this); }

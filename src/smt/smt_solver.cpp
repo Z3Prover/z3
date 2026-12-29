@@ -462,6 +462,11 @@ namespace {
 
         expr_ref_vector cube(expr_ref_vector& vars, unsigned cutoff) override {
             ast_manager& m = get_manager();
+            if (cutoff == 0) {
+                // start a new enumeration
+                dealloc(m_cuber);
+                m_cuber = nullptr;
+            }
             if (!m_cuber) {
                 m_cuber = alloc(cuber, *this);
                 // force propagation

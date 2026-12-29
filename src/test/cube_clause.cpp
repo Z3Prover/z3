@@ -1,9 +1,47 @@
+#include "ast/ast_util.h"
 #include "ast/reg_decl_plugins.h"
 #include "solver/solver_pool.h"
 #include "smt/smt_solver.h"
+#include "tactic/fd_solver/fd_solver.h"
 #include <iostream>
 
+// The backtracking level 0 starts a new enumeration of cubes, also when the last one was stopped.
+static void test_new_cube_enumeration(bool fd) {
+    ast_manager m;
+    reg_decl_plugins(m);
+    params_ref p;
+    ref<solver> s = fd ? mk_fd_solver(m, p) : mk_smt_solver(m, p, symbol::null);
+    ref<solver> checker = mk_smt_solver(m, p, symbol::null);
+    expr_ref_vector v(m), clauses(m), vars(m);
+    for (unsigned i = 0; i < 12; ++i)
+        v.push_back(m.mk_const(symbol(i), m.mk_bool_sort()));
+    for (unsigned i = 0; i + 1 < v.size(); ++i)
+        clauses.push_back(m.mk_or(v.get(i), v.get(i + 1)));
+    s->push();
+    s->assert_expr(clauses);
+    s->cube(vars, 0);
+    s->pop(1);
+    s->assert_expr(clauses);
+    s->cube(vars, 0);
+
+    // The cubes of a new enumeration cover all models.
+    checker->assert_expr(clauses);
+    vars.reset();
+    for (unsigned level = 0; ; level = UINT_MAX) {
+        expr_ref_vector cube = s->cube(vars, level);
+        ENSURE(!cube.empty());
+        if (m.is_false(cube.get(0)))
+            break;
+        checker->assert_expr(mk_not(mk_and(cube)));
+        if (m.is_true(cube.get(0)))
+            break;
+    }
+    ENSURE(checker->check_sat(0, nullptr) == l_false);
+}
+
 void tst_cube_clause() {
+    test_new_cube_enumeration(false);
+    test_new_cube_enumeration(true);
     ast_manager m;
     reg_decl_plugins(m);
     params_ref p;
