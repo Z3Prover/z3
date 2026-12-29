@@ -125,6 +125,39 @@ static void test_irrelevant_datatype_value() {
     ENSURE(md);
 }
 
+static void test_string_comparison_values() {
+    Z3_config cfg = Z3_mk_config();
+    Z3_context ctx = Z3_mk_context(cfg);
+    Z3_del_config(cfg);
+    std::string response = Z3_eval_smtlib2_string(ctx, R"(
+        (check-sat)
+        (get-value ((str.< "" "a")))
+        (eval (str.< "" "a"))
+        (declare-const x String)
+        (simplify (= (str.< "" x) (not (= "" x))))
+        (push)
+        (assert (= x "a"))
+        (check-sat)
+        (eval (str.< "" x))
+        (eval (str.< "" ""))
+        (eval (str.< "a" ""))
+        (eval (str.< "a" "ab"))
+        (eval (str.< "b" "a"))
+        (eval (str.<= "" "a"))
+        (eval (str.<= "a" ""))
+        (pop)
+        (assert (= x ""))
+        (check-sat)
+        (eval (str.< "" x))
+    )");
+    std::string expected =
+        "sat\n(((str.< \"\" \"a\") true))\ntrue\ntrue\nsat\ntrue\nfalse\nfalse\ntrue\nfalse\ntrue\nfalse\nsat\nfalse\n";
+    if (response != expected)
+        std::cout << "expected:\n" << expected << "\nresponse:\n" << response << "\n";
+    ENSURE(response == expected);
+    Z3_del_context(ctx);
+}
+
 // x must get a value other than (mk 0). With smt.arith.solver=2 the model used to give x the value (mk 0):
 // the fresh value for x was built before the value 0 was known to the arithmetic value factory.
 static void test_fresh_datatype_value_old_arith(char const* field_sort, char const* value) {
@@ -372,6 +405,7 @@ void tst_model_retrieval()
     memory::initialize(0);
     test_array_datatype_model();
     test_irrelevant_datatype_value();
+    test_string_comparison_values();
     test_fresh_datatype_value_old_arith("Int", "0");
     test_fresh_datatype_value_old_arith("Real", "0.0");
     test_array_default_in_datatype();
