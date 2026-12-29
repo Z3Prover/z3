@@ -58,3 +58,14 @@ composition: juxtaposed
 animation: staged-transition, semantic-zoom, custom:sheet-peel
 devices: predict-reveal, direct-labels, annotation, evidence-drill
 continuity: opens what-is-nseq's root-node card, the same tab and tiles, as the node whose facets this slide explains
+
+#### Rank
+
+total: 97
+scores: thesis 3, arc 3, focus 3, encoding 3, evidence 3, voice 3, memorability 2
+fingerprint: a133624f5a55
+rubric: 3
+ranked: 2026-12-29
+why: Total 97, boringness 1. The title holds on the last frame. The laid sheet shows each branch tried and undone on the one node: a tab over the facets, a dashed slot in the rack while it is out, and an UNDONE stamp when it returns. Each step's change has one meaning colour (the red clash at step 4, the green fit at steps 5–6). The maths checks at every bound shown, including the |X| ≥ 1 rerun. The rack's rows now read as headings and say 'depth bound', so a bare 'bound' always means the lever's length bound. At the settled last step the card and lever turn grey, leaving the outlined rack as the single focus. Memorability stays at 2 because the strongest image, the sheet laid over the facets, appears only mid-sequence.
+fix: Highlight (visual-language.md): at step 7, keep the MEMBERSHIP FACET chip at full colour, because the Next box names it. Change caption 15 to ask what a visit returns when it reaches the depth bound, rather than what stops the descent; the row label has shown that answer since step 4. Title: keep 'Every constraint kind is a tile on one node; a split tries branches on it and undoes each'.
+

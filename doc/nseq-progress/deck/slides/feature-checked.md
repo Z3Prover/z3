@@ -46,3 +46,14 @@ techniques: custom:keystone, illustration, bar-chart, unit-chart, big-number
 composition: juxtaposed
 animation: staged-transition
 devices: direct-labels, predict-reveal, highlight, evidence-drill
+
+#### Rank
+
+total: 92.4
+scores: thesis 3, arc 3, focus 2, encoding 3, evidence 3, voice 3, memorability 2
+fingerprint: 115d2029250b
+rubric: 3
+ranked: 2026-12-29
+why: Total 92, boringness 1. Every clause of the title now appears on the last frame: the checker's 'builds premises ⇒ fact' arrow into the keystone, three towers drawn to scale and stamped 0 invalid with their unknowns at each tower's foot, and the plate stating what Lean's walk proof assumes. The source code and file links are now behind evidence buttons. The keystone arch makes the shared obligation memorable. Focus is still divided on the last step: the towers' caps, stamps and numbers stay at full weight next to the arch and its inscription.
+fix: Highlight (visual-language.md): at step 4, also mute the towers' bricks, stamps and numbers but keep their keystone caps, so the arch and its inscription carry the last step. Title: keep 'Each proof step yields one obligation: an audit found none invalid, and Lean's walk proof assumes each holds'.
+

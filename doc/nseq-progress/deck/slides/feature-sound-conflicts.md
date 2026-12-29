@@ -49,3 +49,14 @@ composition: nested
 animation: staged-transition
 devices: predict-reveal, direct-labels, evidence-drill, annotation
 continuity: reuses the title's facet-tile search tree, its tags, red closure and conflict clause; node 1's refutation cuts a key whose teeth fit node 4's padlock, and the root's dependency becomes the clause with its choice stubs torn off
+
+#### Rank
+
+total: 92.4
+scores: thesis 3, arc 3, focus 2, encoding 3, evidence 3, voice 3, memorability 2
+fingerprint: 3cb76cacdea5
+rubric: 3
+ranked: 2026-12-29
+why: Total 92, boringness 1. Tag chips let the viewer trace each dependency join, the dropped choices and the clause, and the key cut from node 1 that locks node 4 shows faithfully how a stored core is matched by content. The last frame is busy: every refuted node has a red outline that competes with the clause.
+fix: Apply the visual-language.md highlight technique: at the last step, mute the refuted-node outlines so the clause and the root's dependency are the only red. New title: 'A refuted node's core locks later nodes; the root's dependency returns as one clause'.
+

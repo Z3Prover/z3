@@ -52,3 +52,14 @@ techniques: flow-diagram, tree-diagram, custom:punch-card-residues
 composition: panels
 animation: staged-transition
 devices: direct-labels, highlight, annotation, evidence-drill
+
+#### Rank
+
+total: 92.4
+scores: thesis 3, arc 3, focus 2, encoding 3, evidence 3, voice 3, memorability 2
+fingerprint: bc685f786588
+rubric: 3
+ranked: 2026-12-29
+why: Total 92, boringness 1. A correct worked example in four staged panels (derivative tree, views, first-fit search, mod-3 cards), and the punched-card light table shows the refutation faithfully. The four equal panels compete for attention, and the main image fills only a quarter of the final frame.
+fix: Apply the visual-language.md semantic-zoom technique: shrink panels 1–3 into a strip that feeds an enlarged light table carrying the refutation. New title: 'Derivative states fit X = b to the membership; a mod-3 letter count refutes the node'.
+
