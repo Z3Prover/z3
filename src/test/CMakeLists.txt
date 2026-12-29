@@ -122,7 +122,6 @@ add_executable(test-z3
   mpz.cpp
   nlarith_util.cpp
   nla_intervals.cpp
-  nlqsat.cpp
   nlsat.cpp
   nnf_interrupt.cpp
   no_overflow.cpp
