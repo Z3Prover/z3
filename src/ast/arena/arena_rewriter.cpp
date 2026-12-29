@@ -1525,6 +1525,8 @@ void arena_rewriter::get_param_descrs(param_descrs& r) {
              "with sort_disjunctions, an existing disjunction is sorted only when it otherwise changes (a2t28; default since N8.7, with arena_merge_clauses merging differently ordered duplicates)", "true");
     r.insert("arena_merge_clauses", CPK_BOOL,
              "with arena_sort_changed_only, merge a kept disjunction with an earlier one over the same operands in any order, without rebuilding it sorted (N8.4)", "true");
+    r.insert("arena_aig_rules", CPK_BOOL,
+             "and/or: apply the two-level AIG rules of aig.cpp (strengthen an operand by a sibling literal, absorb, binary resolution); smaller operands are rebuilt only when single-use", "true");
     r.insert("arena_bv_offset_sum", CPK_BOOL,
              "a bit-vector sum of distinct plain terms and one nonzero numeral is unchanged (a2t27)", "true");
     r.insert("arena_defer_bv_chain", CPK_BOOL,

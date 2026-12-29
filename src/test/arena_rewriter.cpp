@@ -2787,14 +2787,17 @@ static void native_ast_reductions() {
     ENSURE(checker.check(pr, conditions));
     for (auto* condition : conditions) valid(m, condition);
 
-    expr_ref unsimplified(m.mk_and(p, m.mk_true()), m);
+    // The top-level junction alone cannot simplify this one (the AIG rules would fold
+    // (=> p (and p true)) to true in one step), so it checks that mk_app does not rewrite children.
+    expr_ref unsimplified(m.mk_and(q, m.mk_true()), m);
     expr_ref implication(m.mk_implies(p, unsimplified), m);
     auto* application = to_app(implication);
     expr_ref local = rw.mk_app(application->get_decl(), application->get_num_args(), application->get_args());
-    ENSURE(!m.is_true(local));
+    ENSURE(!m.is_true(local) && get_num_exprs(local) > 4);
     valid(m, m.mk_eq(implication, local));
     rw(implication, result);
-    ENSURE(m.is_true(result));
+    ENSURE(get_num_exprs(result) == 4);
+    valid(m, m.mk_eq(implication, result));
 
     expr_ref conjunction(m.mk_and(p, q), m);
     auto* junction = to_app(conjunction)->get_decl();
@@ -6263,6 +6266,60 @@ static unsigned dag_aware_batch_size(ast_manager& m, expr_ref_vector const& form
     return get_num_exprs(m.mk_and(results));
 }
 
+// arena_aig_rules: the two-level AIG rules of aig.cpp in n-ary junctions.
+static void test_aig_junction_rules() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    expr_ref x(m.mk_const("aig_x", m.mk_bool_sort()), m), y(m.mk_const("aig_y", m.mk_bool_sort()), m),
+        z(m.mk_const("aig_z", m.mk_bool_sort()), m), w(m.mk_const("aig_w", m.mk_bool_sort()), m);
+    expr_ref nx(m.mk_not(x), m), ny(m.mk_not(y), m);
+    auto rewrite = [&](expr* e, bool aig) {
+        expr_ref pinned(e, m);
+        params_ref p;
+        p.set_bool("arena_aig_rules", aig);
+        arena_rewriter rw(m, p);
+        rw.set_query_roots(1, &e);
+        expr_ref r(m);
+        rw(e, r);
+        return r;
+    };
+    auto same = [&](expr* input, expr* expected) {
+        expr_ref pinned_input(input, m), pinned_expected(expected, m);
+        expr_ref r = rewrite(input, true), e = rewrite(expected, true);
+        // A rebuilt disjunction is sorted, an unchanged one keeps its order: compare operand sets.
+        auto operands = [&](expr* t) {
+            ptr_vector<expr> args;
+            if (is_app(t)) for (expr* arg : *to_app(t)) args.push_back(arg);
+            std::sort(args.begin(), args.end(), [](expr* a, expr* b) { return a->get_id() < b->get_id(); });
+            return args;
+        };
+        bool ok = r.get() == e.get() ||
+            (is_app(r) && is_app(e) && to_app(r)->get_decl() == to_app(e)->get_decl() && operands(r) == operands(e));
+        if (!ok) std::cerr << mk_pp(input, m) << "\n -> " << r << "\nexpected " << e << "\n";
+        ENSURE(ok);
+    };
+    // Substitution: a sibling literal removes its complement from a clause.
+    expr_ref clause(m.mk_or(nx, y, z), m);
+    expr_ref strengthen(m.mk_and(x, clause), m);
+    same(strengthen, m.mk_and(x, m.mk_or(y, z)));
+    // Off, the clause is kept.
+    ENSURE(get_num_exprs(rewrite(strengthen, false)) > get_num_exprs(rewrite(strengthen, true)));
+    // A negated conjunction loses a literal that holds, and is absorbed by a refuted one.
+    same(m.mk_and(x, m.mk_not(m.mk_and(x, y, z))), m.mk_and(x, m.mk_not(m.mk_and(y, z))));
+    same(m.mk_and(x, m.mk_not(m.mk_and(nx, y))), x);
+    // Collapsing to one literal enables the next round: x and (~x or y) and (~y or z) -> x, y, z.
+    same(m.mk_and(x, m.mk_or(nx, y), m.mk_or(ny, z)), m.mk_and(x, y, z));
+    // Binary resolution, in both forms.
+    same(m.mk_and(m.mk_or(x, y), m.mk_or(x, ny)), x);
+    same(m.mk_and(m.mk_not(m.mk_and(x, y)), m.mk_not(m.mk_and(x, ny))), nx);
+    // Dual rules under or.
+    same(m.mk_or(x, m.mk_and(nx, y, z)), m.mk_or(x, m.mk_and(y, z)));
+    same(m.mk_or(x, m.mk_and(nx, y)), m.mk_or(x, y));
+    // A shared clause is not rebuilt smaller: the result is no larger than without the rules.
+    expr_ref shared(m.mk_and(m.mk_or(x, w), m.mk_or(m.mk_and(x, clause), m.mk_and(w, clause))), m);
+    ENSURE(get_num_exprs(rewrite(shared, true)) <= get_num_exprs(rewrite(shared, false)));
+}
+
 // The bit-level view of a shared 1-bit conjunction chain is built while reducing, so its
 // parents are not yet query uses. A conjunction read again by a later parent is shared
 // and is not flattened into it (legacy flattening copies every prefix: quadratic edges).
@@ -7168,6 +7225,7 @@ void tst_arena_rewriter() {
     test_bit_projection_keeps_shared_bitwise();
     test_concat_run_fusion();
     test_bv_eq_normalization_precheck();
+    test_aig_junction_rules();
     test_unchanged_reduce_reports_failed();
     test_compare_first_child_fast_path();
     test_arena_simplify_tactic_discard();

@@ -280,6 +280,76 @@ goals; (3) context-dependent BV value propagation `(= x 0)`, for example as an `
 context substitution (cf. the mined `(ite (= x 0) (bvadd x 1) e)` rule); (4) keep
 `arena_lookahead` opt-in. It helps more than it hurts but changes little.
 
+### 5.1 Implemented: AIG two-level rules in arena junctions (2026-12-29)
+
+`arena::basic_rewriter::junction` now applies the local rules of `aig.cpp` (`mk_node`) to
+n-ary `and`/`or`. The option `arena_aig_rules` is on by default. A literal `x` of the
+junction (true under `and`, false under `or`) simplifies its sibling operands:
+
+| aig.cpp rule | n-ary form (`and`; `or` is dual) |
+|---|---|
+| substitution | `x ∧ (¬x ∨ y ∨ z) → x ∧ (y ∨ z)`, `x ∧ ¬(x ∧ y ∧ z) → x ∧ ¬(y ∧ z)` |
+| subsumption | `x ∧ ¬(¬x ∧ y) → x` (the `(or x ..)` form already existed) |
+| contradiction | an operand emptied by substitution decides the junction |
+| resolution | `(a ∨ b) ∧ (a ∨ ¬b) → a`, `¬(a ∧ b) ∧ ¬(a ∧ ¬b) → ¬a` (binary operands) |
+
+A strengthened operand can enable rules on its siblings
+(`x ∧ (¬x ∨ y) ∧ (¬y ∨ z) → x ∧ y ∧ z`), so the junction is reduced again, for at most
+four rounds. Test: `arena_rewriter` `test_aig_junction_rules`.
+
+**Use counts decide which rewrites are safe.** In the AIG every rule is applied, because
+the AIG is rebuilt anyway. In the arena, the old operand survives if anything else uses it:
+
+* Dropping an operand or deciding the junction is always applied; it never adds a node.
+* Replacing an operand is applied only when the operand has exactly one query use
+  (`private_use`). This covers rebuilding it smaller, collapsing it to its last literal,
+  and resolving two operands. `single_use` alone is not enough: a node created during
+  pipeline normalization has no query uses yet, and its physical-use fallback misses users
+  that are built later. Measured on the Wolf fmbench files, unguarded pipeline:
+
+  | version | picorv32-pcregs | zipcpu-zipmmu-nomem |
+  |---|---|---|
+  | rules off | 44,587 | 40,682 |
+  | replace without a use check | 77,443 | 40,774 |
+  | `single_use` | 44,646 | 40,774 |
+  | `private_use` (final) | 44,584 | 40,681 |
+
+  The 77,443 comes from resolution in `or` context over bit-level views of BV `if` terms,
+  `(or (and b X) (and ¬b X)) → X`. Each step shrinks locally, but the views are shared with
+  the word-level form, so dropping them breaks that sharing.
+
+Measurement: `string_rules.py --params` with the same binary (`z3-aig2`,
+`arena_aig_rules` false vs true), on the 5,244 lookahead-survey files. Solving uses
+`(then arena-pipeline smt)` with a 10 s timeout.
+
+| measure | rules off | rules on |
+|---|---|---|
+| `arena-simplify` num-exprs | 23,473,698 | 23,468,998 (0.9998; 77 smaller, 0 larger) |
+| pipeline num-exprs | 20,219,214 | 20,201,883 (0.9991; 169 smaller, 7 larger) |
+| solved | 3,388 | 3,397 (+20, −11) |
+| total time (s) | 19,630 | 19,596 |
+
+There were no sat/unsat disagreements. Most of the solve changes are near-timeout noise:
+on the 210 files whose results changed, rerunning the same "off" configuration solved
+109 files instead of 102. Gains are largest on QF_ABV (pipeline 0.994), QF_AUFBV (0.997),
+QF_BV (0.998), QF_UFBV (0.998) and QF_UFLRA (0.998).
+String and QF_BV_small goals do not change.
+
+Remaining regressions: the LCTES WCET files (QF_LIRA/QF_NIRA/QF_NIA) swing both ways in
+the pipeline (`smtopt` 2,010 → 164 and `tdf.locals` 4,451 → 1,713, but `fly-by-wire.locals`
+5,705 → 5,907). The rules change the Boolean structure solve-eqs works on, and so its
+choices. In `fly-by-wire.locals` the units produced by resolution lead to an output that
+`smt` cannot solve in 120 s; without the rules it takes 0.5 s. Without resolution this file
+shrinks to 5,614 nodes and solves in 0.6 s. On the 210 affected files, though,
+resolution improves the pipeline ratio from 0.9948 to 0.9919 with the same number of
+larger files, so it stays on.
+
+Cross-root rules remain open. The goal's top-level conjunction is split into separate
+assertions, so `(or x y)` and `(or x ¬y)` asserted separately never meet in one junction.
+Root literals already reach clauses through solve-eqs. Resolution and subsumption across
+roots need the assertion bridge to combine the dependencies and proofs of both premises
+(recommendation (1) above).
+
 ## 6. AIG engines
 
 `qfbv.aig_engine` (also `tactic.qfbv.aig_engine`) selects the AIG step of the default

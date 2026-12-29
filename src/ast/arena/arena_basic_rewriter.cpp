@@ -50,18 +50,109 @@ node_id basic_rewriter::junction(decl_kind kind, argument_view args, node_id ori
         }
         if (covered) return b.boolean(!conjunction);
     }
-    // Absorb an opposite junction containing an existing literal.
+    // Absorb an opposite junction containing an existing literal. With arena_aig_rules this
+    // also applies the two-level AIG rules of aig.cpp (mk_node) in n-ary form. A literal x of
+    // the junction (assumed true under and, false under or) decides an operand's child:
+    //   x and (or ~x y z) -> x and (or y z)        x and not(and x y z) -> x and not(and y z)
+    //   x and not(and ~x y) -> x                   (or a b) and (or a ~b) -> a
+    // and dually for or. Dropping an operand or deciding the junction never adds a node.
+    // Replacing an operand (by a smaller rebuilt one, its last literal or a resolvent) does
+    // only when the operand has no other user, so that requires private_use.
+    bool aig = opt().aig_rules;
+    decl_kind opposite = conjunction ? OP_OR : OP_AND;
+    auto holds = [&](node_id x) {
+        return b.is_basic(x, OP_NOT) ? negative.contains(b.a.arg(x, 0)) : positive.contains(x);
+    };
+    auto refuted = [&](node_id x) {
+        return b.is_basic(x, OP_NOT) ? positive.contains(b.a.arg(x, 0)) : negative.contains(x);
+    };
+    bool strengthened = false;
     sbuffer<node_id, 16> filtered;
     for (auto n : result) {
         bool absorbed = false;
-        if (b.is_basic(n, conjunction ? OP_OR : OP_AND)) {
-            for (auto child : b.args_view(n)) {
+        bool clause = b.is_basic(n, opposite);
+        bool negated = aig && !clause && b.is_basic(n, OP_NOT) && b.is_basic(b.a.arg(n, 0), kind);
+        if (clause || negated) {
+            auto inner = clause ? n : b.a.arg(n, 0);
+            sbuffer<node_id, 16> kept;
+            for (auto child : b.args_view(inner)) {
                 if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
-                if (literals.contains(child)) { absorbed = true; break; }
+                if (clause ? literals.contains(child) : refuted(child)) { absorbed = true; break; }
+                if (aig && (clause ? refuted(child) : holds(child))) continue;
+                kept.push_back(child);
+            }
+            if (!absorbed && kept.size() < b.a.num_args(inner)) {
+                // An emptied operand is the unit of its operator, which decides the junction.
+                if (kept.empty()) return b.boolean(!conjunction);
+                if (private_use(inner) && (clause || private_use(n))) {
+                    node_id replacement = kept.size() == 1 ? kept[0] : b.mk_basic(clause ? opposite : kind, kept);
+                    filtered.push_back(clause ? replacement : b.negate(replacement));
+                    strengthened = true;
+                    continue;
+                }
             }
         }
         if (!absorbed)
             filtered.push_back(n);
+    }
+    if (aig && filtered.size() > 1) {
+        // Binary resolution: two binary operands that share one literal and disagree on the
+        // other are replaced by the shared literal. Keys are (shared literal, pivot atom).
+        struct candidate { uint64_t key; bool sign; unsigned position; node_id shared; bool clause; };
+        sbuffer<candidate, 16> candidates;
+        auto literal = [&](node_id x, bool flip, bool& sign) {
+            bool neg = b.is_basic(x, OP_NOT);
+            sign = neg != flip;
+            return b.a.find(neg ? b.a.arg(x, 0) : x).index;
+        };
+        for (unsigned i = 0; i < filtered.size(); ++i) {
+            auto n = filtered[i];
+            bool clause = b.is_basic(n, opposite);
+            if (!clause && !(b.is_basic(n, OP_NOT) && b.is_basic(b.a.arg(n, 0), kind))) continue;
+            auto inner = clause ? n : b.a.arg(n, 0);
+            if (b.a.num_args(inner) != 2) continue;
+            for (unsigned p = 0; p < 2; ++p) {
+                bool shared_sign, pivot_sign;
+                auto shared = b.a.arg(inner, 1 - p);
+                uint64_t key = (uint64_t(literal(shared, !clause, shared_sign)) << 33) |
+                               (uint64_t(shared_sign) << 32) | literal(b.a.arg(inner, p), !clause, pivot_sign);
+                candidates.push_back({key, pivot_sign, i, shared, clause});
+            }
+        }
+        if (candidates.size() > 2) {
+            std::sort(candidates.begin(), candidates.end(),
+                      [](candidate const& x, candidate const& y) { return x.key < y.key || (x.key == y.key && x.sign < y.sign); });
+            sbuffer<bool, 16> dropped;
+            dropped.resize(filtered.size(), false);
+            sbuffer<node_id, 4> resolvents;
+            for (unsigned i = 0; i + 1 < candidates.size(); ++i) {
+                auto const& x = candidates[i];
+                auto const& y = candidates[i + 1];
+                if (x.key != y.key || x.sign == y.sign || x.position == y.position) continue;
+                if (dropped[x.position] || dropped[y.position]) continue;
+                // On shared operands, e.g. bit-level views of words, resolution breaks sharing
+                // with the word-level form (picorv32-pcregs pipeline: 44,587 -> 77,443 nodes).
+                if (!private_use(filtered[x.position]) || !private_use(filtered[y.position])) continue;
+                dropped[x.position] = dropped[y.position] = true;
+                resolvents.push_back(x.clause ? x.shared : b.negate(x.shared));
+            }
+            if (!resolvents.empty()) {
+                unsigned j = 0;
+                for (unsigned i = 0; i < filtered.size(); ++i)
+                    if (!dropped[i]) filtered[j++] = filtered[i];
+                filtered.shrink(j);
+                for (auto r : resolvents) filtered.push_back(r);
+                strengthened = true;
+            }
+        }
+    }
+    // A strengthened operand can enable rules on its siblings: reduce again over the new
+    // operands, a bounded number of rounds.
+    if (strengthened && m_aig_depth < 4) {
+        flet<unsigned> _depth(m_aig_depth, m_aig_depth + 1);
+        node_id r = junction(kind, filtered, node_id{}, final);
+        if (final) *final = false;
+        return r;
     }
     if (filtered.empty())
         return b.boolean(conjunction);
@@ -261,6 +352,13 @@ node_id basic_rewriter::ite_values_eq(node_id x, node_id y) {
     auto t = ite_values_eq(b.a.arg(x, 1), yt);
     auto e = ite_values_eq(b.a.arg(x, 2), ye);
     return conditional(c, t, e);
+}
+
+// Known to be used exactly once in the query: a fresh node (zero query uses) may still gain
+// users that are built later, so the physical-use fallback of single_use is not enough to
+// drop or rebuild it without risking a second copy (zipcpu-zipmmu: +93 nodes).
+bool basic_rewriter::private_use(node_id n) const {
+    return single_use(n) && b.a.query_uses(b.a.find(n)) == 1;
 }
 
 bool basic_rewriter::single_use(node_id n) const {

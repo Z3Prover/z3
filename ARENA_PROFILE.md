@@ -23255,3 +23255,28 @@ str2 measure  ###               ~950 s
 Observed hotspots: solver timeouts (10 s) dominate every measurement. The rejected `str.len = 0 → s = ""` rule alone added about 1,800 s of timeouts to the ablation subset.
 
 Implemented improvements: `arith_rewriter::arena_seq_compare` (arena only) adds three rules: `str.indexof >= -1` → true, `str.indexof s t 0` sign ↔ `str.contains`, and `len - indexof >= b` → true for a literal needle. Over 6,620 string files, arena-simplify `num-exprs` is 0.995 and pipeline `num-exprs` is 0.993, with no file larger. Solved files go from 6,180 to 6,193 and total time from 4,374 s to 4,318 s, with no sat/unsat disagreements. Details are in `ARENA_NEXT.md` §3.1.
+
+## AIG two-level rules in arena junctions: 2026-12-29 (on top of 877abe37d)
+
+Source identity: branch `arena`, parent 877abe37d. Windows ARM64 Release, Ninja, `-j 4`–`6`. Binaries: `z3-aig` (v1, replacement checked by `single_use` only), diagnostic builds with temporary environment switches (not committed), and `z3-aig2` (final `private_use` policy = this commit, apart from the later `flet` cleanup). Each measurement uses the same binary with `arena_aig_rules` false vs true. Wall times come from the `runs.jsonl` timestamps and the script's elapsed log. v1 and the diagnostics overlapped; the final measurement ran alone.
+
+| phase | command / receipt | wall s | notes |
+|---|---|---:|---|
+| incremental builds | `ninja shell test-arena` (×10, 1–3 objects plus links) | 13–50 each | |
+| suites | `test-arena` arena_rewriter / rewrite_arena / arena_bv_sharing / arena_seq_rewriter / arena_theory_plugins | 3.9 / 0.09 / 0.08 / 0.08 / 0.05 | final run, all PASS |
+| v1 measure | `string_rules.py --params --jobs 12`, lookahead corpus | about 2,900 | stopped at 3,601 of 5,244 files after the regressions were diagnosed |
+| diagnostics | single-file pipeline sizes, bisecting resolution/rebuild/collapse counts | (not timed) | picorv32-pcregs, zipcpu-zipmmu, fly-by-wire |
+| final measure | `string_rules.py --params --jobs 12`, 5,244 files × 2 configurations | 3,557 | `aig2` |
+| resolution ablation | 210 changed files, resolution disabled | 236 | `aig2nr` |
+
+Timing visualization (one `#` per 200 s):
+
+```
+final measure  ##################  3557 s
+v1 (partial)   ###############     ~2900 s
+ablation       #                    236 s
+```
+
+Observed hotspots: the measurement is dominated by 10 s solver timeouts on QF_BV_small and the theory corpora. The rules themselves add no measurable arena-simplify time.
+
+Implemented improvements: aig.cpp's substitution, subsumption, contradiction and binary resolution rules in `arena::basic_rewriter::junction` (`arena_aig_rules`, default on). Operand replacement requires exactly one query use. arena-simplify `num-exprs` 0.9998 (0 files larger), pipeline 0.9991, solved 3,388 → 3,397, no disagreements. Details and the remaining LCTES regression are in `ARENA_NEXT.md` §5.1.

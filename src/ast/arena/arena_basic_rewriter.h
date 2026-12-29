@@ -20,7 +20,7 @@ class basic_rewriter : public rewriter_plugin {
     struct options { bool flat = false, sort_disjunctions = false, elim_and = false, ite_extra_rules = false,
                      blast_distinct = false, distinct_done = true, arith_difference_done = false,
                      arena_distinct_single = true, junction_done = true, sort_changed_only = true,
-                     merge_clauses = true; };
+                     merge_clauses = true, aig_rules = true; };
     mutable options m_options;
     mutable unsigned m_options_generation = 0, m_options_global = 0;
     options const& opt() const {
@@ -33,6 +33,7 @@ class basic_rewriter : public rewriter_plugin {
             m_options.junction_done = m_params->get_bool("arena_junction_done", true);
             m_options.sort_changed_only = m_params->get_bool("arena_sort_changed_only", true);
             m_options.merge_clauses = m_params->get_bool("arena_merge_clauses", true);
+            m_options.aig_rules = m_params->get_bool("arena_aig_rules", true);
             // With these arithmetic options at their defaults, legacy arith_rewriter leaves
             // (= x y) over two distinct uninterpreted Int/Real atoms unchanged in either order (N3b.6).
             auto const& a = m_arith_params.get(*this);
@@ -46,6 +47,7 @@ class basic_rewriter : public rewriter_plugin {
         return m_options;
     }
     rewrite_builder& b;
+    unsigned m_aig_depth = 0;
     // sort_eq is a local-only option; re-read it only when the local parameters change.
     mutable unsigned m_sort_eq_generation = 0;
     mutable bool m_sort_eq = false;
@@ -69,6 +71,7 @@ class basic_rewriter : public rewriter_plugin {
     // and returns it. A null original only looks up.
     node_id merge_clause(node_id original, sbuffer<node_id, 16> const& operands);
     bool single_use(node_id n) const;
+    bool private_use(node_id n) const;
     bool simple_condition(node_id n) const;
     node_id conditional(node_id c, node_id t, node_id e);
     mutable family_id m_datatype_family = null_family_id;

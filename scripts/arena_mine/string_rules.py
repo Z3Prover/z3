@@ -1,12 +1,22 @@
-"""Measure string-rule effects: num-exprs after arena-simplify / arena-pipeline and
-check-sat with the pipeline in front of smt, for a baseline and a candidate binary."""
+"""Measure rewrite-rule effects: num-exprs after arena-simplify / arena-pipeline and
+check-sat with the pipeline in front of smt, for a baseline and a candidate configuration.
+A configuration is a binary (--binary tag=path) plus optional arena tactic parameters
+(--params tag=":arena_aig_rules false"); two tags may share a binary."""
 import argparse, json, os, re, subprocess, sys, time, collections
 import concurrent.futures as cf
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import smt
 
-PIPE = '(using-params arena-pipeline :arena_solve_eqs_drop_defs true)'
-SIZE_TACTICS = {'arena': 'arena-simplify', 'pipe': PIPE}
+def pipe(params=''):
+    return '(using-params arena-pipeline :arena_solve_eqs_drop_defs true%s)' % (' ' + params if params else '')
+
+
+def size_tactics(params=''):
+    simp = '(using-params arena-simplify %s)' % params if params else 'arena-simplify'
+    return {'arena': simp, 'pipe': pipe(params)}
+
+
+SIZE_TACTICS = size_tactics()
 
 
 def num_exprs(z3, body, tac, timeout):
@@ -22,11 +32,11 @@ def num_exprs(z3, body, tac, timeout):
     return 0 if re.search(r'^(sat|unsat)\s*$', q.stdout.decode(errors='replace'), re.M) else None
 
 
-def solve(z3, body, timeout):
+def solve(z3, body, timeout, params=''):
     t0 = time.time()
     try:
         q = subprocess.run([z3, '-in', '-smt2', '-T:%d' % timeout],
-                           input=(body + '\n(check-sat-using (then %s smt))\n' % PIPE).encode(),
+                           input=(body + '\n(check-sat-using (then %s smt))\n' % pipe(params)).encode(),
                            capture_output=True, timeout=timeout + 15)
         out = q.stdout.decode(errors='replace')
     except subprocess.TimeoutExpired:
@@ -42,10 +52,10 @@ def one(args):
         return None
     body = smt.strip_to_assertions(text)
     rec = {'file': path, 'corpus': corpus}
-    for tag, z3 in binaries:
-        for name, tac in SIZE_TACTICS.items():
+    for tag, z3, params in binaries:
+        for name, tac in size_tactics(params).items():
             rec['%s_%s' % (tag, name)] = num_exprs(z3, body, tac, size_timeout)
-        rec['%s_solve' % tag], rec['%s_time' % tag] = solve(z3, body, solve_timeout)
+        rec['%s_solve' % tag], rec['%s_time' % tag] = solve(z3, body, solve_timeout, params)
     return rec
 
 
@@ -100,10 +110,13 @@ def main():
     ap.add_argument('--jobs', type=int, default=8)
     ap.add_argument('--size-timeout', type=int, default=30)
     ap.add_argument('--solve-timeout', type=int, default=10)
+    ap.add_argument('--params', action='append', default=[], help='tag=":param value ..." for that tag')
     ap.add_argument('--report-only', action='store_true')
     args = ap.parse_args()
+    params = dict(p.split('=', 1) for p in args.params)
     binaries = [tuple(b.split('=', 1)) for b in args.binary]
-    tags = [t for t, _ in binaries]
+    binaries = [(t, z3, params.get(t, '')) for t, z3 in binaries]
+    tags = [t for t, _, _ in binaries]
     out = os.path.join(args.out, 'runs.jsonl')
     os.makedirs(args.out, exist_ok=True)
     if not args.report_only:
