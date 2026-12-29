@@ -2591,6 +2591,35 @@ static void check_nonlinear_to_int_nra_model() {
     }
 }
 
+// get_consequences pushes a scope of its own for the assumption (not b). At every limit, the scope of the user must stay.
+static void check_get_consequences_at_a_limit() {
+    lbool r = l_undef;
+    for (unsigned limit = 1; r == l_undef; ++limit) {
+        ast_manager m;
+        reg_decl_plugins(m);
+        arith_util a(m);
+        params_ref p;
+        ref<solver> s = mk_smt_solver(m, p, symbol::null);
+        expr_ref x(m.mk_const("x", a.mk_int()), m), b(m.mk_const("b", m.mk_bool_sort()), m);
+        expr_ref_vector asms(m), vars(m), conseq(m);
+        asms.push_back(m.mk_not(b));
+        vars.push_back(x);
+        s->push();
+        s->assert_expr(a.mk_ge(x, a.mk_int(5)));
+        try {
+            scoped_rlimit _limit(m.limit(), limit);
+            r = s->get_consequences(asms, vars, conseq);
+        }
+        catch (z3_exception&) {
+        }
+        s->assert_expr(a.mk_le(x, a.mk_int(3)));
+        VERIFY(s->check_sat(0, nullptr) == l_false);
+        s->pop(1);
+        s->assert_expr(a.mk_ge(x, a.mk_int(9)));
+        VERIFY(s->check_sat(0, nullptr) == l_true);
+    }
+}
+
 static void check_real_power_bounds() {
     for (unsigned seed = 0; seed < 8; ++seed) {
         for (char const* input : {
@@ -4168,6 +4197,7 @@ void tst_smt_context()
     check_nonlinear_to_int_nra_model();
     check_qe2_false_answer();
     check_real_power_bounds();
+    check_get_consequences_at_a_limit();
     check_symbolic_regex_substring();
     check_nseq_shared_ite_model();
     check_nseq_decimal_bound_regex();
