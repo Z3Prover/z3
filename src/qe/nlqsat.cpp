@@ -247,6 +247,7 @@ namespace qe {
                 m_x2t.reset();
                 m_assumptions.reset();
                 m_asm2fml.reset();
+                m_solver.reset();
             }
         };
         ast_manager&           m;
