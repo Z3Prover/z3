@@ -4080,6 +4080,59 @@ static std::string run_bv1_blast_commands(char const* script) {
     return out.str();
 }
 
+static std::string run_pb2bv_commands(char const* script) {
+    ast_manager m;
+    reg_decl_plugins(m);
+    cmd_context cmd(false, &m);
+    cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+    std::ostringstream out;
+    cmd.set_regular_stream(out);
+    std::istringstream is(script);
+    ENSURE(parse_smt2_commands(cmd, is));
+    return out.str();
+}
+
+static void check_pb2bv_regressions() {
+    // A numeral other than zero or one on the left of an equality cannot be
+    // equal to a Boolean-valued integer variable.
+    ENSURE(run_pb2bv_commands(
+        "(declare-const x Int)\n"
+        "(assert (<= 0 x 1))\n"
+        "(assert (not (= 5 x)))\n"
+        "(assert (= x 1))\n"
+        "(check-sat-using (then simplify pb2bv smt))\n") == "sat\n");
+    ENSURE(run_pb2bv_commands(
+        "(declare-const x Int)\n"
+        "(declare-const b Bool)\n"
+        "(assert (<= 0 x 1))\n"
+        "(assert (or b (= 5 x)))\n"
+        "(assert (not b))\n"
+        "(check-sat-using (then simplify pb2bv smt))\n") == "unsat\n");
+
+    // Strict inequalities over 0/1 variables are normalized to their
+    // equivalent non-strict integer bounds before PB conversion.
+    ENSURE(run_pb2bv_commands(
+        "(declare-const x Int)\n"
+        "(declare-const y Int)\n"
+        "(assert (>= x 0))\n"
+        "(assert (<= x 1))\n"
+        "(assert (>= y 0))\n"
+        "(assert (<= y 1))\n"
+        "(assert (< (+ x y) 1))\n"
+        "(assert (>= (+ x y) 1))\n"
+        "(check-sat-using (then pb2bv smt))\n") == "unsat\n");
+    ENSURE(run_pb2bv_commands(
+        "(declare-const x Int)\n"
+        "(assert (<= 0 x 1))\n"
+        "(assert (< 1 x))\n"
+        "(check-sat-using (then pb2bv smt))\n") == "unsat\n");
+    ENSURE(run_pb2bv_commands(
+        "(declare-const x Int)\n"
+        "(assert (<= 0 x 1))\n"
+        "(assert (> 1 x))\n"
+        "(check-sat-using (then pb2bv smt))\n") == "sat\n");
+}
+
 static void check_bv1_blast_scopes() {
     // The bits of x blasted inside a scope must not be reused after pop,
     // where x is no longer defined by them.
@@ -4333,6 +4386,7 @@ static void check_bounded_string_preprocessing() {
 
 void tst_smt_context()
 {
+    check_pb2bv_regressions();
     check_regex_precheck_with_word_constraints();
     check_bounded_string_preprocessing();
     check_eq2bv_under_integer_logic();
