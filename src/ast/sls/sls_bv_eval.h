@@ -120,6 +120,7 @@ namespace sls {
         bool try_repair_ule(bool e, bvval& a, bvect const& t);
         bool try_repair_uge(bool e, bvval& a, bvect const& t);
         bool try_repair_umul_ovfl(bool e, bvval& a, bvval& b, unsigned i);
+        bool try_repair_smul_ovfl(app* e, unsigned i);
         bool try_repair_zero_ext(bvect const& e, bvval& a);
         bool try_repair_sign_ext(bvect const& e, bvval& a);
         bool try_repair_concat(app* e, unsigned i);
