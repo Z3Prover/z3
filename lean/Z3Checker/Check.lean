@@ -101,16 +101,25 @@ def Node.isProp : Node → Bool
 def keyTrue (tab : Tab) (ts : List Nat) (k : Nat) : Bool :=
   tab.nodes[k]? == some (.const true) || ts.contains k
 
+/-- Remove one double negation only when the underlying node has no numeric component. -/
+def iteBranch (g : Array Node) (n : Nat) : Nat :=
+  match g[n]? with
+  | some (.not m) =>
+    match g[m]? with
+    | some (.not p) =>
+      if m < n && p < m && (g[p]?.any Node.isProp) then p else n
+    | _ => n
+  | _ => n
+
 /-- An `ite` with a negated guard has the same value as the `ite` with the original guard
-and swapped branches. Keep the branch nodes themselves: equality of their truth keys would
-not suffice for a branch with a numeric value. -/
+and swapped branches. Compare branch nodes up to `iteBranch`, not by their truth keys. -/
 def iteSpelling (g : Array Node) (n : Nat) : Option (Nat × Nat × Nat) :=
   match g[n]? with
   | some (.ite c a b) =>
     if c < n && a < n && b < n then
       match g[c]? with
-      | some (.not p) => if p < c then some (p, b, a) else none
-      | _ => some (c, a, b)
+      | some (.not p) => if p < c then some (p, iteBranch g b, iteBranch g a) else none
+      | _ => some (c, iteBranch g a, iteBranch g b)
     else none
   | _ => none
 
@@ -137,7 +146,7 @@ are equal pairwise when the premises `ps` hold, whose key ids are `ts`: a pair i
 twice, or two terms with linear forms that are equal as they stand or by a premise (the key of
 their equality is `true` or one of `ps`), or two formulas with one truth value (`propsEq`). An
 argument has to be below its application, as `value` reads it. Arguments without linear
-forms can also be two `ite` nodes related by a guard and branch swap (`iteArgsEq`). -/
+forms can also be two `ite` nodes with equivalent spellings (`iteArgsEq`). -/
 def argsEq (g : Array Node) (inf : Array Info) (tab : Tab) (ps : List KNode) (ts : List Nat)
     (na nb : Nat) : List Nat → List Nat → Bool
   | [], [] => true

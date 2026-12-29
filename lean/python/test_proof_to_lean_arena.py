@@ -77,6 +77,18 @@ class BuildZ3checkTests(unittest.TestCase):
                                                          if (lean_dir / "overlap").exists() else ""))
 
 
+class SerialCampaignTests(unittest.TestCase):
+    def test_one_job_checks_originals_and_mutants_without_a_process_pool(self):
+        with mock.patch.dict(os.environ), \
+                mock.patch.object(lean_arena, "ProcessPoolExecutor", side_effect=AssertionError("started a pool")):
+            rows, _ = lean_arena.campaign(jobs=1, selected={"log-assume/bool-or"})
+        row, = rows
+        self.assertEqual(row["verified"], "ACCEPT")
+        outcomes = {(item["verified"]["outcome"], item["verified"]["mutant"]["outcome"])
+                    for item in row["instances"] if "verified" in item}
+        self.assertEqual(outcomes, {("ACCEPTED", "REJECTED")})
+
+
 class InputClauseCutOutTests(unittest.TestCase):
     """`isolate_log` on an input clause that no single assertion implies (Z3 left out the
     literals its units refute): the assertions stated with it have a model."""

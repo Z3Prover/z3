@@ -349,8 +349,9 @@ NOT_READ = [
       "(not (= (+ (h (as e U)) (h (as e V))) (+ (h (as d U)) (h (as d V)))))"], "unsupported: the log declares"),
     ("a datatype", "(declare-datatypes ((D 0)) (((one) (two))))\n(declare-const a D) (declare-const b D)\n"
      "(declare-const c D)\n", ["(distinct a b c)"], "unsupported sort"),
-    ("a bit-vector argument", "(declare-sort U 0) (declare-fun f ((_ BitVec 2)) U) (declare-const a U)\n",
-     ["(= (f #b01) a)", "(not (= a (f #b01)))"], "unsupported sort: BitVec(2)"),
+    ("a bit-vector argument",
+     "(declare-sort U 0) (declare-fun f ((_ BitVec 2)) U) (declare-const a U) (declare-const b (_ BitVec 2))\n",
+     ["(= (f b) a)", "(not (= a (f b)))"], "unsupported sort of an argument of f: (_ BitVec 2)"),
     ("instances of a parametric sort", "(declare-sort P 1) (declare-const e (P Int)) (declare-const e (P Real))\n"
      "(declare-const d (P Int)) (declare-const d (P Real))\n",
      ["(= (as e (P Int)) (as d (P Int)))", "(not (= (as e (P Real)) (as d (P Real))))"],
@@ -446,6 +447,23 @@ class QualifiedConstantLogTests(unittest.TestCase):
 
 
 class CheckerSortTests(unittest.TestCase):
+    def test_log_distinguishes_sorted_constants_from_a_function_named_as(self):
+        import z3cert
+        graph = z3cert.Graph()
+        log = z3cert.Log(graph, """
+            (declare-fun x () Real)
+            (declare-fun x () Int)
+            (declare-fun Real () Int)
+            (declare-fun |as| (Int Int) Int)
+            (define-const sorted Real (as x Real))
+            (define-const applied Int (|as| x Real))
+        """)
+        list(log.steps())
+        self.assertEqual(log.names["sorted"], graph.constant("x", "Real"))
+        self.assertNotEqual(log.names["sorted"], log.names["x"])
+        kind, args = graph.nodes[log.names["applied"]]
+        self.assertEqual((kind, args[1:]), ("fi", (log.names["x"], log.names["Real"])))
+
     @classmethod
     def setUpClass(cls):
         lean_arena.build_z3check()
@@ -585,7 +603,13 @@ class CheckerSortTests(unittest.TestCase):
                     result = verified(source, log)
                     self.assertFalse(result["accepted"], "a satisfiable input is accepted: %s\n%s"
                                      % (result["detail"], result["certificate"]))
-                    self.assertIn("unsupported sort: " + name, result["detail"])
+                    if sort == "(_ BitVec 2)":
+                        # Two-bit constants can now be read, independently of the lookalike sort.
+                        # Functions returning them are still outside the fragment.
+                        if which == "function values":
+                            self.assertIn("unsupported sort of the function k: " + sort, result["detail"])
+                    else:
+                        self.assertIn("unsupported sort: " + name, result["detail"])
         source = source_of(["(= e d)", "(not (= |e U| |d U|))"], SPACED)
         self.assertTrue(satisfiable(source), "the row is to be a satisfiable input")
         logs = [contradiction_log(["(declare-sort U 0)", "(declare-fun d () U)", "(declare-fun e () U)"], "(= e d)"),

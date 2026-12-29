@@ -6936,6 +6936,31 @@ of 20 lemmas), five arena tests (`log-cut/sum-of-equalities`,
 `sum-of-strict-bounds`, `even-term-equals-odd-application`,
 `equality-and-loose-bounds`, `log-euf/equality-without-integer-root`).
 
+### Dependency extraction indexes commands without retaining discarded literals (2026-12-28)
+
+The native trim reader validates the log while indexing command spans and
+dependency IDs. It parses retained clauses and the definitions they reference
+to emit the same ordered core. The compiled checker still checks every retained
+step; dependency annotations only select steps.
+
+### The normalizer scans bare log tokens in native code (2026-12-28)
+
+The compiled route's normalizer matches each bare token with a compiled
+regular expression instead of stepping over its characters in Python.
+Whitespace, comments, quoted symbols, and command nesting are unchanged,
+as are the certificate format and the verified checker.
+
+### The verified route checks equality of one- and two-bit vectors (2026-12-28)
+
+The normalizer represents each bit of a one- or two-bit vector constant
+by an independent Boolean variable, reads `((_ bit2bool i) x)` as that
+bit, and lowers vector equality to the conjunction of the corresponding
+Boolean equivalences. The existing checker verifies the resulting Boolean
+tautologies and unit propagation. For `bit2eq`, the normalizer proves the
+lowered clause without using the hint's literals as premises. A native
+two-bit clause checks in isolation; a satisfiable single-bit mutant is
+rejected. Wider vectors and bit-vector function signatures remain unsupported.
+
 ### The normalizer watches restricted RUP antecedents (2026-12-27)
 
 After an initial pass over the logged dependency pool, `z3cert.py` visits a
@@ -7038,6 +7063,11 @@ assume` (`respelled-argument`, `argument-spelled-two-ways`,
 `k(ite p r q)` to input assertions over `k(ite (not p) q r)`. The guard-swap
 spelling keeps the original branch nodes, and the proved congruence check
 compares full values, not just truth keys. The scripts route is unchanged.
+
+2026-12-28: An `ite` branch may also lose one double negation when the
+underlying node is a formula with zero numeric component. The checker
+proves that this preserves the full branch value and checks both negation
+references are backward.
 
 ### The normalizer reads a lemma of difference logic off a negative cycle (2026-12-27)
 
