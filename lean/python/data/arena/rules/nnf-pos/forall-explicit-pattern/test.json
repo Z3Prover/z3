@@ -1,0 +1,5 @@
+{
+ "rule": "nnf-pos",
+ "description": "A positive universal with a disjunctive body retains its explicit trigger.",
+ "expect": {}
+}

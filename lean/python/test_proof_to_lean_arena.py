@@ -143,6 +143,20 @@ class LegacyCutOutTests(unittest.TestCase):
                 self.assertEqual(lean_arena.problems(row, name, expect), [])
                 self.assertIn(negative, lean_arena.problems(row, name, expect, [negative])[0])
 
+    def test_fixture_cannot_substitute_an_unrelated_unsupported_step_of_its_rule(self):
+        slug, name = "nnf-neg", "double-negation-in-iff"
+        target = lean_arena.TEST_DIR / slug / name / lean_arena.INPUT
+        replacement = target.parents[1] / "negated-exists" / lean_arena.INPUT
+        source, read_text = replacement.read_text(encoding="utf-8"), Path.read_text
+
+        def substitute(path, *args, **kwargs):
+            return source if path == target else read_text(path, *args, **kwargs)
+
+        with mock.patch.object(Path, "read_text", substitute):
+            rows, _ = lean_arena.campaign(jobs=1, selected={slug + "/" + name})
+        test, = rows[0]["tests"]
+        self.assertEqual(test["problems"], [name + ": expected a proof step of class not"])
+
 
 class FigureLinkTests(unittest.TestCase):
     def test_each_rule_and_dot_leads_to_the_directory_of_its_unit_tests(self):

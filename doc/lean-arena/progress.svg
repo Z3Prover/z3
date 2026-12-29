@@ -4,7 +4,7 @@
 <rect width="100%" height="100%" fill="#111827"/>
 <g font-family="sans-serif">
 <text x="24" y="34" font-size="24" fill="#e5e7eb">Lean Arena: Z3 inference rules checked in Lean</text>
-<text x="24" y="62" font-size="15" fill="#e5e7eb">Round 197: 78 inference rules, 57 with a unit test; 188 unit tests, 152 aimed at their rule, 36 with an input shared by several rules.</text>
+<text x="24" y="62" font-size="15" fill="#e5e7eb">Round 198: 78 inference rules, 57 with a unit test; 219 unit tests, 183 aimed at their rule, 36 with an input shared by several rules.</text>
 <text x="24" y="84" font-size="15" fill="#e5e7eb">Rules on the scripts route: 31 accept, 8 partial, 1 fail, 17 unsupported, 21 no case.</text>
 <text x="24" y="106" font-size="15" fill="#e5e7eb">Rules on the verified checker: 21 accept, 4 unsupported, 10 no case.</text>
 <g data-rule="rule"><title>rule: 
@@ -1172,14 +1172,75 @@ Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
     step 1 == Store(A, i, 1)[i]: unsupported, mutant rejected
       th-lemma without a replayable theory hint: array</title><circle cx="638.5" cy="660.0" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="638.5" cy="660.0" r="1.9" fill="#c084fc"/></g></a>
 <text x="864" y="542" font-size="17" fill="#e5e7eb">Quantifiers</text>
-<text x="864" y="562" font-size="12" fill="#94a3b8">12 rules (9 tested), 16 tests (8 aimed); accept: scripts 0, verified n/a</text>
+<text x="864" y="562" font-size="12" fill="#94a3b8">12 rules (9 tested), 47 tests (39 aimed); accept: scripts 0, verified n/a</text>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/nnf-pos" target="_blank"><g data-rule="nnf-pos"><title>nnf-pos: negation normal form of a formula
 Group: Quantifiers
 Scripts: UNSUPPORTED; verified checker: N/A
 Classes of its steps (scripts / verified, steps):
-  forall: UNSUPPORTED / N/A, 1
+  forall: UNSUPPORTED / N/A, 15
+  iff: UNSUPPORTED / N/A, 1
+  ite over Bool: UNSUPPORTED / N/A, 1
+  lblneg: UNSUPPORTED / N/A, 1
 Unit tests (scripts / verified):
-  nnf-pos/forall-instance: UNSUPPORTED / -; input shared with 4 other rules</title><rect x="864.0" y="575.0" width="84" height="62" fill="#111827" fill-opacity="0"/><path d="M906.0 583.0a11 11 0 0 0 0 22 Z" fill="#c084fc"/><path d="M906.0 583.0a11 11 0 0 1 0 22 Z" fill="#374151"/><circle cx="906.0" cy="594.0" r="11" fill="none" stroke="#94a3b8" stroke-width="0.6"/><line x1="906.0" y1="583.0" x2="906.0" y2="605.0" stroke="#111827" stroke-width="0.8"/><text x="906.0" y="619.0" font-size="10" text-anchor="middle" fill="#e5e7eb">nnf-pos</text></g></a>
+  nnf-pos/drop-negative-label: UNSUPPORTED / -
+  nnf-pos/forall-after-outer-witness: UNSUPPORTED / -
+  nnf-pos/forall-binds-dependent-witness: UNSUPPORTED / -
+  nnf-pos/forall-bool-binder: UNSUPPORTED / -
+  nnf-pos/forall-explicit-pattern: UNSUPPORTED / -
+  nnf-pos/forall-filtered-pattern: UNSUPPORTED / -
+  nnf-pos/forall-instance: UNSUPPORTED / -; input shared with 4 other rules
+  nnf-pos/forall-mixed-binders: UNSUPPORTED / -
+  nnf-pos/forall-with-inner-universal: UNSUPPORTED / -
+  nnf-pos/iff-quantified-operands: UNSUPPORTED / -
+  nnf-pos/ite-quantified-condition: UNSUPPORTED / -</title><rect x="864.0" y="575.0" width="84" height="62" fill="#111827" fill-opacity="0"/><path d="M906.0 583.0a11 11 0 0 0 0 22 Z" fill="#c084fc"/><path d="M906.0 583.0a11 11 0 0 1 0 22 Z" fill="#374151"/><circle cx="906.0" cy="594.0" r="11" fill="none" stroke="#94a3b8" stroke-width="0.6"/><line x1="906.0" y1="583.0" x2="906.0" y2="605.0" stroke="#111827" stroke-width="0.8"/><text x="906.0" y="619.0" font-size="10" text-anchor="middle" fill="#e5e7eb">nnf-pos</text></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/nnf-pos/drop-negative-label" target="_blank"><g data-rule="nnf-pos/drop-negative-label scripts"><title>Unit test nnf-pos/drop-negative-label (rule nnf-pos)
+Input: lean/python/data/arena/rules/nnf-pos/drop-negative-label/input.smt2
+Exercises: Positive traversal drops a negative label from a ground disjunction using one premise.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  lblneg: UNSUPPORTED
+    step ~(lblneg(Or(p, q)), Or(p, q)): unsupported, mutant unsupported
+      equisatisfiability (~): the Lean checker states equivalences only</title><circle cx="903.8" cy="578.7" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="903.8" cy="578.7" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/nnf-pos/forall-after-outer-witness" target="_blank"><g data-rule="nnf-pos/forall-after-outer-witness scripts"><title>Unit test nnf-pos/forall-after-outer-witness (rule nnf-pos)
+Input: lean/python/data/arena/rules/nnf-pos/forall-after-outer-witness/input.smt2
+Exercises: The inner universal is normalized after its outer existential variable becomes a fresh constant.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  forall: UNSUPPORTED
+    step ~(ForAll(y, P(x!0, y)), ForAll(y, P(x!0, y))): unsupported, mutant unsupported
+      equisatisfiability (~): the Lean checker states equivalences only
+    step ~(ForAll(x, Not(P(x, 0))), ForAll(x, Not(P(x, 0)))): unsupported, mutant unsupported
+      equisatisfiability (~): the Lean checker states equivalences only</title><circle cx="899.6" cy="579.9" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="899.6" cy="579.9" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/nnf-pos/forall-binds-dependent-witness" target="_blank"><g data-rule="nnf-pos/forall-binds-dependent-witness scripts"><title>Unit test nnf-pos/forall-binds-dependent-witness (rule nnf-pos)
+Input: lean/python/data/arena/rules/nnf-pos/forall-binds-dependent-witness/input.smt2
+Exercises: The universal&#x27;s proof-bind premise rewrites its existential body to a witness function of the retained variable.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  forall: UNSUPPORTED
+    step ~(ForAll(y, Not(P(0, y))), ForAll(y, Not(P(0, y)))): unsupported, mutant unsupported
+      equisatisfiability (~): the Lean checker states equivalences only
+    step ~(ForAll(x, Exists(y, P(x, y))), ForAll(x, P(x, y!0(x)))): unsupported, mutant unsupported
+      equisatisfiability (~): the Lean checker states equivalences only</title><circle cx="895.8" cy="582.3" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="895.8" cy="582.3" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/nnf-pos/forall-bool-binder" target="_blank"><g data-rule="nnf-pos/forall-bool-binder scripts"><title>Unit test nnf-pos/forall-bool-binder (rule nnf-pos)
+Input: lean/python/data/arena/rules/nnf-pos/forall-bool-binder/input.smt2
+Exercises: Under a Boolean proof binder, the ITE emitter visits both polarities of the bound selector and Skolemizes both branches.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  forall: UNSUPPORTED
+    step ~(ForAll(x, Not(Q(x))), ForAll(x, Not(Q(x)))): unsupported, mutant unsupported
+      equisatisfiability (~): the Lean checker states equivalences only
+    step ~(ForAll(b, If(b, Exists(x, P(x)), Exists(x, Q(x)))), ForAll(b, And(Or(Not(b), P(x!0)), Or(b, Q(x!1))))): unsupported, mutant unsupported
+      equisatisfiability (~): the Lean checker states equivalences only</title><circle cx="893.0" cy="585.6" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="893.0" cy="585.6" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/nnf-pos/forall-explicit-pattern" target="_blank"><g data-rule="nnf-pos/forall-explicit-pattern scripts"><title>Unit test nnf-pos/forall-explicit-pattern (rule nnf-pos)
+Input: lean/python/data/arena/rules/nnf-pos/forall-explicit-pattern/input.smt2
+Exercises: A positive universal with a disjunctive body retains its explicit trigger.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  forall: UNSUPPORTED
+    step ~(ForAll(x, Or(P(x), Q(x))), ForAll(x, Or(P(x), Q(x)))): unsupported, mutant unsupported
+      equisatisfiability (~): the Lean checker states equivalences only</title><circle cx="891.1" cy="589.6" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="891.1" cy="589.6" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/nnf-pos/forall-filtered-pattern" target="_blank"><g data-rule="nnf-pos/forall-filtered-pattern scripts"><title>Unit test nnf-pos/forall-filtered-pattern (rule nnf-pos)
+Input: lean/python/data/arena/rules/nnf-pos/forall-filtered-pattern/input.smt2
+Exercises: The preserved universal loses its special sk_hack trigger even though its body stays unchanged.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  forall: UNSUPPORTED
+    step ~(ForAll(x, P(x)), ForAll(x, P(x))): unsupported, mutant unsupported
+      equisatisfiability (~): the Lean checker states equivalences only</title><circle cx="890.5" cy="594.0" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="890.5" cy="594.0" r="1.9" fill="#c084fc"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/nnf-pos/forall-instance" target="_blank"><g data-rule="nnf-pos/forall-instance scripts"><title>Unit test nnf-pos/forall-instance (rule nnf-pos)
 Input: lean/python/data/arena/rules/nnf-pos/forall-instance/input.smt2
 Exercises: A universal predicate contradicted by one ground instance.
@@ -1187,30 +1248,220 @@ Shared input, not aimed at this rule: also mp-oeq/forall-instance, proof-bind/fo
 Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
   forall: UNSUPPORTED
     step ~(ForAll(x, P(x)), ForAll(x, P(x))): unsupported, mutant unsupported
-      equisatisfiability (~): the Lean checker states equivalences only</title><circle cx="890.5" cy="594.0" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="890.5" cy="594.0" r="1.9" fill="#c084fc"/></g></a>
+      equisatisfiability (~): the Lean checker states equivalences only</title><circle cx="891.1" cy="598.4" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="891.1" cy="598.4" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/nnf-pos/forall-mixed-binders" target="_blank"><g data-rule="nnf-pos/forall-mixed-binders scripts"><title>Unit test nnf-pos/forall-mixed-binders (rule nnf-pos)
+Input: lean/python/data/arena/rules/nnf-pos/forall-mixed-binders/input.smt2
+Exercises: The proof binder captures both an Int and an uninterpreted argument of the inner Skolem function.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  forall: UNSUPPORTED
+    step ~(ForAll(z, Not(P(0, u, z))), ForAll(z, Not(P(0, u, z)))): unsupported, mutant unsupported
+      equisatisfiability (~): the Lean checker states equivalences only
+    step ~(ForAll([x, y], Exists(z, P(x, y, z))), ForAll([x, y], P(x, y, z!0(y, x)))): unsupported, mutant unsupported
+      equisatisfiability (~): the Lean checker states equivalences only</title><circle cx="893.0" cy="602.4" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="893.0" cy="602.4" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/nnf-pos/forall-with-inner-universal" target="_blank"><g data-rule="nnf-pos/forall-with-inner-universal scripts"><title>Unit test nnf-pos/forall-with-inner-universal (rule nnf-pos)
+Input: lean/python/data/arena/rules/nnf-pos/forall-with-inner-universal/input.smt2
+Exercises: An inner positive universal survives inside a disjunct of a preserved universal body.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  forall: UNSUPPORTED
+    step ~(ForAll(x, Or(P(x), ForAll(y, Q(y)))), ForAll(x, Or(P(x), ForAll(y, Q(y))))): unsupported, mutant unsupported
+      equisatisfiability (~): the Lean checker states equivalences only</title><circle cx="895.8" cy="605.7" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="895.8" cy="605.7" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/nnf-pos/iff-quantified-operands" target="_blank"><g data-rule="nnf-pos/iff-quantified-operands scripts"><title>Unit test nnf-pos/iff-quantified-operands (rule nnf-pos)
+Input: lean/python/data/arena/rules/nnf-pos/iff-quantified-operands/input.smt2
+Exercises: A positive Boolean equality uses four premises for both polarities of both quantified operands.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  forall: UNSUPPORTED
+    step ~(ForAll(x, Q(x)), ForAll(x, Q(x))): unsupported, mutant unsupported
+      equisatisfiability (~): the Lean checker states equivalences only
+    step ~(ForAll(x, P(x)), ForAll(x, P(x))): unsupported, mutant unsupported
+      equisatisfiability (~): the Lean checker states equivalences only
+  iff: UNSUPPORTED
+    step ~((ForAll(x, P(x))) == (ForAll(x, Q(x))), And(Or(Not(P(x!0)), ForAll(x, Q(x))), Or(ForAll(x, P(x)), Not(Q(x!1): unsupported, mutant unsupported
+      equisatisfiability (~): the Lean checker states equivalences only</title><circle cx="899.6" cy="608.1" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="899.6" cy="608.1" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/nnf-pos/ite-quantified-condition" target="_blank"><g data-rule="nnf-pos/ite-quantified-condition scripts"><title>Unit test nnf-pos/ite-quantified-condition (rule nnf-pos)
+Input: lean/python/data/arena/rules/nnf-pos/ite-quantified-condition/input.smt2
+Exercises: A positive Boolean ITE visits its quantified condition in both polarities and keeps both branch premises positive.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  forall: UNSUPPORTED
+    step ~(ForAll(x, P(x)), ForAll(x, P(x))): unsupported, mutant unsupported
+      equisatisfiability (~): the Lean checker states equivalences only
+  ite over Bool: UNSUPPORTED
+    step ~(If(ForAll(x, P(x)), yes, no), And(Or(Not(P(x!0)), yes), Or(ForAll(x, P(x)), no))): unsupported, mutant unsupported
+      equisatisfiability (~): the Lean checker states equivalences only</title><circle cx="903.8" cy="609.3" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="903.8" cy="609.3" r="1.9" fill="#c084fc"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/nnf-neg" target="_blank"><g data-rule="nnf-neg"><title>nnf-neg: negation normal form of a negated formula
 Group: Quantifiers
 Scripts: UNSUPPORTED; verified checker: N/A
 Classes of its steps (scripts / verified, steps):
-  exists: UNSUPPORTED / N/A, 1
+  and: UNSUPPORTED / N/A, 3
+  exists: UNSUPPORTED / N/A, 12
+  iff: UNSUPPORTED / N/A, 1
+  ite over Bool: UNSUPPORTED / N/A, 2
+  lblneg: UNSUPPORTED / N/A, 1
+  lblpos: UNSUPPORTED / N/A, 1
+  not: UNSUPPORTED / N/A, 1
+  or: UNSUPPORTED / N/A, 3
 Unit tests (scripts / verified):
-  nnf-neg/negated-exists: UNSUPPORTED / -</title><rect x="948.0" y="575.0" width="84" height="62" fill="#111827" fill-opacity="0"/><path d="M990.0 583.0a11 11 0 0 0 0 22 Z" fill="#c084fc"/><path d="M990.0 583.0a11 11 0 0 1 0 22 Z" fill="#374151"/><circle cx="990.0" cy="594.0" r="11" fill="none" stroke="#94a3b8" stroke-width="0.6"/><line x1="990.0" y1="583.0" x2="990.0" y2="605.0" stroke="#111827" stroke-width="0.8"/><text x="990.0" y="619.0" font-size="10" text-anchor="middle" fill="#e5e7eb">nnf-neg</text></g></a>
+  nnf-neg/binary-and: UNSUPPORTED / -
+  nnf-neg/binary-or-in-ite: UNSUPPORTED / -
+  nnf-neg/double-negation-in-iff: UNSUPPORTED / -
+  nnf-neg/drop-positive-label: UNSUPPORTED / -
+  nnf-neg/exists-binds-dependent-witness: UNSUPPORTED / -
+  nnf-neg/exists-explicit-pattern: UNSUPPORTED / -
+  nnf-neg/exists-mixed-binders: UNSUPPORTED / -
+  nnf-neg/flip-negative-label: UNSUPPORTED / -
+  nnf-neg/iff-quantified-operands: UNSUPPORTED / -
+  nnf-neg/ite-quantified-branch: UNSUPPORTED / -
+  nnf-neg/negated-exists: UNSUPPORTED / -
+  nnf-neg/ternary-and: UNSUPPORTED / -
+  nnf-neg/ternary-or-with-ground-child: UNSUPPORTED / -</title><rect x="948.0" y="575.0" width="84" height="62" fill="#111827" fill-opacity="0"/><path d="M990.0 583.0a11 11 0 0 0 0 22 Z" fill="#c084fc"/><path d="M990.0 583.0a11 11 0 0 1 0 22 Z" fill="#374151"/><circle cx="990.0" cy="594.0" r="11" fill="none" stroke="#94a3b8" stroke-width="0.6"/><line x1="990.0" y1="583.0" x2="990.0" y2="605.0" stroke="#111827" stroke-width="0.8"/><text x="990.0" y="619.0" font-size="10" text-anchor="middle" fill="#e5e7eb">nnf-neg</text></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/nnf-neg/binary-and" target="_blank"><g data-rule="nnf-neg/binary-and scripts"><title>Unit test nnf-neg/binary-and (rule nnf-neg)
+Input: lean/python/data/arena/rules/nnf-neg/binary-and/input.smt2
+Exercises: Negating a binary conjunction produces a disjunction with two Skolemized negative premises.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  and: UNSUPPORTED
+    step ~(Not(And(ForAll(x, P(x)), ForAll(x, Q(x)))), Or(Not(P(x!0)), Not(Q(x!1)))): unsupported, mutant unsupported
+      equisatisfiability (~): the Lean checker states equivalences only</title><circle cx="988.1" cy="578.6" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="988.1" cy="578.6" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/nnf-neg/binary-or-in-ite" target="_blank"><g data-rule="nnf-neg/binary-or-in-ite scripts"><title>Unit test nnf-neg/binary-or-in-ite (rule nnf-neg)
+Input: lean/python/data/arena/rules/nnf-neg/binary-or-in-ite/input.smt2
+Exercises: A negative ITE branch visits a binary disjunction and builds a conjunction of two dualized existentials.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  exists: UNSUPPORTED
+    step ~(Not(Exists(x, Q(x))), ForAll(x, Not(Q(x)))): unsupported, mutant unsupported
+      equisatisfiability (~): the Lean checker states equivalences only
+    step ~(Not(Exists(x, P(x))), ForAll(x, Not(P(x)))): unsupported, mutant unsupported
+      equisatisfiability (~): the Lean checker states equivalences only
+  ite over Bool: UNSUPPORTED
+    step ~(Not(If(g, Or(Exists(x, P(x)), Exists(x, Q(x))), h)), And(Or(Not(g), And(ForAll(x, Not(P(x))), ForAll(x, Not(: unsupported, mutant unsupported
+      equisatisfiability (~): the Lean checker states equivalences only
+  or: UNSUPPORTED
+    step ~(Not(Or(Exists(x, P(x)), Exists(x, Q(x)))), And(ForAll(x, Not(P(x))), ForAll(x, Not(Q(x))))): unsupported, mutant unsupported
+      equisatisfiability (~): the Lean checker states equivalences only</title><circle cx="984.5" cy="579.5" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="984.5" cy="579.5" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/nnf-neg/double-negation-in-iff" target="_blank"><g data-rule="nnf-neg/double-negation-in-iff scripts"><title>Unit test nnf-neg/double-negation-in-iff (rule nnf-neg)
+Input: lean/python/data/arena/rules/nnf-neg/double-negation-in-iff/input.smt2
+Exercises: The negative traversal of the rewritten implication visits its negated antecedent and removes the resulting double negation.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  exists: UNSUPPORTED
+    step ~(Not(Exists(x, Q(x))), ForAll(x, Not(Q(x)))): unsupported, mutant unsupported
+      equisatisfiability (~): the Lean checker states equivalences only
+  not: UNSUPPORTED
+    step ~(Not(Not(ForAll(x, P(x)))), ForAll(x, P(x))): unsupported, mutant unsupported
+      equisatisfiability (~): the Lean checker states equivalences only
+  or: UNSUPPORTED
+    step ~(Not(Or(Not(ForAll(x, P(x))), Exists(x, Q(x)))), And(ForAll(x, P(x)), ForAll(x, Not(Q(x))))): unsupported, mutant unsupported
+      equisatisfiability (~): the Lean checker states equivalences only</title><circle cx="981.2" cy="581.2" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="981.2" cy="581.2" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/nnf-neg/drop-positive-label" target="_blank"><g data-rule="nnf-neg/drop-positive-label scripts"><title>Unit test nnf-neg/drop-positive-label (rule nnf-neg)
+Input: lean/python/data/arena/rules/nnf-neg/drop-positive-label/input.smt2
+Exercises: A negative visit to a mismatched positive label drops it and uses the dualized quantifier as its premise.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  exists: UNSUPPORTED
+    step ~(Not(Exists(x, P(x))), ForAll(x, Not(P(x)))): unsupported, mutant unsupported
+      equisatisfiability (~): the Lean checker states equivalences only
+  lblpos: UNSUPPORTED
+    step ~(Not(lblpos(Exists(x, P(x)))), ForAll(x, Not(P(x)))): unsupported, mutant unsupported
+      equisatisfiability (~): the Lean checker states equivalences only</title><circle cx="978.4" cy="583.7" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="978.4" cy="583.7" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/nnf-neg/exists-binds-dependent-witness" target="_blank"><g data-rule="nnf-neg/exists-binds-dependent-witness scripts"><title>Unit test nnf-neg/exists-binds-dependent-witness (rule nnf-neg)
+Input: lean/python/data/arena/rules/nnf-neg/exists-binds-dependent-witness/input.smt2
+Exercises: The dualized existential binds the argument of a witness function for the inner negative universal.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  exists: UNSUPPORTED
+    step ~(Not(Exists(x, ForAll(y, P(x, y)))), ForAll(x, Not(P(x, y!0(x))))): unsupported, mutant unsupported
+      equisatisfiability (~): the Lean checker states equivalences only</title><circle cx="976.3" cy="586.8" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="976.3" cy="586.8" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/nnf-neg/exists-explicit-pattern" target="_blank"><g data-rule="nnf-neg/exists-explicit-pattern scripts"><title>Unit test nnf-neg/exists-explicit-pattern (rule nnf-neg)
+Input: lean/python/data/arena/rules/nnf-neg/exists-explicit-pattern/input.smt2
+Exercises: Dualizing a patterned existential preserves the trigger and negates its conjunctive body.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  exists: UNSUPPORTED
+    step ~(Not(Exists(x, And(P(x), Q(x)))), ForAll(x, Not(And(P(x), Q(x))))): unsupported, mutant unsupported
+      equisatisfiability (~): the Lean checker states equivalences only</title><circle cx="975.0" cy="590.3" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="975.0" cy="590.3" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/nnf-neg/exists-mixed-binders" target="_blank"><g data-rule="nnf-neg/exists-mixed-binders scripts"><title>Unit test nnf-neg/exists-mixed-binders (rule nnf-neg)
+Input: lean/python/data/arena/rules/nnf-neg/exists-mixed-binders/input.smt2
+Exercises: Negative existential dualization discards a sk_hack trigger that mentions both mixed-sort binders.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  exists: UNSUPPORTED
+    step ~(Not(Exists([x, y], P(x, y))), ForAll([x, y], Not(P(x, y)))): unsupported, mutant unsupported
+      equisatisfiability (~): the Lean checker states equivalences only</title><circle cx="974.5" cy="594.0" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="974.5" cy="594.0" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/nnf-neg/flip-negative-label" target="_blank"><g data-rule="nnf-neg/flip-negative-label scripts"><title>Unit test nnf-neg/flip-negative-label (rule nnf-neg)
+Input: lean/python/data/arena/rules/nnf-neg/flip-negative-label/input.smt2
+Exercises: A negative visit to a matching negative label converts it to a positive label before the label-literal rewrite.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  exists: UNSUPPORTED
+    step ~(Not(Exists(x, P(x))), ForAll(x, Not(P(x)))): unsupported, mutant unsupported
+      equisatisfiability (~): the Lean checker states equivalences only
+  lblneg: UNSUPPORTED
+    step ~(Not(lblneg(Exists(x, P(x)))), lblpos(ForAll(x, Not(P(x))))): unsupported, mutant unsupported
+      equisatisfiability (~): the Lean checker states equivalences only</title><circle cx="975.0" cy="597.7" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="975.0" cy="597.7" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/nnf-neg/iff-quantified-operands" target="_blank"><g data-rule="nnf-neg/iff-quantified-operands scripts"><title>Unit test nnf-neg/iff-quantified-operands (rule nnf-neg)
+Input: lean/python/data/arena/rules/nnf-neg/iff-quantified-operands/input.smt2
+Exercises: A negative Boolean equality uses four premises to build the exclusive-or clauses for two universals.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  iff: UNSUPPORTED
+    step ~(Not((ForAll(x, P(x))) == (ForAll(x, Q(x)))), And(Or(ForAll(x, P(x)), ForAll(x, Q(x))), Or(Not(P(x!0)), Not(Q: unsupported, mutant unsupported
+      equisatisfiability (~): the Lean checker states equivalences only</title><circle cx="976.3" cy="601.2" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="976.3" cy="601.2" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/nnf-neg/ite-quantified-branch" target="_blank"><g data-rule="nnf-neg/ite-quantified-branch scripts"><title>Unit test nnf-neg/ite-quantified-branch (rule nnf-neg)
+Input: lean/python/data/arena/rules/nnf-neg/ite-quantified-branch/input.smt2
+Exercises: A negative Boolean ITE visits its ground condition in both polarities and both universal branches negatively.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  ite over Bool: UNSUPPORTED
+    step ~(Not(If(g, ForAll(x, P(x)), ForAll(x, Q(x)))), And(Or(Not(g), Not(P(x!0))), Or(g, Not(Q(x!1))))): unsupported, mutant unsupported
+      equisatisfiability (~): the Lean checker states equivalences only</title><circle cx="978.4" cy="604.3" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="978.4" cy="604.3" r="1.9" fill="#c084fc"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/nnf-neg/negated-exists" target="_blank"><g data-rule="nnf-neg/negated-exists scripts"><title>Unit test nnf-neg/negated-exists (rule nnf-neg)
 Input: lean/python/data/arena/rules/nnf-neg/negated-exists/input.smt2
 Exercises: A negated existential contradicted by one ground instance.
 Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
   exists: UNSUPPORTED
     step ~(Not(Exists(x, P(x))), ForAll(x, Not(P(x)))): unsupported, mutant unsupported
-      equisatisfiability (~): the Lean checker states equivalences only</title><circle cx="974.5" cy="594.0" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="974.5" cy="594.0" r="1.9" fill="#c084fc"/></g></a>
+      equisatisfiability (~): the Lean checker states equivalences only</title><circle cx="981.2" cy="606.8" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="981.2" cy="606.8" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/nnf-neg/ternary-and" target="_blank"><g data-rule="nnf-neg/ternary-and scripts"><title>Unit test nnf-neg/ternary-and (rule nnf-neg)
+Input: lean/python/data/arena/rules/nnf-neg/ternary-and/input.smt2
+Exercises: Negating a ternary conjunction uses three premises, mixing Skolemized universals with a dualized existential.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  and: UNSUPPORTED
+    step ~(Not(And(ForAll(x, P(x)), ForAll(x, Q(x)), Exists(x, Q(x)))), Or(Not(P(x!0)), Not(Q(x!1)), ForAll(x, Not(Q(x): unsupported, mutant unsupported
+      equisatisfiability (~): the Lean checker states equivalences only
+  exists: UNSUPPORTED
+    step ~(Not(Exists(x, Q(x))), ForAll(x, Not(Q(x)))): unsupported, mutant unsupported
+      equisatisfiability (~): the Lean checker states equivalences only</title><circle cx="984.5" cy="608.5" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="984.5" cy="608.5" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/nnf-neg/ternary-or-with-ground-child" target="_blank"><g data-rule="nnf-neg/ternary-or-with-ground-child scripts"><title>Unit test nnf-neg/ternary-or-with-ground-child (rule nnf-neg)
+Input: lean/python/data/arena/rules/nnf-neg/ternary-or-with-ground-child/input.smt2
+Exercises: A nested negative disjunction has three premises, including a ground child that does not need normalization.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  and: UNSUPPORTED
+    step ~(Not(And(g, Or(Exists(x, P(x)), Exists(x, Q(x)), h))), Or(Not(g), And(ForAll(x, Not(P(x))), ForAll(x, Not(Q(x: unsupported, mutant unsupported
+      equisatisfiability (~): the Lean checker states equivalences only
+  exists: UNSUPPORTED
+    step ~(Not(Exists(x, Q(x))), ForAll(x, Not(Q(x)))): unsupported, mutant unsupported
+      equisatisfiability (~): the Lean checker states equivalences only
+    step ~(Not(Exists(x, P(x))), ForAll(x, Not(P(x)))): unsupported, mutant unsupported
+      equisatisfiability (~): the Lean checker states equivalences only
+  or: UNSUPPORTED
+    step ~(Not(Or(Exists(x, P(x)), Exists(x, Q(x)), h)), And(ForAll(x, Not(P(x))), ForAll(x, Not(Q(x))), Not(h))): unsupported, mutant unsupported
+      equisatisfiability (~): the Lean checker states equivalences only</title><circle cx="988.1" cy="609.4" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="988.1" cy="609.4" r="1.9" fill="#c084fc"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/sk" target="_blank"><g data-rule="sk"><title>sk: Skolemization: an existential becomes a fresh function
 Group: Quantifiers
 Scripts: UNSUPPORTED; verified checker: N/A
 Classes of its steps (scripts / verified, steps):
-  exists, 1 variable: UNSUPPORTED / N/A, 1
-  forall, 1 variable: UNSUPPORTED / N/A, 1
+  exists, 1 variable: UNSUPPORTED / N/A, 6
+  exists, 2 variables: UNSUPPORTED / N/A, 1
+  forall, 1 variable: UNSUPPORTED / N/A, 4
+  forall, 2 variables: UNSUPPORTED / N/A, 2
 Unit tests (scripts / verified):
+  sk/exists-bool-witness: UNSUPPORTED / -
   sk/exists-conjunct: UNSUPPORTED / -; input shared with 1 other rules
-  sk/negated-forall: UNSUPPORTED / -</title><rect x="1032.0" y="575.0" width="84" height="62" fill="#111827" fill-opacity="0"/><path d="M1074.0 583.0a11 11 0 0 0 0 22 Z" fill="#c084fc"/><path d="M1074.0 583.0a11 11 0 0 1 0 22 Z" fill="#374151"/><circle cx="1074.0" cy="594.0" r="11" fill="none" stroke="#94a3b8" stroke-width="0.6"/><line x1="1074.0" y1="583.0" x2="1074.0" y2="605.0" stroke="#111827" stroke-width="0.8"/><text x="1074.0" y="619.0" font-size="10" text-anchor="middle" fill="#e5e7eb">sk</text></g></a>
+  sk/exists-in-boolean-equality: UNSUPPORTED / -
+  sk/exists-in-ite-condition: UNSUPPORTED / -
+  sk/exists-mixed-witnesses: UNSUPPORTED / -
+  sk/exists-patterned: UNSUPPORTED / -
+  sk/forall-leaves-negative-exists: UNSUPPORTED / -
+  sk/forall-two-counterexamples: UNSUPPORTED / -
+  sk/negated-forall: UNSUPPORTED / -
+  sk/successive-negative-witnesses: UNSUPPORTED / -
+  sk/successive-positive-witnesses: UNSUPPORTED / -</title><rect x="1032.0" y="575.0" width="84" height="62" fill="#111827" fill-opacity="0"/><path d="M1074.0 583.0a11 11 0 0 0 0 22 Z" fill="#c084fc"/><path d="M1074.0 583.0a11 11 0 0 1 0 22 Z" fill="#374151"/><circle cx="1074.0" cy="594.0" r="11" fill="none" stroke="#94a3b8" stroke-width="0.6"/><line x1="1074.0" y1="583.0" x2="1074.0" y2="605.0" stroke="#111827" stroke-width="0.8"/><text x="1074.0" y="619.0" font-size="10" text-anchor="middle" fill="#e5e7eb">sk</text></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/sk/exists-bool-witness" target="_blank"><g data-rule="sk/exists-bool-witness scripts"><title>Unit test sk/exists-bool-witness (rule sk)
+Input: lean/python/data/arena/rules/sk/exists-bool-witness/input.smt2
+Exercises: The same fresh Boolean witness replaces both uses of the bound ITE selector.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  exists, 1 variable: UNSUPPORTED
+    step ~(Exists(b, And(P(If(b, 0, 1)), Q(If(b, 0, 1)))), And(P(If(b!0, 0, 1)), Q(If(b!0, 0, 1)))): unsupported, mutant unsupported
+      equisatisfiability (~): the Lean checker states equivalences only</title><circle cx="1071.8" cy="578.7" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="1071.8" cy="578.7" r="1.9" fill="#c084fc"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/sk/exists-conjunct" target="_blank"><g data-rule="sk/exists-conjunct scripts"><title>Unit test sk/exists-conjunct (rule sk)
 Input: lean/python/data/arena/rules/sk/exists-conjunct/input.smt2
 Exercises: An existential whose conjunction contains a refuted ground conjunct.
@@ -1218,14 +1469,74 @@ Shared input, not aimed at this rule: also mp-oeq/exists-conjunct
 Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
   exists, 1 variable: UNSUPPORTED
     step ~(Exists(x, And(P(x), P(0))), And(P(x!0), P(0))): unsupported, mutant unsupported
-      equisatisfiability (~): the Lean checker states equivalences only</title><circle cx="1063.0" cy="583.0" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="1063.0" cy="583.0" r="1.9" fill="#c084fc"/></g></a>
+      equisatisfiability (~): the Lean checker states equivalences only</title><circle cx="1067.6" cy="579.9" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="1067.6" cy="579.9" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/sk/exists-in-boolean-equality" target="_blank"><g data-rule="sk/exists-in-boolean-equality scripts"><title>Unit test sk/exists-in-boolean-equality (rule sk)
+Input: lean/python/data/arena/rules/sk/exists-in-boolean-equality/input.smt2
+Exercises: An existential operand of Boolean equality supplies a Skolemized positive premise to the four-premise iff expansion.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  exists, 1 variable: UNSUPPORTED
+    step ~(Exists(x, P(x)), P(x!0)): unsupported, mutant unsupported
+      equisatisfiability (~): the Lean checker states equivalences only</title><circle cx="1063.8" cy="582.3" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="1063.8" cy="582.3" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/sk/exists-in-ite-condition" target="_blank"><g data-rule="sk/exists-in-ite-condition scripts"><title>Unit test sk/exists-in-ite-condition (rule sk)
+Input: lean/python/data/arena/rules/sk/exists-in-ite-condition/input.smt2
+Exercises: The positive visit of the ITE condition gives the inner existential a witness depending on x but not u, under the retained binder. The negative visit Skolemizes the outer universal.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  forall, 2 variables: UNSUPPORTED
+    step ~(Not(ForAll([x, u], Or(Exists(y, R(x, y)), S(u)))), Not(Or(Exists(y, R(x!2, y)), S(u!1)))): unsupported, mutant unsupported
+      equisatisfiability (~): the Lean checker states equivalences only</title><circle cx="1061.0" cy="585.6" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="1061.0" cy="585.6" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/sk/exists-mixed-witnesses" target="_blank"><g data-rule="sk/exists-mixed-witnesses scripts"><title>Unit test sk/exists-mixed-witnesses (rule sk)
+Input: lean/python/data/arena/rules/sk/exists-mixed-witnesses/input.smt2
+Exercises: A positive existential introduces two fresh constants of different sorts in their respective argument positions.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  exists, 2 variables: UNSUPPORTED
+    step ~(Exists([x, y], P(x, y)), P(x!1, y!0)): unsupported, mutant unsupported
+      equisatisfiability (~): the Lean checker states equivalences only</title><circle cx="1059.1" cy="589.6" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="1059.1" cy="589.6" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/sk/exists-patterned" target="_blank"><g data-rule="sk/exists-patterned scripts"><title>Unit test sk/exists-patterned (rule sk)
+Input: lean/python/data/arena/rules/sk/exists-patterned/input.smt2
+Exercises: Skolemization substitutes in the body of a patterned existential without carrying its trigger into the ground result.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  exists, 1 variable: UNSUPPORTED
+    step ~(Exists(x, P(x)), P(x!0)): unsupported, mutant unsupported
+      equisatisfiability (~): the Lean checker states equivalences only</title><circle cx="1058.5" cy="594.0" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="1058.5" cy="594.0" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/sk/forall-leaves-negative-exists" target="_blank"><g data-rule="sk/forall-leaves-negative-exists scripts"><title>Unit test sk/forall-leaves-negative-exists (rule sk)
+Input: lean/python/data/arena/rules/sk/forall-leaves-negative-exists/input.smt2
+Exercises: Substituting the outer universal&#x27;s counterexample leaves a negative existential for subsequent dualization, not a second witness.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  forall, 1 variable: UNSUPPORTED
+    step ~(Not(ForAll(x, Exists(y, R(x, y)))), Not(Exists(y, R(x!0, y)))): unsupported, mutant unsupported
+      equisatisfiability (~): the Lean checker states equivalences only</title><circle cx="1059.1" cy="598.4" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="1059.1" cy="598.4" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/sk/forall-two-counterexamples" target="_blank"><g data-rule="sk/forall-two-counterexamples scripts"><title>Unit test sk/forall-two-counterexamples (rule sk)
+Input: lean/python/data/arena/rules/sk/forall-two-counterexamples/input.smt2
+Exercises: A negative universal substitutes two distinct fresh constants simultaneously beneath the outer negation.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  forall, 2 variables: UNSUPPORTED
+    step ~(Not(ForAll([x, y], P(x, y))), Not(P(x!1, y!0))): unsupported, mutant unsupported
+      equisatisfiability (~): the Lean checker states equivalences only</title><circle cx="1061.0" cy="602.4" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="1061.0" cy="602.4" r="1.9" fill="#c084fc"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/sk/negated-forall" target="_blank"><g data-rule="sk/negated-forall scripts"><title>Unit test sk/negated-forall (rule sk)
 Input: lean/python/data/arena/rules/sk/negated-forall/input.smt2
 Exercises: A negated universal asserted together with the universal itself.
 Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
   forall, 1 variable: UNSUPPORTED
     step ~(Not(ForAll(x, P(x))), Not(P(x!0))): unsupported, mutant unsupported
-      equisatisfiability (~): the Lean checker states equivalences only</title><circle cx="1063.0" cy="605.0" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="1063.0" cy="605.0" r="1.9" fill="#c084fc"/></g></a>
+      equisatisfiability (~): the Lean checker states equivalences only</title><circle cx="1063.8" cy="605.7" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="1063.8" cy="605.7" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/sk/successive-negative-witnesses" target="_blank"><g data-rule="sk/successive-negative-witnesses scripts"><title>Unit test sk/successive-negative-witnesses (rule sk)
+Input: lean/python/data/arena/rules/sk/successive-negative-witnesses/input.smt2
+Exercises: After an outer negative universal is Skolemized, the negative traversal of its conjunction substitutes a second counterexample.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  forall, 1 variable: UNSUPPORTED
+    step ~(Not(ForAll(y, R(x!0, y))), Not(R(x!0, y!1))): unsupported, mutant unsupported
+      equisatisfiability (~): the Lean checker states equivalences only
+    step ~(Not(ForAll(x, And(ForAll(y, R(x, y)), P(x)))), Not(And(ForAll(y, R(x!0, y)), P(x!0)))): unsupported, mutant unsupported
+      equisatisfiability (~): the Lean checker states equivalences only</title><circle cx="1067.6" cy="608.1" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="1067.6" cy="608.1" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/sk/successive-positive-witnesses" target="_blank"><g data-rule="sk/successive-positive-witnesses scripts"><title>Unit test sk/successive-positive-witnesses (rule sk)
+Input: lean/python/data/arena/rules/sk/successive-positive-witnesses/input.smt2
+Exercises: The inner existential in a disjunct introduces a second constant after the outer witness has already replaced its free variable.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  exists, 1 variable: UNSUPPORTED
+    step ~(Exists(y, R(x!0, y)), R(x!0, y!1)): unsupported, mutant unsupported
+      equisatisfiability (~): the Lean checker states equivalences only
+    step ~(Exists(x, Or(Exists(y, R(x, y)), P(x))), Or(Exists(y, R(x!0, y)), P(x!0))): unsupported, mutant unsupported
+      equisatisfiability (~): the Lean checker states equivalences only</title><circle cx="1071.8" cy="609.3" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="1071.8" cy="609.3" r="1.9" fill="#c084fc"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/mp-oeq" target="_blank"><g data-rule="mp~"><title>mp~: modus ponens over equisatisfiability (~)
 Group: Quantifiers
 Scripts: UNSUPPORTED; verified checker: N/A

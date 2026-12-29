@@ -1,0 +1,5 @@
+{
+ "rule": "nnf-pos",
+ "description": "The inner universal is normalized after its outer existential variable becomes a fresh constant.",
+ "expect": {}
+}

@@ -1,0 +1,5 @@
+(declare-fun sk_hack (Int) Bool)
+(declare-fun P (Int) Bool)
+(assert (forall ((x Int)) (! (P x) :pattern ((sk_hack x)))))
+(assert (not (P 0)))
+(check-sat)

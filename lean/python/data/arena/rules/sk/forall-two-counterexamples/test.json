@@ -1,0 +1,5 @@
+{
+ "rule": "sk",
+ "description": "A negative universal substitutes two distinct fresh constants simultaneously beneath the outer negation.",
+ "expect": {}
+}

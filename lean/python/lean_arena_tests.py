@@ -7,7 +7,8 @@ least). This module only runs them: test_SLUG__TEST solves the input, cuts the r
 of its proof and clause log, checks them on both routes (the scripts, proof_to_lean.py and Lean's
 kernel; and for clause-log steps and selected legacy steps the verified checker z3check, built
 here by `lake build z3check`), and fails when the input does not make Z3 use its rule, a mutant is
-accepted, or a class falls below its expectation. Optional `verified_instances` names conclusions
+accepted, or a class falls below its expectation. Optional `required_classes` names classes that
+must occur even when Lean does not support them. Optional `verified_instances` names conclusions
 whose individual verified checks must accept the original and reject the mutant.
 
 Run as a module (or by explicit discovery), every test is checked in one campaign; run by id
@@ -21,9 +22,12 @@ import os
 import re
 import unittest
 
+import z3
+
 import lean_arena
 
 _SPEC_KEYS = {"rule", "description", "expect"}
+_OPTIONAL_SPEC_LISTS = {"verified_instances", "required_classes"}
 
 
 def _name(slug, test):
@@ -32,6 +36,63 @@ def _name(slug, test):
 
 def _all_tests():
     return [(row, name) for row in lean_arena.ROWS for name in lean_arena.tests(row)]
+
+
+def _bound_proofs(steps):
+    for step in steps:
+        for premise in lean_arena._premises(step):
+            if premise.decl().kind() == z3.Z3_OP_PR_BIND:
+                yield premise.arg(0).body()
+
+
+def _witness_uses(term, *indices):
+    return z3.is_app_of(term, z3.Z3_OP_UNINTERPRETED) and term.num_args() == len(indices) and all(
+        z3.is_var(arg) and z3.get_var_index(arg) == index for arg, index in zip(term.children(), indices))
+
+
+def _bool_binder(steps):
+    for body in _bound_proofs(steps["nnf-pos"]):
+        if body.decl().kind() == z3.Z3_OP_PR_NNF_POS and lean_arena.classify(body) == "ite over Bool":
+            yield [p.decl().kind() for p in lean_arena._premises(body)] == [
+                z3.Z3_OP_PR_REFLEXIVITY, z3.Z3_OP_PR_REFLEXIVITY, z3.Z3_OP_PR_SKOLEMIZE, z3.Z3_OP_PR_SKOLEMIZE]
+
+
+def _mixed_dependencies(steps):
+    for body in _bound_proofs(steps["nnf-pos"]):
+        if body.decl().kind() == z3.Z3_OP_PR_SKOLEMIZE:
+            result = lean_arena._conclusion(body).arg(1)
+            yield result.num_args() == 3 and _witness_uses(result.arg(2), 0, 1)
+
+
+def _negative_filtered_trigger(steps):
+    for step in steps["nnf-neg"]:
+        left, right = lean_arena._conclusion(step).children()
+        if z3.is_not(left) and z3.is_quantifier(q := left.arg(0)) and q.is_exists() \
+                and z3.is_quantifier(right) and right.is_forall():
+            yield q.num_patterns() == 1 and str(q.pattern(0).arg(0).decl().name()) == "sk_hack" \
+                and right.num_patterns() == 0
+
+
+def _sparse_dependency(steps):
+    for step in steps.get("nnf-pos", []):
+        if lean_arena.classify(step) != "ite over Bool":
+            continue
+        positive_condition = lean_arena._premises(step)[0]
+        for body in _bound_proofs([positive_condition]):
+            for premise in lean_arena._premises(body):
+                if premise.decl().kind() == z3.Z3_OP_PR_SKOLEMIZE:
+                    result = lean_arena._conclusion(premise).arg(1)
+                    yield result.num_args() == 2 and _witness_uses(result.arg(1), 1)
+
+
+# These branches share Arena classes with other steps, or are nested below proof-bind and
+# not routed to either checker. Check their native shape without using printed witness names.
+_BRANCH_CHECKS = {
+    "nnf-pos/forall-bool-binder": _bool_binder,
+    "nnf-pos/forall-mixed-binders": _mixed_dependencies,
+    "nnf-neg/exists-mixed-binders": _negative_filtered_trigger,
+    "sk/exists-in-ite-condition": _sparse_dependency,
+}
 
 
 class TestLeanArena(unittest.TestCase):
@@ -61,6 +122,10 @@ class TestLeanArena(unittest.TestCase):
             self._run({key})
         _, test = self.results[key]
         self.assertEqual(test["problems"], [], "%s does not meet its test.json" % key)
+        if check := _BRANCH_CHECKS.get(key):
+            source = (lean_arena.TEST_DIR / key / lean_arena.INPUT).read_text(encoding="utf-8")
+            _, steps = lean_arena.solve(source)
+            self.assertTrue(any(check(steps)), "%s does not exercise %s" % (key, check.__name__))
 
     def test_every_test_directory_is_complete_and_names_its_rule(self):
         rules = {row["slug"]: row["key"] for row in lean_arena.ROWS}
@@ -75,14 +140,14 @@ class TestLeanArena(unittest.TestCase):
                     wrong.append("%s: needs %s and %s" % (where, lean_arena.INPUT, lean_arena.SPEC))
                     continue
                 spec = lean_arena.spec(test)
-                if set(spec) - {"verified_instances"} != _SPEC_KEYS or spec["rule"] != rules[directory.name]:
-                    wrong.append("%s: test.json needs %s, with rule %r and optional verified_instances"
-                                 % (where, sorted(_SPEC_KEYS), rules[directory.name]))
-                if "verified_instances" in spec:
-                    instances = spec["verified_instances"]
-                    if not isinstance(instances, list) or not instances or \
-                            any(not isinstance(item, str) or not item for item in instances):
-                        wrong.append("%s: verified_instances must be a nonempty list of conclusions" % where)
+                if set(spec) - _OPTIONAL_SPEC_LISTS != _SPEC_KEYS or spec["rule"] != rules[directory.name]:
+                    wrong.append("%s: test.json needs %s, with rule %r and optional %s"
+                                 % (where, sorted(_SPEC_KEYS), rules[directory.name], sorted(_OPTIONAL_SPEC_LISTS)))
+                for field in sorted(_OPTIONAL_SPEC_LISTS & spec.keys()):
+                    values = spec[field]
+                    if not isinstance(values, list) or not values or \
+                            any(not isinstance(item, str) or not item for item in values):
+                        wrong.append("%s: %s must be a nonempty list of strings" % (where, field))
                 for route, by_kind in (spec.get("expect") or {}).items():
                     if route not in lean_arena.ROUTES or not isinstance(by_kind, dict) \
                             or set(by_kind.values()) - {"ACCEPT", "PARTIAL"}:

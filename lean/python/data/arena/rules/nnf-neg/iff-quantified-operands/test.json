@@ -1,0 +1,5 @@
+{
+ "rule": "nnf-neg",
+ "description": "A negative Boolean equality uses four premises to build the exclusive-or clauses for two universals.",
+ "expect": {}
+}

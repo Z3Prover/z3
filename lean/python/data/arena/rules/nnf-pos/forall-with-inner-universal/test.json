@@ -1,0 +1,5 @@
+{
+ "rule": "nnf-pos",
+ "description": "An inner positive universal survives inside a disjunct of a preserved universal body.",
+ "expect": {}
+}

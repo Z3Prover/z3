@@ -137,7 +137,7 @@ def shared_inputs():
 
 
 def spec(directory):
-    """Read test.json, including optional `verified_instances` (required checked conclusions)."""
+    """Read test.json, including optional required_classes and verified_instances."""
     return json.loads((Path(directory) / SPEC).read_text(encoding="utf-8"))
 
 
@@ -1188,7 +1188,8 @@ def campaign(jobs=4, keys=None, selected=None):
         result["tests"] = [dict(name=name, description=test.get("description", ""),
                                 expect=test.get("expect") or {}, observed=observed(result, name),
                                 problems=problems(result, name, test.get("expect"),
-                                                  test.get("verified_instances", ())),
+                                                  test.get("verified_instances", ()),
+                                                  test.get("required_classes", ())),
                                 shared_with=shared.get("%s/%s" % (row["slug"], name), []))
                            for name, path in tests(row).items()
                            if selected is None or "%s/%s" % (row["slug"], name) in selected
@@ -1218,12 +1219,14 @@ def observed(row, name):
 _RANK = {"ACCEPT": 2, "PARTIAL": 1}
 
 
-def problems(row, name, expect, verified_instances=()):
+def problems(row, name, expect, verified_instances=(), required_classes=()):
     """Why a test does not meet its test.json: it misses its rule, a mutant was accepted, or a
-    required class or verified instance did not meet its expectation."""
+    required class or verified instance was absent or did not meet its checker expectation."""
     if name in (row.get("missed") or {}):
         return ["%s: %s" % (name, row["missed"][name])]
     found, out = observed(row, name), []
+    for kind in sorted(set(required_classes) - found.get("scripts", {}).keys()):
+        out.append("%s: expected a proof step of class %s" % (name, kind))
     for route, by_kind in found.items():
         out += ["%s, %s / %s: UNSOUND, a mutant was accepted" % (name, route, kind)
                 for kind, status in by_kind.items() if status == "UNSOUND"]
@@ -1888,7 +1891,8 @@ def main(argv=None):
                 fixture = spec(TEST_DIR / row["slug"] / test["name"])
                 test["expect"] = fixture.get("expect") or {}
                 test["problems"] = problems(row, test["name"], test["expect"],
-                                            fixture.get("verified_instances", ()))
+                                            fixture.get("verified_instances", ()),
+                                            fixture.get("required_classes", ()))
         RESULTS.write_text(json.dumps(data, indent=1) + "\n", encoding="utf-8")
         report()
     else:
