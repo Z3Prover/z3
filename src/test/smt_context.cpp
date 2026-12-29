@@ -1572,6 +1572,60 @@ static void check_uninterpreted_lambda_arguments() {
     }
 }
 
+static void check_stored_lambdas_with_quantifiers() {
+    // Regression for issue #12171: the model of an array has to agree with a lambda that is stored in it.
+    std::string issue =
+        "(set-logic ALL)\n"
+        "(declare-const m (Array Bool (Array Bool Bool)))\n"
+        "(declare-const a (Array Bool Bool))\n"
+        "(assert (forall ((i Bool)) (= (select a i) i)))\n"
+        "(assert (forall ((k Bool)) (distinct (store m k a) m)))\n"
+        "(assert (= (store m false a) m))\n"
+        "(check-sat)\n";
+    std::string two_bool_indices =
+        "(declare-const m (Array Bool (Array Bool Bool Bool)))\n"
+        "(assert (forall ((k Bool)) (distinct (store m k (lambda ((i Bool) (j Bool)) (and i j))) m)))\n"
+        "(assert (= (store m false (lambda ((i Bool) (j Bool)) (and i j))) m))\n";
+    std::string int_index =
+        "(declare-const m (Array Bool (Array Int Bool)))\n"
+        "(assert (= (store m false (lambda ((i Int)) (> i 0))) m))\n";
+    std::string int_index_forall =
+        "(assert (forall ((k Bool)) (distinct (store m k (lambda ((i Int)) (> i 0))) m)))\n";
+    std::string int_array = "(declare-const m (Array Int (Array Int Bool)))\n";
+    std::string map = "((_ map not) (lambda ((i Int)) (> i 0)))";
+    std::string stored_map = int_array +
+        "(assert (forall ((k Int)) (distinct (store m k " + map + ") m)))\n"
+        "(assert (= (store m 0 " + map + ") m))\n";
+    std::string const_array = int_array +
+        "(assert (= m ((as const (Array Int (Array Int Bool))) " + map + ")))\n"
+        "(assert (forall ((k Int)) (distinct (select m k) " + map + ")))\n";
+    std::string satisfiable =
+        "(declare-const m (Array Bool (Array Bool Bool)))\n"
+        "(assert (= (store m false (lambda ((i Bool)) i)) m))\n"
+        "(assert (forall ((k Bool)) (or k (select (select m k) true))))\n";
+    std::string smt = "(check-sat-using smt)\n";
+    for (auto const& [input, expected] : std::initializer_list<std::pair<std::string, char const*>>{
+        {issue, "unsat\n"},
+        {two_bool_indices + smt, "unsat\n"},
+        {int_index + int_index_forall + smt, "unsat\n"},
+        {stored_map + smt, "unsat\n"},
+        {const_array + smt, "unsat\n"},
+        {satisfiable + smt, "sat\n"},
+        {int_index + "(push)\n" + int_index_forall + "(check-sat)\n(pop)\n(check-sat)\n"
+             "(push)\n" + int_index_forall + "(check-sat)\n(pop)\n", "unsat\nsat\nunsat\n"}}) {
+        ast_manager m;
+        reg_decl_plugins(m);
+        cmd_context cmd(false, &m);
+        cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+        install_tactics(cmd);
+        std::ostringstream out;
+        cmd.set_regular_stream(out);
+        std::istringstream is(input);
+        VERIFY(parse_smt2_commands(cmd, is));
+        VERIFY(out.str() == expected);
+    }
+}
+
 static void check_array_definitions_in_uninterpreted_arguments() {
     // Regression for issue #12041, a benchmark from issue #4600.
     // indx1 has a guarded pointwise definition and is an argument of length.
@@ -4277,6 +4331,7 @@ void tst_smt_context()
     check_stored_lambdas();
     check_patterned_lambda_store();
     check_uninterpreted_lambda_arguments();
+    check_stored_lambdas_with_quantifiers();
     check_array_definitions_in_uninterpreted_arguments();
     check_sat_array_lambdas();
     check_singleton_array_defaults();

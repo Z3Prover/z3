@@ -89,6 +89,7 @@ namespace smt {
 
         expr_ref instantiate_lambda(expr* e);
         void assert_congruent_core(enode * a1, enode * a2);
+        static symbol congruent_qid() { return symbol("array-congruent"); }
         void assert_congruent(enode * a1, enode * a2);
 
         // --------------------------------------------------

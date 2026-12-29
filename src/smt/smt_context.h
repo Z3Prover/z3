@@ -652,6 +652,8 @@ namespace smt {
             return !m_qmanager->empty();
         }
 
+        quantifier_manager const& get_quantifier_manager() const { return *m_qmanager; }
+
         /**
            \brief Return true if the logical context internalized or will internalize universal quantifiers.
         */

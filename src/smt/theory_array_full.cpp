@@ -31,7 +31,8 @@ namespace smt {
     theory_array_full::theory_array_full(context& ctx) : 
         theory_array(ctx),
         m_sort2epsilon(ctx.get_manager()),
-        m_sort2diag(ctx.get_manager()) {}
+        m_sort2diag(ctx.get_manager()),
+        m_lambda_names_pinned(ctx.get_manager()) {}
 
     theory_array_full::~theory_array_full() {
         std::for_each(m_var_data_full.begin(), m_var_data_full.end(), delete_proc<var_data_full>());
@@ -442,6 +443,8 @@ namespace smt {
         std::for_each(m_var_data_full.begin(), m_var_data_full.end(), delete_proc<var_data_full>());
         m_var_data_full.reset();
         m_eqs.reset();
+        m_lambda_names.reset();
+        m_lambda_names_pinned.reset();
     }
 
     void theory_array_full::display_var(std::ostream & out, theory_var v) const {
@@ -1092,13 +1095,42 @@ namespace smt {
                 continue;
             if (instantiate_default_lambda_def_axiom(n))
                 return true;
+            if (instantiate_lambda_at_bool_indices(n))
+                return true;
         }
         return false;
+    }
+
+    /**
+       \brief Read a lambda with Boolean indices at every index.
+       An array model is a table of the indices that are read and a default value.
+       It is only equal to the lambda if the table has all indices.
+    */
+    bool theory_array_full::instantiate_lambda_at_bool_indices(enode* n) {
+        quantifier* lam = to_quantifier(n->get_expr());
+        unsigned num_decls = lam->get_num_decls(), num_indices = 0;
+        for (unsigned i = 0; i < num_decls; ++i)
+            if (!m.is_bool(lam->get_decl_sort(i)))
+                return false;
+        if (!array_util::has_small_domain(lam->get_sort(), num_indices))
+            return false;
+        if (!ctx.add_fingerprint(this, m_lambda_bool_indices_fingerprint, 1, &n))
+            return false;
+        for (unsigned idx = 0; idx < num_indices; ++idx) {
+            expr_ref_vector args(m);
+            args.push_back(lam);
+            for (unsigned i = 0; i < num_decls; ++i)
+                args.push_back(m.mk_bool_val((idx >> i) & 1));
+            expr_ref sel(mk_select(args), m);
+            ctx.mark_as_relevant(ctx.non_ground_internalize(sel));
+        }
+        return true;
     }
 
     bool theory_array_full::assert_lambda_congruence() {
         ptr_vector<enode> todo;
         obj_hashtable<enode> visited;
+        bool use_names = has_input_forall();
         todo.append(m_lambdas);
         for (unsigned i = 0; i < todo.size(); ++i) {
             enode* n = todo[i];
@@ -1108,6 +1140,8 @@ namespace smt {
             visited.insert(root);
             for (enode* other = root->get_next(); other != root; other = other->get_next())
                 assert_congruent(root, other);
+            if (use_names && is_stored_value(n))
+                name_stored_lambda(n);
             // Stores and maps over lambdas need congruence even when the
             // lambda itself is not an operand of the array equality.
             for (enode* p : root->get_parents()) {
@@ -1118,6 +1152,55 @@ namespace smt {
             }
         }
         return can_propagate();
+    }
+
+    /**
+       \brief Return true if there is a universal quantifier that was not added by assert_congruent.
+    */
+    bool theory_array_full::has_input_forall() const {
+        for (quantifier* q : ctx.get_quantifier_manager())
+            if (q->get_qid() != congruent_qid())
+                return true;
+        return false;
+    }
+
+    /**
+       \brief Return true if n is the value of a store or of a constant array.
+    */
+    bool theory_array_full::is_stored_value(enode* n) {
+        enode* root = n->get_root();
+        for (enode* p : root->get_parents())
+            if (ctx.is_relevant(p) && (is_store(p) || is_const(p)) && p->get_arg(p->get_num_args() - 1)->get_root() == root)
+                return true;
+        return false;
+    }
+
+    /**
+       \brief Add a fresh constant that is equal to n, a lambda or an array built from a lambda.
+
+       The array m = store(m, i, L) has the ground consequence select(m, i) = L, but the
+       congruence axiom is built from select(store(m, i, L), i), which the rewriter
+       reduces to L. The axiom becomes true, and nothing connects the table that the
+       model has for m[i] with L. With a constant c = L the axiom is
+       forall k . c[k] = L[k], and model checking finds the indices where they differ.
+    */
+    void theory_array_full::name_stored_lambda(enode* n) {
+        for (enode* sib : *n)
+            if (is_uninterp_const(sib->get_expr()))
+                return;
+        app* name = nullptr;
+        if (!m_lambda_names.find(n->get_expr(), name)) {
+            name = m.mk_fresh_const("lambda", n->get_sort());
+            m_lambda_names_pinned.push_back(n->get_expr());
+            m_lambda_names_pinned.push_back(name);
+            m_lambda_names.insert(n->get_expr(), name);
+        }
+        ctx.internalize(name, false);
+        ctx.mark_as_relevant(name);
+        literal eq = mk_eq(name, n->get_expr(), true);
+        ctx.mark_as_relevant(eq);
+        assert_axiom(eq);
+        assert_congruent(n, ctx.get_enode(name));
     }
 
     bool theory_array_full::has_non_beta_as_array() {

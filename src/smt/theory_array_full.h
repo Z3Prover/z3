@@ -45,6 +45,7 @@ namespace smt {
         static unsigned const m_default_const_fingerprint = UINT_MAX - 115;
         static unsigned const m_default_as_array_fingerprint = UINT_MAX - 116;
         static unsigned const m_default_lambda_fingerprint = UINT_MAX - 117;
+        static unsigned const m_lambda_bool_indices_fingerprint = UINT_MAX - 119;
         static unsigned const m_choice_fingerprint = UINT_MAX - 118;
 
     protected:
@@ -92,7 +93,14 @@ namespace smt {
         enode_vector m_as_array;
         enode_vector m_lambdas;
         bool instantiate_lambda_defaults();
+        bool instantiate_lambda_at_bool_indices(enode* n);
         bool assert_lambda_congruence();
+        // Constants that name the lambdas stored in other arrays.
+        obj_map<expr, app*> m_lambda_names;
+        expr_ref_vector m_lambda_names_pinned;
+        void name_stored_lambda(enode* n);
+        bool is_stored_value(enode* n);
+        bool has_input_forall() const;
         bool has_non_beta_as_array();
         bool is_supported_array_eq(enode* p);
 
