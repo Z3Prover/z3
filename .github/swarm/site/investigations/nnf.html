@@ -33,10 +33,10 @@
     <tr><td>quant-intro</td><td>If A and B have equal truth in every environment extended by the same typed binder tuple, then Q(bs,A) and Q(bs,B) have equal truth for Q=forall or exists.</td><td><code>quantifier_ok true</code> checks the exact body premise, binder lists, kind and Boolean results. <code>lemma_quantifier_ok</code> reads the premise at <code>rev(bs) ++ scope</code>, not just the closed root scope.</td></tr>
   </tbody></table>
   <p>Inspect pinned
-    <a href="https://github.com/Z3Prover/z3/blob/2330c93b7647feac4955824644114c0920fba521/fstar/Z3NnfReplay.fst#L350-L386">local recognizers</a>,
-    <a href="https://github.com/Z3Prover/z3/blob/2330c93b7647feac4955824644114c0920fba521/fstar/Z3NnfReplay.fst#L1072-L1142">inner-step dispatch</a>,
-    <a href="https://github.com/Z3Prover/z3/blob/2330c93b7647feac4955824644114c0920fba521/fstar/Z3NnfReplay.fst#L1240-L1270">replay and coverage guards</a> and
-    <a href="https://github.com/Z3Prover/z3/blob/2330c93b7647feac4955824644114c0920fba521/fstar/Z3NnfReplay.fst#L1693-L1731">the existing quantifier proof</a>.
+    <a href="https://github.com/Z3Prover/z3/blob/2330c93b7647feac4955824644114c0920fba521/fstar/theories/quantifier/Z3.Quantifier.NnfReplay.fst#L350-L386">local recognizers</a>,
+    <a href="https://github.com/Z3Prover/z3/blob/2330c93b7647feac4955824644114c0920fba521/fstar/theories/quantifier/Z3.Quantifier.NnfReplay.fst#L1072-L1142">inner-step dispatch</a>,
+    <a href="https://github.com/Z3Prover/z3/blob/2330c93b7647feac4955824644114c0920fba521/fstar/theories/quantifier/Z3.Quantifier.NnfReplay.fst#L1240-L1270">replay and coverage guards</a> and
+    <a href="https://github.com/Z3Prover/z3/blob/2330c93b7647feac4955824644114c0920fba521/fstar/theories/quantifier/Z3.Quantifier.NnfReplay.fst#L1693-L1731">the existing quantifier proof</a>.
     A new truth-table proof is not the first repair to try for the demonstrated cases below.</p>
   <h3>Node-by-node worklist, rather than a family-level guess</h3>
   <table><thead><tr><th>Pinned input / query 1</th><th>Demonstrated first blocker</th><th>Action and falsifiable success criterion</th></tr></thead><tbody>
@@ -177,14 +177,14 @@ M,r |= N-(F)  iff  M,r |= not F</pre>
   <p>All source links below are pinned to the measured checker. The inspected NNF replay file has
     the same Git blob at that pin and at the reporting implementation's base.</p>
   <table><thead><tr><th>Proof obligation</th><th>Existing implementation</th><th>What can still prevent replay?</th></tr></thead><tbody>
-    <tr><td>Polarity and local Boolean/quantifier laws</td><td><a href="https://github.com/Z3Prover/z3/blob/322d35f6cd02da41381ace91e4d2e04ad89d202f/fstar/Z3NnfReplay.fst#L130-L151">Documented calculus</a>;
-      <a href="https://github.com/Z3Prover/z3/blob/322d35f6cd02da41381ace91e4d2e04ad89d202f/fstar/Z3NnfReplay.fst#L374-L385">quantifier_ok / nnf_ok</a>;
-      <a href="https://github.com/Z3Prover/z3/blob/322d35f6cd02da41381ace91e4d2e04ad89d202f/fstar/Z3NnfReplay.fst#L3752-L3790">lemma_entry_at</a></td><td>Wrong child polarity/order, missing premises, noncanonical declaration, or unsupported target shape. The core laws are not missing wholesale.</td></tr>
-    <tr><td>Scope and certificate dependency discipline</td><td><a href="https://github.com/Z3Prover/z3/blob/322d35f6cd02da41381ace91e4d2e04ad89d202f/fstar/Z3NnfReplay.fst#L1154-L1253">well_indexed, steps_ok, replay_with</a></td><td>Forward/invalid premise IDs, untyped or conflicting demanded scopes, a mismatched root judgement, or exhausted work. Malformed IDs are rejected, not a coverage success.</td></tr>
-    <tr><td>Supported nested steps depend on the certificate root</td><td><a href="https://github.com/Z3Prover/z3/blob/322d35f6cd02da41381ace91e4d2e04ad89d202f/fstar/Z3NnfReplay.fst#L1070-L1120">entry_ok</a></td><td>rewrite, elim-unused, der and pull-quant require the scoped mode of a quant-intro root. Their existence elsewhere in the checker does not mean they are admitted under an NNF root.</td></tr>
-    <tr><td>Skolem equations and typed dependencies</td><td><a href="https://github.com/Z3Prover/z3/blob/322d35f6cd02da41381ace91e4d2e04ad89d202f/fstar/Z3NnfReplay.fst#L1107-L1125">sk / all_typed gates</a>;
-      <a href="https://github.com/Z3Prover/z3/blob/322d35f6cd02da41381ace91e4d2e04ad89d202f/fstar/Z3NnfSkolemTests.fst#L1-L57">existing dependent-Skolem and countermodel tests</a></td><td>Absent certified closure, witness freshness/cycle failure, or dependency indices interpreted at the wrong sorts. Existing fixtures already cover several such cases; they do not prove the current residuals have the same cause.</td></tr>
-    <tr><td>Outer pending classification</td><td><a href="https://github.com/Z3Prover/z3/blob/322d35f6cd02da41381ace91e4d2e04ad89d202f/fstar/Z3SortedProof.fst#L3275-L3330">nnf_verdict / check_node_cached</a></td><td>Unreplayed falls through to other semantic checks; if none succeeds, this outer node adds a pending obligation. A nested failure can therefore surface as nnf-neg.</td></tr>
+    <tr><td>Polarity and local Boolean/quantifier laws</td><td><a href="https://github.com/Z3Prover/z3/blob/322d35f6cd02da41381ace91e4d2e04ad89d202f/fstar/theories/quantifier/Z3.Quantifier.NnfReplay.fst#L130-L151">Documented calculus</a>;
+      <a href="https://github.com/Z3Prover/z3/blob/322d35f6cd02da41381ace91e4d2e04ad89d202f/fstar/theories/quantifier/Z3.Quantifier.NnfReplay.fst#L374-L385">quantifier_ok / nnf_ok</a>;
+      <a href="https://github.com/Z3Prover/z3/blob/322d35f6cd02da41381ace91e4d2e04ad89d202f/fstar/theories/quantifier/Z3.Quantifier.NnfReplay.fst#L3752-L3790">lemma_entry_at</a></td><td>Wrong child polarity/order, missing premises, noncanonical declaration, or unsupported target shape. The core laws are not missing wholesale.</td></tr>
+    <tr><td>Scope and certificate dependency discipline</td><td><a href="https://github.com/Z3Prover/z3/blob/322d35f6cd02da41381ace91e4d2e04ad89d202f/fstar/theories/quantifier/Z3.Quantifier.NnfReplay.fst#L1154-L1253">well_indexed, steps_ok, replay_with</a></td><td>Forward/invalid premise IDs, untyped or conflicting demanded scopes, a mismatched root judgement, or exhausted work. Malformed IDs are rejected, not a coverage success.</td></tr>
+    <tr><td>Supported nested steps depend on the certificate root</td><td><a href="https://github.com/Z3Prover/z3/blob/322d35f6cd02da41381ace91e4d2e04ad89d202f/fstar/theories/quantifier/Z3.Quantifier.NnfReplay.fst#L1070-L1120">entry_ok</a></td><td>rewrite, elim-unused, der and pull-quant require the scoped mode of a quant-intro root. Their existence elsewhere in the checker does not mean they are admitted under an NNF root.</td></tr>
+    <tr><td>Skolem equations and typed dependencies</td><td><a href="https://github.com/Z3Prover/z3/blob/322d35f6cd02da41381ace91e4d2e04ad89d202f/fstar/theories/quantifier/Z3.Quantifier.NnfReplay.fst#L1107-L1125">sk / all_typed gates</a>;
+      <a href="https://github.com/Z3Prover/z3/blob/322d35f6cd02da41381ace91e4d2e04ad89d202f/fstar/theories/quantifier/Z3.Quantifier.NnfSkolemTests.fst#L1-L57">existing dependent-Skolem and countermodel tests</a></td><td>Absent certified closure, witness freshness/cycle failure, or dependency indices interpreted at the wrong sorts. Existing fixtures already cover several such cases; they do not prove the current residuals have the same cause.</td></tr>
+    <tr><td>Outer pending classification</td><td><a href="https://github.com/Z3Prover/z3/blob/322d35f6cd02da41381ace91e4d2e04ad89d202f/fstar/glue/proof/Z3.Proof.Checker.fst#L3275-L3330">nnf_verdict / check_node_cached</a></td><td>Unreplayed falls through to other semantic checks; if none succeeds, this outer node adds a pending obligation. A nested failure can therefore surface as nnf-neg.</td></tr>
   </tbody></table>
   <h2>5. A concrete proof and repair method</h2>
   <ol>
@@ -198,7 +198,7 @@ M,r |= N-(F)  iff  M,r |= not F</pre>
       Existing outer-family fingerprints alone cannot do this.</li>
     <li>If it is a shape gap, extend the smallest local recognizer and prove its pointwise typed semantic
       lemma. Reuse lemma_boolean_ok / lemma_quantifier_ok and the entry-index induction in
-      <a href="https://github.com/Z3Prover/z3/blob/322d35f6cd02da41381ace91e4d2e04ad89d202f/fstar/Z3NnfReplay.fst#L3968-L4008">lemma_replay_with</a>.
+      <a href="https://github.com/Z3Prover/z3/blob/322d35f6cd02da41381ace91e4d2e04ad89d202f/fstar/theories/quantifier/Z3.Quantifier.NnfReplay.fst#L3968-L4008">lemma_replay_with</a>.
       Quantifiers must quantify over every extended environment; a closed-body fact is insufficient.</li>
     <li>If it is a witness-context gap, prove the fresh dependent model-extension theorem and typed
       substitution/closure bridge before enabling the equation. If it is work exhaustion, measure
@@ -206,13 +206,13 @@ M,r |= N-(F)  iff  M,r |= not F</pre>
       accept on a rule name or increase global proof budgets.</li>
     <li>Add the captured positive certificate and mutants for wrong sign, swapped/missing/duplicate
       premises, captured indices, incorrect binder sorts and nonfresh/cyclic witnesses. Existing
-      <a href="https://github.com/Z3Prover/z3/blob/322d35f6cd02da41381ace91e4d2e04ad89d202f/fstar/Z3NnfReplayTests.fst">NNF tests</a>
+      <a href="https://github.com/Z3Prover/z3/blob/322d35f6cd02da41381ace91e4d2e04ad89d202f/fstar/theories/quantifier/Z3.Quantifier.NnfReplayTests.fst">NNF tests</a>
       and Skolem tests provide patterns. Require full fresh-cache verification/tests, then fewer pending
       obligations on the identical query trace without ACCEPT regressions.</li>
   </ol>
   <h2>6. Why no successful repair is claimed for this round</h2>
   <p>Workers 1 and 4 exported no patch. Workers 2 and 3 exported candidates, but both failed
-    full fresh-cache verification at <code>Z3SortedBv.fst:456, lemma_concat_rewrite</code> with an
+    full fresh-cache verification at <code>theories/bv/Z3.Bv.Soundness.fst:456, lemma_concat_rewrite</code> with an
     SMT resource timeout. That is a measured build-validation blocker in an unchanged bit-vector
     lemma, not evidence that an NNF transformation is false, nor a certified NNF improvement.
     The dashboard retains those distinct outcomes and their raw artifact links.</p>

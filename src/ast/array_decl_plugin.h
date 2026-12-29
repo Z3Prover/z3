@@ -328,5 +328,8 @@ public:
         return s;
     }
 
+    // On success, num_indices is the number of index tuples in the finite domain, below 2^14.
+    static bool has_small_domain(sort* s, unsigned& num_indices);
+
 };
 

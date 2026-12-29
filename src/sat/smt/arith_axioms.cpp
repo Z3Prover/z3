@@ -17,6 +17,7 @@ Author:
 
 #include "sat/smt/euf_solver.h"
 #include "sat/smt/arith_solver.h"
+#include "ast/bv_decl_plugin.h"
 
 
 namespace arith {
@@ -214,6 +215,30 @@ namespace arith {
         add_clause(dgez, neg);
     }
 
+    // x is known to lie in [0, 2^sz) in every model, so (mod x 2^sz) = x.
+    bool solver::is_bv_bounded(expr* x, unsigned sz) {
+        rational r;
+        unsigned sz2 = 0;
+        expr* u = nullptr, * v = nullptr;
+        if (a.is_numeral(x, r))
+            return !r.is_neg() && r < rational::power_of_two(sz);
+        bv_util bv(m);
+        if (bv.is_ubv2int(x, u))
+            return bv.get_bv_size(u) <= sz;
+        if (a.is_mod(x, u, v) && a.is_numeral(v, r))
+            return r.is_pos() && r <= rational::power_of_two(sz);
+        if (a.is_band(x, sz2, u, v) || a.is_shl(x, sz2, u, v) || a.is_lshr(x, sz2, u, v) || a.is_ashr(x, sz2, u, v))
+            return sz2 <= sz;
+        return false;
+    }
+
+    // (mod x 2^sz), or x itself when it is already in range.
+    expr_ref solver::mk_bv_mod(expr* x, unsigned sz) {
+        if (is_bv_bounded(x, sz))
+            return expr_ref(x, m);
+        return expr_ref(a.mk_mod(x, a.mk_int(rational::power_of_two(sz))), m);
+    }
+
     bool solver::check_bv_term(app* n) {
         unsigned sz = 0;
         expr* _x = nullptr, * _y = nullptr;
@@ -236,11 +261,13 @@ namespace arith {
         rational N = rational::power_of_two(sz);
         valx = mod(valx, N);
         valy = mod(valy, N);
-        expr_ref x(a.mk_mod(_x, a.mk_int(N)), m);
-        expr_ref y(a.mk_mod(_y, a.mk_int(N)), m);
+        expr_ref x = mk_bv_mod(_x, sz);
+        expr_ref y = mk_bv_mod(_y, sz);
         SASSERT(0 <= valn && valn < N);
         
         // x mod 2^{i + 1} >= 2^i means the i'th bit is 1.
+        // Bits of x and y are taken from _x and _y: for i < sz,
+        // (mod (mod t 2^sz) 2^{i+1}) = (mod t 2^{i+1}) for every integer t.
         auto bitof = [&](expr* x, unsigned i) { 
             expr_ref r(m);
             expr_ref low_bits(a.mk_mod(x, a.mk_int(rational::power_of_two(i+1))), m);
@@ -255,19 +282,19 @@ namespace arith {
                 bool yb = valy.get_bit(i);
                 bool nb = valn.get_bit(i);
                 if (xb && yb && !nb) {
-                    literal xbit = bitof(x, i);
-                    literal ybit = bitof(y, i);
+                    literal xbit = bitof(_x, i);
+                    literal ybit = bitof(_y, i);
                     literal nbit = bitof(n, i);
                     add_clause(~xbit, ~ybit, nbit);
                 }
                 else if (nb && !xb) {
                     literal nbit = bitof(n, i);
-                    literal xbit = bitof(x, i);
+                    literal xbit = bitof(_x, i);
                     add_clause(~nbit, xbit);
                 }
                 else if (nb && !yb) {
                     literal nbit = bitof(n, i);
-                    literal ybit = bitof(y, i);
+                    literal ybit = bitof(_y, i);
                     add_clause(~nbit, ybit);
                 }
                 else
@@ -354,8 +381,8 @@ namespace arith {
         expr* _x = nullptr, * _y = nullptr;
         VERIFY(a.is_band(n, sz, _x, _y) || a.is_shl(n, sz, _x, _y) || a.is_ashr(n, sz, _x, _y) || a.is_lshr(n, sz, _x, _y));
         rational N = rational::power_of_two(sz);
-        expr_ref x(a.mk_mod(_x, a.mk_int(N)), m);
-        expr_ref y(a.mk_mod(_y, a.mk_int(N)), m);
+        expr_ref x = mk_bv_mod(_x, sz);
+        expr_ref y = mk_bv_mod(_y, sz);
 
         // 0 <= n < 2^sz
 
@@ -396,23 +423,15 @@ namespace arith {
             // y >= sz & x >= 2^{sz-1} => n = -1
             // y = 0 => n = x
             auto signx = mk_literal(a.mk_ge(x, a.mk_int(N/2)));
-            literal large_shift;
-            {
-                expr_ref amount(a.mk_mod(y, a.mk_int(N)), m);
-                large_shift = mk_literal(a.mk_ge(amount, a.mk_int(sz)));
-            }
+            // y is already reduced modulo N.
+            literal large_shift = mk_literal(a.mk_ge(y, a.mk_int(sz)));
             literal result_zero = mk_literal(m.mk_eq(n, a.mk_int(0)));
             add_clause(~large_shift, signx, result_zero);
             {
-                expr_ref lhs(a.mk_mod(y, a.mk_int(N)), m);
-                expr_ref rhs(a.mk_int(sz), m);
-                literal large_shift = mk_literal(a.mk_ge(lhs, rhs));
                 literal result_minus_one = mk_literal(m.mk_eq(n, a.mk_int(N - 1)));
                 add_clause(~large_shift, ~signx, result_minus_one);
             }
-            expr_ref lhs(a.mk_mod(y, a.mk_int(N)), m);
-            expr_ref rhs(a.mk_int(0), m);
-            literal zero_shift = mk_literal(a.mk_eq(lhs, rhs));
+            literal zero_shift = mk_literal(a.mk_eq(y, a.mk_int(0)));
             literal unchanged = mk_literal(m.mk_eq(n, x));
             add_clause(~zero_shift, unchanged);
         }

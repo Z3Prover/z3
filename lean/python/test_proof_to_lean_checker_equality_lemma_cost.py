@@ -383,10 +383,13 @@ class EqualityEliminationTests(unittest.TestCase):
 
     def test_equalities_and_at_most_one_bound_are_answered_without_a_solver(self):
         """Equalities with no bound or one are answered without a z3 solver, true constants among
-        them or not; two bounds are a linear program and still go to one, and so does a query
-        with a disequality among its premises, whatever its bounds (`refute` passes the facts
-        of the input as they are): the elimination passes over a premise that is no equality,
-        so such a query must not reach it."""
+        them or not; two bounds over coefficients other than 1 and -1 are a linear program and
+        still go to one (until iteration 187 the two queries were over difference bounds, x - z
+        <= 0 and z - x <= 0, x - z + 1 <= 0 and z - y <= 0: those are cycles of a graph, pinned
+        as answered without a solver in test_proof_to_lean_checker_difference_lemma_cost.py),
+        and so does a query with a disequality among its premises, whatever its bounds
+        (`refute` passes the facts of the input as they are): the elimination passes over a
+        premise that is no equality, so such a query must not reach it."""
         z3cert, refcheck = checker_modules()
         x, y, z = 2, 4, 6
         xy, yz = ("eq", (((x, 1), (y, -1)), 0), True), ("eq", (((y, 1), (z, -1)), 0), True)
@@ -403,8 +406,9 @@ class EqualityEliminationTests(unittest.TestCase):
             self.assertEqual(answer is not None, refuted, premises)
             if refuted:
                 self.assertTrue(refcheck.farkas_ok(premises, answer), "%s: %s" % (premises, answer))
-        for premises, refuted in (([xy, ("le", (((x, 1), (z, -1)), 0)), ("le", (((x, -1), (z, 1)), 0))], False),
-                                  ([xy, below, ("le", (((y, -1), (z, 1)), 0))], True)):
+        # x = y with x - 2z <= 0 and 2z - x <= 0; with 2x - z + 1 <= 0 and z - 2y <= 0
+        for premises, refuted in (([xy, ("le", (((x, 1), (z, -2)), 0)), ("le", (((x, -1), (z, 2)), 0))], False),
+                                  ([xy, ("le", (((x, 2), (z, -1)), 1)), ("le", (((y, -2), (z, 1)), 0))], True)):
             with solver_checks() as queries:
                 answer = z3cert.farkas(premises)
             self.assertGreaterEqual(queries[0], 1, premises)

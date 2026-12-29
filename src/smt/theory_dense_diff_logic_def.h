@@ -846,7 +846,7 @@ namespace smt {
         rational r;
         expr* x, *y;
         if (m_autil.is_numeral(n, r)) {
-            q += r;
+            q += m * r;
         }
         else if (m_autil.is_add(n)) {
             for (unsigned i = 0; i < to_app(n)->get_num_args(); ++i) {
@@ -1023,11 +1023,11 @@ namespace smt {
                 numeral  a(q);
                 m_assignment[i] = a;
             }
+            r += m_objective_consts[v];
             inf_eps result(rational(0), r);
             blocker = mk_gt(v, result);
             IF_VERBOSE(10, verbose_stream() << blocker << "\n";);
-            r += m_objective_consts[v];
-            return inf_eps(rational(0), r);
+            return result;
         }
         default:
             TRACE(opt, tout << "unbounded\n"; );        
@@ -1059,13 +1059,13 @@ namespace smt {
 
     template<typename Ext>
     expr_ref theory_dense_diff_logic<Ext>::mk_gt(theory_var v, inf_eps const& val) {
-        return mk_ineq(v, val, true);
+        return mk_ineq(v, inf_eps(val) -= m_objective_consts[v], true);
     }
 
     template<typename Ext>
     expr_ref theory_dense_diff_logic<Ext>::mk_ge(
         generic_model_converter& fm, theory_var v, inf_eps const& val) {
-        return mk_ineq(v, val, false);
+        return mk_ineq(v, inf_eps(val) -= m_objective_consts[v], false);
     }
 
     template<typename Ext>

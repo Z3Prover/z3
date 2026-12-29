@@ -1086,6 +1086,7 @@ namespace smt {
 
         void init_model(model_generator & m) override;
         model_value_proc * mk_value(enode * n, model_generator & mg) override;
+        rational get_model_value(theory_var v) const;
 
         // -----------------------------------
         //
