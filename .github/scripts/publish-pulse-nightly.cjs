@@ -2,16 +2,34 @@ const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
 
-async function publish({ github, context, core, artifactDir }) {
+function nightlyRun(context) {
     const run = context.payload.workflow_run;
     const repository = `${context.repo.owner}/${context.repo.repo}`.toLowerCase();
-    if (!run || run.conclusion !== "success" ||
+    if (!run || run.display_title === "Nightly Build (artifacts only)" ||
         run.path?.split("@")[0] !== ".github/workflows/nightly.yml" ||
         run.head_repository?.full_name.toLowerCase() !== repository ||
         run.head_branch !== context.payload.repository.default_branch ||
         !["schedule", "workflow_dispatch"].includes(run.event) ||
         !/^[0-9a-f]{40}$/.test(run.head_sha))
-        throw new Error("Publication requires a successful default-branch nightly build");
+        return null;
+    return run;
+}
+
+async function nightlyDeployed({ github, context }) {
+    const run = nightlyRun(context);
+    if (!run)
+        return false;
+    // Unrelated jobs can fail after deployment. Check this attempt, not an earlier rerun.
+    const jobs = await github.paginate(github.rest.actions.listJobsForWorkflowRunAttempt, {
+        ...context.repo, run_id: run.id, attempt_number: run.run_attempt, per_page: 100,
+    });
+    return jobs.some(job => job.name === "Deploy to GitHub Releases" && job.conclusion === "success");
+}
+
+async function publish({ github, context, core, artifactDir }) {
+    const run = nightlyRun(context);
+    if (!run)
+        throw new Error("Publication requires a default-branch nightly release build");
 
     const source = JSON.parse(fs.readFileSync(path.join(artifactDir, "build", "source.json"), "utf8"));
     if (source.source_sha !== run.head_sha ||
@@ -63,4 +81,4 @@ async function publish({ github, context, core, artifactDir }) {
     return { status: "published" };
 }
 
-module.exports = { publish };
+module.exports = { nightlyDeployed, publish };
