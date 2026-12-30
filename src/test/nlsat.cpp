@@ -16,6 +16,7 @@ Author:
 Notes:
 
 --*/
+#include "api/z3.h"
 #include "nlsat/nlsat_assignment.h"
 #include "nlsat/nlsat_interval_set.h"
 #include "nlsat/nlsat_evaluator.h"
@@ -2934,7 +2935,28 @@ static void tst_limit_sign_regions() {
                     }
 }
 
+// nlqsat resets its nlsat::solver before every check. The reset must keep true_literal true, which stands
+// for an atom that is always true, and must remove the clauses of the last check.
+static void tst_reset() {
+    auto check = [](char const* assertion, char const* expected) {
+        Z3_config cfg = Z3_mk_config();
+        Z3_context ctx = Z3_mk_context(cfg);
+        Z3_del_config(cfg);
+        std::string script = "(set-logic NRA)(set-option :rlimit 1000000)(declare-const x Real)";
+        script += std::string("(assert ") + assertion + ")(check-sat)(check-sat)";
+        std::string result = Z3_eval_smtlib2_string(ctx, script.c_str());
+        Z3_del_context(ctx);
+        // the parameter is global
+        Z3_global_param_set("rlimit", "0");
+        ENSURE(result == expected);
+    };
+    check("(forall ((z Real)) (= (* (+ x z) (- x z)) (- (* x x) (* z z))))", "sat\nsat\n");
+    check("(exists ((z Real)) (and (> (* z z) x) (not (= (* (+ x z) (- x z)) (- (* x x) (* z z))))))", "unsat\nunsat\n");
+    check("(forall ((y Real)) (>= (+ (* y y) x) 0.0))", "sat\nsat\n");
+}
+
 void tst_nlsat() {
+    tst_reset();
     tst_limit_projection();
     tst_limit_regions();
     tst_limit_algebraic();
