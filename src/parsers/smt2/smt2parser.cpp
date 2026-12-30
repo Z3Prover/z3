@@ -1641,9 +1641,11 @@ namespace smt2 {
             check_identifier("invalid indexed identifier, symbol expected");
             symbol r = curr_id();
             next();
+            // parameter(unsigned) stores the value as an int. Larger pseudo-Boolean coefficients stay rational.
+            bool is_pb = r == "pble" || r == "pbge" || r == "pbeq";
             while (!curr_is_rparen()) {
                 if (curr_is_int() || curr_is_bv()) {
-                    if (!curr_numeral().is_unsigned()) {
+                    if (!curr_numeral().is_unsigned() || (is_pb && !curr_numeral().is_int32())) {
                         m_param_stack.push_back(parameter(curr_numeral()));                       
                     }
                     else {

@@ -205,5 +205,28 @@ void tst_api_pb() {
         ENSURE(result == "unsat\n");
     }
 
+    // Coefficients and bounds in [2^31, 2^32) are not negative numbers.
+    {
+        std::string result = Z3_eval_smtlib2_string(ctx, R"(
+            (reset)
+            (declare-const a Bool)
+            (declare-const b Bool)
+            (push)
+            (assert ((_ pbge 2147483648 2147483648) a))
+            (push) (assert (not a)) (check-sat) (pop)
+            (push) (assert a) (check-sat) (pop)
+            (pop)
+            (push)
+            (assert ((_ pble 3000000000 3000000000 3000000000) a b))
+            (push) (assert (and a b)) (check-sat) (pop)
+            (push) (assert (and a (not b))) (check-sat) (pop)
+            (pop)
+            (assert ((_ pbeq 4294967295 4294967295 1) a b))
+            (push) (assert b) (check-sat) (pop)
+            (push) (assert (not b)) (check-sat) (eval a) (pop)
+        )");
+        ENSURE(result == "unsat\nsat\nunsat\nsat\nunsat\nsat\ntrue\n");
+    }
+
     Z3_del_context(ctx);
 }
