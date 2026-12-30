@@ -1640,6 +1640,9 @@ namespace lp {
         dep = ul.lower_bound_witness();
         if (dep != nullptr) {
             auto& p = get_core_solver().m_r_lower_bounds[var];
+            // the lower bound r - delta of a strict optimum does not imply var >= r
+            if (p.y.is_neg())
+                return false;
             value = p.x;
             is_strict = p.y.is_pos();
             return true;
@@ -1659,6 +1662,9 @@ namespace lp {
         dep = ul.upper_bound_witness();
         if (dep != nullptr) {
             auto& p = get_core_solver().m_r_upper_bounds[var];
+            // the upper bound r + delta of a strict optimum does not imply var <= r
+            if (p.y.is_pos())
+                return false;
             value = p.x;
             is_strict = p.y.is_neg();
             return true;
