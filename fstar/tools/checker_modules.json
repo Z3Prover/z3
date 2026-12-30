@@ -530,11 +530,11 @@
     "glue/proof/Z3.Proof.Checker.fst",
     "theories/finite_field/Z3.FiniteField.Tags.fsti",
     "theories/finite_field/Z3.FiniteField.Tags.fst",
+    "theories/quantifier/Z3.Quantifier.NativeRewriteDispatch.fsti",
+    "theories/quantifier/Z3.Quantifier.NativeRewriteDispatch.fst",
     "glue/native/Z3.Native.Api.fsti",
     "glue/native/Z3.Native.Proof.fsti",
-    "glue/native/Z3.Native.Proof.fst",
-    "theories/quantifier/Z3.Quantifier.NativeRewriteDispatch.fsti",
-    "theories/quantifier/Z3.Quantifier.NativeRewriteDispatch.fst"
+    "glue/native/Z3.Native.Proof.fst"
   ],
   "cherry_modules": [
     "util/Z3.Util.IdTable-c.cherry.fst"
