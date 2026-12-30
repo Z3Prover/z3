@@ -28,12 +28,15 @@ Tests:
      (issue #11268)
  29. last_indexof uses element positions, including symbolic-length prefixes
      (issue #11327)
+ 30. replace_all compares finite-set elements as sets and leaves undecided
+     equalities unsimplified (issue #12338)
 --*/
 
 #include "ast/arith_decl_plugin.h"
 #include "ast/array_decl_plugin.h"
 #include "ast/bv_decl_plugin.h"
 #include "ast/ast_pp.h"
+#include "ast/finite_set_decl_plugin.h"
 #include "ast/for_each_expr.h"
 #include "ast/reg_decl_plugins.h"
 #include "ast/rewriter/seq_rewriter.h"
@@ -1227,8 +1230,51 @@ static void tst_identity_replace_all_membership() {
     }
 }
 
+// replace_all compares finite-set elements as sets (issue #12338). When the
+// finite-set rewriter cannot decide whether two elements are equal, the term
+// must stay unsimplified instead of the elements being treated as different.
+static void tst_seq_replace_all_finite_set_values() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    seq_util su(m);
+    arith_util a(m);
+    finite_set_util fsets(m);
+    seq_rewriter srw(m);
+
+    auto unit = [&](expr* e) { return expr_ref(su.str.mk_unit(e), m); };
+    auto singleton = [&](int i) { return expr_ref(fsets.mk_singleton(a.mk_int(i)), m); };
+    auto replace_all = [&](expr* s, expr* p, expr* r) {
+        expr_ref t(m.mk_app(su.get_family_id(), OP_SEQ_REPLACE_ALL, s, p, r), m);
+        return srw.mk_app(to_app(t)->get_decl(), 3, to_app(t)->get_args());
+    };
+
+    expr_ref one = singleton(1), two = singleton(2), three = singleton(3), four = singleton(4);
+    expr_ref union12(fsets.mk_union(one, two), m);
+    expr_ref union21(fsets.mk_union(two, one), m);
+    expr_ref range12(fsets.mk_range(a.mk_int(1), a.mk_int(2)), m);
+    expr_ref empty(su.str.mk_empty(su.str.mk_seq(union12->get_sort())), m);
+
+    // unions in a different order denote the same set, so the occurrence is replaced
+    ENSURE(replace_all(unit(union12), unit(union21), empty) == empty);
+
+    // set.range 1 2 is the same set as {1} u {2}, but this is not decided by the rewriter
+    ENSURE(su.str.is_replace_all(replace_all(unit(range12), unit(union12), empty)));
+
+    // same for nested sets
+    expr_ref nested12(fsets.mk_singleton(union12), m);
+    expr_ref nested21(fsets.mk_singleton(union21), m);
+    expr_ref nested_empty(su.str.mk_empty(su.str.mk_seq(nested12->get_sort())), m);
+    ENSURE(su.str.is_replace_all(replace_all(unit(nested12), unit(nested21), nested_empty)));
+
+    // the second elements {3} and {4} differ, so there is no match although the first is undecided
+    expr_ref source(su.str.mk_concat(unit(union12), unit(three)), m);
+    expr_ref pattern(su.str.mk_concat(unit(range12), unit(four)), m);
+    ENSURE(replace_all(source, pattern, unit(one)) == source);
+}
+
 void tst_seq_rewriter() {
     tst_identity_replace_all_membership();
+    tst_seq_replace_all_finite_set_values();
     tst_fold_summaries();
     tst_map_nth();
     tst_classical_allchar();
