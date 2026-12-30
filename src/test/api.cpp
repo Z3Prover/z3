@@ -56,6 +56,114 @@ static void test_solver_model_completion() {
     Z3_global_param_set("model.completion", "false");
 }
 
+static void test_partial_model_eval() {
+    Z3_config cfg = Z3_mk_config();
+    Z3_context ctx = Z3_mk_context(cfg);
+    Z3_context target = Z3_mk_context(cfg);
+    Z3_del_config(cfg);
+    Z3_solver solver = Z3_mk_simple_solver(ctx);
+    Z3_solver_inc_ref(ctx, solver);
+    Z3_params params = Z3_mk_params(ctx);
+    Z3_params_inc_ref(ctx, params);
+    Z3_params_set_bool(ctx, params, Z3_mk_string_symbol(ctx, "partial"), true);
+    Z3_solver_set_params(ctx, solver, params);
+    Z3_params_dec_ref(ctx, params);
+    ENSURE(Z3_solver_check(ctx, solver) == Z3_L_TRUE);
+    Z3_model partial = Z3_solver_get_model(ctx, solver);
+    Z3_model_inc_ref(ctx, partial);
+    Z3_sort reals = Z3_mk_real_sort(ctx);
+    Z3_ast zero = Z3_mk_int(ctx, 0, reals);
+    Z3_ast one = Z3_mk_int(ctx, 1, reals);
+    Z3_ast div = Z3_mk_div(ctx, one, zero);
+    Z3_ast value;
+    ENSURE(Z3_model_eval(ctx, partial, div, false, &value));
+    ENSURE(!Z3_is_numeral_ast(ctx, value));
+    ENSURE(Z3_model_eval(ctx, partial, div, true, &value));
+    ENSURE(Z3_is_eq_ast(ctx, value, zero));
+    ENSURE(Z3_model_eval(ctx, partial, div, false, &value));
+    ENSURE(!Z3_is_numeral_ast(ctx, value));
+
+    Z3_sort bools = Z3_mk_bool_sort(ctx);
+    Z3_ast x = Z3_mk_const(ctx, Z3_mk_string_symbol(ctx, "x"), bools);
+    Z3_ast y = Z3_mk_const(ctx, Z3_mk_string_symbol(ctx, "y"), bools);
+    Z3_ast all_zero = Z3_mk_const_array(ctx, bools, zero);
+    Z3_ast all_one = Z3_mk_const_array(ctx, bools, one);
+    Z3_ast store_x = Z3_mk_store(ctx, all_zero, x, one);
+    Z3_ast store_y = Z3_mk_store(ctx, store_x, y, one);
+    Z3_ast arrays_eq = Z3_mk_eq(ctx, store_y, all_one);
+    ENSURE(Z3_model_eval(ctx, partial, arrays_eq, false, &value));
+    Z3_solver check = Z3_mk_solver(ctx);
+    Z3_solver_inc_ref(ctx, check);
+    Z3_solver_assert(ctx, check, Z3_mk_xor(ctx, arrays_eq, value));
+    ENSURE(Z3_solver_check(ctx, check) == Z3_L_FALSE);
+    Z3_solver_dec_ref(ctx, check);
+
+    Z3_goal goal = Z3_mk_goal(ctx, true, false, false);
+    Z3_goal_inc_ref(ctx, goal);
+    Z3_model copied = Z3_goal_convert_model(ctx, goal, partial);
+    Z3_model_inc_ref(ctx, copied);
+    ENSURE(Z3_model_eval(ctx, copied, div, false, &value));
+    ENSURE(!Z3_is_numeral_ast(ctx, value));
+    Z3_model_dec_ref(ctx, copied);
+    Z3_goal_dec_ref(ctx, goal);
+
+    Z3_model translated = Z3_model_translate(ctx, partial, target);
+    Z3_model_inc_ref(target, translated);
+    Z3_ast target_div = Z3_translate(ctx, div, target);
+    ENSURE(Z3_model_eval(target, translated, target_div, false, &value));
+    ENSURE(!Z3_is_numeral_ast(target, value));
+    Z3_model_dec_ref(target, translated);
+
+    Z3_model ordinary = Z3_mk_model(ctx);
+    Z3_model_inc_ref(ctx, ordinary);
+    ENSURE(Z3_model_eval(ctx, ordinary, div, false, &value));
+    ENSURE(Z3_is_eq_ast(ctx, value, zero));
+    Z3_model_dec_ref(ctx, ordinary);
+    Z3_model_dec_ref(ctx, partial);
+    Z3_solver_dec_ref(ctx, solver);
+    Z3_del_context(target);
+    Z3_del_context(ctx);
+}
+
+static void test_partial_model_conversion() {
+    Z3_global_param_set("model.partial", "true");
+    Z3_config cfg = Z3_mk_config();
+    Z3_context ctx = Z3_mk_context(cfg);
+    Z3_del_config(cfg);
+    Z3_sort ints = Z3_mk_int_sort(ctx);
+    Z3_ast x = Z3_mk_const(ctx, Z3_mk_string_symbol(ctx, "x"), ints);
+    Z3_ast y = Z3_mk_const(ctx, Z3_mk_string_symbol(ctx, "y"), ints);
+    Z3_ast one = Z3_mk_int(ctx, 1, ints);
+    Z3_ast two = Z3_mk_int(ctx, 2, ints);
+    Z3_ast args[] = { two, y };
+    Z3_ast rhs = Z3_mk_mul(ctx, 2, args);
+    Z3_goal goal = Z3_mk_goal(ctx, true, false, false);
+    Z3_goal_inc_ref(ctx, goal);
+    Z3_goal_assert(ctx, goal, Z3_mk_eq(ctx, x, rhs));
+    Z3_goal_assert(ctx, goal, Z3_mk_ge(ctx, y, one));
+    Z3_tactic tactic = Z3_mk_tactic(ctx, "solve-eqs");
+    Z3_tactic_inc_ref(ctx, tactic);
+    Z3_apply_result result = Z3_tactic_apply(ctx, tactic, goal);
+    Z3_apply_result_inc_ref(ctx, result);
+    ENSURE(Z3_apply_result_get_num_subgoals(ctx, result) == 1);
+    Z3_goal subgoal = Z3_apply_result_get_subgoal(ctx, result, 0);
+    Z3_goal_inc_ref(ctx, subgoal);
+    Z3_model partial = Z3_goal_convert_model(ctx, subgoal, nullptr);
+    Z3_model_inc_ref(ctx, partial);
+    Z3_ast value;
+    ENSURE(Z3_model_eval(ctx, partial, x, false, &value));
+    ENSURE(Z3_is_eq_ast(ctx, value, rhs));
+    ENSURE(Z3_model_eval(ctx, partial, y, false, &value));
+    ENSURE(Z3_is_eq_ast(ctx, value, y));
+    Z3_model_dec_ref(ctx, partial);
+    Z3_goal_dec_ref(ctx, subgoal);
+    Z3_apply_result_dec_ref(ctx, result);
+    Z3_tactic_dec_ref(ctx, tactic);
+    Z3_goal_dec_ref(ctx, goal);
+    Z3_del_context(ctx);
+    Z3_global_param_set("model.partial", "false");
+}
+
 void test_apps() {
     Z3_config cfg = Z3_mk_config();
     Z3_set_param_value(cfg,"MODEL","true");
@@ -1877,6 +1985,8 @@ void tst_api() {
     test_eq2bv_hints();
     test_dt2bv_under_qf_dt();
     test_solver_model_completion();
+    test_partial_model_eval();
+    test_partial_model_conversion();
     test_apps();
     test_mk_app_polymorphic_arity();
     test_mk_quantifier_const_loose_bound_variables();
