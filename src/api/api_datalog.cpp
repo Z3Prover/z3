@@ -367,6 +367,7 @@ extern "C" {
         ast_manager& m = mk_c(c)->m();
         dl_collected_cmds coll(m);
         cmd_context ctx(false, &m);
+        ctx.set_restore_global_params(false);
         install_dl_collect_cmds(coll, ctx);
         ctx.set_ignore_check(true);
         if (!parse_smt2_commands(ctx, s)) {

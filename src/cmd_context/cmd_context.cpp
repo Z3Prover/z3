@@ -17,7 +17,9 @@ Notes:
 --*/
 
 #include<signal.h>
+#include<algorithm>
 #include "util/tptr.h"
+#include "util/env_params.h"
 #include "util/cancel_eh.h"
 #include "util/scoped_ctrl_c.h"
 #include "util/dec_ref_util.h"
@@ -699,6 +701,7 @@ cmd_context::~cmd_context() {
     m_mcs.reset();
     m_solver = nullptr;
     m_check_sat_result = nullptr;
+    restore_global_params();
 }
 
 void cmd_context::set_cancel(bool f) {
@@ -725,6 +728,41 @@ void cmd_context::set_opt(opt_wrapper* opt) {
     m_opt->set_logic(m_logic);
     if (m_preferred)
         m_opt->set_preferred(m_preferred.get());
+}
+
+void cmd_context::set_global_param(symbol const & name, char const * value) {
+    std::string n = name.str();
+    if (m_restore_global_params &&
+        std::none_of(m_saved_global_params.begin(), m_saved_global_params.end(),
+                     [&](saved_global_param const & s) { return s.m_name == n; })) {
+        saved_global_param s;
+        s.m_name = n;
+        s.m_was_set = gparams::get_explicit_value(n.c_str(), s.m_value);
+        m_saved_global_params.push_back(std::move(s));
+    }
+    gparams::set(name, value);
+    env_params::updt_params();
+    global_params_updated();
+}
+
+// Undo set-option updates in reverse order, so the first recorded state of a parameter wins
+// also when it was set under different spellings.
+void cmd_context::restore_global_params() {
+    if (m_saved_global_params.empty())
+        return;
+    for (auto it = m_saved_global_params.rbegin(); it != m_saved_global_params.rend(); ++it) {
+        try {
+            if (it->m_was_set)
+                gparams::set(it->m_name.c_str(), it->m_value.c_str());
+            else
+                gparams::unset(it->m_name.c_str());
+        }
+        catch (z3_exception &) {
+            // the value was accepted before, so this is not expected
+        }
+    }
+    m_saved_global_params.clear();
+    env_params::updt_params();
 }
 
 void cmd_context::global_params_updated() {

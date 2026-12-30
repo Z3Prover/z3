@@ -24,6 +24,7 @@ Notes:
 #include "util/map.h"
 #include "util/rational.h"
 #include <charconv>
+#include <iomanip>
 
 static DECLARE_MUTEX(gparams_mux);
 
@@ -498,6 +499,44 @@ public:
         throw exception(std::move(strm).str());
     }
 
+    bool get_explicit_value(char const * name, std::string & value) {
+        std::string m, p;
+        normalize(name, m, p);
+        lock_guard lock(*gparams_mux);
+        symbol sp(p.c_str());
+        params_ref * ps = nullptr;
+        param_descrs * d = nullptr;
+        if (!m[0]) {
+            ps = &m_params;
+            d = &get_param_descrs();
+        }
+        else if (!m_module_params.find(m.c_str(), ps) || !get_module_param_descr(m, d))
+            return false;
+        if (!ps->contains(sp))
+            return false;
+        if (d->get_kind(sp) == CPK_DOUBLE) {
+            // the default display of doubles is not precise enough to restore the value
+            std::ostringstream buffer;
+            buffer << std::setprecision(17) << ps->get_double(sp, 0.0);
+            value = std::move(buffer).str();
+        }
+        else
+            value = get_value(*ps, p);
+        return true;
+    }
+
+    void unset(char const * name) {
+        std::string m, p;
+        normalize(name, m, p);
+        lock_guard lock(*gparams_mux);
+        symbol sp(p.c_str());
+        params_ref * ps = nullptr;
+        if (!m[0])
+            m_params.reset(sp);
+        else if (m_module_params.find(m.c_str(), ps))
+            ps->reset(sp);
+    }
+
     // unfortunately, params_ref is not thread safe
     // so better create a local copy of the parameters.
     params_ref get_module(char const* module_name) {
@@ -700,6 +739,16 @@ void gparams::register_module_descr(char const * module_name, char const * descr
 params_ref gparams::get_module(char const * module_name) {
     SASSERT(g_imp);
     return g_imp->get_module(module_name);
+}
+
+bool gparams::get_explicit_value(char const * name, std::string & value) {
+    SASSERT(g_imp);
+    return g_imp->get_explicit_value(name, value);
+}
+
+void gparams::unset(char const * name) {
+    SASSERT(g_imp);
+    g_imp->unset(name);
 }
 
 

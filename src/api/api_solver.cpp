@@ -361,6 +361,7 @@ extern "C" {
         auto& solver = *to_solver(s);
         if (!solver.m_cmd_context) {
             solver.m_cmd_context = alloc(cmd_context, false, &(mk_c(c)->m()));
+            solver.m_cmd_context->set_restore_global_params(false);
             install_proof_cmds(*solver.m_cmd_context);            
         }
         auto& ctx = solver.m_cmd_context;
@@ -1114,6 +1115,7 @@ extern "C" {
 
         if (!solver.m_cmd_context) {
             solver.m_cmd_context = alloc(cmd_context, false, &(mk_c(c)->m()));
+            solver.m_cmd_context->set_restore_global_params(false);
             install_proof_cmds(*solver.m_cmd_context);            
         }
 
