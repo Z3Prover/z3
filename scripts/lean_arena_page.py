@@ -192,7 +192,7 @@ def benchmark_section(benchmarks, records, revision):
         return ""
     tests = {rule["key"]: f"https://github.com/Z3Prover/z3/tree/{revision}/lean/python/data/arena/rules/{rule['slug']}"
              for rule in records if rule["tests"]}
-    data = json.dumps(dict(formats=benchmarks["formats"], tests=tests), ensure_ascii=False).replace("<", "\\u003c")
+    data = json.dumps(dict(formats=benchmarks["formats"], labels=benchmarks.get("labels", {}), tests=tests), ensure_ascii=False).replace("<", "\\u003c")
     graphs = []
     for proofs in benchmarks["formats"]:
         families = proofs["families"].values()

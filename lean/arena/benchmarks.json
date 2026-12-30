@@ -1,6 +1,12 @@
 {
  "timestamp": "2026-12-30T02:07:12+00:00",
  "revision": "698f322e114ea195154cf835d305eb568f12f145",
+ "labels": {
+  "log nla-unsupported": [
+   "nla (no evidence from Z3)",
+   "A lemma of Z3's nonlinear arithmetic solver that Z3 logs as nla-unsupported, because it has no evidence for it in a form it can write down. The Lean exporter looks for its own evidence, and rejects a proof that relies on a lemma without any."
+  ]
+ },
  "formats": [
   {
    "key": "smt-clause-log-nopp",
@@ -4474,7 +4480,7 @@
      [
       "QF_NIA",
       "log nla-unsupported",
-      "M-159.6 -9.5L-611.8 -99.7"
+      "M-159.6 -10.1L-314.9 -43.2L-343.4 -49.3L-370.3 -55L-395.8 -60.4L-419.7 -65.4L-442.1 -70.1L-463.1 -74.5L-482.5 -78.5L-500.3 -82.2L-516.7 -85.6L-531.6 -88.6L-544.9 -91.3L-556.8 -93.7L-567.1 -95.7L-575.9 -97.4L-583.2 -98.7L-589 -99.7"
      ],
      [
       "QF_NIA",
