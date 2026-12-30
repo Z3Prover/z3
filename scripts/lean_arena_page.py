@@ -8,6 +8,7 @@ from html import escape
 import json
 from math import cos, pi, sin
 from pathlib import Path
+import re
 
 from lean_proof_summary import ARENA_COLUMNS, arena_results, arena_rule_label
 
@@ -52,6 +53,75 @@ def acceptance(test):
     if states == {"ACCEPT"}:
         return "all"
     return "some" if states & {"ACCEPT", "PARTIAL"} else "none"
+
+
+# What the messages of the refused steps mean. A message without an entry is shown as it is.
+GAPS = [
+    (r"^quantified formulas:", "Quantified formulas (\u2200, \u2203) cannot be stated in Lean yet"),
+    (r"^equisatisfiability \(~\):", "Steps that only preserve satisfiability (~), such as the introduction of "
+                                    "Skolem functions, cannot be stated in Lean yet"),
+    (r"^the entry lists no literals:", "The clause of a quantifier instance is only inside its hint, which is not read yet"),
+    (r"^unsupported sort: BitVec", "Steps over bit-vectors of this form are not supported"),
+    (r"^th-lemma without a replayable theory hint: array", "Array lemmas of the older proof format have no hint to replay"),
+    (r"^unsupported term congruence", "Congruence over this kind of term, such as an array read, is not supported"),
+    (r"^the cut-out step is not valid SMT-LIB:", "The step uses symbols internal to Z3, so it cannot be tested by itself"),
+]
+REJECTED = "A step of Z3 was rejected, not just unsupported: possibly a defect of the exporter or the checker"
+ONE_ROUTE = "Checked by the Lean scripts only: the verified checker does not read these steps of the older proof format yet"
+UNTESTED = "No case makes Z3 use the rule yet, so nothing is known"
+
+
+def gap(result):
+    """Why a route did not accept a step, in words."""
+    if result["outcome"] != "UNSUPPORTED":
+        return REJECTED
+    detail = result.get("detail") or "Unsupported, without a reason"
+    return next((text for pattern, text in GAPS if re.search(pattern, detail)), detail[:200])
+
+
+def gaps(records):
+    """[(gap, rules without any accepted step, rules with some)], the gaps of most rules first. A
+    step is a gap when no route accepts it; its reason is the verified checker's if that ran."""
+    found = {}
+    for rule in records:
+        reasons, accepted = set(), False
+        for step in rule.get("instances", ()):
+            routes = [route for route in (step.get("verified"), step) if route and route.get("outcome")]
+            if any(route["outcome"] == "ACCEPTED" for route in routes):
+                accepted = True
+            elif routes and routes[0]["outcome"] != "SKIPPED":
+                reasons.add(gap(routes[0]))
+        for reason in reasons:
+            found.setdefault(reason, ([], []))[accepted].append(rule)
+    rows = sorted(((reason, *rules) for reason, rules in found.items()),
+                  key=lambda row: (-len(row[1]) - len(row[2]), row[0]))
+    one_route = [rule for rule in records if rule["verified"] == "N/A" and rule["status"] in ("ACCEPT", "PARTIAL")]
+    untested = [rule for rule in records if not rule["tests"]]
+    return rows + [row for row in ((ONE_ROUTE, [], one_route), (UNTESTED, untested, [])) if row[1] or row[2]]
+
+
+def gap_table(records, revision):
+    def names(rules):
+        labels = [f'<code>{escape(rule["key"])}</code>' for rule in rules]
+        return ", ".join(link(label, revision, rule) if rule["tests"] else label
+                         for label, rule in zip(labels, rules)) or "-"
+
+    rows = [f'<tr><th scope="row">{escape(reason)}</th><td>{names(none)}</td><td>{names(some)}</td></tr>'
+            for reason, none, some in gaps(records)]
+    if not rows:
+        return ""
+    return f"""<h2>What Lean cannot check yet</h2>
+<p>Grouped by the reason recorded for each refused step. A rule can have more than one gap.</p>
+<div class="results">
+<table class="gaps">
+<thead><tr><th scope="col">Gap</th><th scope="col">Rules with no accepted step</th>
+<th scope="col">Rules with some accepted steps</th></tr></thead>
+<tbody>
+{chr(10).join(rows)}
+</tbody>
+</table>
+</div>
+<h2>Results by rule</h2>"""
 
 
 def rule_graphic(rule, revision):
@@ -153,6 +223,8 @@ def page(data, revision):
     border-radius: 50%; border: 1px solid GrayText; }}
   .results {{ overflow-x: auto; }}
   table {{ width: 100%; border-collapse: collapse; }}
+  .gaps th[scope=row] {{ width: 40%; font-weight: normal; }}
+  .gaps td, .gaps th {{ vertical-align: top; }}
   th, td {{ text-align: left; padding: .5rem; border-bottom: 1px solid GrayText; }}
 </style>
 <main>
@@ -163,6 +235,7 @@ def page(data, revision):
 <p><strong>{accepted["all"]} of {cases} cases fully accepted by Lean</strong>, {accepted["some"]} in part,
 {accepted["none"]} not at all. The cases target {targeted} of {len(results)} catalog rules.</p>
 <p>{passed}/{cases} cases as expected: a case may record that Lean does not support its rule yet.</p>
+{gap_table(records, revision)}
 <p>Each disk is one inference rule: Lean scripts on the left, verified checker on the right.
 Dots show observed case results. A white outline on a dot marks a case that missed its expectations.
 A dashed disk means no rule step was observed. Hover over a disk or dot for its status; click a disk for

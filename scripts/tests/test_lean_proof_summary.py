@@ -15,7 +15,7 @@ import unittest
 _ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(_ROOT / "scripts"))
 import lean_proof_summary  # noqa: E402
-from lean_arena_page import page, rule_graphic  # noqa: E402
+from lean_arena_page import gaps, page, rule_graphic, ONE_ROUTE, REJECTED, UNTESTED  # noqa: E402
 
 _UNITTEST_LOG = """\
 test_a (test_proof_to_lean_uf.TestUF.test_a) ... ok
@@ -209,6 +209,30 @@ class TestLeanProofSummary(unittest.TestCase):
         table = html[html.index("<table>"):]
         self.assertLess(table.index("Accepted by Lean</th>"), table.index("as expected"))
         self.assertIn("<td>Legacy</td><td>2/6</td><td><a ", table)
+
+    def test_public_page_groups_the_gaps_by_their_reason(self):
+        def rule(key, status, verified, *steps):
+            return dict(key=key, slug=key, group="Legacy", status=status, verified=verified, instances=list(steps),
+                        tests=[dict(name="t", problems=[], observed={})] if steps else [])
+
+        accepted, rejected = dict(outcome="ACCEPTED"), dict(outcome="REJECTED", detail="bad premises at node 7")
+        quantified = dict(outcome="UNSUPPORTED", detail="quantified formulas: the Lean checker states others only")
+        unknown = dict(outcome="UNSUPPORTED", detail="something <new>")
+        records = [rule("mp", "PARTIAL", "N/A", accepted, quantified), rule("der", "UNSUPPORTED", "N/A", quantified),
+                   rule("trans", "PARTIAL", "N/A", accepted, rejected), rule("goal", "NO CASE", "N/A"),
+                   rule("log bv", "UNSUPPORTED", "ACCEPT", dict(quantified, verified=accepted)),  # one route is enough
+                   rule("log x", "UNSUPPORTED", "UNSUPPORTED", dict(quantified, verified=unknown))]
+        found = {reason: ([r["key"] for r in none], [r["key"] for r in some]) for reason, none, some in gaps(records)}
+        self.assertEqual(found.pop("something <new>"), (["log x"], []))
+        self.assertEqual(found.pop(REJECTED), ([], ["trans"]))
+        self.assertEqual(found.pop(ONE_ROUTE), ([], ["mp", "trans"]))
+        self.assertEqual(found.pop(UNTESTED), (["goal"], []))
+        (reason, rules), = found.items()
+        self.assertIn("Quantified formulas", reason)
+        self.assertEqual(rules, (["der"], ["mp"]))
+        html = page({"timestamp": "2026-12-17T02:00:00+00:00", "rows": records}, "abc123")
+        self.assertIn("something &lt;new&gt;", html)
+        self.assertLess(html.index("What Lean cannot check yet"), html.index("Results by rule"))
 
     def test_public_page_is_rendered_from_the_recorded_results(self):
         results = _ROOT / "lean/arena/results.json"
