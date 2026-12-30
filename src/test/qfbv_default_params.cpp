@@ -214,7 +214,11 @@ static void tst_defaults_unchanged() {
     ast_manager m;
     reg_decl_plugins(m);
     tactic_ref t = mk_qfbv_tactic(m, params_ref());
-    std::vector<std::string> ls = display_leaves(*t, params_ref());
+    std::vector<std::string> ls;
+    // steps that are off by default (qfbv.preamble.arena_pipeline) display as skip
+    for (auto const & l : display_leaves(*t, params_ref()))
+        if (l.compare(0, 4, "skip") != 0 || l.find(" disabled") == std::string::npos)
+            ls.push_back(l);
     bool ok = ls.size() == std::size(expected);
     for (unsigned i = 0; ok && i < ls.size(); ++i) {
         erase_all(ls[i], " (default)");
@@ -244,8 +248,9 @@ static void tst_display_default_mode() {
     ENSURE(text.find("not parseable") == std::string::npos);
     // the tactic language has no scopes: they are not shown
     ENSURE(text.find("scope") == std::string::npos);
-    // every step is on by default
-    ENSURE(text.find("skip") == std::string::npos);
+    // every step but qfbv.preamble.arena_pipeline is on by default
+    size_t skip = text.find("skip");
+    ENSURE(skip != std::string::npos && text.find("skip", skip + 1) == std::string::npos);
     ENSURE(text.find("bv-canonical-sums") != std::string::npos);
     // round trip: the output parses and displays as itself
     ensure_round_trip(text);
@@ -256,6 +261,7 @@ static void tst_display_default_mode() {
     ENSURE(a.find("(default)") != std::string::npos);
     // and names the scopes
     ENSURE(a.find("scope qfbv.preamble.canonical_sums disabled") == std::string::npos);
+    ENSURE(a.find("scope qfbv.preamble.arena_pipeline disabled") != std::string::npos);
     for (char const * sc : { "qfbv", "qfbv.preamble", "qfbv.preamble.solve_eqs", "qfbv.preamble.simp2", "qfbv.preamble.hoist",
                              "qfbv.preamble.canonical_sums" }) {
         std::string h = std::string("scope ") + sc;

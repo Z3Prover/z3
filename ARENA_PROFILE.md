@@ -23340,3 +23340,37 @@ Observed hotspots and implemented improvements:
 7. Bit-vector numeral declarations are cached by (width, value) like small Int numerals (`mk_num_decl` was 6% of sage/app7).
 
 Remaining: Sage2 and spear losses are dominated by SAT search variance (for example Sage2/bench_911 needs 3.4k conflicts with legacy bv rules and 345k with arena's, but many unrelated toggles also bring it back to 3-8k); sage/app7 rewrites 329k times on 210k nodes where legacy changes almost nothing.
+## arena-pipeline in the QF_BV preamble: exact chunked use counts, false-root exits: 2026-12-31 (on top of a14b035dc)
+
+Source identity: branch `arena`, parent a14b035dc. Windows ARM64 Release, Ninja, `-j 6`, incremental builds (arena library, `shell`, `test-arena`, `test-z3` relinks; not separately timed). Basis: CoZ3 run-1571 (arena-simplify @a14b035d, 128 workers): 40,853 solved, 0 unknown, against run-1569 simplify 41,040 and run-1568 arena-simplify @877abe37 40,625 (222 unknown); 1571 vs 1569 gained 533 / lost 720 (Sage2 404/402, spear 79/164, Sydr 0/47).
+
+| phase | command / receipt | wall s | notes |
+|---|---|---:|---|
+| suites | `test-arena` arena_rewriter / rewrite_arena / arena_bv_sharing / arena_seq_rewriter / arena_theory_plugins | 4.38 / 0.07 / 0.06 / 0.03 / 0.02 | all PASS, with new `arena_equation_wide_use_scans` and `arena_equation_inconsistent_stops` |
+| unit | `test-z3 qfbv_default_params bv_canonical_sums psmt` | psmt 372.3, others < 2 | PASS; the new off-by-default row is covered by `tst_rows_live` |
+| exactness check | temporary brute-force per-assertion recount (removed) on 60 random files and sage/app7 bench_110 (multi-chunk) | - | 0 mismatches |
+| local random sample | 1,000 random QF_BV files, `-T:5`, 12 jobs, `tactic.arena_simplify=true` | 141-358 per pass | see table below |
+| local lost / slow sets | 1,185 run-1568 losses, 1,228 >2x-slower files | 690 / 153 | switch on vs off |
+| profiling | `/DEBUG:FULL` relink, VSDiagnostics, `xperf -butterfly` on solve-eqs-arena x3 (sage/app7 bench_110) | 12 sample | normalize_query 62%, candidates 20% (count_uses 4.6% after the fix) |
+
+Pipeline variants on the random sample (solved / summed time, `qfbv` = arena-simplify preamble):
+
+```
+variant                                   before fixes     after fixes
+qfbv                                      897  841 s       901  819 s
+then arena-pipeline qfbv                  875 1023 s       903  904 s
+  + arena_query_lookahead                 873 1061 s       890 1028 s
+  + arena_lookahead (local)               848 1192 s       -
+then simplify arena-pipeline qfbv         -                905  799 s
+qfbv.preamble.arena_pipeline.enabled      -                903  791 s   (gain 15 / loss 13; 2x faster 24 / slower 28)
+  lost set (1,185)                                         765 -> 811   4463 -> 3721 s (2x faster 123 / slower 7)
+  slow set (1,228)                                         1212 -> 1217  965 -> 789 s (2x faster 107 / slower 11)
+```
+
+Observed hotspots and implemented improvements:
+
+1. Use counts of solve-eqs candidates were exact only while one bitset of all assertions per node fit 4M words; beyond that each assertion's cone was walked separately, quadratic when assertions share a large DAG (sage/app7: 4,309 assertions over 150k nodes, 23.9M visits, 1.9 s of a 4 s pipeline). `count_uses` now resolves all proposals in one batch: CSR edge lists, then reach bitsets over assertion chunks sized to the same bound, accumulating totals and answering own-assertion counts while the chunk is resident. Counts and decisions are unchanged (167 substitutions on bench_110 before and after); visits 23.9M -> 1.19M, pipeline 4.05 s -> 2.45 s. z3's `vector::reserve` resizes: the old bucket array was padded with null entries; the new code does not reserve.
+2. A query normalized to false no longer runs solve-eqs phases or the lookahead/linear/sharing passes (unless a `must` symbol still has to be eliminated), and `normalize_query` stops at a root rewritten to false.
+3. arena-pipeline is a new QF_BV preamble step after the first simplify, off by default: `tactic.qfbv.preamble.arena_pipeline.enabled=true`. Running simplify first lets local rewriting decide goals that whole-query normalization reaches only after many steps (sage/app7 bench_1114: 165k pipeline steps before the false root against 29k for arena-simplify). Query and local lookahead were net losses in every configuration measured, so they stay off (global `rewriter.arena_query_lookahead` still reaches the step).
+
+Remaining: the pipeline's whole-query renormalization after each solve-eqs phase is now its main cost; sage/app7 is still 2-4x slower with the pipeline. Sage2 gains and losses remain SAT variance.

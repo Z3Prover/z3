@@ -1284,6 +1284,13 @@ void arena_rewriter::normalize_query(std::function<void()> const& step,
                 step();
                 a.replace(n, result, rule);
                 if (permanent) a.forget_undo();
+                // A false root makes the query unsatisfiable: the remaining rewrites cannot
+                // change that, and each one preserves equivalence (sage/app7: 198k steps
+                // after the first false root, against 29k for arena-simplify).
+                if (m_imp->b.is_false(a.find(n)) && a.is_root(a.find(n))) {
+                    check_state();
+                    return;
+                }
             }
             else {
                 a.rollback(mark);

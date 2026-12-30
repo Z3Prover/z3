@@ -3767,6 +3767,63 @@ static void arena_equation_shared_use_scans() {
     ENSURE(solver.arena().check_invariant());
 }
 
+static void arena_equation_wide_use_scans() {
+    // Many assertions sharing a DAG whose per-node assertion bitsets exceed one block: the
+    // counts are taken in assertion chunks, not by a walk of the DAG per assertion.
+    ast_manager m;
+    reg_decl_plugins(m);
+    bv_util bv(m);
+    sort_ref bv_sort(bv.mk_sort(16), m);
+    func_decl_ref f(m.mk_func_decl(symbol("wide-scan-f"), bv_sort, bv_sort, bv_sort), m);
+    func_decl_ref p(m.mk_func_decl(symbol("wide-scan-p"), bv_sort, m.mk_bool_sort()), m);
+    params_ref params;
+    params.set_bool("arena_solve_eqs_cost", false);
+    arena::solve_eqs_arena solver(m, params);
+    unsigned const leaves = 1u << 15, count = 2048;
+    expr_ref_vector level(m);
+    for (unsigned i = 0; i < leaves; ++i)
+        level.push_back(m.mk_const(symbol(("wide-scan-z" + std::to_string(i)).c_str()), bv_sort));
+    while (level.size() > 1) {
+        expr_ref_vector next(m);
+        for (unsigned i = 0; i + 1 < level.size(); i += 2) next.push_back(m.mk_app(f, level.get(i), level.get(i + 1)));
+        level.swap(next);
+    }
+    expr_ref root(level.get(0), m);
+    for (unsigned i = 0; i < count; ++i) {
+        expr_ref x(m.mk_fresh_const("wide-scan-x", bv_sort), m);
+        solver.assert_expr(m.mk_eq(x, m.mk_app(f, root.get(), bv.mk_numeral(rational(i), 16))));
+        solver.assert_expr(m.mk_app(p, x.get()));
+    }
+    solver.reduce();
+    ENSURE(solver.stats().substitutions == count);
+    auto visits = solver.stats().atom_use_visits;
+    std::cout << "arena wide use visits: " << visits << " phases: " << solver.stats().phases << "\n";
+    // Two chunks of 2 * leaves + 4 * count nodes and edges; a walk per assertion visits
+    // 2 * count times 2 * leaves.
+    ENSURE(visits <= 8 * (2 * leaves + 4 * count) * (solver.stats().phases + 1));
+    ENSURE(solver.arena().check_invariant());
+}
+
+static void arena_equation_inconsistent_stops() {
+    // Once normalization makes an assertion false, no equation phases run.
+    ast_manager m;
+    reg_decl_plugins(m);
+    bv_util bv(m);
+    sort_ref bv_sort(bv.mk_sort(8), m);
+    func_decl_ref p(m.mk_func_decl(symbol("stop-p"), bv_sort, m.mk_bool_sort()), m);
+    expr_ref x(m.mk_const("stop-x", bv_sort), m), y(m.mk_const("stop-y", bv_sort), m);
+    arena::solve_eqs_arena solver(m);
+    solver.assert_expr(m.mk_eq(x, bv.mk_bv_add(y, bv.mk_numeral(rational(1), 8))));
+    solver.assert_expr(m.mk_app(p, x.get()));
+    solver.assert_expr(m.mk_not(m.mk_eq(y, y)));
+    solver.reduce();
+    ENSURE(solver.stats().phases == 0);
+    ENSURE(solver.stats().substitutions == 0);
+    bool found = false;
+    for (unsigned i = 0; i < solver.num_assertions(); ++i) found |= m.is_false(solver.read(i).fml());
+    ENSURE(found);
+}
+
 static void arena_linear_equations() {
     // ARENA2_PLAN.md 15.4: a variable on both sides of a linear equation is solved through
     // the equation's linear form; path candidates fail the occurs check there.
@@ -7258,6 +7315,8 @@ void tst_arena_rewriter() {
     arena_equation_assertion_scans();
     arena_equation_term_use_scans();
     arena_equation_shared_use_scans();
+    arena_equation_wide_use_scans();
+    arena_equation_inconsistent_stops();
     arena_linear_equations();
     arena_assertion_read_premises();
     arena_pipeline_default_steps();

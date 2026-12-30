@@ -257,302 +257,200 @@ unsigned solve_eqs_arena::structural_hash(node_id root, node_index_map<unsigned>
     return memo[root.index];
 }
 
-vector<solve_eqs_arena::proposal> solve_eqs_arena::candidates() {
-    vector<proposal> result;
-    u_map<uint64_t> total_uses;
-    bool indexed = false;
-    // Uses inside the candidate's own assertion are counted for that assertion only, when
-    // first needed, and kept for the last assertion asked (ARENA2_PLAN.md N8.2): maps over
-    // every (node, assertion) and (atom, assertion) pair took 2.4 GB on picorv32 QF_AUFBV,
-    // whose assertions share a large DAG.
-    unsigned atom_local_assertion = UINT_MAX, term_local_assertion = UINT_MAX;
-    u_map<uint64_t> atom_local;
-    node_index_map<uint64_t> term_local;
-    // Term candidates: edges into each representative, counted in one pass over the query
-    // instead of one walk per candidate (quadratic on queries with many term equations).
-    // Structurally equal representatives share a bucket, so each count stays exact.
-    node_index_map<uint64_t> term_total;
-    node_index_map<unsigned> term_hash;
-    u_map<vector<node_id>> term_buckets;
-    bool term_indexed = false;
-    auto structural_hash = [&](node_id root) { return this->structural_hash(root, term_hash); };
-    // Per-assertion walks cost the sum of the assertions' DAG sizes, which is quadratic when
-    // the assertions share a large DAG. The use counts follow from one walk instead:
-    // count(r, i) = #edges p -> r with p reachable from assertion i (+1 if r is root i).
-    // A bitset per node of the assertions that reach it (one union pass in topological
-    // order) gives totals as popcounts and own-assertion counts as bit tests. The
-    // bitsets are bounded; beyond the bound the per-assertion walks are used.
-    // Representatives and atom symbols are numbered densely; their totals and incoming edges
-    // (CSR, parent position or nodes.size() + slot) are arrays, not maps updated per edge.
-    struct occurrence_index {
-        bool built = false, exact = false;
-        unsigned words = 0;
-        vector<node_id> nodes;               // parents before children
-        svector<uint64_t> reach;             // nodes.size() * words bits
-        node_vector<unsigned> term_id{UINT_MAX};      // representative -> dense id
-        svector<uint64_t> term_total;
-        unsigned_vector term_begin, term_edges;
-        u_map<unsigned> atom_id;                      // symbol id -> dense id
-        svector<uint64_t> atom_total;
-        unsigned_vector atom_begin, atom_edges;
-        // (structural hash, representative), sorted by hash: one array instead of a vector
-        // per hash bucket.
-        svector<std::pair<unsigned, node_id>> term_buckets;
-        vector<node_id> term_reps;                    // dense id -> representative
-    } occ;
-    auto build = [&] {
-        occ.built = true;
-        node_set seen;
-        svector<node_id> post;
-        struct frame { node_id n; unsigned next = 0; };
-        vector<frame> todo;
-        unsigned_vector slots;
-        for (unsigned i = 0; i < num_assertions(); ++i) {
-            auto const& v = m_assertions.at(m_assertions.current(i));
-            if (v.retained) continue;
-            slots.push_back(i);
-            auto root = m_arena.find(v.node);
-            if (seen.contains(root)) continue;
-            seen.insert(root);
-            todo.push_back({root});
-            while (!todo.empty()) {
-                if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
-                auto& f = todo.back();
-                auto args = b.args_view(f.n);
-                if (f.next < args.size()) {
-                    auto child = args[f.next++];
-                    if (!seen.contains(child)) { seen.insert(child); todo.push_back({child}); }
-                    continue;
-                }
-                post.push_back(f.n);
-                todo.pop_back();
-            }
-        }
-        unsigned words = (num_assertions() + 63) / 64;
-        if (uint64_t(post.size()) * words > (1u << 22)) return;
-        occ.exact = true;
-        occ.words = words;
-        unsigned count = post.size();
-        node_vector<unsigned> number(UINT_MAX);
-        for (unsigned k = count; k-- > 0;) {
-            number[post[k]] = occ.nodes.size();
-            occ.nodes.push_back(post[k]);
-        }
-        occ.reach.resize(uint64_t(count) * words, 0);
-        // (dense id, parent) pairs, grouped into CSR edge lists once all edges are known.
-        svector<std::pair<unsigned, unsigned>> term_pairs, atom_pairs;
-        auto add_edge = [&](node_id child, unsigned parent, uint64_t weight) {
-            auto r = m_arena.find(child);
-            unsigned& t = occ.term_id[r];
-            if (t == UINT_MAX) {
-                t = occ.term_total.size();
-                occ.term_total.push_back(0);
-                occ.term_reps.push_back(r);
-            }
-            occ.term_total[t] += weight;
-            term_pairs.push_back({t, parent});
-            if (is_variable(child)) {
-                unsigned symbol = m_arena.get_decl(child)->get_id();
-                auto& a = occ.atom_id.insert_if_not_there(symbol, UINT_MAX);
-                if (a == UINT_MAX) {
-                    a = occ.atom_total.size();
-                    occ.atom_total.push_back(0);
-                }
-                auto& total = occ.atom_total[a];
-                if (total > UINT64_MAX - weight) throw std::overflow_error("arena atom use count overflow");
-                total += weight;
-                atom_pairs.push_back({a, parent});
-            }
-        };
-        auto group = [](svector<std::pair<unsigned, unsigned>> const& pairs, unsigned ids,
-                        unsigned_vector& begin, unsigned_vector& edges) {
-            begin.resize(ids + 1, 0);
-            for (auto const& [id, parent] : pairs) ++begin[id + 1];
-            for (unsigned i = 0; i < ids; ++i) begin[i + 1] += begin[i];
-            unsigned_vector next(begin);
-            edges.resize(pairs.size());
-            for (auto const& [id, parent] : pairs) edges[next[id]++] = parent;
-        };
-        for (unsigned i : slots) {
-            auto root = m_arena.find(m_assertions.at(m_assertions.current(i)).node);
-            occ.reach[uint64_t(number[root]) * words + i / 64] |= uint64_t(1) << (i % 64);
-            add_edge(root, count + i, 1);
-        }
-        uint64_t visits = count;
-        for (unsigned k = 0; k < count; ++k) {
+// Use counts of the candidate variables outside their own assertions, exactly as one walk
+// per assertion would count them, from one pass over the query:
+// count(r, i) = #edges p -> r with p reachable from assertion i (+1 if r is root i), and
+// uses = sum_i count(r, i) - count(r, own assertion), summed over the representatives
+// structurally equal to a term variable or over the occurrences of an atom's symbol.
+// Each node gets a bitset of the assertions that reach it (one union pass in topological
+// order): totals are popcounts and own counts are bit tests. Assertions are processed in
+// chunks of words whose bitsets fit a bound, so the cost is (edges * assertions / 64) word
+// operations for any query; per-assertion walks were quadratic on assertions that share a
+// large DAG (sage/app7: 24M visits). Representatives and symbols are numbered densely;
+// totals and incoming edges (CSR, parent position or nodes.size() + slot) are arrays.
+void solve_eqs_arena::count_uses(vector<proposal>& ps) {
+    if (ps.empty()) return;
+    node_set seen;
+    svector<node_id> post;
+    struct frame { node_id n; unsigned next = 0; };
+    vector<frame> todo;
+    unsigned_vector slots;
+    svector<node_id> roots;
+    for (unsigned i = 0; i < num_assertions(); ++i) {
+        auto const& v = m_assertions.at(m_assertions.current(i));
+        if (v.retained) continue;
+        auto root = m_arena.find(v.node);
+        slots.push_back(i);
+        roots.push_back(root);
+        if (seen.contains(root)) continue;
+        seen.insert(root);
+        todo.push_back({root});
+        while (!todo.empty()) {
             if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
-            uint64_t const* bits = occ.reach.data() + uint64_t(k) * words;
-            uint64_t weight = 0;
-            for (unsigned w = 0; w < words; ++w) weight += std::popcount(bits[w]);
-            for (auto child : b.args_view(occ.nodes[k])) {
-                ++visits;
-                uint64_t* target = occ.reach.data() + uint64_t(number[child]) * words;
-                for (unsigned w = 0; w < words; ++w) target[w] |= bits[w];
-                add_edge(child, k, weight);
+            auto& f = todo.back();
+            auto args = b.args_view(f.n);
+            if (f.next < args.size()) {
+                auto child = args[f.next++];
+                if (!seen.contains(child)) { seen.insert(child); todo.push_back({child}); }
+                continue;
             }
+            post.push_back(f.n);
+            todo.pop_back();
         }
-        // Structural hashes of all nodes, children first (nodes lists parents before
-        // children), with structural_hash's formula; recorded in its memo for later lookups.
-        svector<unsigned> hashes;
-        hashes.resize(count, 0);
+    }
+    unsigned count = post.size();
+    node_vector<unsigned> number(UINT_MAX);
+    vector<node_id> nodes;                       // parents before children
+    for (unsigned k = count; k-- > 0;) {
+        number[post[k]] = nodes.size();
+        nodes.push_back(post[k]);
+    }
+    node_vector<unsigned> term_id(UINT_MAX);     // representative -> dense id
+    vector<node_id> term_reps;
+    u_map<unsigned> atom_id;                     // symbol id -> dense id
+    auto term_of = [&](node_id child) {
+        auto r = m_arena.find(child);
+        unsigned& t = term_id[r];
+        if (t == UINT_MAX) { t = term_reps.size(); term_reps.push_back(r); }
+        return t;
+    };
+    auto atom_of = [&](node_id child) -> unsigned {
+        if (!is_variable(child)) return UINT_MAX;
+        unsigned next = atom_id.size();
+        return atom_id.insert_if_not_there(m_arena.get_decl(child)->get_id(), next);
+    };
+    // Edges in node order (child position, term id, atom id) and (dense id, parent) pairs.
+    unsigned_vector edge_begin, edge_child, edge_term, edge_atom;
+    svector<std::pair<unsigned, unsigned>> term_pairs, atom_pairs;
+    for (unsigned k = 0; k < count; ++k) {
+        edge_begin.push_back(edge_child.size());
+        for (auto child : b.args_view(nodes[k])) {
+            unsigned t = term_of(child), a = atom_of(child);
+            edge_child.push_back(number[child]);
+            edge_term.push_back(t);
+            edge_atom.push_back(a);
+            term_pairs.push_back({t, k});
+            if (a != UINT_MAX) atom_pairs.push_back({a, k});
+        }
+    }
+    edge_begin.push_back(edge_child.size());
+    unsigned_vector root_term, root_atom;
+    for (unsigned s = 0; s < slots.size(); ++s) {
+        root_term.push_back(term_of(roots[s]));
+        root_atom.push_back(atom_of(roots[s]));
+        term_pairs.push_back({root_term.back(), count + slots[s]});
+        if (root_atom.back() != UINT_MAX) atom_pairs.push_back({root_atom.back(), count + slots[s]});
+    }
+    auto group = [](svector<std::pair<unsigned, unsigned>> const& pairs, unsigned ids,
+                    unsigned_vector& begin, unsigned_vector& edges) {
+        begin.resize(ids + 1, 0);
+        for (auto const& [id, parent] : pairs) ++begin[id + 1];
+        for (unsigned i = 0; i < ids; ++i) begin[i + 1] += begin[i];
+        unsigned_vector next(begin);
+        edges.resize(pairs.size());
+        for (auto const& [id, parent] : pairs) edges[next[id]++] = parent;
+    };
+    unsigned_vector term_begin, term_edges, atom_begin, atom_edges;
+    group(term_pairs, term_reps.size(), term_begin, term_edges);
+    group(atom_pairs, atom_id.size(), atom_begin, atom_edges);
+    svector<uint64_t> term_total(term_reps.size(), uint64_t(0)), atom_total(atom_id.size(), uint64_t(0));
+    for (unsigned s = 0; s < slots.size(); ++s) {
+        ++term_total[root_term[s]];
+        if (root_atom[s] != UINT_MAX) ++atom_total[root_atom[s]];
+    }
+    // The dense ids each proposal counts: the structurally equal representatives of a term
+    // variable (hashed children first with structural_hash's formula), or its atom's symbol.
+    node_index_map<unsigned> hashes;
+    {
+        unsigned_vector h(count, 0u);
         for (unsigned k = count; k-- > 0;) {
-            auto n = occ.nodes[k];
+            auto n = nodes[k];
             auto kind = m_arena.get_kind(n);
             unsigned key = kind == AST_VAR ? m_arena.get_var_index(n) :
                            kind == AST_QUANTIFIER ? 0 : m_arena.get_decl(n)->get_id();
             auto args = b.args_view(n);
             unsigned hn = hash_u_u(static_cast<unsigned>(kind), hash_u_u(key, args.size()));
-            for (auto child : args) hn = combine_hash(hn, hashes[number[m_arena.find(child)]]);
-            hashes[k] = hn;
-            term_hash.insert(n.index, hn);
+            for (auto child : args) hn = combine_hash(hn, h[number[m_arena.find(child)]]);
+            h[k] = hn;
+            hashes.insert(n.index, hn);
         }
-        occ.term_buckets.reserve(occ.term_reps.size());
-        for (auto r : occ.term_reps) occ.term_buckets.push_back({hashes[number[r]], r});
-        std::stable_sort(occ.term_buckets.begin(), occ.term_buckets.end(),
-                         [](auto const& x, auto const& y) { return x.first < y.first; });
-        group(term_pairs, occ.term_total.size(), occ.term_begin, occ.term_edges);
-        group(atom_pairs, occ.atom_total.size(), occ.atom_begin, occ.atom_edges);
-        m_stats.term_use_visits += visits;
-        m_stats.atom_use_visits += visits;
-    };
-    auto own_uses = [&](unsigned_vector const& begin, unsigned_vector const& edges, unsigned id, unsigned except) {
-        uint64_t count = 0;
-        unsigned roots = occ.nodes.size();
-        for (unsigned k = begin[id]; k < begin[id + 1]; ++k) {
-            unsigned e = edges[k];
-            if (e >= roots ? e - roots == except : (occ.reach[uint64_t(e) * occ.words + except / 64] >> (except % 64)) & 1)
-                ++count;
+    }
+    svector<std::pair<unsigned, unsigned>> buckets;   // (hash, term id), sorted by hash
+    for (unsigned t = 0; t < term_reps.size(); ++t) buckets.push_back({structural_hash(term_reps[t], hashes), t});
+    std::stable_sort(buckets.begin(), buckets.end(), [](auto const& x, auto const& y) { return x.first < y.first; });
+    vector<unsigned_vector> ids(ps.size());
+    for (unsigned q = 0; q < ps.size(); ++q) {
+        auto variable = ps[q].candidate.variable;
+        if (is_variable(variable)) {
+            unsigned a;
+            if (atom_id.find(m_arena.get_decl(variable)->get_id(), a)) ids[q].push_back(a);
+            continue;
         }
-        return count;
-    };
-    auto term_uses = [&](node_id variable, unsigned except) {
-        if (!occ.built) build();
-        if (occ.exact) {
-            uint64_t count = 0;
-            unsigned h = structural_hash(variable);
-            auto it = std::lower_bound(occ.term_buckets.begin(), occ.term_buckets.end(), h,
-                                       [](auto const& x, unsigned h) { return x.first < h; });
-            for (; it != occ.term_buckets.end() && it->first == h; ++it) {
-                    auto r = it->second;
-                    if (!b.equal(r, variable)) continue;
-                    unsigned t = occ.term_id[r];
-                    count += occ.term_total[t] - own_uses(occ.term_begin, occ.term_edges, t, except);
-                }
-            return static_cast<unsigned>(std::min<uint64_t>(UINT_MAX, count));
+        unsigned h = structural_hash(variable, hashes);
+        auto it = std::lower_bound(buckets.begin(), buckets.end(), h,
+                                   [](auto const& x, unsigned h) { return x.first < h; });
+        for (; it != buckets.end() && it->first == h; ++it)
+            if (b.equal(term_reps[it->second], variable)) ids[q].push_back(it->second);
+    }
+    svector<uint64_t> own(ps.size(), uint64_t(0));
+    unsigned words = (num_assertions() + 63) / 64;
+    unsigned chunk = std::max(1u, std::min(words, static_cast<unsigned>((1u << 22) / std::max(1u, count))));
+    svector<uint64_t> reach;
+    uint64_t visits = count;
+    for (unsigned base = 0; base < words; base += chunk) {
+        unsigned w = std::min(chunk, words - base);
+        reach.reset();
+        reach.resize(uint64_t(count) * w, 0);
+        for (unsigned s = 0; s < slots.size(); ++s) {
+            unsigned i = slots[s];
+            if (i / 64 < base || i / 64 >= base + w) continue;
+            reach[uint64_t(number[roots[s]]) * w + i / 64 - base] |= uint64_t(1) << (i % 64);
         }
-        if (!term_indexed) {
-            node_set registered;
-            for (unsigned i = 0; i < num_assertions(); ++i) {
-                auto const& v = m_assertions.at(m_assertions.current(i));
-                if (v.retained) continue;
-                vector<node_id> todo{m_arena.find(v.node)};
-                node_set seen;
-                while (!todo.empty()) {
-                    if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
-                    ++m_stats.term_use_visits;
-                    auto n = todo.back(); todo.pop_back();
-                    auto r = m_arena.find(n);
-                    ++term_total.insert_if_not_there(r.index, 0);
-                    if (!registered.contains(r)) {
-                        registered.insert(r);
-                        term_buckets.insert_if_not_there(structural_hash(r), {}).push_back(r);
-                    }
-                    if (seen.contains(n)) continue;
-                    seen.insert(n);
-                    for (auto child : b.args_view(n)) todo.push_back(child);
-                }
-            }
-            term_indexed = true;
-        }
-        if (term_local_assertion != except) {
-            term_local_assertion = except;
-            term_local.reset();
-            auto const& v = m_assertions.at(m_assertions.current(except));
-            if (!v.retained) {
-                vector<node_id> todo{m_arena.find(v.node)};
-                node_set seen;
-                while (!todo.empty()) {
-                    if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
-                    auto n = todo.back(); todo.pop_back();
-                    ++term_local.insert_if_not_there(m_arena.find(n).index, 0);
-                    if (seen.contains(n)) continue;
-                    seen.insert(n);
-                    for (auto child : b.args_view(n)) todo.push_back(child);
+        for (unsigned k = 0; k < count; ++k) {
+            if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+            uint64_t const* bits = reach.data() + uint64_t(k) * w;
+            uint64_t weight = 0;
+            for (unsigned j = 0; j < w; ++j) weight += std::popcount(bits[j]);
+            if (!weight) continue;
+            for (unsigned e = edge_begin[k]; e < edge_begin[k + 1]; ++e) {
+                ++visits;
+                uint64_t* target = reach.data() + uint64_t(edge_child[e]) * w;
+                for (unsigned j = 0; j < w; ++j) target[j] |= bits[j];
+                term_total[edge_term[e]] += weight;
+                if (edge_atom[e] != UINT_MAX) {
+                    auto& total = atom_total[edge_atom[e]];
+                    if (total > UINT64_MAX - weight) throw std::overflow_error("arena atom use count overflow");
+                    total += weight;
                 }
             }
         }
-        uint64_t count = 0;
-        auto* bucket = term_buckets.find_core(structural_hash(variable));
-        if (bucket)
-            for (auto r : bucket->get_data().m_value) {
-                if (!b.equal(r, variable)) continue;
-                uint64_t total = 0, local = 0;
-                term_total.find(r.index, total);
-                term_local.find(r.index, local);
-                count += total - local;
-            }
-        return static_cast<unsigned>(std::min<uint64_t>(UINT_MAX, count));
-    };
-    auto atom_uses = [&](node_id variable, unsigned except) {
-        if (!occ.built) build();
-        if (occ.exact) {
-            unsigned symbol = m_arena.get_decl(variable)->get_id();
-            unsigned a = UINT_MAX;
-            if (!occ.atom_id.find(symbol, a)) return 0u;
-            uint64_t total = occ.atom_total[a] - own_uses(occ.atom_begin, occ.atom_edges, a, except);
-            return static_cast<unsigned>(std::min<uint64_t>(UINT_MAX, total));
-        }
-        if (!indexed) {
-            for (unsigned i = 0; i < num_assertions(); ++i) {
-                auto const& v = m_assertions.at(m_assertions.current(i));
-                if (v.retained) continue;
-                vector<node_id> todo{m_arena.find(v.node)};
-                node_set seen;
-                while (!todo.empty()) {
-                    if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
-                    ++m_stats.atom_use_visits;
-                    auto n = todo.back(); todo.pop_back();
-                    // Count repeated atom edges before deduplicating shared parents.
-                    if (is_variable(n)) {
-                        unsigned symbol = m_arena.get_decl(n)->get_id();
-                        auto& total = total_uses.insert_if_not_there(symbol, 0);
-                        if (total == UINT64_MAX) throw std::overflow_error("arena atom use count overflow");
-                        ++total;
-                        continue;
-                    }
-                    if (seen.contains(n)) continue;
-                    seen.insert(n);
-                    for (auto child : b.args_view(n)) todo.push_back(child);
+        for (unsigned q = 0; q < ps.size(); ++q) {
+            unsigned except = ps[q].slot;
+            if (except / 64 < base || except / 64 >= base + w) continue;
+            bool atom = is_variable(ps[q].candidate.variable);
+            auto const& begin = atom ? atom_begin : term_begin;
+            auto const& edges = atom ? atom_edges : term_edges;
+            for (unsigned id : ids[q])
+                for (unsigned k = begin[id]; k < begin[id + 1]; ++k) {
+                    unsigned e = edges[k];
+                    if (e >= count ? e - count == except
+                                   : (reach[uint64_t(e) * w + except / 64 - base] >> (except % 64)) & 1)
+                        ++own[q];
                 }
-            }
-            indexed = true;
         }
-        unsigned symbol = m_arena.get_decl(variable)->get_id();
-        uint64_t total = 0, local = 0;
-        total_uses.find(symbol, total);
-        if (atom_local_assertion != except) {
-            atom_local_assertion = except;
-            atom_local.reset();
-            auto const& v = m_assertions.at(m_assertions.current(except));
-            if (!v.retained) {
-                vector<node_id> todo{m_arena.find(v.node)};
-                node_set seen;
-                while (!todo.empty()) {
-                    if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
-                    auto n = todo.back(); todo.pop_back();
-                    if (is_variable(n)) {
-                        ++atom_local.insert_if_not_there(m_arena.get_decl(n)->get_id(), 0);
-                        continue;
-                    }
-                    if (seen.contains(n)) continue;
-                    seen.insert(n);
-                    for (auto child : b.args_view(n)) todo.push_back(child);
-                }
-            }
-        }
-        atom_local.find(symbol, local);
-        return static_cast<unsigned>(std::min<uint64_t>(UINT_MAX, total - local));
-    };
+    }
+    for (unsigned q = 0; q < ps.size(); ++q) {
+        bool atom = is_variable(ps[q].candidate.variable);
+        uint64_t total = 0;
+        for (unsigned id : ids[q]) total += atom ? atom_total[id] : term_total[id];
+        ps[q].uses = static_cast<unsigned>(std::min<uint64_t>(UINT_MAX, total - own[q]));
+    }
+    m_stats.term_use_visits += visits;
+    m_stats.atom_use_visits += visits;
+}
+
+vector<solve_eqs_arena::proposal> solve_eqs_arena::candidates() {
+    vector<proposal> result;
     // Assertions share subterms; each one is checked for free variables once.
     node_set closed;
     for (unsigned i = 0; i < num_assertions(); ++i) {
@@ -565,17 +463,24 @@ vector<solve_eqs_arena::proposal> solve_eqs_arena::candidates() {
             m_plugins[j]->get_candidates(b, n, choices);
             for (auto& c : choices) {
                 proposal p{i, j, n, std::move(c)};
-                bool atom = is_variable(p.candidate.variable);
-                if (atom) p.tag = get_policy(m_arena.get_decl(p.candidate.variable));
+                if (is_variable(p.candidate.variable)) p.tag = get_policy(m_arena.get_decl(p.candidate.variable));
                 if (p.tag == policy::keep) continue;
-                p.uses = atom ? atom_uses(p.candidate.variable, i) : term_uses(p.candidate.variable, i);
-                if (!p.uses && !(atom && (p.tag == policy::must || arena_solve_eqs_params(m_params).drop_defs())))
-                    continue;
-                m_plugins[j]->term_leaves(b, n, p.candidate, p.leaves);
                 result.push_back(std::move(p));
             }
         }
     }
+    count_uses(result);
+    bool drop_defs = arena_solve_eqs_params(m_params).drop_defs();
+    unsigned live = 0;
+    for (unsigned i = 0; i < result.size(); ++i) {
+        auto& p = result[i];
+        if (!p.uses && !(is_variable(p.candidate.variable) && (p.tag == policy::must || drop_defs)))
+            continue;
+        m_plugins[p.plugin]->term_leaves(b, p.equation, p.candidate, p.leaves);
+        if (live != i) result[live] = std::move(p);
+        ++live;
+    }
+    result.shrink(live);
     // Term keys are hashed into the signatures only if some candidate variable needs them;
     // this must be known before the first signature is computed.
     if (m_occurs)
@@ -1516,6 +1421,19 @@ void solve_eqs_arena::normalize(rewrite_arena::checkpoint const* since) {
     }
 }
 
+// A query with a false assertion is unsatisfiable: further phases, costed trials and
+// pipeline passes only spend time on it (sage/app7: 4s after normalization found false).
+// Phases still run while some symbol must be eliminated.
+bool solve_eqs_arena::inconsistent() {
+    for (auto const& p : m_policies)
+        if (get_policy(p.symbol) == policy::must) return false;
+    for (unsigned i = 0; i < num_assertions(); ++i) {
+        auto const& v = m_assertions.at(m_assertions.current(i));
+        if (!v.retained && b.is_false(m_arena.find(v.node))) return true;
+    }
+    return false;
+}
+
 void solve_eqs_arena::reduce() {
     m_rewriter.check_state();
     // The whole call is transactional, including assertion-version invalidations.
@@ -1536,7 +1454,7 @@ void solve_eqs_arena::reduce() {
     preprocess();
     normalize();
     if (preprocess()) normalize();
-    while (phase())
+    while (!inconsistent() && phase())
         if (preprocess()) normalize();
     drop_definitions();
     check_must();
@@ -1558,6 +1476,13 @@ solve_eqs_arena::pipeline_result solve_eqs_arena::reduce_pipeline(unsigned conte
     std::optional<trial> scope;
     if (!m_permanent) scope.emplace(*this);
     reduce();
+    if (inconsistent()) {
+        m_assertions.refresh();
+        if (scope) scope->committed = true;
+        pipeline_result r;
+        r.steps = m_steps;
+        return r;
+    }
     auto lookahead = m_rewriter.lookahead_query([&] {
         if (m_steps >= m_arena_params.max_steps())
             throw rewriter_exception("arena pipeline step limit");

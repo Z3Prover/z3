@@ -22,6 +22,7 @@ Notes:
 #include "tactic/core/propagate_values_tactic.h"
 #include "tactic/core/solve_eqs_tactic.h"
 #include "tactic/core/elim_uncnstr_tactic.h"
+#include "tactic/core/arena_simplify_tactic.h"
 #include "tactic/bv/bit_blaster_tactic.h"
 #include "tactic/bv/bv1_blaster_tactic.h"
 #include "tactic/bv/max_bv_sharing_tactic.h"
@@ -79,7 +80,12 @@ tactic * mk_qfbv_preamble(ast_manager& m, params_ref const& p) {
 
     return scope_tactic("qfbv.preamble",
         and_then(
-            using_params(mk_simplify_tactic(m), flat_and_or_p),
+            // Off by default (qfbv.preamble.arena_pipeline.enabled). After the first simplify,
+            // which decides goals that local rewriting closes, arena solve-eqs eliminates
+            // without the occurrence bound of the legacy solve-eqs below.
+            and_then(using_params(mk_simplify_tactic(m), flat_and_or_p),
+                     scope_tactic("qfbv.preamble.arena_pipeline", mk_arena_pipeline_tactic(m),
+                                  d::preamble_arena_pipeline_enabled)),
             using_params(mk_propagate_values_tactic(m), flat_and_or_p),
             scope_tactic("qfbv.preamble.solve_eqs", using_params(mk_solve_eqs_tactic(m), solve_eq_p)),
             mk_elim_uncnstr_tactic(m),

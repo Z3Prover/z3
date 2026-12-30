@@ -22,6 +22,7 @@ Abstract:
 #include "util/gparams.h"
 
 #define QFBV_TACTIC_PARAMS_LIST(UINT_, BOOL_, DOUBLE_, STRING_, SYMBOL_) \
+  BOOL_(preamble_arena_pipeline_enabled, "qfbv.preamble.arena_pipeline.enabled", false, "run arena-pipeline (arena normalization, solve-eqs and sharing in one arena) after the first simplify pass of the QF_BV preamble; its options, e.g. arena_query_lookahead, are set under the same scope") \
   BOOL_(preamble_solve_eqs_enabled,  "qfbv.preamble.solve_eqs.enabled",  true,  "run solve-eqs in the QF_BV preamble (smt.solve_eqs=false disables it in any case)") \
   /* reaches solve-eqs as solve_eqs.max_occs through the scope qfbv.preamble, not the step scope */ \
   UINT_(preamble_solve_eqs_max_occs, "qfbv.preamble.solve_eqs.max_occs", 2,     "solve_eqs.max_occs in the QF_BV preamble: maximum number of occurrences for considering a variable for gaussian eliminations") \
