@@ -12,8 +12,11 @@ import * as msagl from '@msagl/core'
 import {MdsGraphLayout} from '@msagl/core/dist/layout/mds/mDSGraphLayout.js'
 import fs from 'fs'
 
+const file = process.argv[2]
+const data = JSON.parse(fs.readFileSync(file, 'utf8'))
 const FAMILY = [86, 46]
-const ruleSize = (rule) => [rule.replace(/^log /, '').length * 7.8 + 16, 24]
+const label = (rule) => (data.labels[rule] || [rule.replace(/^log /, '')])[0] // as in lean_arena_graph.js
+const ruleSize = (rule) => [label(rule).length * 7.8 + 16, 24]
 
 function layout(families) {
   const linked = Object.entries(families).filter(([, family]) => family.verified)
@@ -50,7 +53,5 @@ function layout(families) {
   return {nodes, edges}
 }
 
-const file = process.argv[2]
-const data = JSON.parse(fs.readFileSync(file, 'utf8'))
 for (const format of data.formats) format.layout = layout(format.families)
 fs.writeFileSync(file, JSON.stringify(data, null, 1) + '\n')

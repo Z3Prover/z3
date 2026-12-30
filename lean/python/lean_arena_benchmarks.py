@@ -21,6 +21,12 @@ import proof_clause_log
 
 FORMATS = (("smt-clause-log-nopp", "Newer proof format (clause log)"),
            ("legacy-proof-object", "Older proof format (proof object)"))
+# Rules whose name in the log misleads: the name and the explanation that the page shows.
+LABELS = {"log nla-unsupported": [
+    "nla (no evidence from Z3)",
+    "A lemma of Z3's nonlinear arithmetic solver that Z3 logs as nla-unsupported, because it has no evidence for it "
+    "in a form it can write down. The Lean exporter looks for its own evidence, and rejects a proof that relies on "
+    "a lemma without any."]}
 OUTPUT = Path(__file__).resolve().parents[1] / "arena" / "benchmarks.json"
 
 
@@ -98,7 +104,7 @@ def main():
     args = parser.parse_args()
     with ProcessPoolExecutor(4) as pool:
         rows = [row for part in pool.map(benchmarks, args.archives) for row in part]
-    data = dict(timestamp=args.timestamp, revision=args.revision, formats=collect(rows))
+    data = dict(timestamp=args.timestamp, revision=args.revision, labels=LABELS, formats=collect(rows))
     OUTPUT.write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
