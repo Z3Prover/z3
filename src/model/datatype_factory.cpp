@@ -24,10 +24,7 @@ Revision History:
 --*/
 #include "model/datatype_factory.h"
 #include "model/model_core.h"
-#include "model/model_evaluator.h"
-#include "ast/array_decl_plugin.h"
 #include "ast/ast_pp.h"
-#include "ast/for_each_expr.h"
 
 datatype_factory::datatype_factory(ast_manager & m, model_core & md):
     struct_factory(m, m.mk_family_id("datatype"), md),
@@ -39,54 +36,6 @@ datatype_factory::~datatype_factory() {
         dealloc(kv.m_value);
     for (auto & kv : m_fresh_enum)
         dealloc(kv.m_value);
-    for (auto & kv : m_normal_forms)
-        dealloc(kv.m_value);
-}
-
-expr_ref datatype_factory::normal_form(expr * e) {
-    model_evaluator ev(m_model);
-    expr_ref r(m_manager);
-    if (!ev.eval(e, r, false))
-        r = e;
-    return r;
-}
-
-/**
-   \brief Return true if e is equal to a registered value.
-*/
-bool datatype_factory::is_used(expr * e) {
-    sort * s = e->get_sort();
-    auto& [set, values] = get_value_set(s);
-    if (set.contains(e))
-        return true;
-    normal_forms * nf = nullptr;
-    if (!m_normal_forms.find(s, nf)) {
-        nf = alloc(normal_forms, m_manager);
-        m_normal_forms.insert(s, nf);
-    }
-    for (; nf->num_seen < values.size(); ++nf->num_seen) {
-        expr_ref v = normal_form(values.get(nf->num_seen));
-        nf->set.insert(v);
-        nf->values.push_back(v);
-    }
-    expr_ref n = normal_form(e);
-    if (nf->set.contains(n))
-        return true;
-    // Equal arrays can have different normal forms: the order of the stores, stores of the default value.
-    array_util a(m_manager);
-    if (!any_of(subterms::all(n), [&](expr * t) { return a.is_array(t); }))
-        return false;
-    model_evaluator ev(m_model);
-    auto may_be_equal = [&](expr * v) {
-        app * x = to_app(n), * y = to_app(v);
-        if (x->get_decl() != y->get_decl())
-            return false;
-        for (unsigned i = 0; i < x->get_num_args(); ++i)
-            if (m_manager.are_distinct(x->get_arg(i), y->get_arg(i)))
-                return false;
-        return true;
-    };
-    return any_of(nf->values, [&](expr * v) { return may_be_equal(v) && ev.is_true(m_manager.mk_eq(n, v)); });
 }
 
 /**
@@ -212,62 +161,28 @@ expr * datatype_factory::get_fresh_value(sort * s) {
         // using the model's own fresh values, falling back to constructors
         // that have not been used yet (this covers enumeration sorts, whose
         // nullary constructors have no arguments to vary).
-        // The factory of the argument need not know the arguments of the used values. When the
-        // first value of every constructor is used, the next fresh argument is tried, and when
-        // the arguments repeat, the next position. If every value is used, the first one that is
-        // a new term is taken, and from then on without a search.
-        expr_ref first(m_manager);
-        bool exhausted = m_exhausted.contains(s);
-        for (bool search : { false, true }) {
-            if (search && exhausted)
-                break;
-            for (func_decl * c : *m_util.get_datatype_constructors(s)) {
-                unsigned num = c->get_arity();
-                unsigned fresh_idx = 0;
-                unsigned num_tries = values.size();
-                expr_ref last(m_manager);
-                while (true) {
-                    expr_ref_vector args(m_manager);
-                    expr_ref fresh_arg(m_manager);
-                    for (unsigned i = 0; i < num; ++i) {
-                        sort * s_arg = c->get_domain(i);
-                        if (!fresh_arg && i >= fresh_idx) {
-                            fresh_arg = m_util.is_datatype(s_arg) ? get_fresh_value(s_arg) : m_model.get_fresh_value(s_arg);
-                            if (fresh_arg) {
-                                fresh_idx = i;
-                                args.push_back(fresh_arg);
-                                continue;
-                            }
-                        }
-                        args.push_back(m_util.is_datatype(s_arg) ? get_some_value(s_arg) : m_model.get_some_value(s_arg));
-                    }
-                    expr_ref new_value(m_manager.mk_app(c, args), m_manager);
-                    if (exhausted ? !set.contains(new_value) : !is_used(new_value)) {
-                        register_value(new_value);
-                        TRACE(datatype, tout << "result: " << new_value << "\n";);
-                        return new_value;
-                    }
-                    if (!first && !set.contains(new_value))
-                        first = new_value;
-                    if (!fresh_arg || !search)
-                        break;
-                    fresh_arg = normal_form(fresh_arg);
-                    if (fresh_arg.get() != last.get() && num_tries > 0) {
-                        last = fresh_arg;
-                        --num_tries;
-                    }
-                    else {
-                        last = nullptr;
-                        num_tries = values.size();
-                        ++fresh_idx;
+        for (func_decl * c : *m_util.get_datatype_constructors(s)) {
+            expr_ref_vector args(m_manager);
+            bool found_fresh_arg = false;
+            unsigned num = c->get_arity();
+            for (unsigned i = 0; i < num; ++i) {
+                sort * s_arg = c->get_domain(i);
+                if (!found_fresh_arg) {
+                    expr * fresh_arg = m_util.is_datatype(s_arg) ? get_fresh_value(s_arg) : m_model.get_fresh_value(s_arg);
+                    if (fresh_arg) {
+                        found_fresh_arg = true;
+                        args.push_back(fresh_arg);
+                        continue;
                     }
                 }
+                args.push_back(m_util.is_datatype(s_arg) ? get_some_value(s_arg) : m_model.get_some_value(s_arg));
             }
-        }
-        m_exhausted.insert(s);
-        if (first) {
-            register_value(first);
-            return first;
+            expr * new_value = m_manager.mk_app(c, args);
+            if (!set.contains(new_value)) {
+                register_value(new_value);
+                TRACE(datatype, tout << "result: " << mk_pp(new_value, m_manager) << "\n";);
+                return new_value;
+            }
         }
         return set.empty() ? get_some_value(s) : nullptr;
     }
@@ -282,7 +197,7 @@ expr * datatype_factory::get_fresh_value(sort * s) {
     expr * e = nullptr;
     while ((e = **it) != nullptr) {
         ++(*it);
-        if (!is_used(e)) {
+        if (!set.contains(e)) {
             register_value(e);
             TRACE(datatype, tout << "result: " << mk_pp(e, m_manager) << "\n";);
             return e;

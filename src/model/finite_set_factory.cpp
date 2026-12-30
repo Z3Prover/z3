@@ -24,7 +24,9 @@ expr * finite_set_factory::get_some_value(sort * s) {
     SASSERT(u.is_finite_set(s));
     if (m_sort2value_set.find(s, vset) && !vset->set.empty()) 
         return *(vset->set.begin());
-    return u.mk_empty(s);
+    expr * r = u.mk_empty(s);
+    register_value(r);
+    return r;
 }
 
 /**
@@ -34,13 +36,17 @@ expr * finite_set_factory::get_fresh_value(sort * s) {
     sort* elem_sort = nullptr;
     VERIFY(u.is_finite_set(s, elem_sort));
     
-    auto& [set, values] = get_value_set(s);
+    // The scheme needs the sets that were created here, the value set also has the sets of the model.
+    expr_ref_vector& values = m_created.try_emplace(s, m_manager).first->second;
     
     // Case 1: If no values have been generated yet, return empty set
-    if (values.size() == 0) {
+    if (values.empty()) {
         auto r = u.mk_empty(s);
-        register_value(r);
-        return r;
+        values.push_back(r);
+        if (!get_value_set(s).set.contains(r)) {
+            register_value(r);
+            return r;
+        }
     }
     
     // Helper lambda to check if a number is a power of 2
@@ -54,6 +60,7 @@ expr * finite_set_factory::get_fresh_value(sort * s) {
         if (!e)
             return nullptr;
         auto r = u.mk_singleton(e);
+        values.push_back(r);
         register_value(r);
         return r;
     }
@@ -65,6 +72,7 @@ expr * finite_set_factory::get_fresh_value(sort * s) {
         N *= 2;    
     
     auto r = u.mk_union(values.get(values.size() - N), values.get(N));
+    values.push_back(r);
     register_value(r);
     return r;
 }

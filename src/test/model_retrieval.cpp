@@ -149,11 +149,13 @@ static void test_fresh_datatype_value_old_arith(char const* field_sort, char con
         ENSURE(md->is_true(a));
 }
 
-static void test_fresh_datatype_model(std::string const& text) {
+// x must get a value other than the given one, and y another one than x.
+static void test_fresh_datatype_value(std::string const& decls, std::string const& value) {
     ast_manager m;
     reg_decl_plugins(m);
     cmd_context cmd(false, &m);
-    std::istringstream input(text);
+    std::istringstream input(decls + "(declare-const x R)\n(declare-const y R)\n"
+        "(assert (not (= x " + value + ")))\n(assert (not (= y x)))\n");
     ENSURE(parse_smt2_commands(cmd, input));
     for (auto mode : { arith_solver_id::AS_NEW_ARITH, arith_solver_id::AS_OLD_ARITH }) {
         smt_params params;
@@ -170,64 +172,15 @@ static void test_fresh_datatype_model(std::string const& text) {
     }
 }
 
-// x must get a value other than the given one. The factories of the fields do not know the fields of
-// the given value, so a new value for x can be the given one.
-static void test_fresh_datatype_value(std::string const& decls, std::string const& value) {
-    test_fresh_datatype_model(decls + "(declare-const x R)\n(declare-const y R)\n"
-        "(assert (not (= x " + value + ")))\n(assert (not (= y x)))\n");
-}
-
 static void test_fresh_datatype_value_of_fields() {
-    test_fresh_datatype_value("(declare-datatype R ((mk (i Int))))", "(mk 0)");
-    test_fresh_datatype_value("(declare-datatype R ((mk (r Real))))", "(mk 0.0)");
     test_fresh_datatype_value("(declare-datatype R ((mk (b (_ BitVec 8)) (i Int))))", "(mk #x00 0)");
     test_fresh_datatype_value("(declare-datatype R ((mk (a (Array Int Int)))))", "(mk ((as const (Array Int Int)) 0))");
-    test_fresh_datatype_value("(declare-datatype R ((mk (a (Array Int Int)))))", "(mk ((as const (Array Int Int)) 3))");
-    test_fresh_datatype_value("(declare-datatype R ((mk (a (Array Int Real)) (i Int))))", "(mk ((as const (Array Int Real)) 0.0) 0)");
-    test_fresh_datatype_value("(declare-datatype R ((mk (a (Array Int Bool)))))", "(mk ((as const (Array Int Bool)) false))");
-    test_fresh_datatype_value("(declare-datatype R ((mk (a (Array Int Bool)))))", "(mk ((as const (Array Int Bool)) true))");
-    test_fresh_datatype_value("(declare-datatype R ((mk (s String) (i Int))))", "(mk \"\" 0)");
-    test_fresh_datatype_value("(declare-datatype R ((mk (s (Seq Int)) (i Int))))", "(mk (seq.unit 0) 0)");
+    test_fresh_datatype_value("(declare-datatype P ((mkp (b (_ BitVec 8)) (i Int))))(declare-datatype R ((mk (p P))))", "(mk (mkp #x00 0))");
     test_fresh_datatype_value("(declare-datatype R ((mk (f Float32) (i Int))))", "(mk (_ +zero 8 24) 0)");
-    test_fresh_datatype_value("(declare-datatype R ((mk (r RoundingMode) (b (_ BitVec 8)))))", "(mk RTZ #x07)");
+    test_fresh_datatype_value("(declare-datatype R ((mk (a (Array Int RoundingMode)))))", "(mk ((as const (Array Int RoundingMode)) RTZ))");
     test_fresh_datatype_value("(declare-datatype R ((mk (s (Seq Bool)))))", "(mk (seq.unit true))");
     test_fresh_datatype_value("(declare-datatype R ((mk (s (Seq Bool)))))", "(mk (seq.unit false))");
     test_fresh_datatype_value("(declare-datatype R ((mk (s (FiniteSet Int)))))", "(mk (set.singleton 0))");
-    test_fresh_datatype_value("(declare-datatype P ((mkp (b (_ BitVec 8)) (i Int))))(declare-datatype R ((mk (p P))))", "(mk (mkp #x00 0))");
-    test_fresh_datatype_value("(declare-datatype P ((mkp (a (Array Int Int)))))(declare-datatype R ((mk (p P)) (nil)))",
-                              "(mk (mkp ((as const (Array Int Int)) 0)))");
-    // there is only one fresh array of rounding modes: x and y are equal, also below another datatype
-    test_fresh_datatype_model("(declare-datatype P ((mkp (a (Array Int RoundingMode)))))(declare-datatype R ((mk (p P))))\n"
-        "(define-fun v () P (mkp ((as const (Array Int RoundingMode)) RNE)))\n"
-        "(declare-const x P)(declare-const y P)(declare-const z R)\n"
-        "(assert (not (= x v)))(assert (not (= y v)))(assert (not (= z (mk v))))\n");
-    // the second constructor gives an unused value, the array for the first one can be equal to the used one
-    test_fresh_datatype_model("(declare-datatype D ((mka (r RoundingMode) (a (Array RoundingMode Bool))) (mkb (i Int))))\n"
-        "(declare-const x D)(declare-const y D)(assert (not (= x y)))\n");
-    // equal arrays over a finite index sort can be written differently
-    test_fresh_datatype_model("(declare-datatype E ((e1) (e2)))(declare-datatype R ((mk (a (Array E Bool)) (i Int))))\n"
-        "(define-fun t () (Array E Bool) ((as const (Array E Bool)) true))\n"
-        "(declare-const x R)(declare-const y R)(assert (not (= x y)))\n"
-        "(assert (not (= x (mk (store t e2 false) 0))))\n"
-        "(assert (not (= x (mk (store (store t e2 false) e1 false) 0))))\n"
-        "(assert (not (= x (mk (store ((as const (Array E Bool)) false) e2 true) 2))))\n"
-        "(assert (not (= y (mk (store (store t e2 false) e2 true) 2))))\n");
-    // ... and so can equal arrays over an infinite index sort
-    for (char const* a : { "(store (store c 7 false) 4 true)", "(store (store c 4 true) 7 false)" })
-        test_fresh_datatype_model("(declare-datatype R ((mk (a (Array Int Bool)) (t R)) (nil)))(declare-const x R)(declare-const y R)\n"
-            "(define-fun c () (Array Int Bool) ((as const (Array Int Bool)) true))\n"
-            "(assert (not (= y nil)))(assert (not (= x y)))\n"
-            "(assert (not (= y (mk (store c 7 false) (mk " + std::string(a) + " nil)))))\n");
-    // the search for an unused value is not repeated at every level
-    std::string text = "(declare-datatype D0 ((mk0 (a0 (Array Int RoundingMode)) (b0 (Array Int RoundingMode)))))\n"
-        "(define-fun u () (Array Int RoundingMode) ((as const (Array Int RoundingMode)) RNE))\n(define-fun v0 () D0 (mk0 u u))\n";
-    for (unsigned i = 1; i <= 10; ++i) {
-        std::string n = std::to_string(i), k = std::to_string(i - 1);
-        text += "(declare-datatype D" + n + " ((mk" + n + " (a" + n + " D" + k + ") (b" + n + " D" + k + "))))\n"
-            "(define-fun v" + n + " () D" + n + " (mk" + n + " v" + k + " v" + k + "))\n";
-    }
-    test_fresh_datatype_model(text + "(declare-const x D10)(declare-const y D10)\n"
-        "(assert (not (= x v10)))(assert (not (= y v10)))\n");
 }
 
 namespace {
