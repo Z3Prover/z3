@@ -205,5 +205,22 @@ void tst_api_pb() {
         ENSURE(result == "unsat\n");
     }
 
+    {
+        // SMT-LIB indices above INT_MAX must keep their value.
+        char const* cases[][2] = {
+            { "(declare-const a Bool)(assert ((_ pbge 2147483648 1) a))(check-sat)", "unsat\n" },
+            { "(declare-const a Bool)(assert ((_ pble 4294967295 1) a))(assert a)(check-sat)", "sat\n" },
+            { "(declare-const a Bool)(assert ((_ pble 0 4294967295) a))(assert a)(check-sat)", "unsat\n" },
+            { "(declare-const a Bool)(assert ((_ pble 2147483647 2147483648) a))(assert a)(check-sat)", "unsat\n" },
+        };
+        for (auto const& c : cases) {
+            Z3_config cfg2 = Z3_mk_config();
+            Z3_context ctx2 = Z3_mk_context(cfg2);
+            Z3_del_config(cfg2);
+            ENSURE(std::string(Z3_eval_smtlib2_string(ctx2, c[0])) == c[1]);
+            Z3_del_context(ctx2);
+        }
+    }
+
     Z3_del_context(ctx);
 }

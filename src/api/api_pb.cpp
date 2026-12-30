@@ -28,7 +28,7 @@ extern "C" {
         Z3_TRY;
         LOG_Z3_mk_atmost(c, num_args, args, k);
         RESET_ERROR_CODE();
-        parameter param(k);
+        CHECK_INT_PARAM(k, nullptr);
         pb_util util(mk_c(c)->m());
         ast* a = util.mk_at_most_k(num_args, to_exprs(num_args, args), k);
         mk_c(c)->save_ast_trail(a);
@@ -42,7 +42,7 @@ extern "C" {
         Z3_TRY;
         LOG_Z3_mk_atmost(c, num_args, args, k);
         RESET_ERROR_CODE();
-        parameter param(k);
+        CHECK_INT_PARAM(k, nullptr);
         pb_util util(mk_c(c)->m());
         ast* a = util.mk_at_least_k(num_args, to_exprs(num_args, args), k);
         mk_c(c)->save_ast_trail(a);

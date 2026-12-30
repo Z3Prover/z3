@@ -1109,6 +1109,41 @@ static void test_char_and_u32string_range() {
     Z3_del_context(ctx);
 }
 
+// Unsigned arguments that are stored as int parameters are rejected when they exceed INT_MAX.
+static void test_int_param_range() {
+    Z3_config cfg = Z3_mk_config();
+    Z3_context ctx = Z3_mk_context(cfg);
+    Z3_del_config(cfg);
+    Z3_set_error_handler(ctx, [](Z3_context, Z3_error_code) {});
+    unsigned const big = 2147483648u;
+    Z3_sort bv8 = Z3_mk_bv_sort(ctx, 8);
+    Z3_ast x = Z3_mk_const(ctx, Z3_mk_string_symbol(ctx, "x"), bv8);
+    Z3_ast b = Z3_mk_const(ctx, Z3_mk_string_symbol(ctx, "b"), Z3_mk_bool_sort(ctx));
+    Z3_ast t = Z3_mk_fpa_zero(ctx, Z3_mk_fpa_sort_single(ctx), false);
+    Z3_ast rm = Z3_mk_fpa_rne(ctx);
+    Z3_ast re = Z3_mk_re_full(ctx, Z3_mk_re_sort(ctx, Z3_mk_string_sort(ctx)));
+    auto expect_invalid = [&](void const* r) {
+        ENSURE(r == nullptr);
+        ENSURE(Z3_get_error_code(ctx) == Z3_INVALID_ARG);
+    };
+    expect_invalid(Z3_mk_bv_sort(ctx, big));
+    expect_invalid(Z3_mk_extract(ctx, big, 0, x));
+    expect_invalid(Z3_mk_extract(ctx, 7, big, x));
+    expect_invalid(Z3_mk_rotate_left(ctx, 4294967295u, x));
+    expect_invalid(Z3_mk_zero_ext(ctx, big, x));
+    expect_invalid(Z3_mk_int2bv(ctx, big, Z3_mk_int(ctx, 1, Z3_mk_int_sort(ctx))));
+    expect_invalid(Z3_mk_atmost(ctx, 1, &b, big));
+    expect_invalid(Z3_mk_atleast(ctx, 1, &b, big));
+    expect_invalid(Z3_mk_divides(ctx, Z3_mk_unsigned_int(ctx, big, Z3_mk_int_sort(ctx)), Z3_mk_int(ctx, 1, Z3_mk_int_sort(ctx))));
+    expect_invalid(Z3_mk_partial_order(ctx, bv8, big));
+    expect_invalid(Z3_mk_fpa_sort(ctx, 8, big));
+    expect_invalid(Z3_mk_fpa_to_ubv(ctx, rm, t, big));
+    expect_invalid(Z3_mk_re_power(ctx, re, big));
+    ENSURE(Z3_mk_rotate_left(ctx, 2147483647u, x) != nullptr);
+    ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+    Z3_del_context(ctx);
+}
+
 static void test_ignore_binder_names() {
     for (char const* value : { "default", "false", "true" }) {
         Z3_config cfg = Z3_mk_config();
@@ -1831,6 +1866,7 @@ static void test_horn_non_unique_values() {
 void tst_api() {
     test_horn_non_unique_values();
     test_char_and_u32string_range();
+    test_int_param_range();
     test_euf_completion_preserves_equivalence();
     test_ignore_binder_names();
     test_intblast_final_check_term_lifetime();
