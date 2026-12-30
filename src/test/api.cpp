@@ -1295,6 +1295,26 @@ static void test_euf_completion_preserves_equivalence() {
     }
 }
 
+// With the option euf, this solver uses euf::solver, which has no node for p.
+static void test_initial_value_of_unused_constant() {
+    Z3_config cfg = Z3_mk_config();
+    Z3_context ctx = Z3_mk_context(cfg);
+    Z3_del_config(cfg);
+    Z3_solver s = Z3_mk_solver_for_logic(ctx, Z3_mk_string_symbol(ctx, "QF_FD"));
+    Z3_solver_inc_ref(ctx, s);
+    Z3_params params = Z3_mk_params(ctx);
+    Z3_params_inc_ref(ctx, params);
+    Z3_params_set_bool(ctx, params, Z3_mk_string_symbol(ctx, "sat.euf"), true);
+    Z3_solver_set_params(ctx, s, params);
+    Z3_params_dec_ref(ctx, params);
+    Z3_ast p = Z3_mk_const(ctx, Z3_mk_string_symbol(ctx, "p"), Z3_mk_bool_sort(ctx));
+    Z3_solver_set_initial_value(ctx, s, p, Z3_mk_true(ctx));
+    ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+    ENSURE(Z3_solver_check(ctx, s) == Z3_L_TRUE);
+    Z3_solver_dec_ref(ctx, s);
+    Z3_del_context(ctx);
+}
+
 // Issue #12003: the objectives and values of the last optimization must not
 // survive a pop.
 static void test_get_objectives_after_pop() {
@@ -1771,6 +1791,7 @@ void tst_api() {
     test_optimize_translate_tracked();
     test_optimize_arith_params();
     test_get_objectives_after_pop();
+    test_initial_value_of_unused_constant();
     test_invalid_string_solver();
     test_failed_push_is_retracted();
     test_solver_seq_params();
