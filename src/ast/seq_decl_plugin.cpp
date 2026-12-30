@@ -1761,7 +1761,8 @@ seq_util::rex::info seq_util::rex::get_info_rec(expr* e) const {
             continue;
         }
         bool pending = false;
-        if (is_app(t)) {
+        // mk_info_rec does not look at the arguments of other terms
+        if (u.m.is_ite(t) || (is_app(t) && to_app(t)->get_family_id() == u.get_family_id() && !is_derivative(t))) {
             for (expr* arg : *to_app(t)) {
                 if (u.is_re(arg) && !get_cached_info(arg).is_valid()) {
                     todo.push_back(arg);
