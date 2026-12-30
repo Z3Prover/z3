@@ -1031,6 +1031,10 @@ static void tst_linear_order_model() {
         (define-fun R ((x U) (y U)) Bool ((_ linear-order 0) x y)))";
     std::string s3 = std::string("(assert (R a b)) (assert (R c d)) (assert (distinct a b c d)) (check-sat) ") + total;
     check(ulo.c_str(), s3.c_str(), "sat\ntrue\n");
+    // values that do not occur in the formula are ordered, too
+    std::string unseen = "(define-fun R ((x (_ BitVec 8)) (y (_ BitVec 8))) Bool ((_ linear-order 0) x y))"
+        "(assert (R #x00 #x01))(check-sat)";
+    check(unseen.c_str(), "(eval (xor (R #x05 #x07) (R #x07 #x05)))", "sat\ntrue\n");
 }
 
 void tst_api_special_relations() {

@@ -23,6 +23,7 @@ Notes:
 #include "ast/reg_decl_plugins.h"
 #include "ast/datatype_decl_plugin.h"
 #include "ast/recfun_decl_plugin.h"
+#include "ast/bv_decl_plugin.h"
 #include "ast/ast_pp.h"
 #include "ast/ast_util.h"
 #include "ast/rewriter/recfun_replace.h"
@@ -1250,9 +1251,15 @@ namespace smt {
         // inj is not injective: elements without an entry take the default 0, and the graph can
         // give the same number to elements that no atom orders. Break the ties by a rank that is
         // injective on the elements, so that the interpretation is a linear order: arithmetic
-        // elements are their own rank, the values of the classes of other sorts are numbered.
+        // elements are their own rank, bit-vectors are ranked by their unsigned value, and the
+        // values of the classes of other sorts are numbered.
         expr_ref rx(x, m), ry(y, m);
-        if (!arith.is_int_real(*ty)) {
+        bv_util bv(m);
+        if (bv.is_bv_sort(*ty)) {
+            rx = bv.mk_ubv2int(x);
+            ry = bv.mk_ubv2int(y);
+        }
+        else if (!arith.is_int_real(*ty)) {
             func_decl_ref rank(m.mk_fresh_func_decl("rank", 1, ty, arith.mk_int()), m);
             func_interp* ri = alloc(func_interp, m, 1);
             unsigned k = 0;
@@ -1267,7 +1274,12 @@ namespace smt {
             rx = m.mk_app(rank.get(), x.get());
             ry = m.mk_app(rank.get(), y.get());
         }
-        result = m.mk_or(arith.mk_gt(lhs, rhs), m.mk_and(m.mk_eq(lhs, rhs), arith.mk_ge(rx, ry)));
+        // one term at a time: the evaluation order of nested arguments depends on the compiler.
+        expr_ref gt(arith.mk_gt(lhs, rhs), m);
+        expr_ref eq(m.mk_eq(lhs, rhs), m);
+        expr_ref ge(arith.mk_ge(rx, ry), m);
+        expr_ref tie(m.mk_and(eq, ge), m);
+        result = m.mk_or(gt, tie);
         return result;
     }
 
