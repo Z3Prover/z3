@@ -1258,6 +1258,31 @@ static void for_each_tracked_name_config(F const& test) {
         }
 }
 
+// fold-unfold must not eliminate a constant that occurs in a formula of an earlier check:
+// that formula is not rewritten and it would constrain a constant that the model converter replaces.
+static void test_fold_unfold_frozen() {
+    char const* scripts[] = {
+        // x is a value
+        "(assert (= x (f x)))(check-sat)"
+        "(assert (= x 2))(assert (= (f 2) 3))(check-sat)",
+        // x is a linear term
+        "(assert (= x (f x)))(check-sat)"
+        "(assert (= x (+ y 1)))(assert (= y 1))(assert (= (f 2) 3))(check-sat)",
+        // y is an alias of x, which the first check does not use
+        "(assert (>= (* 0 x) 0))(assert (> y 5))(check-sat)"
+        "(assert (= x y))(assert (< x 3))(check-sat)",
+    };
+    for (char const* script : scripts) {
+        Z3_config cfg = Z3_mk_config();
+        Z3_context ctx = Z3_mk_context(cfg);
+        Z3_del_config(cfg);
+        std::string s = "(set-simplifier fold-unfold)"
+            "(declare-fun f (Int) Int)(declare-const x Int)(declare-const y Int)";
+        ENSURE(std::string(Z3_eval_smtlib2_string(ctx, (s + script).c_str())) == "sat\nunsat\n");
+        Z3_del_context(ctx);
+    }
+}
+
 static void test_tracked_name_is_frozen() {
     // the names occur nowhere else
     for_each_tracked_name_config([](tracked_name_checker& t) {
@@ -3250,6 +3275,7 @@ void tst_simplifier() {
     test_solve_eqs_tactic_keeps_params();
     test_solve_eqs_cancelled_context_replay();
     test_solve_eqs_replay_dependencies();
+    test_fold_unfold_frozen();
     test_tracked_name_is_frozen();
     test_tracked_name_restores_eliminated();
     test_flatten_suffix_proofs();

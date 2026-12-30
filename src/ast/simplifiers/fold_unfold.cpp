@@ -95,6 +95,8 @@ namespace euf {
         }
 
         // choose uninterpreted or value representative
+        // A frozen constant occurs in formulas that are not rewritten: it is not eliminated,
+        // and it is preferred as the representative of its class.
         auto find_rep = [&](enode *a, ptr_buffer<enode>& vars) {
             enode *rep = nullptr;
             for (auto b : euf::enode_class(a)) {
@@ -105,9 +107,12 @@ namespace euf {
                     rep = b;
             }
             if (!rep) {
-                for (auto v : vars)
-                    if (!rep || v->get_id() < rep->get_id())
+                for (auto v : vars) {
+                    bool v_frozen = m_fmls.frozen(v->get_expr());
+                    bool rep_frozen = rep && m_fmls.frozen(rep->get_expr());
+                    if (!rep || (v_frozen && !rep_frozen) || (v_frozen == rep_frozen && v->get_id() < rep->get_id()))
                         rep = v;
+                }
             }
             return rep;
         };
@@ -120,7 +125,7 @@ namespace euf {
             if (!rep)
                 continue;
             for (auto w : vars) {
-                if (w != rep)
+                if (w != rep && !m_fmls.frozen(w->get_expr()))
                     m_find.setx(w->get_id(), rep, nullptr);
             }
         }
@@ -159,7 +164,7 @@ namespace euf {
             if (!rep)
                 continue;
             for (auto v : vars) {
-                if (v == rep)
+                if (v == rep || m_fmls.frozen(v->get_expr()))
                     continue;
                 m_find.setx(v->get_id(), rep, nullptr);
                 // verbose_stream() << "insert " << mk_pp(v->get_expr(), m) << " " << mk_pp(rep->get_expr(), m) << "\n";
@@ -357,8 +362,10 @@ namespace euf {
             for (auto a : enode_class(n)) {
                 if (m_find.get(a->get_id(), nullptr) != nullptr) // already substituted
                     continue;
-                if (is_uninterp_const(a->get_expr()))
-                    var = a;
+                if (is_uninterp_const(a->get_expr())) {
+                    if (!m_fmls.frozen(a->get_expr()))
+                        var = a;
+                }
                 else if (is_linear_term(a))
                     term = a;
             }            
