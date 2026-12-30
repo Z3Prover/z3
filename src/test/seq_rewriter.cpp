@@ -1251,24 +1251,28 @@ static void tst_seq_replace_all_finite_set_values() {
     expr_ref one = singleton(1), two = singleton(2), three = singleton(3), four = singleton(4);
     expr_ref union12(fsets.mk_union(one, two), m);
     expr_ref union21(fsets.mk_union(two, one), m);
-    expr_ref range12(fsets.mk_range(a.mk_int(1), a.mk_int(2)), m);
+    expr_ref lo(a.mk_int(1), m), hi(a.mk_int(2), m);
+    expr_ref range12(fsets.mk_range(lo, hi), m);
     expr_ref empty(su.str.mk_empty(su.str.mk_seq(union12->get_sort())), m);
+    expr_ref u_union12 = unit(union12), u_union21 = unit(union21), u_range12 = unit(range12);
 
     // unions in a different order denote the same set, so the occurrence is replaced
-    ENSURE(replace_all(unit(union12), unit(union21), empty) == empty);
+    ENSURE(replace_all(u_union12, u_union21, empty) == empty);
 
     // set.range 1 2 is the same set as {1} u {2}, but this is not decided by the rewriter
-    ENSURE(su.str.is_replace_all(replace_all(unit(range12), unit(union12), empty)));
+    ENSURE(su.str.is_replace_all(replace_all(u_range12, u_union12, empty)));
 
     // same for nested sets
     expr_ref nested12(fsets.mk_singleton(union12), m);
     expr_ref nested21(fsets.mk_singleton(union21), m);
     expr_ref nested_empty(su.str.mk_empty(su.str.mk_seq(nested12->get_sort())), m);
-    ENSURE(su.str.is_replace_all(replace_all(unit(nested12), unit(nested21), nested_empty)));
+    expr_ref u_nested12 = unit(nested12), u_nested21 = unit(nested21);
+    ENSURE(su.str.is_replace_all(replace_all(u_nested12, u_nested21, nested_empty)));
 
     // the second elements {3} and {4} differ, so there is no match although the first is undecided
-    expr_ref source(su.str.mk_concat(unit(union12), unit(three)), m);
-    expr_ref pattern(su.str.mk_concat(unit(range12), unit(four)), m);
+    expr_ref u_three = unit(three), u_four = unit(four);
+    expr_ref source(su.str.mk_concat(u_union12, u_three), m);
+    expr_ref pattern(su.str.mk_concat(u_range12, u_four), m);
     ENSURE(replace_all(source, pattern, unit(one)) == source);
 }
 
