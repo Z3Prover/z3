@@ -167,11 +167,11 @@ def rule_graphic(rule, revision):
         for n, (i, status, test) in enumerate(dots):
             angle = pi * ((n + .5) / len(dots) - .5)
             x, y = 32 + side * 22 * cos(angle), 31 + 22 * sin(angle)
-            radius, ring = 2, ""
+            radius, ring, note = 2, "", ""
             if test["problems"]:
                 radius = 3
                 ring = f'<circle cx="{x:.2f}" cy="{y:.2f}" r="5" fill="none" stroke="#ef4444" stroke-width="1.5"/>'
-            note = "; expectations not met" if test["problems"] else ""
+                note = "; expectations not met"
             case = f'Case {i} ({test["name"]}), {name}: {status}{note}'
             parts.append(link(f'<g><title>{escape(case)}</title><circle cx="{x:.2f}" cy="{y:.2f}" r="{target:.2f}" fill-opacity="0"/>'
                               f'<circle cx="{x:.2f}" cy="{y:.2f}" r="{radius}" fill="{COLORS[status]}"/>{ring}</g>',
