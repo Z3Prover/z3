@@ -969,6 +969,31 @@ static void tst_order_congruent_applications() {
 // The model of a linear order is a linear order also on the elements that the asserted atoms
 // do not order, and on the elements that do not occur in an atom. The same for the components
 // of a piecewise linear order.
+// Arithmetic creates an enode for the coefficient -1 of (- k z). The numeral is also an argument
+// of the relation, and must take part in the propagation of k = -1.
+static void tst_order_shared_numeral() {
+    for (char const* order : { "partial-order", "linear-order", "tree-order", "piecewise-linear-order" }) {
+        Z3_config cfg = Z3_mk_config();
+        Z3_context ctx = Z3_mk_context(cfg);
+        Z3_del_config(cfg);
+        std::string input = std::string("(define-fun R ((x Int) (y Int)) Bool ((_ ") + order + R"( 0) x y))
+            (declare-const k Int)
+            (declare-const x Int)
+            (declare-const z Int)
+            (assert (>= x 0))
+            (assert (>= z 0))
+            (assert (<= (+ k x) (- 1)))
+            (assert (>= (- k z) (- 1)))
+            (assert (R 0 k))
+            (assert (not (R 0 (- 1))))
+            (check-sat)
+        )";
+        std::string result = Z3_eval_smtlib2_string(ctx, input.c_str());
+        ENSURE(result == "unsat\n");
+        Z3_del_context(ctx);
+    }
+}
+
 static void tst_linear_order_model() {
     auto check = [](char const* decls, char const* script, char const* expected) {
         Z3_config cfg = Z3_mk_config();
@@ -1043,6 +1068,7 @@ void tst_api_special_relations() {
     tst_piecewise_linear_order_cores();
     tst_piecewise_linear_order_congruent_equalities();
     tst_order_congruent_applications();
+    tst_order_shared_numeral();
     tst_linear_order_model();
     tst_tree_order();
     tst_tree_order_relations();

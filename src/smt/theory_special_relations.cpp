@@ -197,8 +197,10 @@ namespace smt {
     }
 
     theory_var theory_special_relations::mk_var(expr* e) {
-        if (!ctx.e_internalized(e)) 
-            ctx.internalize(e, false);
+        // Also for a term that has an enode: arithmetic creates an enode without a theory
+        // variable for a coefficient. The call makes the theory of the sort attach one,
+        // so that the term takes part in equality propagation.
+        ctx.internalize(e, false);
         enode * n = ctx.get_enode(e);
         theory_var v = n->get_th_var(get_id());
         // a root can inherit the variable of a node it is merged with. It is not a variable for e.
