@@ -586,6 +586,19 @@ static void tst_finite_set_size_incremental() {
             "(assert (= (set.size (set.intersect A B)) 1))(check-sat)",
             "sat\nsat\nunsat\nsat\n"
         },
+        // a set with a size constraint is an element of another set
+        {
+            "(declare-const A (FiniteSet Int))(declare-const S (FiniteSet (FiniteSet Int)))"
+            "(assert (= (set.size A) 1))(assert (set.in A S))(check-sat)",
+            "sat\n"
+        },
+        {
+            "(push 1)"
+            "(declare-const A (FiniteSet Int))(declare-const S (FiniteSet (FiniteSet Int)))"
+            "(assert (= (set.size A) 1))(check-sat)(assert (set.in A S))(check-sat)"
+            "(assert (= (set.size S) 0))(check-sat)",
+            "sat\nsat\nunsat\n"
+        },
     };
     for (auto const& test : cases) {
         Z3_context ctx = Z3_mk_context(nullptr);

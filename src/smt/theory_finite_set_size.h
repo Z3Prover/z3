@@ -68,6 +68,7 @@ namespace smt {
         enode *mk_singleton(enode* n);
         enode *mk_diff(enode *a, enode *b);
         void reset_solver();
+        bool is_member_of(enode* p, enode* n) const;
         bool is_stale() const;
         void trail_solver_reset();
         void initialize_solver();

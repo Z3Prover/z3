@@ -48,6 +48,11 @@ namespace smt {
         m_num_diseqs = 0;
     }
 
+    // p is (set.in x s) and s is in the class of n. A set n can also be the element x.
+    bool theory_finite_set_size::is_member_of(enode* p, enode* n) const {
+        return u.is_in(p->get_expr()) && p->get_arg(1)->get_root() == n->get_root();
+    }
+
     bool theory_finite_set_size::is_stale() const {
         if (m_num_eqs != th.m_eqs.size() || m_num_diseqs != th.m_diseqs.size())
             return true;
@@ -57,7 +62,7 @@ namespace smt {
                     return true;
         for (auto [n, b] : n2b) {
             for (auto p : enode::parents(n)) {
-                if (!u.is_in(p->get_expr()) || !ctx.is_relevant(p))
+                if (!is_member_of(p, n) || !ctx.is_relevant(p))
                     continue;
                 auto v = ctx.get_assignment(p);
                 if (v == l_undef)
@@ -186,7 +191,7 @@ namespace smt {
             for (auto p : enode::parents(n))
                 parents.push_back(p);
             for (auto p : parents) {
-                if (!u.is_in(p->get_expr()))
+                if (!is_member_of(p, n))
                     continue;
                 if (!ctx.is_relevant(p))
                     continue;
@@ -332,7 +337,7 @@ namespace smt {
                 }
             }
             for (auto p : enode::parents(n)) {
-                if (!u.is_in(p->get_expr()))
+                if (!is_member_of(p, n))
                     continue;
                 if (!ctx.is_relevant(p))
                     continue;
