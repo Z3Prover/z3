@@ -150,12 +150,12 @@ static void test_fresh_datatype_value_old_arith(char const* field_sort, char con
 }
 
 // x must get a value other than the given one, and y another one than x.
-static void test_fresh_datatype_value(std::string const& decls, std::string const& value) {
+static void test_fresh_datatype_value(std::string const& decls, std::string const& value, std::string const& assertion = "") {
     ast_manager m;
     reg_decl_plugins(m);
     cmd_context cmd(false, &m);
     std::istringstream input(decls + "(declare-const x R)\n(declare-const y R)\n"
-        "(assert (not (= x " + value + ")))\n(assert (not (= y x)))\n");
+        "(assert (not (= x " + value + ")))\n(assert (not (= y x)))\n" + assertion);
     ENSURE(parse_smt2_commands(cmd, input));
     for (auto mode : { arith_solver_id::AS_NEW_ARITH, arith_solver_id::AS_OLD_ARITH }) {
         smt_params params;
@@ -173,7 +173,10 @@ static void test_fresh_datatype_value(std::string const& decls, std::string cons
 }
 
 static void test_fresh_datatype_value_of_fields() {
+    // the examples of issue #12528
     test_fresh_datatype_value("(declare-datatype R ((mk (b (_ BitVec 8)) (i Int))))", "(mk #x00 0)");
+    test_fresh_datatype_value("(declare-datatype R ((nil) (cons (a (Array Int Int)) (tl R))))",
+        "(cons ((as const (Array Int Int)) 0) nil)", "(assert (not (= x nil)))\n");
     test_fresh_datatype_value("(declare-datatype R ((mk (a (Array Int Int)))))", "(mk ((as const (Array Int Int)) 0))");
     test_fresh_datatype_value("(declare-datatype P ((mkp (b (_ BitVec 8)) (i Int))))(declare-datatype R ((mk (p P))))", "(mk (mkp #x00 0))");
     test_fresh_datatype_value("(declare-datatype R ((mk (f Float32) (i Int))))", "(mk (_ +zero 8 24) 0)");
