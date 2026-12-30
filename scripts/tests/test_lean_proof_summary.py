@@ -167,11 +167,12 @@ class TestLeanProofSummary(unittest.TestCase):
             dict(key="log rup", slug="log-rup", group="Clause log (sat.smt)", status="NO CASE", verified="NO CASE", tests=[]),
             dict(key="th-lemma arith farkas", group="Theory lemmas", status="NO CASE", verified="N/A", tests=[]),
         ]
-        html = page(records, "abc123", 42, "2026-12-17 02:00 UTC")
+        html = page({"timestamp": "2026-12-16T21:00:00.5-05:00", "rows": records}, "abc123")
         self.assertIn("0/1 cases as expected", html)
         self.assertIn("<code>rewrite &lt;x&gt;</code>", html)
         self.assertIn("<td>0/0</td><td>NO CASE</td><td>NO CASE</td>", html)
-        self.assertIn("https://github.com/Z3Prover/z3/actions/runs/42", html)
+        self.assertIn("Measured 2026-12-17 02:00 UTC", html)
+        self.assertIn('"https://github.com/Z3Prover/z3/blob/abc123/lean/arena/results.json"', html)
         self.assertLess(html.index('<figure class="coverage"'), html.index("<h1>"))
         self.assertLess(html.index("</figure>"), html.index("Each disk is one inference rule"))
         self.assertLess(html.index("</figure>"), html.index("<table>"))
@@ -193,8 +194,16 @@ class TestLeanProofSummary(unittest.TestCase):
         self.assertIn(f'<td><a href="{rule}">0/1</a></td>', table)
         self.assertNotIn("rules/log-rup", html)  # no directory without a test
         self.assertNotIn("internal case detail", html)
-        with self.assertRaisesRegex(ValueError, "no per-rule results"):
-            page([], "abc123", 42, "2026-12-17 02:00 UTC")
+        with self.assertRaisesRegex(ValueError, "have no rules"):
+            page({"timestamp": "2026-12-17T02:00:00+00:00", "rows": []}, "abc123")
+
+    def test_public_page_is_rendered_from_the_recorded_results(self):
+        results = _ROOT / "lean/arena/results.json"
+        run = subprocess.run([sys.executable, str(_ROOT / "scripts/lean_arena_page.py"), str(results), "--revision", "abc123"],
+                             capture_output=True, text=True, check=True)
+        for rule in json.loads(results.read_text(encoding="utf-8"))["rows"]:
+            for test in rule["tests"]:
+                self.assertIn(f"/{rule['slug']}/{test['name']}\"", run.stdout)
 
     def test_no_click_target_of_an_arena_dot_covers_another_dot(self):
         observed = {route: {"c": "ACCEPT"} for route in ("scripts", "verified")}

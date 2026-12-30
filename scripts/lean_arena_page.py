@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""Render the public Lean Arena page from a nightly run's merged rule records."""
+"""Render the public Lean Arena page, lean-arena.html, from the recorded lean/arena/results.json."""
 
 import argparse
 from datetime import datetime, timezone
 from html import escape
+import json
 from math import cos, pi, sin
 from pathlib import Path
 
-from lean_proof_summary import ARENA_COLUMNS, arena_results, arena_rule_label, read_records
+from lean_proof_summary import ARENA_COLUMNS, arena_results, arena_rule_label
 
 
 COLORS = {
@@ -92,10 +93,12 @@ def coverage_graphic(records, revision):
     return '<figure class="coverage" aria-label="Inference rule coverage graphic">\n' + "\n".join(panels) + "\n</figure>"
 
 
-def page(records, revision, run_id, date):
+def page(data, revision):
+    """The page of data, the contents of results.json at the Z3 commit revision."""
+    records = data["rows"]
     results = arena_results(records)
     if not results:
-        raise ValueError("the Lean Arena run has no per-rule results")
+        raise ValueError("the Lean Arena results have no rules")
     cases = sum(row[3] for row in results)
     passed = sum(row[2] for row in results)
     targeted = sum(bool(row[3]) for row in results)
@@ -107,8 +110,8 @@ def page(records, revision, run_id, date):
             escape(group), link(ratio, revision, rule) if total else ratio, escape(scripts), escape(verified)))
         label = escape(arena_rule_label(key, group))
         rows.append(f'<tr><th scope="row" title="{escape(key)}"><code>{label}</code></th>{cells}</tr>')
-    run_link = (f' <a href="https://github.com/Z3Prover/z3/actions/runs/{run_id}">Nightly run and logs</a>.'
-                if run_id is not None else "")
+    date = datetime.fromisoformat(data["timestamp"]).astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    recorded = f"https://github.com/Z3Prover/z3/blob/{revision}/lean/arena/results.json"
     legend = " ".join(
         f'<span><i class="swatch" style="background:{color}"></i>{status}</span>'
         for status, color in COLORS.items() if status != "NO CASE"
@@ -141,7 +144,8 @@ def page(records, revision, run_id, date):
 <main>
 {coverage_graphic(records, revision)}
 <h1>Lean Arena: Z3 inference rules</h1>
-<p>Measured {escape(date)} on Z3 revision <code>{escape(revision[:12])}</code>.{run_link}</p>
+<p>Measured {date}; <a href="{escape(recorded)}">results</a> recorded in Z3 revision
+<code>{escape(revision[:12])}</code>.</p>
 <p><strong>{passed}/{cases} cases as expected</strong>, targeting {targeted} of {len(results)} catalog rules.</p>
 <p>Each disk is one inference rule: Lean scripts on the left, verified checker on the right.
 Dots show observed case results. A white outline on a dot marks a case that missed its expectations.
@@ -167,12 +171,10 @@ NO CASE (no observed step), and N/A (verified checker not applicable).</p>
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("records", type=Path)
-    parser.add_argument("--revision", required=True)
-    parser.add_argument("--run-id", type=int, required=True)
+    parser.add_argument("results", type=Path, help="lean/arena/results.json")
+    parser.add_argument("--revision", required=True, help="the Z3 commit that has these results")
     args = parser.parse_args()
-    date = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
-    print(page(read_records(args.records), args.revision, args.run_id, date), end="")
+    print(page(json.loads(args.results.read_text(encoding="utf-8")), args.revision), end="")
 
 
 if __name__ == "__main__":
