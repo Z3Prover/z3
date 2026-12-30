@@ -1040,8 +1040,7 @@ struct scoped_auto_config {
     ~scoped_auto_config() { gparams::set("auto_config", saved.c_str()); }
 };
 
-// Regression for an offset in a dense QF_UFIDL optimization objective.
-static void tst_dense_ufidl_offset() {
+static void tst_ufidl_offset_objective() {
     cmd_context cmd;
     std::ostringstream output;
     cmd.set_regular_stream(output);
@@ -1058,6 +1057,43 @@ static void tst_dense_ufidl_offset() {
 )");
     ENSURE(parse_smt2_commands(cmd, input));
     ENSURE(output.str() == "sat\n(objectives\n ((+ x 5) 5)\n)\n((x 0))\n");
+}
+
+static void tst_ufidl_scaled_objective() {
+    scoped_auto_config restore_auto_config;
+    struct scoped_arith_solver {
+        std::string saved = gparams::get_value("smt.arith.solver");
+        ~scoped_arith_solver() { gparams::set("smt.arith.solver", saved.c_str()); }
+    } restore_arith_solver;
+    char const* script = R"(
+(set-logic QF_UFIDL)
+(declare-const x Int)
+(assert (or (and (>= x 0) (<= x 1))
+            (and (>= x 2) (<= x 3))
+            (and (>= x 4) (<= x 5))
+            (and (>= x 6) (<= x 7))
+            (and (>= x 8) (<= x 9))))
+(maximize (* 2 x))
+(check-sat)
+(get-objectives)
+(get-value (x))
+)";
+    auto check = [&]() {
+        cmd_context cmd;
+        std::ostringstream output;
+        cmd.set_regular_stream(output);
+        install_opt_cmds(cmd);
+        std::istringstream input(script);
+        ENSURE(parse_smt2_commands(cmd, input));
+        ENSURE(output.str() == "sat\n(objectives\n ((* 2 x) 18)\n)\n((x 9))\n");
+    };
+    gparams::set("auto_config", "true");
+    check();
+    gparams::set("auto_config", "false");
+    for (char const* solver : {"1", "3"}) {
+        gparams::set("smt.arith.solver", solver);
+        check();
+    }
 }
 
 static void tst_labels_after_maximize() {
@@ -2970,7 +3006,8 @@ void tst_opt_bounds() {
     tst_geometric_step();
     std::cout << "opt_bounds: signed algebraic optima and offsets\n";
     tst_signed_offsets();
-    tst_dense_ufidl_offset();
+    tst_ufidl_offset_objective();
+    tst_ufidl_scaled_objective();
     std::cout << "opt_bounds: lexicographic and box handles\n";
     tst_multiobjective(false);
     tst_multiobjective(true);
