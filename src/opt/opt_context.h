@@ -194,7 +194,7 @@ namespace opt {
         unsigned                     m_model_counter;
         obj_map<func_decl, unsigned> m_objective_fns;
         obj_map<func_decl, expr*>    m_objective_orig;
-        func_decl_ref_vector         m_objective_refs;
+        ast_ref_vector               m_objective_refs;
         expr_ref_vector              m_core;
         obj_map<expr, expr*>         m_elim_quantifiers_cache;
         expr_ref_vector              m_elim_quantifiers_pinned;

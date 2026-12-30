@@ -1403,6 +1403,27 @@ static void test_get_objectives_after_pop() {
     Z3_del_context(ctx);
 }
 
+// The bound for n turns (> n 5) into false, and this simplifies the sum of the objective.
+static void test_optimize_min_of_sums() {
+    Z3_config cfg = Z3_mk_config();
+    Z3_context ctx = Z3_mk_context(cfg);
+    Z3_del_config(cfg);
+    std::string response = Z3_eval_smtlib2_string(ctx,
+        "(declare-const cost Int)\n"
+        "(declare-const n Int)\n"
+        "(declare-const p Bool)\n"
+        "(declare-const q Bool)\n"
+        "(assert (<= 0 n 1))\n"
+        "(assert (or (> n 5) (not q)))\n"
+        "(assert (>= cost (+ (ite p 1 0) (ite q 1 0) (ite (not q) 1 0))))\n"
+        "(minimize cost)\n"
+        "(check-sat)\n"
+        "(eval cost)\n");
+    ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+    ENSURE(response == "sat\n1\n");
+    Z3_del_context(ctx);
+}
+
 // Issue #12024: smt.string_solver=z3str3 was accepted although theory_str has been removed, and
 // other invalid values were reported but stored anyway. smt::setup rejected the value only when
 // the solver was configured at the first push, after it had marked the context as configured and
@@ -1793,6 +1814,7 @@ void tst_api() {
     test_get_objectives_after_pop();
     test_initial_value_of_unused_constant();
     test_invalid_string_solver();
+    test_optimize_min_of_sums();
     test_failed_push_is_retracted();
     test_solver_seq_params();
     test_strict_real_maximize();
