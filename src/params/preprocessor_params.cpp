@@ -34,7 +34,7 @@ void preprocessor_params::updt_local_params(params_ref const & _p) {
     m_elim_unconstrained      = p.elim_unconstrained();
     m_solve_eqs               = p.solve_eqs();
     // the value that the setup chose together with m_macro_finder is kept, too
-    if (lift_ite_kind lift_ite = static_cast<lift_ite_kind>(p.q_lift_ite()); m_ng_lift_ite_param != lift_ite || m_macro_finder == m_macro_finder_param)
+    if (lift_ite_kind lift_ite = static_cast<lift_ite_kind>(p.q_lift_ite()); m_ng_lift_ite_param != lift_ite || !m_macro_finder)
         m_ng_lift_ite = m_ng_lift_ite_param = lift_ite;
     m_bound_simplifier        = p.bound_simplifier();
 }

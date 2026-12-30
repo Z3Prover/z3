@@ -17,21 +17,28 @@ Abstract:
 #include "util/debug.h"
 #include <iostream>
 #include <string>
+#include <vector>
 
 namespace {
 
-    // rlimit, smt.threads, smt.macro_finder and smt.quasi_macros are global parameters: set-option changes them for the process.
+    // set-option changes these global parameters for the process.
     void check(std::string const& script, char const* expected) {
+        std::vector<std::pair<char const*, std::string>> old_values;
+        for (auto [id, value] : { std::pair("smt.macro_finder", "false"), std::pair("smt.quasi_macros", "false"),
+                                  std::pair("smt.mbqi", "true"), std::pair("smt.threads", "1"), std::pair("rlimit", "0") }) {
+            Z3_string old_value = nullptr;
+            ENSURE(Z3_global_param_get(id, &old_value));
+            old_values.push_back({ id, old_value });
+            Z3_global_param_set(id, value);
+        }
         Z3_config cfg = Z3_mk_config();
         Z3_context ctx = Z3_mk_context(cfg);
         Z3_del_config(cfg);
         Z3_set_error_handler(ctx, nullptr);
         std::string response = Z3_eval_smtlib2_string(ctx, ("(set-option :rlimit 1000000)" + script).c_str());
         Z3_del_context(ctx);
-        for (char const* id : { "smt.macro_finder", "smt.quasi_macros" })
-            Z3_global_param_set(id, "false");
-        Z3_global_param_set("smt.threads", "1");
-        Z3_global_param_set("rlimit", "0");
+        for (auto const& [id, value] : old_values)
+            Z3_global_param_set(id, value.c_str());
         if (response != expected)
             std::cerr << script << "\nproduced: " << response << "expected: " << expected;
         ENSURE(response == expected);
@@ -66,8 +73,9 @@ void tst_macro_finder_option() {
         check("(set-option :smt.threads 2)(set-logic AUFLIRA)" + decl_f + "(push)" + option + def_f + "(push)" + not_f0, "unsat\n");
     }
     // the setup of the logic also chooses how the if-then-else in the expanded pattern is treated
-    for (std::string option : { "(set-option :rlimit 1000000)", "(set-option :smt.mbqi true)" })
-        check("(set-logic AUFLIRA)(declare-fun f (Int) Int)(declare-fun p (Int Int) Bool)(declare-fun q (Int Int) Bool)"
+    for (std::string finder : { "", "(set-option :smt.macro_finder true)" })
+      for (std::string option : { "(set-option :rlimit 1000000)", "(set-option :smt.mbqi true)" })
+        check(finder + "(set-logic AUFLIRA)(declare-fun f (Int) Int)(declare-fun p (Int Int) Bool)(declare-fun q (Int Int) Bool)"
               "(declare-const a Int)(declare-const b Int)"
               "(assert (forall ((x Int)) (! (= (f x) (ite (> x 0) x (- x 1))) :pattern ((f x)))))(push)" + option +
               "(assert (forall ((x Int) (y Int)) (! (=> (p (f x) y) (q (f x) (f y))) :pattern ((p (f x) y)))))"
