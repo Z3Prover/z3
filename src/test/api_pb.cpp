@@ -221,11 +221,16 @@ void tst_api_pb() {
             (push) (assert (and a b)) (check-sat) (pop)
             (push) (assert (and a (not b))) (check-sat) (pop)
             (pop)
+            (push)
             (assert ((_ pbeq 4294967295 4294967295 1) a b))
             (push) (assert b) (check-sat) (pop)
             (push) (assert (not b)) (check-sat) (eval a) (pop)
+            (pop)
+            (assert ((_ pbeq 0 4294967295 1) a b))
+            (push) (assert (and a b)) (check-sat) (pop)
+            (push) (assert (not a)) (check-sat) (eval b) (pop)
         )");
-        ENSURE(result == "unsat\nsat\nunsat\nsat\nunsat\nsat\ntrue\n");
+        ENSURE(result == "unsat\nsat\nunsat\nsat\nunsat\nsat\ntrue\nunsat\nsat\nfalse\n");
     }
 
     Z3_del_context(ctx);
