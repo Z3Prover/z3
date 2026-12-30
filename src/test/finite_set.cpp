@@ -298,6 +298,52 @@ static void tst_finite_set_merged_members() {
     }
 }
 
+// A range constrained by other set operations must contain every value between its bounds (#12456).
+static void tst_finite_set_range_interval() {
+    struct test_case {
+        char const* formula;
+        char const* expected;
+    };
+    test_case cases[] = {
+        {"(assert (= (set.range 1 3) (set.union (set.singleton 1) (set.singleton 3))))", "unsat\n"},
+        {"(assert (= (as set.empty (FiniteSet Int)) (set.difference (set.range 1 1002)"
+         " (set.union (set.singleton 1) (set.singleton 1002)))))", "unsat\n"},
+        {"(assert (set.subset (set.range 1 3) (set.union (set.singleton 1) (set.singleton 3))))", "unsat\n"},
+        {"(assert (= (set.filter (lambda ((x Int)) (and (< 499 x) (< x 501))) (set.range 1 1000))"
+         " (as set.empty (FiniteSet Int))))", "unsat\n"},
+        {"(declare-const a Int)"
+         "(assert (= (set.range a (+ a 2)) (set.union (set.singleton a) (set.singleton (+ a 2)))))", "unsat\n"},
+        {"(declare-const p Bool)"
+         "(assert (=> (not (= (set.range 1 3) (set.union (set.singleton 1) (set.singleton 3)))) (and p (not p))))",
+         "unsat\n"},
+        {"(assert (= (set.range 1 3) (set.union (set.singleton 1) (set.union (set.singleton 2) (set.singleton 3)))))",
+         "sat\n"},
+        {"(declare-const s (FiniteSet Int))"
+         "(assert (set.subset (set.range 1 5) s))(assert (not (set.in 6 s)))", "sat\n"},
+        {"(declare-const a Int)"
+         "(assert (= (set.range a (+ a 1)) (set.union (set.singleton a) (set.singleton (+ a 1)))))", "sat\n"},
+        // more values than one round adds
+        {"(declare-const s (FiniteSet Int))"
+         "(assert (set.subset (set.range 1 1500) s))(assert (not (set.in 1501 s)))", "sat\n"},
+        // a constrained range that is too wide to add its values
+        {"(declare-const s (FiniteSet Int))(assert (set.subset (set.range 1 10001) s))", "unknown\n"},
+        // a wide range that no other set operation constrains
+        {"(declare-const x Int)(assert (set.in x (set.range 1 1000000)))", "sat\n"},
+    };
+    for (auto const& c : cases) {
+        Z3_config cfg = Z3_mk_config();
+        Z3_context ctx = Z3_mk_context(cfg);
+        Z3_del_config(cfg);
+        std::string spec = c.formula;
+        spec += "(check-sat)";
+        std::string result = Z3_eval_smtlib2_string(ctx, spec.c_str());
+        if (result != c.expected)
+            std::cout << c.formula << "\n" << result;
+        ENSURE(result == c.expected);
+        Z3_del_context(ctx);
+    }
+}
+
 // Extensionality witnesses range over a two-element sort, so at most four sets are distinct.
 // The witness memberships must be relevant for their congruences to be checked.
 static void tst_finite_set_distinct_finite_domain() {
@@ -519,6 +565,92 @@ static void tst_finite_set_size_regressions() {
     }
     Z3_solver_dec_ref(ctx, solver);
     Z3_del_context(ctx);
+}
+
+static void tst_finite_set_size_incremental() {
+    struct test_case {
+        char const* spec;
+        char const* expected;
+    };
+    test_case const cases[] = {
+        {
+            "(push 1)"
+            "(declare-const C (FiniteSet Int))(assert (= (set.size C) 1))(check-sat)"
+            "(declare-const A (FiniteSet Int))(declare-const B (FiniteSet Int))"
+            "(assert (= (set.size A) 2))(assert (= (set.size B) 2))"
+            "(assert (= (set.size (set.union A B)) 2))(assert (= (set.size (set.intersect A B)) 1))"
+            "(check-sat)",
+            "sat\nunsat\n"
+        },
+        {
+            "(push 1)"
+            "(declare-const C (FiniteSet Int))(assert (= (set.size C) 1))(check-sat)"
+            "(declare-const A (FiniteSet Int))(declare-const B (FiniteSet Int))"
+            "(assert (= (set.size A) 100))(assert (= (set.size B) 100))"
+            "(assert (= (set.size (set.union A B)) 100))(assert (= (set.size (set.intersect A B)) 0))"
+            "(check-sat)",
+            "sat\nunsat\n"
+        },
+        {
+            "(push 1)"
+            "(declare-const A (FiniteSet Int))(declare-const B (FiniteSet Int))"
+            "(assert (= (set.size A) 100))(assert (= (set.size B) 100))"
+            "(assert (= (set.size (set.union A B)) 100))(check-sat)"
+            "(assert (not (= A B)))(check-sat)",
+            "sat\nunsat\n"
+        },
+        {
+            "(push 1)"
+            "(declare-const A (FiniteSet Int))(declare-const B (FiniteSet Int))"
+            "(assert (= (set.size A) 1))(assert (= (set.size B) 1))"
+            "(assert (= (set.size (set.union A B)) 2))(check-sat)"
+            "(assert (= A B))(check-sat)",
+            "sat\nunsat\n"
+        },
+        {
+            "(push 1)"
+            "(declare-const A (FiniteSet Int))(declare-const B (FiniteSet Int))"
+            "(assert (= (set.size (set.union A B)) 2))(check-sat)"
+            "(assert (= (set.size A) 5))(check-sat)",
+            "sat\nunsat\n"
+        },
+        {
+            "(push 1)"
+            "(declare-const A (FiniteSet Int))(declare-const B (FiniteSet Int))"
+            "(assert (= (set.size A) 1))(assert (= (set.size B) 1))"
+            "(assert (= (set.size (set.union A B)) 1))(check-sat)"
+            "(assert (set.in 1 A))(assert (not (set.in 1 B)))(check-sat)",
+            "sat\nunsat\n"
+        },
+        {
+            "(push 1)"
+            "(declare-const C (FiniteSet Int))(assert (= (set.size C) 1))(check-sat)"
+            "(declare-const A (FiniteSet Int))(declare-const B (FiniteSet Int))"
+            "(assert (= (set.size A) 2))(assert (= (set.size B) 2))"
+            "(assert (= (set.size (set.union A B)) 3))(check-sat)"
+            "(push 1)(assert (= (set.size (set.intersect A B)) 0))(check-sat)(pop 1)"
+            "(assert (= (set.size (set.intersect A B)) 1))(check-sat)",
+            "sat\nsat\nunsat\nsat\n"
+        },
+        // a set with a size constraint is an element of another set
+        {
+            "(declare-const A (FiniteSet Int))(declare-const S (FiniteSet (FiniteSet Int)))"
+            "(assert (= (set.size A) 1))(assert (set.in A S))(check-sat)",
+            "sat\n"
+        },
+        {
+            "(push 1)"
+            "(declare-const A (FiniteSet Int))(declare-const S (FiniteSet (FiniteSet Int)))"
+            "(assert (= (set.size A) 1))(check-sat)(assert (set.in A S))(check-sat)"
+            "(assert (= (set.size S) 0))(check-sat)",
+            "sat\nsat\nunsat\n"
+        },
+    };
+    for (auto const& test : cases) {
+        Z3_context ctx = Z3_mk_context(nullptr);
+        ENSURE(std::string(Z3_eval_smtlib2_string(ctx, test.spec)) == test.expected);
+        Z3_del_context(ctx);
+    }
 }
 
 // A size lemma that was learned while x = y must not be used when x != y.
@@ -1087,12 +1219,14 @@ void tst_finite_set() {
     tst_finite_set_is_fully_interp();
     tst_finite_set_sort_size();
     tst_finite_set_merged_members();
+    tst_finite_set_range_interval();
     tst_finite_set_distinct_finite_domain();
     tst_finite_set_size_domain_bound();
     tst_finite_set_size_members();
     tst_finite_set_size_three_members();
     tst_finite_set_size_union_singletons();
     tst_finite_set_size_relevancy();
+    tst_finite_set_size_incremental();
     tst_finite_set_size_element_eq();
     tst_finite_set_size_regressions();
     tst_finite_set_quantified_membership();
