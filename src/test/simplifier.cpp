@@ -2279,7 +2279,10 @@ static void test_seq_regular() {
             shared = m.mk_or(shared, negated);
         }
         scoped_rlimit limit(m.limit(), 200);
-        ENSURE(!seq_regular_simplifier::has_string_terms(m, shared));
+        expr_mark seen;
+        // subterms seen in an earlier formula are not visited again
+        for (unsigned i = 0; i < 40; ++i)
+            ENSURE(!seq_regular_simplifier::has_string_terms(m, shared, seen));
         ENSURE(m.inc());
     }
     expr_ref_vector pin(m), cases(m);
