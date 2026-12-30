@@ -322,6 +322,13 @@ static void tst_finite_set_range_interval() {
          "(assert (set.subset (set.range 1 5) s))(assert (not (set.in 6 s)))", "sat\n"},
         {"(declare-const a Int)"
          "(assert (= (set.range a (+ a 1)) (set.union (set.singleton a) (set.singleton (+ a 1)))))", "sat\n"},
+        // more values than one round adds
+        {"(declare-const s (FiniteSet Int))"
+         "(assert (set.subset (set.range 1 1500) s))(assert (not (set.in 1501 s)))", "sat\n"},
+        // a constrained range that is too wide to add its values
+        {"(declare-const s (FiniteSet Int))(assert (set.subset (set.range 1 10001) s))", "unknown\n"},
+        // a wide range that no other set operation constrains
+        {"(declare-const x Int)(assert (set.in x (set.range 1 1000000)))", "sat\n"},
     };
     for (auto const& c : cases) {
         Z3_config cfg = Z3_mk_config();
