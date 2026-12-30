@@ -1,29 +1,61 @@
-# E-graph simplification on the arena
+# E-graph simplification on arena2
 
-This is a design study: how an E-graph could do simplification inside z3's
-rewrite arena, and how that compares with the existing `euf-completion`
-simplifier and with egg/egglog. It covers:
+This is a design study: how `euf-completion` and E-graph simplification can be
+built on arena2, z3's column-store rewrite arena over hash-consed expressions,
+and how that compares with egg/egglog. It covers:
 
-- how to instantiate `arena_table<Ext>` for an E-graph;
-- what E-graph rewriting would add to the current arena pipeline;
-- whether the E-graph should be `euf::egraph` or encoded directly in arena
-  rows.
+- what arena2 already provides toward an E-graph, and what is missing;
+- how to switch euf-completion's rewriting to arena2;
+- how to add an E-graph overlay to arena2;
+- whether congruence closure should stay in `euf::egraph` or move into arena2.
 
-No code changes are proposed here; the last section gives a staged plan.
+**Revision (2026-12-27).** The first version of this study targeted arena1
+(`arena_table<Ext>` rows, parents moved by redirecting edges with
+`set_child`). arena2 replaces arena1, which is to be retired (ARENA2_PLAN.md
+§19.6). arena2 changes the design in four ways:
 
-Sources (z3 working tree at `d88db39a9`):
+1. **Terms are `expr*`.** A node id is the expression id, so euf-completion's
+   enodes and arena2's nodes name the same terms. Moving a term between them
+   needs no import or export.
+2. **Children never change.** `replace` merges replacement classes, and the
+   argument view reads the class representative. Parents are found through
+   the use cells of every class member, so a merge moves no edges.
+3. **Classes exist.** The class ring (`class_next`) and representative column
+   (`rep`) are already there.
+4. **The rewriter has `th_rewriter`'s interface.** arena2's `arena_rewriter`
+   uses the legacy theory rewriters for most families (the `mixed` rule
+   source, ARENA2_PLAN.md §14, §19.2 and §19.9). euf-completion can switch
+   rewriters without its rule set changing much.
 
-- arena storage and rewriting:
-  - `src/ast/arena/arena_table.h`
-  - `src/ast/arena/rewrite_arena.{h,cpp}`
+As a result, the recommendation in §5 changes. The first step is now to keep
+`euf::egraph` and rewrite with arena2 (track A). A native E-graph in arena2
+follows (track B).
+
+No code changes are made by this document; §5 gives the staged plan.
+
+Sources (z3 working tree at `5afd8b516`). The euf-completion and `euf::egraph`
+files are unchanged since `d88db39a9`, so the line numbers in §1.1 and §1.2
+still hold.
+
+- arena2 storage and rewriting:
+  - `src/ast/arena2/arena2_table.h`
+  - `src/ast/arena2/rewrite_arena2.{h,cpp}`
+  - `src/ast/arena2/arena2_rewriter.h`, `arena2_legacy_rewriter.cpp`
+  - `src/tactic/core/arena2_simplify_tactic.h`: the tactics
+    `arena2-simplify`, `arena2-pipeline`, `solve-eqs-arena2` and
+    `elim-unconstrained-arena2`
 - E-graph simplifier and data structure:
   - `src/ast/simplifiers/euf_completion.{h,cpp}`
   - `src/ast/euf/euf_egraph.{h,cpp}`, `euf_enode.h`, `euf_plugin.h`,
     `euf_ac_plugin.h`
   - `src/tactic/portfolio/euf_completion_tactic.{h,cpp}`
-- related designs: [SOLVE_EQS_DESIGN.md](SOLVE_EQS_DESIGN.md),
-  [SEA_MLIR_FEATURES.md](SEA_MLIR_FEATURES.md),
-  [SEA_MLIR_COMPARE.md](SEA_MLIR_COMPARE.md).
+- related designs:
+  - [ARENA2_PLAN.md](ARENA2_PLAN.md): §4 the rewrite core, §12 link-only
+    rewriting, §13 deferred rebuilds, §14 legacy rule source, §19 the round
+    order;
+  - [SOLVE_EQS_DESIGN.md](SOLVE_EQS_DESIGN.md),
+    [SEA_MLIR_FEATURES.md](SEA_MLIR_FEATURES.md),
+    [SEA_MLIR_COMPARE.md](SEA_MLIR_COMPARE.md).
 
 ## 1. What exists today
 
@@ -122,61 +154,75 @@ The rest of the structure:
   `undo` (`euf_plugin.h` L25-63). AC, arithmetic, BV and specrel plugins
   exist.
 
-### 1.3 The arena is already halfway to an E-graph
+### 1.3 arena2 is already a partial E-graph
 
-`arena_table<Ext>` (`arena_table.h` L85) is a paged DAG. Row tables are
-specialized by arity:
+`arena2_table` (`arena2_table.h` L58) stores columns indexed by expression id:
 
-- `var`, `quantifier`, `nullary`, `unary`, `binary`, `ternary`, `variadic`.
+- `m_exprs`: the pinned expression. The expression *is* the node; its
+  arguments are the downward edges, and they never change.
+- `m_parents`: per expression, the head of its use list.
+- `m_uses`: a pool of cells `{parent, arg, next}` (L62-66). Cells are
+  appended on insertion and removed in LIFO order on rollback.
 
-A `node_id` is 32 bits, with the kind in the top three bits. Each argument
-slot (L97-103) holds:
+`rewrite_arena` (`rewrite_arena2.h`) adds a `node_state` per expression
+(`rewrite_arena2.cpp` L42-53) with these fields:
 
-- `child`;
-- `prev`/`next` use links, threading the slot into the child's intrusive
-  use list;
-- `original`, the child at construction.
+- `root`;
+- proof version and origin;
+- query count and index, root slots;
+- `rep` and `class_next`;
+- depth and flags.
 
-So every edge knows its own position in its child's use list. Moving an edge
-to another child is O(1) (`set_child`, L601). Each row header (L109)
-inherits the extension `Ext` and adds `first_use`, `depth`, `is_ground` and
-`has_binders`.
+Every change is journaled, as a 32-byte field record or a ring splice, under
+`mark`/`rollback` and `push`/`pop`. The operations relevant to an E-graph:
 
-The table has a **hash-consing index over construction signatures** (L192):
-the declaration or binder plus the *original* children. `set_child` does not
-change the keys. `prefer_signature` (L502) re-points a signature at a newer
-row, and `shrink` (L706) undoes appends.
+- **`replace(from, to)`** (L575-610). Both sides are resolved through `find`.
+  It then:
+  - pins proof versions;
+  - invalidates `from`'s ancestors;
+  - records a `replacement` proof record;
+  - moves query counts and root slots;
+  - relabels `rep` for every member of `from`'s class, at O(class size);
+  - splices the two rings;
+  - links `from.root := to`.
 
-`rewrite_arena` instantiates it as `arena_table<rewrite_row_ext>`
-(`rewrite_arena.cpp` L50). Its extension holds `root`, `proof_index`, query
-use counts, root slots and `recorded`/`dirty` flags. On top of that it
-provides:
-
-- **`replace(from, to)`** (`replace_core`, L1053). Union to `to`, *redirect
-  every edge into `from`* to `to`, move root slots and query counts, and log
-  a `replacement` proof record. It asserts `!reaches(to, from)`, so the
-  arena forbids cyclic replacements.
-- **`record_rewrite`** (L912). Sets `root` without redirecting edges.
-  Parents are fixed later "by congruence", and a `congruence` proof record
-  versions the parent.
-- **Checkpoints with `rollback`**. These are used by lookahead,
-  solve-eqs trials and sharing trials.
-- **Liveness.** `query_uses`, `query_changes` and `query_transitions`.
+  It asserts `!reaches(to, from)`.
+- **`arg(p, i)`** returns the class representative of `p`'s raw argument.
+- **`parents(n)` and `uses(n)`** walk the use cells of every member of `n`'s
+  class.
+- **`record_rewrite`** links a node to its result without merging classes.
+- **`find_app`** (L895) looks for a live parent of the first argument's
+  class whose argument views equal the requested classes. This is a
+  congruence lookup without an index, linear in that class's parents.
+- **Proof records** hold `before`/`after` expressions, the rule, a premise
+  and children.
 
 How these compare with E-graph concepts:
 
-| E-graph concept | Arena today | Missing |
+| E-graph concept | arena2 today | Missing |
 |---|---|---|
-| e-class id / union-find | `root` chain, `find()` | union by size; the loser is discarded, not kept as an alternative |
-| e-node | a row | — |
-| class parent list | the use list of the representative after `replace` redirects edges | parents of `record_rewrite` sources stay on the source |
-| hash-cons / memo | signature index on *construction* children | a congruence index keyed on *current* children (`mk_current_app` works around this) |
-| merge propagates upward | `replace` redirects edges, but parents are not re-hashed or merged with congruent rows | congruence detection on redirection |
-| rebuild / repair | normalization revisits dirty parents | an explicit worklist like egg's `rebuild` |
-| explanations | `proof_record` (`definition`/`replacement`/`congruence`) | a proof forest for arbitrary pairs of class members |
-| undo | journal, `checkpoint`, `rollback`, `shrink` | — (egg has none) |
-| alternatives per class | none; `replace` is destructive | the class ring |
-| cycles | forbidden (`!reaches(to, from)`) | must be allowed in classes and excluded at extraction |
+| e-node | the hash-consed `expr` itself | — |
+| e-class id / union-find | `rep`, relabeled over the whole losing class; the direction is fixed by `replace(from, to)` | union by size (ARENA2_PLAN.md §13.6 D1 proposes path-compressed `find` instead) |
+| class ring | `class_next`, spliced by `replace` | — |
+| class parent list | the use cells of all members; a merge moves nothing | — |
+| hash-cons | `ast_manager`, over the *raw* children | a congruence index over the children's classes (§13.3's signature value numbering) |
+| merge propagates upward | `invalidate_ancestors` marks parents dirty; normalization rebuilds them as new expressions, and hash-consing then finds existing congruent ones | congruence detection without materializing; merging two existing parents that become congruent |
+| rebuild / repair | per replacement (an ancestor walk); deferred settling is designed in §13 | a batched worklist |
+| explanations | proof records (`definition`/`replacement`/`congruence`) over expressions | a proof forest for arbitrary pairs of members |
+| undo | journal, `checkpoint`/`rollback`, `push`/`pop` | — |
+| alternatives per class | losers stay in the ring with their children and use cells, but `replace` moves query state and roots to `to`, so the losers are dead for the query | merging without choosing; the choice is made at extraction |
+| cycles | forbidden: the argument view must stay acyclic for export, `reaches` and normalization | allowed in E-graph classes, excluded at extraction |
+
+The gap is smaller than it was for arena1. The ring, parent lists that need no
+moves, and term identity shared with `euf::egraph` all exist. Three things
+remain:
+
+- congruence detection without materialization;
+- merges that do not commit a choice;
+- cycles.
+
+The cycles decide the representation (§4.1): E-graph merges cannot reuse
+`rep`, because `rep` is the argument view.
 
 ## 2. egg, egglog and what euf-completion pursues
 
@@ -186,15 +232,15 @@ How these compare with E-graph concepts:
 | Deferred **rebuild** (restore congruence in batches) | yes: the key speedup of egg | yes | no: eager re-hash of parents in `merge` | yes: batch per rewrite pass |
 | **E-class analysis** (semilattice data per class, `make`/`merge`/`modify`) | yes | `:merge` expressions on functions, lattices | values only (preferred representative) and theory plugins | constant folding, known bits, intervals, cost |
 | **Equality saturation** (apply rules without destroying terms, then extract) | yes | yes, with rulesets and schedules (`run`, `saturate`, `seq`, `repeat`) | no: canonical forms are rewritten with `th_rewriter` between at most four rounds | the main new capability |
-| Rule search | e-matching over patterns; relational e-matching | relational join with semi-naive evaluation and timestamps | MAM over enodes (quantifiers only) | arena rules are procedural plugins, not patterns (§4.3) |
+| Rule search | e-matching over patterns; relational e-matching | relational join with semi-naive evaluation and timestamps | MAM over enodes (quantifiers only) | arena rules are procedural plugins, not patterns (§4.4) |
 | Scheduling and limits | node, iteration and time limits; backoff scheduler | rulesets with explicit schedules | `rounds <= 3`, instance cap | required |
 | **Extraction** | tree cost (greedy); LP extraction in extensions | `extract` (tree cost); DAG/ILP extractors in tools | greedy smallest term (`is_gt`) | DAG-aware, gate-aware (§4.5) |
 | **Explanations / proofs** | yes (Flatt et al. 2022) | proof support in progress | dependencies; no full proofs | arena proof records plus a forest |
 | Conditional and contextual equalities | via conditions in rules | queries over facts | conditional rules and side-condition solver | ite and context simplification (colored e-graphs) |
-| Binders | de Bruijn / lambda encodings; slotted e-graphs (2025) | none built in | closures with fresh constants | ground merges only, plus de Bruijn congruence (§4.6) |
+| Binders | de Bruijn / lambda encodings; slotted e-graphs (2025) | none built in | closures with fresh constants | ground merges only, plus de Bruijn congruence (§4.7) |
 | Deletion / subsumption | none | `delete`, `subsume` (hide a term from matching) | none | maps exactly onto destructive `replace` |
 | Undo / backtracking | none | push/pop | trail | arena journal, already present |
-| Acyclic variant (Cranelift æ-graphs) | — | — | — | rewrite on insertion, union nodes, no rebuild: the cheapest step (§5, stage 1) |
+| Acyclic variant (Cranelift æ-graphs) | — | — | — | rewrite on insertion, union nodes, no rebuild: the cheapest step (§5, B1) |
 
 What euf-completion contributes beyond egg:
 
@@ -211,7 +257,7 @@ What it lacks compared with egg/egglog:
 - extraction that sees sharing;
 - deferred rebuilding.
 
-## 3. What E-graph rewriting would add to the arena
+## 3. What E-graph rewriting would add to arena2
 
 1. **No phase ordering.** Today a rewrite commits (`replace`); a better
    rewrite found later must undo it, which is why trials and rollback exist.
@@ -255,6 +301,13 @@ What it lacks compared with egg/egglog:
    each equality. That gives dependencies for unsat cores and the
    justification equalities of euf-completion (#12004).
 
+8. **One rewriter for euf-completion and the arena pipeline.** Today
+   euf-completion rewrites its canonical forms with `th_rewriter` in every
+   round. With arena2 (§5, track A):
+   - the normal forms of shared subterms persist in one arena across rounds;
+   - its canonical forms follow the same rule source as `arena2-pipeline`;
+   - the pipeline's non-expansion rule can apply to its output.
+
 Costs and risks:
 
 - **Blowup.** AC, distributivity and bit-level rules can grow without bound,
@@ -265,246 +318,351 @@ Costs and risks:
 - **Determinism.** Every choice that iterates over classes must have a fixed
   order.
 
-## 4. Representation
+## 4. Representation on arena2
 
-### 4.1 Encode the E-graph directly in arena rows
+### 4.1 An overlay of columns, not a new `Ext`
 
-**Invariant (after rebuild):** every edge points to a class representative.
-Then the representative's row id *is* the e-class id, and the
-representative's use list *is* the class's parent list.
+arena2 has no `Ext` parameter. The E-graph state is a set of extra columns
+indexed by expression id. A new class `arena2::egraph` owns them and shares
+one `rewrite_arena`: its table, its use cells and its journal.
 
-This is how `replace_core` already works: it redirects every edge into the
-loser. In an E-graph the loser is not discarded; it stays in the class ring,
-and its own child edges stay valid. The design differs from `euf::egraph`,
-where each node keeps its own parent vector and congruence re-hashes the
-smaller class's parents. Here, redirecting the smaller class's edges *moves*
-its parents onto the winner's list:
+The overlay has its own union-find and ring. It does not reuse
+`rep`/`class_next`, for three reasons:
 
-- each move is an O(1) `set_child` on the intrusive list;
-- union by use count bounds the total work by O(m log n) moves;
-- no parent vectors are copied.
-
-### 4.2 The `Ext` instantiation
+- **`rep` is the argument view.** `arg`, `export_term`, `reaches`,
+  `invalidate_ancestors` and normalization all read through `rep` and assume
+  it is acyclic. An E-graph merge of `x` with `f(x)` would make
+  `export_term(x)` loop.
+- **`replace` commits a choice.** It moves query counts and roots and links
+  `root`. An E-graph merge must not do any of this.
+- **The partitions stay compatible.** After extraction (§4.5), each
+  replacement class is a subset of one E-graph class.
 
 ```cpp
-struct egraph_row_ext {
-    node_id  root;          // union-find parent; self for a representative
-    node_id  next;          // class ring (circular); self for a singleton
-    node_id  target;        // proof-forest edge (Nieuwenhuis–Oliveras), null at the forest root
-    unsigned justification; // index into the justification log: assertion, congruence, rule, analysis
-    unsigned size;          // at the representative: class size (or uses, for union-by-uses)
-    unsigned table;         // slot in the congruence index, or ~0 when not indexed
-    unsigned data;          // at the representative: index into the e-class analysis table
-    unsigned birth;         // timestamp (rebuild epoch) for semi-naive rule search
-    uint16_t generation;    // instantiation/rule depth, as in MAM generations
-    uint8_t  flags;         // value, interpreted, subsumed (egglog), cgc-enabled, dirty
+struct egraph_state {        // per expression id registered in the E-graph
+    unsigned find;           // union-find parent; self for a representative
+    unsigned next;           // E-class ring (circular)
+    unsigned size;           // at the representative: class size
+    unsigned target;         // proof-forest edge (Nieuwenhuis–Oliveras), UINT_MAX at the forest root
+    unsigned justification;  // assertion index, proof-record index of a rule, or a congruence marker
+    unsigned table;          // slot in the congruence index, UINT_MAX when not indexed
+    unsigned data;           // at the representative: analysis record (value, known bits, interval, cost)
+    unsigned best;           // at the representative: the current extraction choice
+    unsigned birth;          // rebuild epoch, for semi-naive rule search
+    uint16_t generation;     // rule/instantiation depth, as in MAM generations
+    uint8_t  flags;          // registered, value, interpreted, subsumed, congruence-enabled
 };
-using egraph_table = arena_table<egraph_row_ext>;
 ```
 
-The extension is 35 bytes plus padding, on top of the 16-byte row header. A
-binary application adds a declaration pointer and two 24-byte argument slots.
-An `enode` instead holds an `expr*` and pointer arguments, has a separate
-parent `vector`, and relies on the AST manager's own node and hash entry.
+**Storage.** The struct is 40 bytes. arena2's columns are dense over the id
+range, so store it in an `svector` that grows on registration, like
+`node_state`.
 
-The `rewrite_row_ext` fields still needed beside it:
+**Rollback.** Add an `update_record` tag for overlay fields and one for
+overlay ring splices to the existing journal. `field_undo` keeps its 32
+bytes; its field enum gains values. `mark`/`rollback` and `push`/`pop` then
+cover the overlay, and lookahead keeps working.
 
-- `query_count`, `query_index` and `root_slots`, for liveness and roots;
-- `proof_index` and `rewrite_proof`, for arena proof versions.
+**Why an overlay.** It is preferred over extending `node_state`. Rewriting-only
+uses (`arena2-simplify`, solve-eqs) would otherwise pay 40 bytes more per node,
+in a struct that every view reads.
 
-Two options for combining them:
+### 4.2 Congruence index
 
-- **(a)** extend `rewrite_row_ext` with `next`, `target`, `justification`,
-  `table`, `data` and `birth`, keeping one table;
-- **(b)** use a separate `egraph_table` populated from the arena.
+**Key.**
 
-Prefer **(a)**. With (b), every term would be copied between tables, which
-is the import/export cost the arena exists to avoid.
+- An application is keyed on `(decl, find(arg_1), ..., find(arg_n))`.
+- A binder is keyed on its quantifier template and `find` of its body.
 
-### 4.3 Changes to `arena_table` itself
+Children are read from the expression (`to_app(e)->get_arg(i)`), so a key
+changes only when `find` changes.
 
-1. **A congruence index keyed on current children.** The existing index is
-   deliberately keyed on `original` children, so that rollback and
-   construction lookups stay stable. That makes it a hash-cons, not a
-   congruence table. Add a second open-addressing index over
-   `(decl or binder, child[0..n))` read from `argument::child`, holding only
-   class members, with the hash cached in `egraph_row_ext::table`.
-   - **During rebuild**, remove a parent's key before `set_child` and
-     reinsert it afterwards. A collision with a row from another class
-     queues a congruence merge.
-   - **Policy for the existing index**: `find_app` on representatives can
-     still use the construction index, because a new row's original
-     children *are* representatives. Old rows are found through the
-     congruence index. This also removes the `mk_current_app` workaround.
-2. **Allow cyclic classes.** `replace_core`'s `!reaches(to, from)` check
-   stays for destructive replacement. E-graph merges do not need it.
-   Acyclicity is required only of the extracted DAG.
-3. **Rollback.** Journal four kinds of change:
-   - ring splices;
-   - `root`/`size`/`target` updates;
-   - congruence index entries;
-   - analysis joins.
+**Table.** One journaled open-addressing table holds expression ids and caches
+each hash in `table`. It replaces two mechanisms:
 
-   `shrink` already undoes appends, and `set_child` is its own undo. The
-   journal replaces euf's `push`/`pop` trail, and lookahead keeps working on
-   top of it.
-4. **Lazily materialized class iteration.** The ring gives the class
-   members; the representative's use list gives the parents. Neither needs
-   allocation.
+- the scan in `rewrite_arena::find_app`, which is linear in the first argument
+  class's parents;
+- the virtual view of ARENA2_PLAN.md §13.3 (D3). Signature value numbering is
+  the same table, read over `rep` instead of overlay `find`. Build it once,
+  parameterized by the union-find it reads, so D3 and the E-graph share code
+  and D3 can land first.
 
-### 4.4 Merge and rebuild
+**Do not use hash-consing instead.** The `ast_manager`'s hash-consing should
+not serve as the congruence table. Probing for `f(find(a), ...)` by building
+the expression allocates for every parent of every merged class; `find_app`
+already counts that probe cost in `lookup_allocations`.
+
+### 4.3 Merge and rebuild
 
 ```
-merge(a, b, justification):
+merge(a, b, j):
     a, b := find(a), find(b);  if a == b return
-    choose winner w: value/interpreted first (as euf), else larger use count
-    loser l; splice rings; root[l] := w; size[w] += size[l]
+    choose winner w: value/interpreted first (as in euf), else larger size; loser l
+    for each member m in l's ring:             // parents are queued, not moved
+        for each use cell (p, i) of m with p registered:
+            erase p from the index; worklist += p
+        find[m] := w
+    splice the rings; size[w] += size[l]
     proof forest: reroot a's tree, target[a] := b, justification[a] := j
-    analysis[w] := join(analysis[w], analysis[l]); a conflict (two distinct values) merges true with false
-    worklist += l
-rebuild():                                   // egg-style, called once per pass
+    data[w] := join(data[w], data[l]); two distinct values merge true with false
+rebuild():                                     // once per pass, as in egg
     while worklist not empty:
-        l := pop; w := find(l)
-        while first_use(l) valid:            // move l's parents onto w
-            u := first_use(l); p := owner(u)
-            remove p from congruence index
-            set_child(u, w)
-            if congruence index already holds p's new key as q with find(q) != find(p):
-                merge(p, q, congruence)       // may push more work
-            else insert p
-        re-run analysis `modify` on w (e.g. add a numeral member when the value is known)
+        p := pop
+        if the index holds q with key(q) == key(p) and find(q) != find(p):
+            merge(p, q, congruence(p, q))
+        else insert p
 ```
 
-Rebuilding in batches (Willsey et al. 2021) keeps congruence repair linear in
-the number of moved edges per pass. euf repairs eagerly on every merge.
+**Parent traffic** is only erasing and reinserting through the use cells.
+Nothing corresponds to arena1's edge moves (`set_child`), and no parent
+vectors are copied, unlike `euf::egraph`, which keeps one per enode.
 
-### 4.5 Rules and extraction with arena plugins
+**Relabeling** every member of the loser costs O(n log n) in total under
+union by size, and keeps `find` O(1). `replace` relabels this way today, and
+`euf::egraph` does the same with `m_root`. The use-cell walk is proportional
+to the same members, so parent visits total O(m log n).
 
-The arena rewriters (`basic`, `bv`, `arith`, `seq`, …) are **procedural**:
-`reduce(n)` inspects `n`'s children through the builder (`is_bv(child,
-OP_BADD)`, `bv_numeral(child, v)`), not through patterns. An E-graph needs
-one of three ways to apply them:
+**Rebuild batching.** Rebuilding once per pass, as egg does (Willsey et al.
+2021), keeps congruence repair linear in the queued parents of each pass. euf
+repairs eagerly on every merge.
 
-1. **Representative-directed (default).** A plugin sees each child as the
-   class's *best* member (current extraction choice, numerals preferred via
-   the analysis). It runs on every new or changed e-node; its result is
-   inserted and merged, not used to replace. This is euf-completion's
-   approach (rewrite canonical forms) without destruction, and it keeps the
-   plugins unchanged.
-2. **Member enumeration for chosen rules.** When a rule needs "some member
-   of the child class is an `ite` of numerals", iterate the ring, with a
+### 4.4 Rules with arena2 plugins
+
+arena2's rewriters are procedural. `reduce(n)` reads children through
+`rewrite_builder` and the arena's `arg`. The legacy adapter
+(`arena2_legacy_rewriter.cpp` L62) exports them with `export_term`. An E-graph
+can apply them in three ways:
+
+1. **Representative-directed (the default).** Run `reduce(n)` with the child
+   view `best(find(child))` instead of `rep`. Add this as a view mode in two
+   places: the builder's `arg`, and the adapter's child export. The result is
+   an ordinary node: register it and merge it with `n` instead of calling
+   `record_rewrite` or `replace`. The plugins and legacy rules are otherwise
+   unchanged.
+2. **Member enumeration for chosen rules.** When a rule needs "some member of
+   the child class is an `ite` of numerals", walk the overlay ring, with a
    bound per rule. This is the procedural equivalent of e-matching.
-3. **Pattern rules** (optional, later). Use relational e-matching, as in
-   egglog, over the congruence index; it suits rules written as data, such
-   as the sea-mlir rule tables.
+3. **Pattern rules (optional, later).** Use relational e-matching over the
+   congruence index, or MAM through `euf::egraph` (§5).
+
+### 4.5 Extraction and materialization
 
 Choose the **extraction** cost to match the arena's objective:
 
-- the node count of the shared DAG, or the gate estimate in `linear_bv`
-  (SEA_MLIR_COMPARE.md rounds 13-15), not tree size;
+- the node count of the shared DAG, or the gate estimate in
+  `arena2_linear_bv`;
 - a greedy pass bottom-up by tree cost first;
-- then DAG-aware improvement local to each class: price a choice with
+- then DAG-aware improvement local to each class, pricing a choice with
   `query_uses`-style sharing, as in sea's MFFC gain.
 
-Extraction must be acyclic: choose an order of classes such that every chosen
-e-node's children were already chosen. Classes with no acyclic member
-(possible only after cyclic merges from solve-eqs) keep a variable
-representative. This is where the SOLVE_EQS_DESIGN.md candidate graph applies.
+**Extraction must be acyclic.** Choose an order of classes such that every
+chosen node's children were already chosen. A class with no acyclic member
+(possible only after cyclic merges from solve-eqs) keeps a variable
+representative. This is where the SOLVE_EQS_DESIGN.md candidate graph
+applies.
 
-When the extraction is destructive, materialize it with the existing
-`replace`. The arena then returns to its normal single-term form for the
-later pipeline stages and for export.
+**Materialization.**
 
-### 4.6 Binders and quantifiers
+- **Commit.** For each live member `m != best` used by the query, call
+  `replace(m, best)`, bottom-up. The acyclic extraction guarantees
+  `!reaches(best, m)`.
+- **Record.** Each `replace` carries the rule `egraph` and the explanation of
+  `m = best` (§4.6).
+- **Effect on later stages.** The arena then holds one term per class again,
+  for the later pipeline stages and for export. The pipeline's size
+  measurements (`query_view`) apply unchanged. A materialization that would
+  enlarge the query is not committed.
 
-- **What can be merged.** Arena rows for de Bruijn variables and quantifiers
-  hash-cons alpha-equivalent terms by construction. So congruence over them
-  is sound for **rewrite equalities**: a plugin's rewrite holds for every
-  valuation of the free variables. **Asserted** equalities are merged only
-  when both sides are ground (`is_ground`), as solve-eqs should do
-  (SOLVE_EQS_DESIGN.md, quantifier section). This avoids euf-completion's
-  closure constants and its missed equalities under different prefixes.
+### 4.6 Explanations and proofs
+
+`explain(a, b)` walks the forest to the common ancestor, as
+`euf::egraph::explain_eq` does. It returns three kinds of premise:
+
+- assertion indices, numbered as in `replace_asserted`;
+- rule proof records;
+- congruence pairs, expanded recursively.
+
+These map onto existing machinery:
+
+- **Dependencies** for unsat cores, and for euf-completion's justification
+  equalities (#12004), come from the assertion indices.
+- **Proofs** are `replacement` records whose premises are the explanation's
+  records:
+  - an asserted equality is its asserted record;
+  - a rule is its own record;
+  - a congruence pair becomes a `congruence` record.
+
+  This gives euf-completion a proof-producing ground path, which
+  `supports_proofs()` lacks today.
+
+### 4.7 Binders and quantifiers
+
+- **What can be merged.** arena2 binders are quantifier expressions over de
+  Bruijn variables, so the manager hash-conses alpha-equivalent terms. A
+  rebuilt binder keeps only its retained declarations (`rewrite_arena2.h`).
+  Congruence over binders is therefore sound for **rewrite equalities**: a
+  plugin's rewrite holds for every valuation of the free variables.
+  **Asserted** equalities are merged only when both sides are ground
+  (`is_ground`), as solve-eqs should do (SOLVE_EQS_DESIGN.md, quantifier
+  section). This avoids euf-completion's closure constants and the equalities
+  they miss under different prefixes.
 - **Contextual merges.** Equalities valid only under a guard (an `ite`
   branch, a conditional rule) need either colored e-graphs (Singher &
-  Itzhaky) or the existing `context_solver` route. Do not merge them into
-  the main graph.
-- **Quantifier instantiation** (euf-completion's MAM, conditional rules and
-  side-condition solver) is a separate stage (§5, stage 4). MAM is written
-  against `enode*` and is not easy to port.
+  Itzhaky) or the existing `arena2_context_solver` route. Do not merge them
+  into the main graph.
+- **Quantifier instantiation** stays in `euf::egraph`: euf-completion's MAM,
+  conditional rules and side-condition solver (§5, track B). MAM is written
+  against `enode*`.
 
-## 5. `euf::egraph` or arena-native?
+## 5. `euf::egraph` or arena2-native?
 
 Comparison:
 
-| Criterion | Reuse `euf::egraph` | Arena-native E-graph |
+| Criterion | Keep `euf::egraph`, rewrite with arena2 (track A) | arena2-native overlay (track B) |
 |---|---|---|
-| Term identity | every term and rewrite result must be an AST (`expr*`): allocation, refcounting and global hash-consing in `ast_manager` | `node_id` rows; ASTs only at export |
-| Integration | a round trip arena → AST → enode → AST → arena each round; plugins run on ASTs through `th_rewriter`, not the arena plugins | arena plugins run directly on rows; liveness, root slots and proof versions are shared |
-| Parent tracking | a parent `vector` per enode, copied on merge | intrusive use lists; a merge moves edges |
-| Undo | `push`/`pop` scopes (LIFO) | journal with any checkpoint (lookahead, trials) |
-| Ready-made features | proof forest and `explain_eq`, AC/arith/BV plugins, MAM, conditional rules, theory variables | must build: congruence index, forest, analyses, extraction |
-| Unused cost for simplification | theory variables, disequality propagation, SAT relevancy, plugin trails | none |
-| Proofs | euf-style justifications; completion does not support proofs | extends the arena's proof records and certified rewrite steps (congruence records already exist) |
+| Term identity | both sides use `expr*`; registering an arena2 node is one `egraph::mk(e, ...)`, with no conversion | the same expressions, without enodes |
+| Memory per term | an enode in a region, a parent vector and an `etable` entry | a 40-byte overlay row and an index entry; parents are arena2's existing use cells |
+| Rules | `th_rewriter` today; arena2's `arena_rewriter` has the same interface (`operator()`, `mk_app`, `mk_eq`, `set_order_eq`, `set_flat_and_or`, `reset`) | arena2 plugins directly, over class views (§4.4) |
+| Undo | `push`/`pop` | arena2 journal: checkpoints for lookahead and trials |
+| Ready-made features | proof forest and `explain_eq`, AC/arith/BV plugins, MAM, conditional rules, side-condition solver | must build: index, forest, analyses, extraction |
+| Proofs | euf-completion has none | arena2 proof records (§4.6) |
+| Use in `arena2-pipeline` | a round trip per stage, now cheap since the terms are the same | in the arena, sharing liveness, roots and proof versions |
 
-**Recommendation: encode the E-graph directly in the arena (§4) and bypass
-`euf::egraph` for ground simplification.**
+**What changed since the arena1 study.** The arena1 study rejected reuse of
+`euf::egraph` mainly because terms had to cross from arena rows into `expr*`.
+In arena2 they already are `expr*`, and arena2's rewriter can replace
+`th_rewriter` directly. Hence two tracks, in order.
 
-- **Why not reuse `euf::egraph`.** The arena exists to keep transient terms
-  out of the AST manager. Routing every rewrite result through `expr*` would
-  bring back the import/export and AST-allocation costs that the arena
-  removed.
-- **Why the arena fits.** It already has three of the four core mechanisms:
-  - union-find through `root`;
-  - moving parents by redirecting edges in `replace`;
-  - undo through the journal.
+**Track A: euf-completion rewrites with arena2.** Leave euf-completion's
+E-graph, MAM, conditional rules and side-condition solver as they are. Behind
+a parameter, replace `completion::m_rewriter` with `arena2::arena_rewriter`,
+using one arena for the simplifier's lifetime.
 
-  The missing pieces (congruence index, ring, forest, analysis, extraction)
-  are each small, and testable on their own.
+`m_rewriter` is declared at `euf_completion.h` L144. It is used in
+`euf_completion.cpp` at:
 
-Keep `euf::egraph` where it is irreplaceable today: quantifier instantiation
-with MAM and AC completion. euf-completion can stay the stage for quantified
-goals. A later bridge can export only the ground classes an instantiation
-needs, rather than the whole query.
+- configuration: L81-82;
+- binding normalization: L120 and L131;
+- the rounds: L267, L280, L329-390 and L694;
+- definitions: L970-971;
+- equality canonization: L1078-1106 and L1166-1170;
+- canonical-term construction: L1470.
+
+What this gains:
+
+- Canonical terms of successive rounds share normal forms in one arena.
+- `map_canonical` builds canonical terms bottom-up with `mk_app` (L1470), and
+  arena2's `mk_app` returns final normal forms.
+- The rules stay `th_rewriter`'s for the legacy families, and are arena2's
+  for basic, array and BV (and arith until N3b).
+
+Pitfalls to check:
+
+- **`set_order_eq(true)`** must order equalities as `th_rewriter` does.
+  Otherwise canonical equalities, and with them the justification equalities
+  of #12004, can differ.
+- **Proof mode.** arena2's rewriter must be used in one proof mode only (see
+  `arena_rewriter::reset`).
+- **Scopes.** euf-completion has `push`/`pop` (`m_trail`). Rewriting results
+  are scope-independent, but arena memory grows. Either use `begin_batch`
+  with `end_batch` per `reduce()`, or `cleanup()` at `pop`. Measure both.
+
+**Track B: ground congruence closure in arena2 (§4).** Add the overlay as a
+stage of `arena2-pipeline`. Then run euf-completion's ground part on it:
+
+- ingesting ground equalities and literals;
+- choosing canonical terms;
+- the justification equalities.
+
+`euf::egraph` remains for quantified goals: MAM, conditional rules and
+closures. Instantiations, which are ground formulas, come back as assertions.
+Only the ground classes an instantiation needs go to `euf::egraph`, through
+`egraph::mk` on the same expressions, with merges replayed from the overlay's
+forest.
+
+**Whether track B pays off** is decided by measurement after A2 and B1 below.
+The arena1 study's argument for an arena-native E-graph (no AST round trips)
+no longer holds. What remains for B is:
+
+- proofs;
+- non-committing alternatives in the arena pipeline (lookahead and costed
+  trials);
+- DAG-aware extraction;
+- sharing the congruence index with ARENA2_PLAN.md §13 D3.
 
 ### Staged plan
 
-0. **Baseline.** Measure what the E-graph would replace: lookahead trials,
-   solve-eqs costed trials, `compress_bv` measurements and per-rule guard
-   refusals. Use the ARENA_THEORY_COMPARE.md corpus and QF_BV_small.
-   euf-completion is the reference for congruence results; record its
-   outputs on the same corpus.
-1. **Æ-graph step (no congruence repair).** Add the class ring and
-   non-destructive *union* of a rewrite result with its source. Extract with
-   a DAG cost at the end of `arena-simplify`, then materialize with
-   `replace`.
-   - This is the Cranelift æ-graph model: rewrite on insertion, union
-     alternatives, no rebuild.
-   - It replaces lookahead trials with alternatives stored once.
-   - Validate it against `query_lookahead` on node counts and time.
-2. **Congruence closure over ground assertions.** Add:
-   - the congruence index (§4.3);
-   - `merge`/`rebuild` (§4.4);
+The tracks are ordered against the arena2 rounds (ARENA2_PLAN.md §19.1):
+
+- **Track A** can be implemented now behind a parameter. Take its measured
+  baseline after N4, because N3b and N4 still change the rule source.
+- **Track B** starts after N7, when arena1 is retired and there is no parallel
+  arena1 design. Its index lands with §13 D3, and its scheduling is
+  coordinated with §12 (G2) and §13 D4.
+
+0. **Baseline.** Record:
+   - euf-completion outputs and times on the ARENA_THEORY_COMPARE.md corpus
+     (especially QF_UF, QF_UFLIA and the certora UF* files);
+   - `arena2-pipeline` on the same files;
+   - lookahead trials, solve-eqs costed trials and the §13.6 counters
+     (materializations, rebuilt nodes).
+1. **A1: rewriter swap.** Add a parameter (for example
+   `euf_completion.arena2`, default false) that selects `th_rewriter` or
+   `arena2::arena_rewriter` behind a small wrapper with the five calls euf
+   uses.
+   - Gate: outputs identical wherever the rule sets agree; categorized
+     differences elsewhere.
+   - Gate: no new failures, with proofs both off and on.
+   - Gate: times on the baseline corpus.
+2. **A2: non-expanding canonical forms.**
+   - In `read_egraph`, keep the original assertion when the canonized one is
+     larger by the DAG measure, as the arena pipeline's non-expansion rule
+     does.
+   - Build the canonical terms in the arena, so the exported goal is shared.
+3. **B1: æ-graph step.** Add the overlay columns and ring, and union rewrite
+   results with their sources (§4.4, mode 1). Extract and materialize at the
+   end of `arena2-simplify` (§4.5).
+   - This is the Cranelift model: no congruence repair yet.
+   - Validate against `arena2_query_lookahead` on node counts and time.
+4. **B2: congruence closure over ground assertions.** Add:
+   - the shared index (§4.2, together with §13 D3);
+   - `merge`/`rebuild` (§4.3);
    - true/false merging of literals;
-   - the proof forest and justification equalities, as in euf-completion;
+   - the forest and explanations (§4.6);
    - a values analysis.
 
-   Parity target: euf-completion's ground results (without quantifiers),
-   with proofs supported.
-3. **Analyses and saturation.** Add known bits, intervals and cost;
-   rulesets; node and iteration limits; semi-naive rule search using
-   `birth`. Move the sea-mlir gap rules (SEA_MLIR_FEATURES.md §1-5) into
-   analyses. Fold solve-eqs into extraction as described in §3, item 6.
-4. **Quantified goals.** Decide between a MAM port and an export bridge to
-   `euf::egraph` from measured need. Contextual equalities (colored classes)
-   only after `context_solver` coverage is measured.
+   Parity target: euf-completion's ground results, with proofs supported.
+5. **B3: euf-completion on the overlay.** Behind a parameter, run
+   euf-completion's ground ingestion and canonization on the overlay.
+   `euf::egraph` is created only for goals with quantifiers or conditional
+   rules, through the bridge of track B.
+6. **B4: analyses and saturation.**
+   - Add known bits, intervals and cost; rulesets; node and iteration limits;
+     semi-naive rule search using `birth`.
+   - Move the sea-mlir gap rules (SEA_MLIR_FEATURES.md §1-5) into analyses.
+   - Fold solve-eqs into extraction (§3, item 6).
+7. **B5: quantified goals.** Choose between a MAM port and the bridge from
+   measured need. Add contextual (colored) classes only after
+   `arena2_context_solver` coverage is measured.
 
 Validation cone per stage:
 
-- `test-z3` suites `rewrite_arena`, `arena_rewriter` and `arena_bv_sharing`,
-  plus a new `arena_egraph` suite: congruence, rollback, cyclic classes,
-  acyclic extraction, explanation minimality;
-- euf-completion differential tests on ground inputs;
-- the two benchmark comparisons for node counts and time.
+- **Track A:** euf-completion differential runs, `th_rewriter` against
+  arena2, on the baseline corpus, with proofs off and on. There is no
+  dedicated euf-completion unit suite, so add fixtures for the wrapper and
+  for #12004's justification equalities.
+- **Track B:** the 13 test-arena2 suites, plus a new `arena2_egraph` suite
+  covering:
+  - congruence;
+  - rollback across checkpoints;
+  - cyclic classes;
+  - acyclic extraction;
+  - explanation minimality;
+  - overlay independence: `export_term` and `reaches` never follow overlay
+    merges.
+
+  Also a differential against euf-completion on ground inputs.
+- **Both:** the ARENA_THEORY_COMPARE.md comparisons for node counts and time.
 
 ## References
 

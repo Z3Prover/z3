@@ -23280,3 +23280,7 @@ ablation       #                    236 s
 Observed hotspots: the measurement is dominated by 10 s solver timeouts on QF_BV_small and the theory corpora. The rules themselves add no measurable arena-simplify time.
 
 Implemented improvements: aig.cpp's substitution, subsumption, contradiction and binary resolution rules in `arena::basic_rewriter::junction` (`arena_aig_rules`, default on). Operand replacement requires exactly one query use. arena-simplify `num-exprs` 0.9998 (0 files larger), pipeline 0.9991, solved 3,388 → 3,397, no disagreements. Details and the remaining LCTES regression are in `ARENA_NEXT.md` §5.1.
+
+## AIG_ARENA.md and ARENA_EGRAPH.md documentation: 2026-12-29 (on top of 6c9e7201c)
+
+Documentation only: adds `AIG_ARENA.md` and updates `ARENA_EGRAPH.md`. No source, build or proof inputs changed, so no build, test or proof timings were recorded for this push. Validation: `git diff --check` (0.1 s).
