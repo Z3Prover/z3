@@ -66,6 +66,8 @@ class bv_rewriter : public rewriter_plugin {
     node_id pack_fields(argument_view args, unsigned w);
     monomial monomial_of(argument_view args, rational coefficient, unsigned w);
     bool collect(argument_view args, decl_kind kind, unsigned w, vector<monomial>& terms);
+    bool shared_sum(node_id n) const;
+    void expand_shared(vector<monomial>& terms, unsigned w);
     node_id render(monomial const& term, unsigned w);
     node_id render(vector<monomial> const& terms, unsigned w);
     node_id polynomial(decl_kind kind, argument_view args, unsigned w);

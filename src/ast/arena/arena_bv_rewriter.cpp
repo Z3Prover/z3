@@ -574,6 +574,22 @@ bool bv_rewriter::sum_changes(argument_view args) const {
     };
     auto factor = [&](node_id n) { return b.is_bv(n, OP_BNEG) ? b.a.arg(n, 0) : n; };
     bool wide = b.bv.get_bv_size(b.a.get_sort(args[0])) > 1;
+    // A shared summand sharing a term or an offset with another summand is expanded by
+    // polynomial (expand_shared).
+    auto overlaps = [&](unsigned i) {
+        auto s = args[i];
+        if (!shared_sum(s) || b.a.num_args(s) > small_sum) return false;
+        for (auto inner : b.args_view(s)) {
+            bool numeral = b.bv_numeral(inner, value);
+            for (unsigned j = 0; j < args.size(); ++j) {
+                if (j == i) continue;
+                if (numeral ? b.bv_numeral(args[j], value) : b.equal(factor(inner), factor(args[j]))) return true;
+            }
+        }
+        return false;
+    };
+    for (unsigned i = 0; i < args.size(); ++i)
+        if (overlaps(i)) return true;
     for (unsigned i = 0; i < args.size(); ++i) {
         auto n = args[i];
         if (opt().offset_sum && !offset && b.bv_numeral(n, value)) {
@@ -609,7 +625,62 @@ node_id bv_rewriter::polynomial(decl_kind kind, argument_view args, unsigned w) 
     }
     vector<monomial> terms;
     collect(args, kind, w, terms);
+    expand_shared(terms, w);
     return render(terms, w);
+}
+
+bool bv_rewriter::shared_sum(node_id n) const {
+    return (b.is_bv(n, OP_BADD) || b.is_bv(n, OP_BSUB)) && !b.can_flatten(n);
+}
+
+// collect keeps a shared sum opaque, so it is not copied into every user. Legacy flattens it,
+// so (bvsub (bvadd x 16) x) with a shared (bvadd x 16) cancels x, and (bvadd (bvadd x 1) 1)
+// merges its offsets. Expand shared summands, recursively and within a summand budget, when
+// that does not increase the number of terms, i.e. when terms cancel or merge; the result is
+// then no larger than the sums it replaces.
+void bv_rewriter::expand_shared(vector<monomial>& terms, unsigned w) {
+    constexpr unsigned max_summands = 32;
+    auto is_sum = [&](monomial const& t) {
+        return t.factors.size() == 1 && (b.is_bv(t.factors[0], OP_BADD) || b.is_bv(t.factors[0], OP_BSUB));
+    };
+    unsigned live = 0;
+    bool any = false;
+    for (auto const& t : terms) {
+        if (t.coefficient.is_zero()) continue;
+        ++live;
+        any |= is_sum(t) && shared_sum(t.factors[0]);
+    }
+    if (!any || live > max_summands) return;
+    rational modulus = pow2(w);
+    vector<monomial> expanded, todo;
+    auto add = [&](monomial const& m) {
+        for (auto& e : expanded) {
+            if (e.factors.size() != m.factors.size()) continue;
+            bool same = true;
+            for (unsigned i = 0; same && i < m.factors.size(); ++i) same = b.equal(e.factors[i], m.factors[i]);
+            if (same) { e.coefficient = mod(e.coefficient + m.coefficient, modulus); return; }
+        }
+        expanded.push_back(m);
+    };
+    for (auto const& t : terms)
+        if (!t.coefficient.is_zero()) todo.push_back(t);
+    unsigned summands = todo.size();
+    while (!todo.empty()) {
+        auto t = todo.back(); todo.pop_back();
+        if (t.coefficient.is_zero()) continue;
+        if (is_sum(t)) {
+            node_id s = t.factors[0];
+            bool subtract = b.is_bv(s, OP_BSUB);
+            summands += b.a.num_args(s);
+            if (summands > max_summands) return;
+            for (unsigned i = 0; i < b.a.num_args(s); ++i)
+                todo.push_back(monomial_of({b.a.arg(s, i)}, subtract && i > 0 ? -t.coefficient : t.coefficient, w));
+        }
+        else add(t);
+    }
+    unsigned after = 0;
+    for (auto const& e : expanded) after += !e.coefficient.is_zero();
+    if (after <= live) terms = std::move(expanded);
 }
 
 // Low bits known to be zero (sea's zeroLow), by a depth-bounded structural analysis.

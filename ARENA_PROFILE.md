@@ -23374,3 +23374,26 @@ Observed hotspots and implemented improvements:
 3. arena-pipeline is a new QF_BV preamble step after the first simplify, off by default: `tactic.qfbv.preamble.arena_pipeline.enabled=true`. Running simplify first lets local rewriting decide goals that whole-query normalization reaches only after many steps (sage/app7 bench_1114: 165k pipeline steps before the false root against 29k for arena-simplify). Query and local lookahead were net losses in every configuration measured, so they stay off (global `rewriter.arena_query_lookahead` still reaches the step).
 
 Remaining: the pipeline's whole-query renormalization after each solve-eqs phase is now its main cost; sage/app7 is still 2-4x slower with the pipeline. Sage2 gains and losses remain SAT variance.
+## Shared-sum cancellation in arena bv sums: 2026-12-31
+
+Source: f870ffb6d + arena_bv_rewriter `expand_shared` (this push). Host: local Windows arm64, Ninja Release `build`, 8 local workers, `-T:5`, 15 s kill.
+
+Gap analysis of CoZ3 run-1572 (arena-simplify @f870ffb6, 40,875 solved) vs run-1569 (simplify @6c9e7201, 41,040): 704 lost / 539 gained, 759 files 2x slower; Sage2 swaps are noise, the slow set is dominated by sage/app7 (260 files).
+
+Root cause (sage/app7 bench_1002, root 3733 of 5,301, 95k-let counter chain): legacy folds nearly every let to a numeral; arena did not. `collect` keeps a shared (non-flattenable) bvadd/bvsub opaque, so `(bvsub (bvadd A 16) A)` with a shared `(bvadd A 16)` -- itself over a shared sum `A` -- never cancelled `A`, and `(bvadd (bvadd x 1) 1)` with a shared inner sum never merged offsets. A second arena-simplify pass folded it (the use counts changed).
+
+Fix: `bv_rewriter::expand_shared` expands shared summands recursively within a 32-summand budget after `collect` and keeps the expansion only when it does not increase the number of terms (terms cancel or merge). `sum_changes` sends a bvadd whose shared-sum summand shares a term or an offset with a sibling to `polynomial`. Regression `test_shared_sum_cancels` (arena_rewriter).
+
+| set (local, -T:5) | legacy simplify | arena f870ffb6 | arena this push |
+|---|---|---|---|
+| run-1572 slow files (427) | 427 / 148 s | 427 / 385 s | 427 / 194 s |
+| run-1572 lost files, non-Sage2 (312) | 310 / 728 s | 217 / 1322 s | 238 / 1158 s |
+| random QF_BV sample (1,000) | 906 / 721 s | 909 / 747 s | 906 / 769 s |
+
+```
+slow set arena time  f870ffb6 |########################################| 385 s
+                     this     |####################                    | 194 s
+                     legacy   |###############                         | 148 s
+```
+
+bench_1002: arena 1.00 s -> 0.59 s (legacy 0.25 s). Random-sample swaps are Sage2 files that legacy times out on under every seed (bench_14012, bench_9704 were fortunate under f870ffb6; smaller canonical-sum gate counts now). Validation: test-arena rewrite_arena, arena_rewriter, arena_bv_sharing, arena_seq_rewriter, arena_theory_plugins all pass (wall 3.4 s for the first combined run). Timings are single cold runs per binary; batches did not overlap.

@@ -6488,6 +6488,37 @@ static void test_shared_chain_link_is_reduced() {
     ENSURE(result == q);
 }
 
+// A shared sum stays opaque to collect; like legacy flattening, its summands still cancel
+// ((bvsub (bvadd x 16) x) --> 16) and merge offsets ((bvadd (bvadd x 1) 1) --> (bvadd x 2)).
+static void test_shared_sum_cancels() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    bv_util bv(m);
+    auto c = [&](char const* name) { return expr_ref(m.mk_const(name, bv.mk_sort(32)), m); };
+    auto n = [&](unsigned v) { return expr_ref(bv.mk_numeral(rational(v), 32), m); };
+    expr_ref x = c("sum_x"), y = c("sum_y"), z = c("sum_z"), w = c("sum_w");
+    expr_ref s(bv.mk_bv_add(x, n(16)), m), t(bv.mk_bv_add(x, n(1)), m);
+    expr_ref_vector fmls(m);
+    fmls.push_back(m.mk_eq(y, bv.mk_bv_sub(s, x)));
+    fmls.push_back(m.mk_eq(z, s));
+    fmls.push_back(m.mk_eq(w, bv.mk_bv_add(t, n(1))));
+    fmls.push_back(m.mk_eq(z, bv.mk_bv_mul(t, y)));
+    params_ref p;
+    p.set_bool("arena_dag_aware", true);
+    arena_rewriter rw(m, p);
+    rw.set_query_roots(fmls.size(), fmls.data());
+    expr_ref result(m);
+    rw(fmls.get(0), result);
+    if (result != m.mk_eq(y, n(16))) std::cerr << "shared sum cancel: " << mk_pp(result, m) << "\n";
+    ENSURE(result == m.mk_eq(y, n(16)) || result == m.mk_eq(n(16), y));
+    rw(fmls.get(2), result);
+    expr_ref merged(bv.mk_bv_add(x, n(2)), m), merged2(bv.mk_bv_add(n(2), x), m);
+    expr_ref solved(m.mk_eq(x, bv.mk_bv_add(w, n(0xfffffffe))), m);
+    bool ok = result == m.mk_eq(w, merged) || result == m.mk_eq(w, merged2) || result == solved;
+    if (!ok) std::cerr << "shared sum merge: " << mk_pp(result, m) << "\n";
+    ENSURE(ok);
+}
+
 // Shift-and-subtract popcount: v(k+1) = ite(c, v(k) >> 1, v(k)) and s(k+1) =
 // ite(c, s(k) - v(k+1), s(k)). The shift lowers to an extract of v(k), which legacy
 // rewriting pushes into the shared ite, building a new ite per level and width.
@@ -7353,6 +7384,7 @@ void tst_arena_rewriter() {
     test_bit_conjunction_chain_stays_shared();
     test_forwarded_child_stays_private();
     test_shared_chain_link_is_reduced();
+    test_shared_sum_cancels();
     test_extract_keeps_shared_ite();
     test_push_ite_skips_unary();
     test_bv_mul_normal_forms();
