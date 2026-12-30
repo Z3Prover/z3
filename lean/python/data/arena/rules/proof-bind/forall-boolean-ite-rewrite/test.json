@@ -1,0 +1,5 @@
+{
+ "rule": "proof-bind",
+ "description": "Bind the congruence proof that reduces a Boolean ITE argument to its bound selector.",
+ "expect": {}
+}

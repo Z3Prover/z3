@@ -38,11 +38,16 @@ def _all_tests():
     return [(row, name) for row in lean_arena.ROWS for name in lean_arena.tests(row)]
 
 
-def _bound_proofs(steps):
+def _bound_abstractions(steps):
     for step in steps:
         for premise in lean_arena._premises(step):
             if premise.decl().kind() == z3.Z3_OP_PR_BIND:
-                yield premise.arg(0).body()
+                yield premise.arg(0)
+
+
+def _bound_proofs(steps):
+    for binder in _bound_abstractions(steps):
+        yield binder.body()
 
 
 def _witness_uses(term, *indices):
@@ -85,6 +90,38 @@ def _sparse_dependency(steps):
                     yield result.num_args() == 2 and _witness_uses(result.arg(1), 1)
 
 
+def _positive_transitive_equality(steps):
+    for lemma in steps["lemma"]:
+        equality = lean_arena._conclusion(lemma)
+        if not z3.is_eq(equality):
+            continue
+        refutation, = lean_arena._premises(lemma)
+        if refutation.decl().kind() != z3.Z3_OP_PR_UNIT_RESOLUTION:
+            continue
+        premises = lean_arena._premises(refutation)
+        disequality = z3.Not(equality)
+        assumed = any(p.decl().kind() == z3.Z3_OP_PR_HYPOTHESIS
+                      and lean_arena._conclusion(p).eq(disequality) for p in premises)
+        derived = any(p.decl().kind() in (z3.Z3_OP_PR_TRANSITIVITY, z3.Z3_OP_PR_TRANSITIVITY_STAR)
+                      and lean_arena._conclusion(p).eq(equality) for p in premises)
+        yield assumed and derived
+
+
+def _reflexive_binders(steps, *sorts):
+    return all(any(binder.body().decl().kind() == z3.Z3_OP_PR_REFLEXIVITY
+                   and tuple(binder.var_sort(i).kind() for i in range(binder.num_vars())) == sorts
+                   for binder in _bound_abstractions(steps.get(parent, ())))
+               for parent in ("quant-intro", "nnf-pos"))
+
+
+def _array_binder(steps):
+    yield _reflexive_binders(steps, z3.Z3_ARRAY_SORT)
+
+
+def _mixed_sort_binder(steps):
+    yield _reflexive_binders(steps, z3.Z3_UNINTERPRETED_SORT, z3.Z3_BOOL_SORT)
+
+
 # These branches share Arena classes with other steps, or are nested below proof-bind and
 # not routed to either checker. Check their native shape without using printed witness names.
 _BRANCH_CHECKS = {
@@ -92,6 +129,9 @@ _BRANCH_CHECKS = {
     "nnf-pos/forall-mixed-binders": _mixed_dependencies,
     "nnf-neg/exists-mixed-binders": _negative_filtered_trigger,
     "sk/exists-in-ite-condition": _sparse_dependency,
+    "lemma/positive-transitive-equality": _positive_transitive_equality,
+    "proof-bind/forall-array-binder": _array_binder,
+    "proof-bind/forall-mixed-sort-pattern": _mixed_sort_binder,
 }
 
 

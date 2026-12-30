@@ -746,5 +746,27 @@
    "UNSOUND": 0
   },
   "note": "Verify propositional legacy unit resolution to a nonempty clause with one or two units."
+ },
+ {
+  "round": "201",
+  "timestamp": "2026-12-30T20:42:37.005756+00:00",
+  "revision": "35219d2aef20ce510f019332ef225cc409ad7d71",
+  "counts": {
+   "ACCEPT": 29,
+   "PARTIAL": 10,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 22,
+   "PARTIAL": 0,
+   "FAIL": 0,
+   "UNSUPPORTED": 4,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "Expand legacy hypothesis, lemma, and proof-bind Arena suites by ten aimed fixtures each; checker support is unchanged."
  }
 ]

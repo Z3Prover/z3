@@ -1,0 +1,5 @@
+{
+ "rule": "proof-bind",
+ "description": "Bind an NNF congruence proof whose second disjunct introduces a Skolem function of the outer variable.",
+ "expect": {}
+}

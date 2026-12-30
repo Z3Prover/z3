@@ -1,0 +1,9 @@
+{
+ "rule": "lemma",
+ "description": "Discharge a guard after two opposing real bounds propagate the equality denied by that branch.",
+ "expect": {
+  "scripts": {
+   "1 hypothesis": "ACCEPT"
+  }
+ }
+}

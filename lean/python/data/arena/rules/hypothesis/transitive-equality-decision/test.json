@@ -1,0 +1,9 @@
+{
+ "rule": "hypothesis",
+ "description": "A positive equality decision is assumed opposite an asserted disequality between its congruent images.",
+ "expect": {
+  "scripts": {
+   "1 hypothesis": "ACCEPT"
+  }
+ }
+}

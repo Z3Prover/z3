@@ -1,0 +1,5 @@
+{
+ "rule": "proof-bind",
+ "description": "Bind the direct rewrite from implication to disjunction under a universal.",
+ "expect": {}
+}

@@ -1,0 +1,9 @@
+{
+ "rule": "hypothesis",
+ "description": "A negated Boolean guard activates opposite predicate truth values on equal arguments.",
+ "expect": {
+  "scripts": {
+   "1 hypothesis": "ACCEPT"
+  }
+ }
+}

@@ -1,0 +1,6 @@
+{
+ "rule": "hypothesis",
+ "description": "Assume internal bit-blasted comparator gates alongside an unsigned comparison literal.",
+ "required_classes": ["3+ hypotheses"],
+ "expect": {}
+}
