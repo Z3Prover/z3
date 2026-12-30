@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const test = require("node:test");
-const { publish } = require("./publish-pulse-nightly.cjs");
+const { nightlyDeployed, publish } = require("./publish-pulse-nightly.cjs");
 
 const sha = "a".repeat(40);
 
@@ -32,6 +32,7 @@ function fixture(t) {
         payload: {
             repository: { default_branch: "master" },
             workflow_run: {
+                id: 52431264595, run_attempt: 2,
                 conclusion: "success", path: ".github/workflows/nightly.yml",
                 head_repository: { full_name: "Z3Prover/z3" },
                 head_branch: "master", event: "schedule", head_sha: sha,
@@ -48,6 +49,7 @@ function fixture(t) {
         },
         github: {
             rest: {
+                actions: { listJobsForWorkflowRunAttempt() {} },
                 git: { getRef: async () => ({ data: ref }) },
                 repos: {
                     getReleaseByTag: async () => ({ data: {
@@ -73,6 +75,26 @@ test("nightly publication adds both checker packages and checksums to the checke
         assert.match(upload.name, /^pulse-checker-(ocaml|cherry)-linux-x86_64\.tar\.gz(\.sha256)?$/);
         assert.equal(upload.data.length, upload.headers["content-length"]);
     }
+});
+
+test("publication follows the release deployment in the triggering attempt, not the overall conclusion", async t => {
+    const { args } = fixture(t);
+    const run = args.context.payload.workflow_run;
+    run.conclusion = "failure";
+    for (const conclusion of ["success", "skipped", "failure", "cancelled"]) {
+        args.github.paginate = async (method, params) => {
+            assert.equal(method, args.github.rest.actions.listJobsForWorkflowRunAttempt);
+            assert.deepEqual(params, { ...args.context.repo, run_id: run.id, attempt_number: 2, per_page: 100 });
+            return [
+                { name: "Deploy to GitHub Releases", conclusion },
+                { name: "Lean proofs", conclusion: "failure" },
+            ];
+        };
+        assert.equal(await nightlyDeployed(args), conclusion === "success");
+    }
+    args.github.paginate = async () => [{ name: "Lean proofs", conclusion: "success" }];
+    run.conclusion = "success";
+    assert.equal(await nightlyDeployed(args), false);
 });
 
 test("reruns replace only the four checker assets, leaving solver packages untouched", async t => {
@@ -115,15 +137,18 @@ test("checker source must be the nightly's default-branch commit and identify th
     }
 });
 
-test("non-nightly, failed, fork, and non-default branch runs cannot publish", async t => {
+test("non-nightly, artifacts-only, fork, and non-default branch runs cannot publish", async t => {
     for (const changes of [
-        { conclusion: "failure" }, { path: ".github/workflows/ci.yml" },
+        { event: "workflow_dispatch", display_title: "Nightly Build (artifacts only)" },
+        { path: ".github/workflows/ci.yml" },
         { head_repository: { full_name: "other/z3" } }, { head_branch: "feature" },
         { event: "pull_request" }, { head_sha: "bad" },
     ]) {
         const { args, mutations } = fixture(t);
         Object.assign(args.context.payload.workflow_run, changes);
-        await assert.rejects(publish(args), /successful default-branch nightly/);
+        args.github.paginate = async () => assert.fail("ineligible runs must not query jobs");
+        assert.equal(await nightlyDeployed(args), false);
+        await assert.rejects(publish(args), /default-branch nightly release build/);
         assert.equal(mutations.length, 0);
     }
 });

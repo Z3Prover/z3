@@ -7,12 +7,14 @@ on:
       - '.github/workflows/pulse-checker-build.yml'
       - '.github/workflows/pulse-checker-regressions.yml'
       - '.github/scripts/install-pulse-checker-toolchains.sh'
+      - '.github/scripts/publish-pulse-nightly*.cjs'
   pull_request:
     paths:
       - 'fstar/**'
       - '.github/workflows/pulse-checker-build.yml'
       - '.github/workflows/pulse-checker-regressions.yml'
       - '.github/scripts/install-pulse-checker-toolchains.sh'
+      - '.github/scripts/publish-pulse-nightly*.cjs'
   workflow_run:
     workflows: [Nightly Build]
     types: [completed]
@@ -30,16 +32,38 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  check-nightly-deployment:
+    if: github.event_name == 'workflow_run'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      deployed: ${{ steps.deployment.outputs.result }}
+    steps:
+      - name: Checkout the trusted release publisher
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.workflow_sha }}
+          persist-credentials: false
+          sparse-checkout: .github/scripts/publish-pulse-nightly.cjs
+          sparse-checkout-cone-mode: false
+
+      - name: Check whether this Nightly attempt deployed the release
+        id: deployment
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const { nightlyDeployed } = require('./.github/scripts/publish-pulse-nightly.cjs');
+            return await nightlyDeployed({ github, context });
+
   build:
+    needs: check-nightly-deployment
     if: >-
-      github.event_name != 'workflow_run' ||
-      (github.event.workflow_run.conclusion == 'success' &&
-       github.event.workflow_run.display_title != 'Nightly Build (artifacts only)' &&
-       github.event.workflow_run.path == '.github/workflows/nightly.yml' &&
-       github.event.workflow_run.head_repository.full_name == github.repository &&
-       github.event.workflow_run.head_branch == github.event.repository.default_branch &&
-       (github.event.workflow_run.event == 'schedule' ||
-        github.event.workflow_run.event == 'workflow_dispatch'))
+      !cancelled() &&
+      (github.event_name != 'workflow_run' ||
+       needs.check-nightly-deployment.outputs.deployed == 'true')
     runs-on: ubuntu-24.04
     timeout-minutes: 300
     defaults:
@@ -67,6 +91,7 @@ jobs:
 
       - name: Test checker build scope and native preparation
         run: |
+          node --test .github/scripts/publish-pulse-nightly.test.cjs
           python3 -m unittest discover -s fstar/tools -p 'test_checker_scope.py' -v
           python3 -m unittest discover -s fstar/tools -p 'test_verify_checker.py' -v
 
