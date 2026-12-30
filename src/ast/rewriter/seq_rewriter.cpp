@@ -2888,7 +2888,7 @@ bool seq_rewriter::replace_all_subvectors(expr_ref_vector const& a, expr_ref_vec
     auto compare_values = [&](expr* lhs, expr* rhs) {
         if (m().are_equal(lhs, rhs))
             return l_true;
-        if (!fsets.is_finite_set(lhs) || !fsets.is_finite_set(rhs))
+        if (m().are_distinct(lhs, rhs) || !fsets.is_finite_set(lhs) || !fsets.is_finite_set(rhs))
             return l_false;
         expr_ref equality(m());
         if (fset_rw.mk_eq_core(lhs, rhs, equality) == BR_FAILED)

@@ -1274,6 +1274,14 @@ static void tst_seq_replace_all_finite_set_values() {
     expr_ref source(su.str.mk_concat(u_union12, u_three), m);
     expr_ref pattern(su.str.mk_concat(u_range12, u_four), m);
     ENSURE(replace_all(source, pattern, unit(one)) == source);
+
+    // the second elements are equal, so the match stays undecided
+    pattern = su.str.mk_concat(u_range12, u_three);
+    ENSURE(su.str.is_replace_all(replace_all(source, pattern, unit(one))));
+
+    // an empty set differs from a singleton, also when the element of the singleton has no unique value
+    expr_ref u_none = unit(fsets.mk_empty(nested12->get_sort()));
+    ENSURE(replace_all(u_none, u_nested12, nested_empty) == u_none);
 }
 
 void tst_seq_rewriter() {
