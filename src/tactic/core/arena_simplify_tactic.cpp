@@ -6,6 +6,7 @@ Copyright (c) 2026 Microsoft Corporation
 #include "tactic/tactical.h"
 #include "ast/arena/arena_rewriter.h"
 #include "ast/rewriter/rewriter_types.h"
+#include "ast/bv_decl_plugin.h"
 #include "ast/simplifiers/solve_eqs_arena.h"
 #include "ast/simplifiers/elim_unconstrained_arena.h"
 #include "tactic/dependent_expr_state_tactic.h"
@@ -52,6 +53,55 @@ class arena_simplify_tactic : public tactic {
         return count;
     }
 
+    // The bit-blaster does not support bvudiv, bvsdiv, bvurem, bvsrem or bvsmod; simplify lowers
+    // them to their _i forms, and callers such as the QF_BV tactic rely on that. The no-expand
+    // guard must not keep an original formula that contains them (float/div2.c.3: unknown,
+    // "operator bvudiv is not supported"). Returns, per formula, whether it contains one.
+    svector<bool> needs_lowering(goal const& g, bool& any) {
+        svector<bool> result(g.size(), false);
+        any = false;
+        family_id bv = m.mk_family_id("bv");
+        auto lowered = [&](expr* n) {
+            if (!is_app(n) || to_app(n)->get_family_id() != bv) return false;
+            switch (to_app(n)->get_decl_kind()) {
+            case OP_BUDIV: case OP_BSDIV: case OP_BUREM: case OP_BSREM: case OP_BSMOD: return true;
+            default: return false;
+            }
+        };
+        // Post-order over the shared goal: visited (mark1) nodes are finished, and mark2
+        // records that a finished node contains a division, so each node is processed once.
+        expr_fast_mark1 visited;
+        expr_fast_mark2 contains;
+        ptr_buffer<expr, 64> todo;
+        unsigned steps = 0;
+        for (unsigned i = 0; i < g.size(); ++i) {
+            todo.push_back(g.form(i));
+            while (!todo.empty()) {
+                if (++steps % 4096 == 0) checkpoint(m);
+                expr* n = todo.back();
+                if (visited.is_marked(n)) { todo.pop_back(); continue; }
+                bool ready = true, has = lowered(n);
+                auto visit = [&](expr* c) {
+                    if (!visited.is_marked(c)) { todo.push_back(c); ready = false; }
+                    else if (contains.is_marked(c)) has = true;
+                };
+                if (is_app(n))
+                    for (expr* arg : *to_app(n)) visit(arg);
+                else if (is_quantifier(n)) {
+                    quantifier* q = to_quantifier(n);
+                    for (unsigned k = 0; k < q->get_num_children(); ++k) visit(q->get_child(k));
+                }
+                if (!ready) continue;
+                todo.pop_back();
+                visited.mark(n);
+                if (has) contains.mark(n);
+            }
+            result[i] = contains.is_marked(g.form(i));
+            any |= result[i];
+        }
+        return result;
+    }
+
     // Arena rewriting must not expand the goal. Each formula keeps its rewrite only if the
     // rewrite adds no more new nodes to the output DAG built so far than the original formula
     // would; formulas are visited in order, so shared structure counts once. A rewrite is
@@ -61,7 +111,7 @@ class arena_simplify_tactic : public tactic {
     // caller checks the final size.
     void choose_non_expanding(goal const& input, expr_ref_vector const& originals,
                               expr_ref_vector const& outputs, proof_ref_vector const& proofs,
-                              svector<bool>& keep) {
+                              svector<bool> const& lowering, svector<bool>& keep) {
         expr_fast_mark1 output_nodes;
         expr_fast_mark2 seen;
         for (unsigned i = 0; i < outputs.size(); ++i) {
@@ -80,7 +130,7 @@ class arena_simplify_tactic : public tactic {
             for (expr* e : stored) rewritten += new_nodes(e, output_nodes, seen, false, true);
             seen.reset();
             unsigned original = new_nodes(originals.get(i), output_nodes, seen, false);
-            keep[i] = rewritten > original;
+            keep[i] = rewritten > original && !lowering[i];
             if (keep[i]) {
                 ++kept_originals;
                 new_nodes(originals.get(i), output_nodes, seen, true);
@@ -184,9 +234,11 @@ public:
             // Under the no-expand guard, a root whose rewrite only adds a node is kept as is
             // anyway (choose_non_expanding) unless the whole goal shrinks; skip rewriting it.
             bool skip_expanding = arena_params(params).no_expand();
+            bool any_lowering = false;
+            svector<bool> lowering = skip_expanding ? needs_lowering(*input, any_lowering) : svector<bool>(size, false);
             for (unsigned i = 0; i < size && !decided; ++i) {
                 checkpoint(m);
-                if (skip_expanding && rewriter->expanding_root(input->form(i))) {
+                if (skip_expanding && !lowering[i] && rewriter->expanding_root(input->form(i))) {
                     ++skipped_roots;
                     outputs.push_back(input->form(i));
                     proofs.push_back(nullptr);
@@ -236,10 +288,16 @@ public:
             goal_ref out = input;
             if (!apply(*input.get(), keep) && guard) {
                 out = alloc(goal, *saved);
-                choose_non_expanding(*out.get(), originals, outputs, proofs, keep);
+                choose_non_expanding(*out.get(), originals, outputs, proofs, lowering, keep);
                 if (!apply(*out.get(), keep)) {
                     ++goal_reverts;
                     out = saved;
+                    if (any_lowering) {
+                        // Revert everything except the formulas that need lowering.
+                        out = alloc(goal, *saved);
+                        for (unsigned i = 0; i < keep.size(); ++i) keep[i] = !lowering[i];
+                        apply(*out.get(), keep);
+                    }
                 }
             }
             lap(time_guard);

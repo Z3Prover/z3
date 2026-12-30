@@ -6109,6 +6109,39 @@ static void test_arena_tactics_no_expand() {
         ENSURE((result[0]->num_exprs() <= before) == guard);
         ENSURE(!guard || (result[0]->size() == 1 && result[0]->form(0) == grows));
     }
+
+    // The bit-blaster needs the _i division forms: the guard must not keep any formula that
+    // still contains a regular division, including divisions shared between formulas.
+    expr_ref q(bv.mk_bv_udiv(x, y), m);
+    expr_ref_vector divs(m);
+    divs.push_back(bv.mk_ult(q, a));
+    divs.push_back(bv.mk_slt(bv.mk_numeral(10, 32), q));
+    divs.push_back(bv.mk_ult(a, bv.mk_bv_urem(y, x)));
+    divs.push_back(bv.mk_slt(a, bv.mk_bv_sdiv(x, a)));
+    for (bool guard : {true, false}) {
+        params_ref p;
+        p.set_bool("arena_no_expand", guard);
+        tactic_ref simp = mk_arena_simplify_tactic(m, p);
+        goal_ref g = alloc(goal, m);
+        for (expr* e : growing) g->assert_expr(e);
+        for (expr* e : divs) g->assert_expr(e);
+        goal_ref_buffer result;
+        (*simp)(g, result);
+        ENSURE(result.size() == 1);
+        bool division = false;
+        expr_mark visited;
+        ptr_vector<expr> todo;
+        for (unsigned i = 0; i < result[0]->size(); ++i) todo.push_back(result[0]->form(i));
+        while (!todo.empty()) {
+            expr* e = todo.back();
+            todo.pop_back();
+            if (visited.is_marked(e)) continue;
+            visited.mark(e, true);
+            division |= bv.is_bv_udiv(e) || bv.is_bv_urem(e) || bv.is_bv_sdiv(e);
+            if (is_app(e)) todo.append(to_app(e)->get_num_args(), to_app(e)->get_args());
+        }
+        ENSURE(!division);
+    }
 }
 
 // Under a process memory limit, arena_memory_budget percent of it bounds arena rewriting

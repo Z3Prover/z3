@@ -23284,3 +23284,23 @@ Implemented improvements: aig.cpp's substitution, subsumption, contradiction and
 ## AIG_ARENA.md and ARENA_EGRAPH.md documentation: 2026-12-29 (on top of 6c9e7201c)
 
 Documentation only: adds `AIG_ARENA.md` and updates `ARENA_EGRAPH.md`. No source, build or proof inputs changed, so no build, test or proof timings were recorded for this push. Validation: `git diff --check` (0.1 s).
+
+## arena-simplify keeps division lowering under the no-expand guard: 2026-12-30 (on top of a419825f9)
+
+Source identity: branch `arena`, parent a419825f9. Windows ARM64 Release, Ninja, `-j 6`; the build was already up to date with the change (4 s no-op).
+
+| phase | command / receipt | wall s | notes |
+|---|---|---:|---|
+| suites | `test-arena` arena_rewriter / rewrite_arena / arena_bv_sharing / arena_seq_rewriter / arena_theory_plugins | 3.99 / 0.09 / 0.08 / 0.05 / 0.04 | all PASS, including the new division case in `test_arena_tactics_no_expand` |
+| benchmark check | `z3 -T:5 model_validate=true tactic.arena_simplify=true float/div2.c.3.smt2` | under 1 | `sat`; previously `unknown` (bvudiv not supported) |
+
+Timing visualization (one `#` per second):
+
+```
+arena_rewriter  ####  3.99 s
+other suites          < 0.1 s each
+```
+
+Observed hotspot: none new; this is a correctness fix in the guard.
+
+Implemented improvement: with `arena_no_expand`, arena-simplify could keep an original formula that still contained `bvudiv`/`bvsdiv`/`bvurem`/`bvsrem`/`bvsmod`. The QF_BV bit-blaster only accepts their `_i` forms, so the goal became `unknown`. The guard now finds those formulas with one shared post-order pass and always takes their rewrite, including when the whole goal is reverted.
