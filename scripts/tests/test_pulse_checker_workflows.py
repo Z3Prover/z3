@@ -55,10 +55,9 @@ class TestPulseCheckerWorkflows(unittest.TestCase):
     def test_two_independent_workflows_with_stable_names(self):
         self.assertTrue(self.build.startswith("name: Build Pulse native checkers\n"))
         self.assertTrue(self.full.startswith("name: Verify all Pulse checker files\n"))
-        self.assertEqual(list(_jobs(self.build)), ["build", "publish-nightly"])
+        self.assertEqual(list(_jobs(self.build)), ["check-nightly-deployment", "build", "publish-nightly"])
         self.assertEqual(list(_jobs(self.full)), ["backend", "verify"])
         self.assertNotIn("needs:", _jobs(self.full)["backend"])
-        self.assertNotIn("needs:", _jobs(self.build)["build"])
         self.assertNotIn("pulse-checker-full", self.build)
         self.assertNotEqual(_top(self.build, "concurrency"), _top(self.full, "concurrency"))
 
@@ -123,6 +122,19 @@ class TestPulseCheckerWorkflows(unittest.TestCase):
         self.assertIn("ref: ${{ github.workflow_sha }}", publish)
         self.assertEqual(self.build.count("contents: write"), 1)
 
+    def test_nightly_checker_build_requires_successful_deployment(self):
+        jobs = _jobs(self.build)
+        gate, build = jobs["check-nightly-deployment"], jobs["build"]
+        self.assertIn("if: github.event_name == 'workflow_run'", gate)
+        self.assertIn("actions: read", gate)
+        self.assertIn("ref: ${{ github.workflow_sha }}", gate)
+        self.assertIn("persist-credentials: false", gate)
+        self.assertIn("return await nightlyDeployed({ github, context });", gate)
+        self.assertIn("needs: check-nightly-deployment", build)
+        self.assertIn("!cancelled() &&", build)
+        self.assertIn("github.event_name != 'workflow_run' ||", build)
+        self.assertIn("needs.check-nightly-deployment.outputs.deployed == 'true'", build)
+
     def test_scheduled_builds_produce_independent_checker_artifacts(self):
         self.assertIn("  schedule:\n    - cron:", _top(self.build, "on"))
         build = _jobs(self.build)["build"]
@@ -146,7 +158,8 @@ class TestPulseCheckerWorkflows(unittest.TestCase):
                     paths = re.split(r"\n  (?=\S)", triggers.split(f"  {event}:\n", 1)[1], maxsplit=1)[0]
                     for path in ("fstar/**", f".github/workflows/{name}", _INSTALL):
                         self.assertIn(f"- '{path}'", paths)
-                self.assertIn(_NIGHTLY_GUARD, job)
+                if workflow == self.full:
+                    self.assertIn(_NIGHTLY_GUARD, job)
                 self.assertIn("ref: ${{ github.event.workflow_run.head_sha || "
                               "github.event.pull_request.head.sha || github.sha }}", job)
                 self.assertIn("persist-credentials: false", job)
