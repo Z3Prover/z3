@@ -149,7 +149,7 @@ async function makeTsWrapper() {
     const args: (string | FuncParam)[] = fn.params;
 
     let arrayLengthParams = new Map();
-    let allocatedArrays: string[] = []; // Track allocated arrays for cleanup
+    let allocatedBuffers: string[] = []; // Track allocated buffers for cleanup
 
     for (let p of inParams) {
       if (p.nullable && !p.isArray) {
@@ -158,6 +158,18 @@ async function makeTsWrapper() {
         return null;
       }
       if (!p.isArray) {
+        if (isAsync && p.type === 'string') {
+          const paramIdx = fn.params.indexOf(p);
+          const ptrName = `${p.name}_ptr`;
+          allocatedBuffers.push(ptrName);
+          prefix += `
+        const ${p.name}_bytes = Mod.intArrayFromString(${p.name});
+        const ${ptrName} = Mod._malloc(${p.name}_bytes.length);
+        Mod.HEAPU8.set(${p.name}_bytes, ${ptrName});
+        `.trim();
+          args[paramIdx] = ptrName;
+          ctypes[paramIdx] = 'number';
+        }
         continue;
       }
       let { sizeIndex } = p;
@@ -187,7 +199,7 @@ async function makeTsWrapper() {
       if (isAsync && p.kind === 'in_array') {
         const paramIdx = fn.params.indexOf(p);
         const ptrName = `${p.name}_ptr`;
-        allocatedArrays.push(ptrName);
+        allocatedBuffers.push(ptrName);
         // Allocate memory for array of pointers (4 bytes per pointer on wasm32)
         prefix += `
         const ${ptrName} = Mod._malloc(${p.name}.length * 4);
@@ -198,15 +210,15 @@ async function makeTsWrapper() {
       }
     }
 
-    // Add try-finally for async functions with allocated arrays
-    if (isAsync && allocatedArrays.length > 0) {
+    // Add try-finally for async functions with allocated buffers
+    if (isAsync && allocatedBuffers.length > 0) {
       prefix += `
       try {
       `.trim();
       suffix =
         `
       } finally {
-        ${allocatedArrays.map(arr => `Mod._free(${arr});`).join('\n        ')}
+        ${allocatedBuffers.map(buffer => `Mod._free(${buffer});`).join('\n        ')}
       }
       `.trim() + suffix;
     }
