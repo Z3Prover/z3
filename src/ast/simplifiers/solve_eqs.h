@@ -78,7 +78,7 @@ namespace euf {
         void extract_dep_graph(dep_eq_vector& eqs);
         void normalize();
         void apply_subst(vector<dependent_expr>& old_fmls);
-        void save_subst(vector<dependent_expr> const& old_fmls);
+        void save_subst(vector<dependent_expr> const& old_fmls, bool replay_constraints);
         void collect_num_occs(expr * t, expr_fast_mark1 & visited);
         void collect_num_occs();
         bool check_occs(expr* t) const;

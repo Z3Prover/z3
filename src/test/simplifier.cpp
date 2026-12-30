@@ -1319,6 +1319,40 @@ static void test_tracked_name_restores_eliminated() {
     }
 }
 
+static std::string eval_with_solve_eqs(std::string const& script) {
+    Z3_config cfg = Z3_mk_config();
+    Z3_context ctx = Z3_mk_context(cfg);
+    Z3_del_config(cfg);
+    std::string r = Z3_eval_smtlib2_string(ctx, ("(set-simplifier solve-eqs)" + script).c_str());
+    Z3_del_context(ctx);
+    return r;
+}
+
+// solve-eqs solves x = y + 1 within a disjunction and the check is cancelled before the
+// solution is used in a formula. The equation is not a consequence of the formulas, so a
+// later assertion with x must not bring it back.
+static void test_solve_eqs_cancelled_context_replay() {
+    std::string decls = "(declare-const p Bool)(declare-const x Int)(declare-const y Int)";
+    for (unsigned limit = 1; limit <= 150; ++limit) {
+        std::string r = eval_with_solve_eqs(decls + "(assert (or p (= x (+ y 1))))(set-option :rlimit " + std::to_string(limit) +
+                                            ")(check-sat)(set-option :rlimit 0)(assert (= x y))(check-sat)");
+        bool ok = r == "sat\nsat\n" || r == "unknown\nsat\n";
+        if (!ok)
+            std::cerr << "rlimit " << limit << ": " << r << "\n";
+        ENSURE(ok);
+    }
+}
+
+// An equation that is asserted again keeps its dependencies: the core contains h1.
+static void test_solve_eqs_replay_dependencies() {
+    std::string r = eval_with_solve_eqs(
+        "(set-option :produce-unsat-cores true)(declare-const x Int)(declare-const y Int)"
+        "(assert (! (= x (+ y 1)) :named h1))(push)(assert (! (= x y) :named h2))(check-sat)(get-unsat-core)");
+    if (r != "unsat\n(h1 h2)\n")
+        std::cerr << r << "\n";
+    ENSURE(r == "unsat\n(h1 h2)\n");
+}
+
 static void test_flatten_suffix_proofs() {
     ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
@@ -3214,6 +3248,8 @@ void tst_simplifier() {
     test_solve_eqs_proof_scope();
     test_solve_eqs_max_occs();
     test_solve_eqs_tactic_keeps_params();
+    test_solve_eqs_cancelled_context_replay();
+    test_solve_eqs_replay_dependencies();
     test_tracked_name_is_frozen();
     test_tracked_name_restores_eliminated();
     test_flatten_suffix_proofs();

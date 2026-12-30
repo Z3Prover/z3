@@ -23,6 +23,7 @@ Authors:
 #include "ast/rewriter/seq_regex_bisim.h"
 #include "ast/rewriter/seq_range_collapse.h"
 #include "ast/rewriter/seq_regex_witness.h"
+#include "ast/rewriter/finite_set_rewriter.h"
 #include "ast/arith_decl_plugin.h"
 #include "ast/array_decl_plugin.h"
 #include "ast/ast_pp.h"
@@ -2879,11 +2880,27 @@ bool seq_rewriter::try_get_unit_values(expr* s, expr_ref_vector& vals) {
 void seq_rewriter::replace_all_subvectors(expr_ref_vector const& a, expr_ref_vector const& b, expr* c, expr_ref_vector& result) {
     unsigned int i = 0;
     unsigned int k = b.size();
+    finite_set_util fsets(m());
+    finite_set_rewriter fset_rw(m());
+    auto are_equal_values = [&](expr* lhs, expr* rhs) {
+        if (m().are_equal(lhs, rhs))
+            return true;
+        if (!fsets.is_finite_set(lhs) || !fsets.is_finite_set(rhs))
+            return false;
+        expr_ref equality(m());
+        return fset_rw.mk_eq_core(lhs, rhs, equality) != BR_FAILED && m().is_true(equality);
+    };
     while (i + k <= a.size()) {
         //if a[i..i+k-1] equals b then replace it by c and inceremnt i by k
         unsigned j = 0;
-        while (j < k && b[j] == a[i + j]) 
+        while (j < k) {
+            expr* b_value = nullptr;
+            expr* a_value = nullptr;
+            if (!str().is_unit(b[j], b_value) || !str().is_unit(a[i + j], a_value) ||
+                !are_equal_values(b_value, a_value))
+                break;
             ++j;
+        }
         if (j < k) //the equality failed
             result.push_back(a[i++]);
         else { //the equality succeeded
