@@ -197,6 +197,19 @@ class TestLeanProofSummary(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "have no rules"):
             page({"timestamp": "2026-12-17T02:00:00+00:00", "rows": []}, "abc123")
 
+    def test_public_page_counts_what_lean_accepts_apart_from_expectations(self):
+        observed = [dict(scripts={"a": "ACCEPT"}, verified={"a": "ACCEPT"}), dict(scripts={"a": "ACCEPT"}),
+                    dict(scripts={"a": "UNSUPPORTED"}, verified={"a": "ACCEPT"}),
+                    dict(scripts={"a": "ACCEPT", "b": "FAIL"}), dict(scripts={"a": "UNSUPPORTED"}), {}]
+        rule = dict(key="mp", slug="mp", group="Legacy", status="PARTIAL", verified="PARTIAL",
+                    tests=[dict(name=f"t{i}", problems=[], observed=o) for i, o in enumerate(observed)])
+        html = page({"timestamp": "2026-12-17T02:00:00+00:00", "rows": [rule]}, "abc123")
+        self.assertIn("<strong>2 of 6 cases fully accepted by Lean</strong>, 2 in part,\n2 not at all.", html)
+        self.assertIn("6/6 cases as expected", html)
+        table = html[html.index("<table>"):]
+        self.assertLess(table.index("Accepted by Lean</th>"), table.index("as expected"))
+        self.assertIn("<td>Legacy</td><td>2/6</td><td><a ", table)
+
     def test_public_page_is_rendered_from_the_recorded_results(self):
         results = _ROOT / "lean/arena/results.json"
         run = subprocess.run([sys.executable, str(_ROOT / "scripts/lean_arena_page.py"), str(results), "--revision", "abc123"],

@@ -2,6 +2,7 @@
 """Render the public Lean Arena page, lean-arena.html, from the recorded lean/arena/results.json."""
 
 import argparse
+from collections import Counter
 from datetime import datetime, timezone
 from html import escape
 import json
@@ -42,6 +43,15 @@ def case_status(test, route):
     if states:
         return "UNSUPPORTED" if states == {"UNSUPPORTED"} else "FAIL"
     return None
+
+
+def acceptance(test):
+    """How much of a case Lean accepts: "all" of its checked steps on every route that applies,
+    "some", or "none". Independent of what its test.json expects."""
+    states = {case_status(test, route) for route in ("scripts", "verified")} - {None}
+    if states == {"ACCEPT"}:
+        return "all"
+    return "some" if states & {"ACCEPT", "PARTIAL"} else "none"
 
 
 def rule_graphic(rule, revision):
@@ -102,12 +112,16 @@ def page(data, revision):
     cases = sum(row[3] for row in results)
     passed = sum(row[2] for row in results)
     targeted = sum(bool(row[3]) for row in results)
-    headings = "".join(f'<th scope="col">{escape(column)}</th>' for column in ARENA_COLUMNS)
+    accepted = Counter(acceptance(test) for rule in records for test in rule["tests"])
+    columns = list(ARENA_COLUMNS)
+    columns.insert(2, "Accepted by Lean")
+    headings = "".join(f'<th scope="col">{escape(column)}</th>' for column in columns)
     rows = []
     for rule, (key, group, ok, total, scripts, verified) in zip(records, results):
         ratio = f"{ok}/{total}"
+        full = sum(acceptance(test) == "all" for test in rule["tests"])
         cells = "".join(f"<td>{text}</td>" for text in (
-            escape(group), link(ratio, revision, rule) if total else ratio, escape(scripts), escape(verified)))
+            escape(group), f"{full}/{total}", link(ratio, revision, rule) if total else ratio, escape(scripts), escape(verified)))
         label = escape(arena_rule_label(key, group))
         rows.append(f'<tr><th scope="row" title="{escape(key)}"><code>{label}</code></th>{cells}</tr>')
     date = datetime.fromisoformat(data["timestamp"]).astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
@@ -146,7 +160,9 @@ def page(data, revision):
 <h1>Lean Arena: Z3 inference rules</h1>
 <p>Measured {date}; <a href="{escape(recorded)}">results</a> recorded in Z3 revision
 <code>{escape(revision[:12])}</code>.</p>
-<p><strong>{passed}/{cases} cases as expected</strong>, targeting {targeted} of {len(results)} catalog rules.</p>
+<p><strong>{accepted["all"]} of {cases} cases fully accepted by Lean</strong>, {accepted["some"]} in part,
+{accepted["none"]} not at all. The cases target {targeted} of {len(results)} catalog rules.</p>
+<p>{passed}/{cases} cases as expected: a case may record that Lean does not support its rule yet.</p>
 <p>Each disk is one inference rule: Lean scripts on the left, verified checker on the right.
 Dots show observed case results. A white outline on a dot marks a case that missed its expectations.
 A dashed disk means no rule step was observed. Hover over a disk or dot for its status; click a disk for
