@@ -1249,7 +1249,8 @@ template<typename F>
 static void for_each_tracked_name_config(F const& test) {
     std::vector<std::vector<char const*>> chains = {
         {}, {"simplify"}, {"solve-eqs"}, {"elim-unconstrained"},
-        {"simplify", "solve-eqs"}, {"simplify", "elim-unconstrained"} };
+        {"simplify", "solve-eqs"}, {"simplify", "elim-unconstrained"},
+        {"simplify", "elim-predicates"}, {"randomizer"} };
     for (bool sat_smt : {false, true})
         for (auto const& chain : chains) {
             tracked_name_checker t(sat_smt, chain);
@@ -1285,6 +1286,37 @@ static void test_tracked_name_is_frozen() {
         t.add(Z3_mk_implies(t.c, t.b("h1"), Z3_mk_false(t.c)));
         t.check(Z3_L_TRUE);
     });
+}
+
+static void test_tracked_name_restores_eliminated() {
+    // the formulas about h1 come back, not one solution of them
+    for_each_tracked_name_config([](tracked_name_checker& t) {
+        Z3_ast ps[2] = {t.b("p"), t.b("q")};
+        t.add(Z3_mk_implies(t.c, t.b("h1"), Z3_mk_or(t.c, 2, ps)));
+        t.check(Z3_L_TRUE);
+        t.track(t.b("p"), "h1");
+        t.check(Z3_L_TRUE);
+        t.add(Z3_mk_not(t.c, t.b("q")));
+        t.check(Z3_L_TRUE);
+    });
+    // the first check can eliminate h1, a later assertion has the name h1
+    for (bool equiv : {false, true}) {
+        for_each_tracked_name_config([=](tracked_name_checker& t) {
+            Z3_ast xx[2] = {t.x(), t.x()};
+            Z3_ast gt = Z3_mk_gt(t.c, t.x(), t.num(1)), lt = Z3_mk_lt(t.c, t.x(), t.num(0));
+            t.add(Z3_mk_eq(t.c, Z3_mk_mul(t.c, 2, xx), t.num(4)));
+            t.add(equiv ? Z3_mk_iff(t.c, t.b("h1"), gt) : Z3_mk_implies(t.c, t.b("h1"), gt));
+            t.check(Z3_L_TRUE);
+            Z3_solver_push(t.c, t.s);
+            t.track(lt, "h1");
+            t.check(Z3_L_FALSE, 1);
+            Z3_solver_pop(t.c, t.s, 1);
+            t.add(lt);
+            t.check(Z3_L_TRUE);
+            t.track(t.b("r"), "h1");
+            t.check(Z3_L_FALSE, 1);
+        });
+    }
 }
 
 static void test_flatten_suffix_proofs() {
@@ -3183,6 +3215,7 @@ void tst_simplifier() {
     test_solve_eqs_max_occs();
     test_solve_eqs_tactic_keeps_params();
     test_tracked_name_is_frozen();
+    test_tracked_name_restores_eliminated();
     test_flatten_suffix_proofs();
     test_skolemize_bug();
     test_lambda_simplifier_proofs();
