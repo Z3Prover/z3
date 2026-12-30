@@ -25,6 +25,7 @@ Revision History:
 #include "smt/smt_context.h"
 #include "smt/smt_model_generator.h"
 #include "smt/proto_model/proto_model.h"
+#include "model/array_factory.h"
 #include "model/model_v2_pp.h"
 
 namespace smt {
@@ -418,8 +419,13 @@ namespace smt {
               );
 
 
+        array_factory * arrays = nullptr;
+        if (!m_model->is_partial())
+            arrays = dynamic_cast<array_factory*>(m_model->get_factory(m.mk_family_id("array")));
         for (source const& curr : sources) {
             if (curr.is_fresh_value()) {
+                if (arrays)
+                    arrays->set_else_of_open_arrays();
                 sort * s = curr.get_value()->get_sort();
                 TRACE(model_fresh_bug, tout << curr << " : " << mk_pp(s, m) << " " << curr.get_value()->get_value() << "\n";);
                 expr * val = m_model->get_fresh_value(s);

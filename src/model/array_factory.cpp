@@ -51,6 +51,36 @@ expr * array_factory::mk_array_interp(sort * s, func_interp * & fi) {
     return val;
 }
 
+static func_interp * get_open_interp(ast_manager & m, model_core & md, expr * n) {
+    func_decl * f = nullptr;
+    func_interp * fi = array_util(m).is_as_array(n, f) ? md.get_func_interp(f) : nullptr;
+    return fi && !fi->get_else() && fi->num_entries() == 0 ? fi : nullptr;
+}
+
+void array_factory::register_value(expr * n) {
+    struct_factory::register_value(n);
+    if (get_open_interp(m_manager, m_model, n))
+        m_open.push_back(n);
+}
+
+/**
+   \brief An array without entries gets its else value at the end of the model construction.
+   A fresh value that is created before that can be equal to the array or contain an equal array.
+   So the else values are set before, to values that no other array has.
+*/
+void array_factory::set_else_of_open_arrays() {
+    // get_fresh_value and get_some_value register new arrays
+    ptr_vector<expr> open;
+    open.swap(m_open);
+    for (expr * n : open) {
+        if (func_interp * fi = get_open_interp(m_manager, m_model, n)) {
+            sort * range = get_array_range(n->get_sort());
+            expr * val = m_model.get_fresh_value(range);
+            fi->set_else(val ? val : m_model.get_some_value(range));
+        }
+    }
+}
+
 void array_factory::get_some_args_for(sort * s, ptr_buffer<expr> & args) {
     unsigned arity = get_array_arity(s);
     for (unsigned i = 0; i < arity; ++i) {

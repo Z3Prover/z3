@@ -29,6 +29,8 @@ class array_factory : public struct_factory {
     void get_some_args_for(sort * s, ptr_buffer<expr> & args);
     bool mk_two_diff_values_for(sort * s);
     ptr_vector<sort> m_ranges;
+    // arrays that were registered without entries and without an else value
+    ptr_vector<expr> m_open;
 public:
     array_factory(ast_manager & m, model_core & md);
 
@@ -37,6 +39,10 @@ public:
     bool get_some_values(sort * s, expr_ref & v1, expr_ref & v2) override;
 
     expr * get_fresh_value(sort * s) override;
+
+    void register_value(expr * n) override;
+
+    void set_else_of_open_arrays();
 };
 
 

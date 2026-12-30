@@ -98,6 +98,42 @@ static void test_array_datatype_model() {
     }
 }
 
+// Constants that are asserted to be distinct must get different values, also when nothing is known about
+// the array in the field of the first one.
+static void test_distinct_datatype_values_with_array(char const* declarations) {
+    ast_manager m;
+    reg_decl_plugins(m);
+    cmd_context cmd(false, &m);
+    std::istringstream input(declarations);
+    ENSURE(parse_smt2_commands(cmd, input));
+    smt_params params;
+    smt::context ctx(m, params);
+    for (expr* a : cmd.assertions())
+        ctx.assert_expr(a);
+    ENSURE(ctx.check() == l_true);
+    model_ref md;
+    ctx.get_model(md);
+    ENSURE(md);
+    for (expr* a : cmd.assertions())
+        ENSURE(md->is_true(a));
+}
+
+static void test_distinct_datatype_values_with_arrays() {
+    test_distinct_datatype_values_with_array(R"(
+        (declare-datatype R ((mk (a (Array Int Int)) (b Bool))))
+        (declare-const x R)
+        (declare-const y R)
+        (declare-const z R)
+        (assert (distinct x y z))
+        (assert (b x)))");
+    test_distinct_datatype_values_with_array(R"(
+        (declare-datatype R ((mk (a (Array Int Int)) (b (Array Int Bool)))))
+        (declare-const x R)
+        (declare-const y R)
+        (assert (distinct x y))
+        (assert (select (b y) 0)))");
+}
+
 static void test_irrelevant_datatype_value() {
     ast_manager m;
     reg_decl_plugins(m);
@@ -453,6 +489,7 @@ void tst_model_retrieval()
 {          
     memory::initialize(0);
     test_array_datatype_model();
+    test_distinct_datatype_values_with_arrays();
     test_irrelevant_datatype_value();
     test_string_comparison_values();
     test_fresh_datatype_value_old_arith("Int", "0");
