@@ -72,10 +72,9 @@ bool datatype_factory::is_used(expr * e) {
     expr_ref n = normal_form(e);
     if (nf->set.contains(n))
         return true;
-    // Equal arrays over a finite index sort can have different normal forms.
+    // Equal arrays can have different normal forms: the order of the stores, stores of the default value.
     array_util a(m_manager);
-    auto has_finite_index = [&](expr * t) { return a.is_array(t) && !get_array_domain(t->get_sort(), 0)->is_infinite(); };
-    if (!any_of(subterms::all(n), has_finite_index))
+    if (!any_of(subterms::all(n), [&](expr * t) { return a.is_array(t); }))
         return false;
     model_evaluator ev(m_model);
     auto may_be_equal = [&](expr * v) {

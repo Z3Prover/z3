@@ -212,6 +212,12 @@ static void test_fresh_datatype_value_of_fields() {
         "(assert (not (= x (mk (store (store t e2 false) e1 false) 0))))\n"
         "(assert (not (= x (mk (store ((as const (Array E Bool)) false) e2 true) 2))))\n"
         "(assert (not (= y (mk (store (store t e2 false) e2 true) 2))))\n");
+    // ... and so can equal arrays over an infinite index sort
+    for (char const* a : { "(store (store c 7 false) 4 true)", "(store (store c 4 true) 7 false)" })
+        test_fresh_datatype_model("(declare-datatype R ((mk (a (Array Int Bool)) (t R)) (nil)))(declare-const x R)(declare-const y R)\n"
+            "(define-fun c () (Array Int Bool) ((as const (Array Int Bool)) true))\n"
+            "(assert (not (= y nil)))(assert (not (= x y)))\n"
+            "(assert (not (= y (mk (store c 7 false) (mk " + std::string(a) + " nil)))))\n");
     // the search for an unused value is not repeated at every level
     std::string text = "(declare-datatype D0 ((mk0 (a0 (Array Int RoundingMode)) (b0 (Array Int RoundingMode)))))\n"
         "(define-fun u () (Array Int RoundingMode) ((as const (Array Int RoundingMode)) RNE))\n(define-fun v0 () D0 (mk0 u u))\n";
