@@ -304,7 +304,7 @@ struct arena_rewriter::imp : lookahead_rewriter::reducer {
         // inequalities defer.
         std::string rule_source = params.get_sym("arena_theory_rewriters", symbol("mixed")).str();
         bool defer = m_options.defer_linear;
-        m_options.defer_bv_chain = defer && !m_options.push_ite_bv &&
+        m_options.defer_bv_chain = defer &&
             !use_legacy_rewriter(rule_source.c_str(), "bv") &&
             params.get_bool("arena_defer_bv_chain", true);
         // Argument-level reduction skips the congruence node a proof step would name, and must

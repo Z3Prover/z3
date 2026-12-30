@@ -9,6 +9,7 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/bv_decl_plugin.h"
 #include "ast/rewriter/rewriter_types.h"
 #include "util/buffer.h"
+#include "util/lbool.h"
 #include "util/map.h"
 #include "util/obj_hashtable.h"
 #include "util/params.h"
@@ -92,6 +93,8 @@ class rewrite_builder {
         // Small Int/Real numeral declarations (value + small_numeral, is_int), see number().
         static constexpr int small_numeral = 16;
         func_decl* numerals[2 * small_numeral + 1][2] = {};
+        // Bit-vector numeral declarations keyed by (width << 32 | value) for values below 2^32.
+        u64_map<func_decl*> bv_numerals;
         explicit decl_cache(ast_manager& m): pins(m), sort_pins(m) {}
     };
     scoped_ptr<decl_cache> m_decls;
@@ -146,7 +149,9 @@ public:
     bool bv_numeral(node_id n, rational& value) const;
     bool equal(node_id x, node_id y) const { return equal(x, y, UINT_MAX); }
     // Conservative: false once more than max_pairs distinct node pairs would be compared.
-    bool equal(node_id x, node_id y, unsigned max_pairs) const;
+    bool equal(node_id x, node_id y, unsigned max_pairs) const { return try_equal(x, y, max_pairs) == l_true; }
+    // l_undef once more than max_pairs distinct node pairs would be compared.
+    lbool try_equal(node_id x, node_id y, unsigned max_pairs) const;
     // False includes symbolic pairs whose disequality is not established.
     bool distinct(node_id x, node_id y) const;
     int compare(node_id x, node_id y) const;

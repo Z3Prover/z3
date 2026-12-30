@@ -161,11 +161,16 @@ node_id basic_rewriter::junction(decl_kind kind, argument_view args, node_id ori
     // a2t28 (opt-in): an existing disjunction (original) that only needs reordering is kept.
     // Sorting built a new node per clause on clause-heavy QF_UF inputs (NEQ: 20K of 25K
     // disjunctions, 0.75x time when kept), but it also merges clauses that appear in
-    // different orders (QG-classification outputs grow up to 9% without it). A disjunction
-    // that is built anyway (reduce_args, or after a change) is still sorted.
+    // different orders (QG-classification outputs grow up to 9% without it).
     bool unchanged = original != node_id{} && !flattened && filtered.size() == args.size();
     bool keep = !conjunction && opt().sort_disjunctions && unchanged && opt().sort_changed_only;
-    if (!conjunction && opt().sort_disjunctions && !keep)
+    // Without flattening, the operands are a subsequence of the arguments: dropping operands
+    // keeps their order, and AIG replacements reach here as the arguments of the recursive
+    // call. When clauses merge in any order, such a disjunction keeps its order too: sorting
+    // compared deep same-shaped operands of bit-blasted circuits (Sydr predicate_1626: 1e8
+    // comparison descents after AIG absorption, 5.2 of 6.9 seconds).
+    bool ordered = !conjunction && !flattened && opt().sort_changed_only && opt().merge_clauses;
+    if (!conjunction && opt().sort_disjunctions && !keep && !ordered)
         b.sort_nodes(filtered);
     bool merge = !conjunction && opt().sort_disjunctions && opt().sort_changed_only && opt().merge_clauses;
     if (merge) {

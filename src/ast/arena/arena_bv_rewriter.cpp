@@ -483,6 +483,13 @@ bool bv_rewriter::collect(argument_view args, decl_kind kind, unsigned w, vector
         }
         if (b.is_bv(current.n, OP_BNEG)) { todo.push_back({b.a.arg(current.n, 0), -current.coefficient}); continue; }
         auto term = monomial_of({current.n}, current.coefficient, w);
+        // Like legacy poly_rewriter, (* c (+ t_1 ... t_m)) distributes to (+ (* c t_1) ... (* c t_m)),
+        // here only over single-use sums, which collect absorbs without copying.
+        if (term.factors.size() == 1 && (b.is_bv(term.factors[0], OP_BADD) || b.is_bv(term.factors[0], OP_BSUB)) &&
+            b.can_flatten(term.factors[0])) {
+            todo.push_back({term.factors[0], term.coefficient});
+            continue;
+        }
         auto same = [&](monomial const& prior) {
             if (prior.factors.size() != term.factors.size()) return false;
             for (unsigned i = 0; i < term.factors.size(); ++i)
@@ -505,15 +512,24 @@ bool bv_rewriter::collect(argument_view args, decl_kind kind, unsigned w, vector
         vector<unsigned>* candidates = nullptr;
         if (index) {
             candidates = &(*buckets)[signature(term)];
-            // Bucket mates often share the bounded hash but differ deep in their cones.
-            auto deep = [&](monomial const& m) {
-                for (unsigned i = 0; i < term.factors.size(); ++i)
-                    if (!index->may_equal(m.factors[i], term.factors[i])) return false;
+            // Bucket mates often share the bounded hash but differ deep in their cones. A
+            // budgeted walk over differing child pairs decides most of them; only walks that
+            // exhaust the budget consult the memoized cone hashes, whose first use per
+            // collect call costs the whole cone.
+            auto matches = [&](monomial const& m) {
+                constexpr unsigned budget = 32;
+                for (unsigned i = 0; i < term.factors.size(); ++i) {
+                    auto r = b.try_equal(m.factors[i], term.factors[i], budget);
+                    if (r == l_false) return false;
+                    if (r == l_undef && !(index->may_equal(m.factors[i], term.factors[i]) &&
+                                          b.equal(m.factors[i], term.factors[i])))
+                        return false;
+                }
                 return true;
             };
             for (auto position : *candidates) {
                 auto& t = terms[position];
-                if (t.factors.size() == term.factors.size() && deep(t) && same(t)) { prior = &t; break; }
+                if (t.factors.size() == term.factors.size() && matches(t)) { prior = &t; break; }
             }
         }
         else {
@@ -576,7 +592,21 @@ bool bv_rewriter::sum_changes(argument_view args) const {
 }
 
 node_id bv_rewriter::polynomial(decl_kind kind, argument_view args, unsigned w) {
-    if (kind == OP_BMUL) return render(monomial_of(args, rational(1), w), w);
+    if (kind == OP_BMUL) {
+        auto product = monomial_of(args, rational(1), w);
+        // Like legacy mk_mul_hoist: (* x (bvshl z u)) --> (bvshl (* x z) u), so products that
+        // differ only in where a shift sits share one normal form.
+        for (unsigned i = 0; i < product.factors.size(); ++i) {
+            auto f = product.factors[i];
+            if (!b.is_bv(f, OP_BSHL) || product.coefficient.is_zero() ||
+                product.factors.size() + !product.coefficient.is_one() < 2) continue;
+            auto shifted = product;
+            shifted.factors[i] = b.a.arg(f, 0);
+            auto inner = render(shifted, w);
+            return b.mk_bv(OP_BSHL, {inner, b.a.arg(f, 1)});
+        }
+        return render(product, w);
+    }
     vector<monomial> terms;
     collect(args, kind, w, terms);
     return render(terms, w);

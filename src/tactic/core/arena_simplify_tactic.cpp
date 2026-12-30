@@ -11,6 +11,7 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/simplifiers/elim_unconstrained_arena.h"
 #include "tactic/dependent_expr_state_tactic.h"
 #include "params/arena_params.hpp"
+#include "params/bool_rewriter_params.hpp"
 #include <chrono>
 #include <cstring>
 
@@ -56,13 +57,18 @@ class arena_simplify_tactic : public tactic {
     // The bit-blaster does not support bvudiv, bvsdiv, bvurem, bvsrem or bvsmod; simplify lowers
     // them to their _i forms, and callers such as the QF_BV tactic rely on that. The no-expand
     // guard must not keep an original formula that contains them (float/div2.c.3: unknown,
-    // "operator bvudiv is not supported"). Returns, per formula, whether it contains one.
+    // "operator bvudiv is not supported"). Likewise, a caller that sets blast_distinct relies
+    // on simplify to remove distinct, which goal2sat rejects (bmc-bv/simpleWhile: unknown,
+    // "operator (distinct ..) not supported"). Returns, per formula, whether it contains one.
     svector<bool> needs_lowering(goal const& g, bool& any) {
         svector<bool> result(g.size(), false);
         any = false;
         family_id bv = m.mk_family_id("bv");
+        bool blast_distinct = bool_rewriter_params(params).blast_distinct();
         auto lowered = [&](expr* n) {
-            if (!is_app(n) || to_app(n)->get_family_id() != bv) return false;
+            if (!is_app(n)) return false;
+            if (blast_distinct && m.is_distinct(n)) return true;
+            if (to_app(n)->get_family_id() != bv) return false;
             switch (to_app(n)->get_decl_kind()) {
             case OP_BUDIV: case OP_BSDIV: case OP_BUREM: case OP_BSREM: case OP_BSMOD: return true;
             default: return false;

@@ -575,6 +575,15 @@ END_DISABLE_WARNING;
                 return BR_DONE;
 
             case OP_BIT2BOOL:
+                // Arena simplification can introduce bit views (bit2bool i t) before
+                // bit-blasting; once t is blasted, select its bit so no bit-vector term
+                // reaches the SAT solver (Sage2/bench_6796: unknown).
+                SASSERT(num == 1);
+                if (butil().is_mkbv(args[0])) {
+                    result = to_app(args[0])->get_arg(f->get_parameter(0).get_int());
+                    return BR_DONE;
+                }
+                return BR_FAILED;
             case OP_MKBV:
             case OP_INT2BV:
             case OP_UBV2INT:

@@ -55,7 +55,7 @@ static void group_gates(ast_manager& m, std::initializer_list<expr_ref_vector co
             if (wires.contains(e)) { todo.pop_back(); continue; }
             if (!is_app(e)) { wires.insert(e, e); todo.pop_back(); continue; }
             auto* a = to_app(e);
-            // The bit-blaster leaves existing bit2bool applications unreduced.
+            // Blasted goals from older pipelines can still contain bit2bool over mkbv.
             if (a->get_family_id() == bv.get_fid() && a->get_decl_kind() == OP_BIT2BOOL &&
                 bv.is_mkbv(a->get_arg(0))) {
                 expr* bit = to_app(a->get_arg(0))->get_arg(a->get_decl()->get_parameter(0).get_int());

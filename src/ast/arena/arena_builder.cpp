@@ -247,7 +247,7 @@ namespace {
     }
 }
 
-bool rewrite_builder::equal(node_id x, node_id y, unsigned max_pairs) const {
+lbool rewrite_builder::try_equal(node_id x, node_id y, unsigned max_pairs) const {
     struct pair { node_id x, y; };
     auto shallow = [&](node_id x, node_id y) {
         if (a.get_sort(x) != a.get_sort(y) || a.get_kind(x) != a.get_kind(y) || a.num_args(x) != a.num_args(y))
@@ -261,15 +261,15 @@ bool rewrite_builder::equal(node_id x, node_id y, unsigned max_pairs) const {
     // Decide the common cases without allocating the traversal state.
     x = a.find(x);
     y = a.find(y);
-    if (x == y) return true;
-    if (!shallow(x, y)) return false;
+    if (x == y) return l_true;
+    if (!shallow(x, y)) return l_false;
     // Hash-consed normal forms over unmoved classes are equal only if identical.
-    if (a.is_settled(x) && a.is_settled(y)) return false;
+    if (a.is_settled(x) && a.is_settled(y)) return l_false;
     unsigned n = a.num_args(x);
     bool children_equal = true;
     for (unsigned i = 0; i < n && children_equal; ++i)
         children_equal = a.find(a.arg(x, i)) == a.find(a.arg(y, i));
-    if (children_equal) return true;
+    if (children_equal) return l_true;
     sbuffer<pair, 16> todo;
     todo.push_back({x, y});
     pair_memo seen;
@@ -282,12 +282,14 @@ bool rewrite_builder::equal(node_id x, node_id y, unsigned max_pairs) const {
             continue;
         a.count(&rewrite_arena::statistics::equality_pairs);
         if (!m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
-        if (!shallow(p.x, p.y) || max_pairs-- == 0)
-            return false;
+        if (!shallow(p.x, p.y))
+            return l_false;
+        if (max_pairs-- == 0)
+            return l_undef;
         for (unsigned i = 0; i < a.num_args(p.x); ++i)
             todo.push_back({a.arg(p.x, i), a.arg(p.y, i)});
     }
-    return true;
+    return l_true;
 }
 
 int rewrite_builder::compare(node_id x, node_id y) const {
@@ -560,7 +562,24 @@ node_id rewrite_builder::number(rational const& value, sort* s) {
 }
 
 node_id rewrite_builder::bv_number(rational const& value, unsigned width) {
-    parameter params[] = {parameter(bv.norm(value, width)), parameter(static_cast<int>(width))};
+    rational v = bv.norm(value, width);
+    // Like small Int numerals, recurring bit-vector numerals (bits, masks, offsets) reuse
+    // their declaration instead of hashing a parameterized one per use.
+    if (v.is_unsigned()) {
+        if (!m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+        if (!m_decls) m_decls = alloc(decl_cache, m);
+        uint64_t key = (static_cast<uint64_t>(width) << 32) | v.get_unsigned();
+        func_decl* decl = nullptr;
+        if (!m_decls->bv_numerals.find(key, decl)) {
+            parameter params[] = {parameter(v), parameter(static_cast<int>(width))};
+            func_decl_ref d(m.mk_func_decl(bv.get_family_id(), OP_BV_NUM, 2, params, 0, static_cast<sort* const*>(nullptr)), m);
+            m_decls->pins.push_back(d);
+            decl = d;
+            m_decls->bv_numerals.insert(key, decl);
+        }
+        return mk_shared_app(decl, 0, nullptr);
+    }
+    parameter params[] = {parameter(v), parameter(static_cast<int>(width))};
     return mk_bv(OP_BV_NUM, {}, 2, params);
 }
 

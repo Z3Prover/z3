@@ -21,6 +21,8 @@ Revision History:
 #include "ast/ast_ll_pp.h"
 #include "ast/reg_decl_plugins.h"
 #include "ast/rewriter/bit_blaster/bit_blaster.h"
+#include "ast/rewriter/bit_blaster/bit_blaster_rewriter.h"
+#include "ast/bv_decl_plugin.h"
 #include "model/model.h"
 #include "model/model_evaluator.h"
 
@@ -227,6 +229,30 @@ void tst_sh(ast_manager & m, unsigned sz) {
 //     TRACE(bit_blaster, tout << "ashr " << c.size() << "\n"; display(tout, c, false););
 }
 
+// Arena simplification can leave bit views (bit2bool i t) in a goal; once t is blasted the
+// view must become the bit itself, or a bit-vector term reaches the SAT solver.
+static void tst_bit2bool_after_blast(ast_manager & m) {
+    bv_util bv(m);
+    expr_ref x(m.mk_const("b2b_x", bv.mk_sort(8)), m), y(m.mk_const("b2b_y", bv.mk_sort(8)), m);
+    expr_ref sum(bv.mk_bv_add(x, y), m);
+    expr_ref f(m.mk_or(bv.mk_bit2bool(sum, 7), bv.mk_bit2bool(x, 0)), m);
+    bit_blaster_rewriter rw(m, params_ref());
+    expr_ref r(m);
+    proof_ref pr(m);
+    rw(f, r, pr);
+    expr_mark visited;
+    ptr_vector<expr> todo;
+    todo.push_back(r);
+    while (!todo.empty()) {
+        expr* e = todo.back();
+        todo.pop_back();
+        if (visited.is_marked(e)) continue;
+        visited.mark(e, true);
+        ENSURE(m.is_bool(e));
+        if (is_app(e)) todo.append(to_app(e)->get_num_args(), to_app(e)->get_args());
+    }
+}
+
 void tst_bit_blaster() {
     ast_manager m;
     reg_decl_plugins(m);
@@ -238,4 +264,5 @@ void tst_bit_blaster() {
     tst_le(m, 4);
     tst_eqs(m, 8);
     tst_sh(m, 4);
+    tst_bit2bool_after_blast(m);
 }

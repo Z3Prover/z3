@@ -6118,9 +6118,16 @@ static void test_arena_tactics_no_expand() {
     divs.push_back(bv.mk_slt(bv.mk_numeral(10, 32), q));
     divs.push_back(bv.mk_ult(a, bv.mk_bv_urem(y, x)));
     divs.push_back(bv.mk_slt(a, bv.mk_bv_sdiv(x, a)));
+    // With blast_distinct (as the QF_BV tactic sets it) distinct must be removed too: goal2sat
+    // rejects it. Binary distinct is otherwise kept, as (not (= x y)) is one node larger.
+    expr* pair[2] = {x, y};
+    expr* triple[3] = {x, y, a};
+    divs.push_back(m.mk_distinct(2, pair));
+    divs.push_back(m.mk_distinct(3, triple));
     for (bool guard : {true, false}) {
         params_ref p;
         p.set_bool("arena_no_expand", guard);
+        p.set_bool("blast_distinct", true);
         tactic_ref simp = mk_arena_simplify_tactic(m, p);
         goal_ref g = alloc(goal, m);
         for (expr* e : growing) g->assert_expr(e);
@@ -6137,7 +6144,7 @@ static void test_arena_tactics_no_expand() {
             todo.pop_back();
             if (visited.is_marked(e)) continue;
             visited.mark(e, true);
-            division |= bv.is_bv_udiv(e) || bv.is_bv_urem(e) || bv.is_bv_sdiv(e);
+            division |= bv.is_bv_udiv(e) || bv.is_bv_urem(e) || bv.is_bv_sdiv(e) || m.is_distinct(e);
             if (is_app(e)) todo.append(to_app(e)->get_num_args(), to_app(e)->get_args());
         }
         ENSURE(!division);
@@ -6442,6 +6449,42 @@ static void test_extract_keeps_shared_ite() {
     expr_ref formula(m.mk_eq(s, m.mk_const("shift_y", bv.mk_sort(w))), m);
     unsigned shared = dag_aware_size(m, formula, true), pushed = dag_aware_size(m, formula, false);
     ENSURE(3 * shared < pushed);
+}
+
+// push_ite_bv lifts a conditional only out of binary applications, like legacy unify_core:
+// lifting it out of unary extracts undid extract's distribution over single-use conditionals.
+static void test_push_ite_skips_unary() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    bv_util bv(m);
+    expr_ref x(m.mk_const("pushx", bv.mk_sort(32)), m), y(m.mk_const("pushy", bv.mk_sort(32)), m);
+    expr_ref c(m.mk_const("pushc", m.mk_bool_sort()), m), z(m.mk_const("pushz", bv.mk_sort(8)), m);
+    expr_ref choice(m.mk_ite(c, bv.mk_extract(7, 0, x), bv.mk_extract(7, 0, y)), m);
+    expr_ref source(m.mk_eq(z, choice), m);
+    params_ref p;
+    p.set_bool("push_ite_bv", true);
+    check(m, source, source, p);
+    expr_ref one(bv.mk_numeral(1, 32), m);
+    expr_ref sum(m.mk_ite(c, bv.mk_bv_add(x, one), bv.mk_bv_add(y, one)), m);
+    expr_ref pushed(m.mk_eq(m.mk_const("pushw", bv.mk_sort(32)), sum), m);
+    check(m, pushed, nullptr, p);
+}
+
+// Legacy bv product rules that QF_BV relies on: shifts are hoisted out of products
+// (mk_mul_hoist), and a constant multiple of a single-use sum distributes within a sum.
+static void test_bv_mul_normal_forms() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    bv_util bv(m);
+    sort_ref s32(bv.mk_sort(32), m);
+    expr_ref s(m.mk_const("mul_s", s32), m), t(m.mk_const("mul_t", s32), m), x(m.mk_const("mul_x", s32), m);
+    expr_ref lhs(bv.mk_bv_mul(t, bv.mk_bv_mul(s, bv.mk_bv_shl(s, t))), m);
+    expr_ref rhs(bv.mk_bv_mul(s, bv.mk_bv_mul(s, bv.mk_bv_shl(t, t))), m);
+    check(m, m.mk_eq(lhs, rhs), m.mk_true());
+    expr_ref three(bv.mk_numeral(3, 32), m), one(bv.mk_numeral(1, 32), m);
+    expr_ref nested(bv.mk_bv_add(bv.mk_bv_mul(three, bv.mk_bv_add(x, one)), t), m);
+    expr_ref flat(bv.mk_bv_add(bv.mk_bv_add(bv.mk_bv_mul(three, x), t), three), m);
+    check(m, m.mk_eq(nested, flat), m.mk_true());
 }
 
 // squash_store (N10.1) rebuilds the stores above an overwritten one. When that chain is
@@ -7252,6 +7295,8 @@ void tst_arena_rewriter() {
     test_forwarded_child_stays_private();
     test_shared_chain_link_is_reduced();
     test_extract_keeps_shared_ite();
+    test_push_ite_skips_unary();
+    test_bv_mul_normal_forms();
     test_squash_store_keeps_shared_chain();
     test_select_private_expansion();
     test_bit_projection_inherits_sharing();

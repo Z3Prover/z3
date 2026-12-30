@@ -23304,3 +23304,39 @@ other suites          < 0.1 s each
 Observed hotspot: none new; this is a correctness fix in the guard.
 
 Implemented improvement: with `arena_no_expand`, arena-simplify could keep an original formula that still contained `bvudiv`/`bvsdiv`/`bvurem`/`bvsrem`/`bvsmod`. The QF_BV bit-blaster only accepts their `_i` forms, so the goal became `unknown`. The guard now finds those formulas with one shared post-order pass and always takes their rewrite, including when the whole goal is reverted.
+
+
+## QF_BV arena-simplify: unknowns, quadratic rewrites and missing legacy rules: 2026-12-30 (on top of 391a04ae2)
+
+Source identity: branch `arena`, parent 391a04ae2. Windows ARM64 Release, Ninja, `-j 6`, incremental builds (arena library plus `shell`/`test-arena` relinks, about 1-3 min each). Basis: CoZ3 run-1569 (simplify, 128 workers) against run-1568 (arena-simplify @877abe37, 128 workers): over 46,191 common files arena lost 933 (908 timeout, 25 unknown) and gained 518. Systematic losses: spear 278 (gain 88), Noetzli 72 (0), Sydr 65 (2), Bouvier 18 (0); Sage2 408 against 381 gained is mostly SAT variance. 1,228 files were over 2x slower (sage/app7 443, sage/app2 323).
+
+| phase | command / receipt | wall s | notes |
+|---|---|---:|---|
+| suites | `test-arena` arena_rewriter / rewrite_arena / arena_bv_sharing / arena_seq_rewriter / arena_theory_plugins | 3.86 / 0.06 / 0.05 / 0.03 / 0.02 | all PASS, with new `test_push_ite_skips_unary`, `test_bv_mul_normal_forms` and the distinct case in `test_arena_tactics_no_expand` |
+| unit | `test-z3 bit_blaster` | < 1 | PASS, new `tst_bit2bool_after_blast` |
+| local lost set | 1,185 extracted run-1568 losses, `-T:5 model_validate=true`, 12 jobs, arena only | 377-433 per pass | solved by arena: 735 (after the first three fixes) -> 754 (final) |
+| local slow set | 1,228 files over 2x slower, 12 jobs | 77-105 per pass | arena total on commonly solved files 826 s -> 803-835 s (noise); sage/app2 fixed, sage/app7 still about 2.5x |
+| profiling | relinked `z3.exe` with `/DEBUG:FULL` (no rebuild), VSDiagnostics CPU sampling, `xperf -a stack -butterfly` | 5-14 per sample | identified the hotspots below |
+
+Timing visualization (single files, arena-simplify step or whole run):
+
+```
+sage/app2 bench_480 arena-simplify    before ###############  1.53 s
+                                      after  #                0.07 s   (simplify 0.03)
+spear samba vc5793 hoist pass         before ##################################################  >30 s (isolated), 6.8 s in pipeline
+                                      after  .                0.008 s
+Sydr predicate_1626 post-blast step   before ##########################################################  5.21 s
+                                      after  ##########       0.96 s   (1.06e8 -> 71 comparison descents)
+```
+
+Observed hotspots and implemented improvements:
+
+1. Unknowns. `distinct` survived the no-expand guard although QF_BV sets `blast_distinct` (goal2sat rejects it): `needs_lowering` now also forces rewriting formulas with `distinct` when `blast_distinct` is set. Arena bit views `(_ bit2bool i)` over a blasted word reached goal2sat as `bit2bool(mkbv ...)`: the bit-blaster rewriter now reduces that to the bit. bmc-bv/simpleWhile, vlsat3_g01/g04 and Sage2 6796/7794 are solved.
+2. `push_ite_bv` disabled `arena_defer_bv_chain` (a2t26) although no bv rule reads ITE motion, so with QF_BV's parameters every nested sum was renormalized at each link: sage/app2 bench_480 1.53 s -> 0.07 s.
+3. `bv_rewriter::collect` built a fresh `structural_index` per call, and `may_equal` hashed the whole cone of every bucket candidate. A budgeted `rewrite_builder::try_equal` (32 pairs, three-valued) decides most candidates first; only undecided ones use cone hashes.
+4. The `push_ite` rule lifted conditionals out of unary applications, undoing `extract`'s distribution over single-use conditionals in a loop (spear samba: hoist pass >30 s). Like legacy `unify_core`, it now applies to binary applications only.
+5. Missing legacy rules: a constant multiple of a single-use sum distributes inside a sum (`poly_rewriter`), and shifts are hoisted out of products (`mk_mul_hoist`). Noetzli losses 68 -> 16; Sage2/bench_10225 solves. Distributing a top-level product made solve-eqs reject trial batches, so it is not done.
+6. Disjunctions rebuilt without flattening are subsequences of their arguments; with `arena_merge_clauses` they keep their order instead of being sorted, like legacy `mk_nflat_or_core`. Sorting after AIG absorption compared deep same-shaped bit-blasted operands.
+7. Bit-vector numeral declarations are cached by (width, value) like small Int numerals (`mk_num_decl` was 6% of sage/app7).
+
+Remaining: Sage2 and spear losses are dominated by SAT search variance (for example Sage2/bench_911 needs 3.4k conflicts with legacy bv rules and 345k with arena's, but many unrelated toggles also bring it back to 3-8k); sage/app7 rewrites 329k times on 210k nodes where legacy changes almost nothing.

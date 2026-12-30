@@ -90,8 +90,10 @@ br_status cross_theory_rewriter::conditional(node_id n, node_id& result, bool pu
             return BR_REWRITE_FULL;
         }
     }
+    // Like legacy unify_core, only binary applications: pushing a conditional out of unary
+    // extracts would undo extract's distribution over the conditional, and so on.
     if (b.is_bool(t) || b.a.get_kind(t) != AST_APP || b.a.get_kind(e) != AST_APP ||
-        b.a.get_decl(t) != b.a.get_decl(e) || b.a.num_args(t) != b.a.num_args(e))
+        b.a.get_decl(t) != b.a.get_decl(e) || b.a.num_args(t) != 2 || b.a.num_args(e) != 2)
         return BR_FAILED;
     auto* f = b.a.get_decl(t);
     if (!((f->get_family_id() == b.arith.get_family_id() && push_ite_arith) ||
