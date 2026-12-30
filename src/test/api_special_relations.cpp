@@ -966,9 +966,6 @@ static void tst_order_congruent_applications() {
     check("linear-order", true);
 }
 
-// The model of a linear order is a linear order also on the elements that the asserted atoms
-// do not order, and on the elements that do not occur in an atom. The same for the components
-// of a piecewise linear order.
 // Arithmetic creates an enode for the coefficient -1 of (- k z). The numeral is also an argument
 // of the relation, and must take part in the propagation of k = -1.
 static void tst_order_shared_numeral() {
@@ -994,6 +991,9 @@ static void tst_order_shared_numeral() {
     }
 }
 
+// The model of a linear order is a linear order also on the elements that the asserted atoms
+// do not order, and on the elements that do not occur in an atom. The same for the components
+// of a piecewise linear order.
 static void tst_linear_order_model() {
     auto check = [](char const* decls, char const* script, char const* expected) {
         Z3_config cfg = Z3_mk_config();
