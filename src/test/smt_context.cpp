@@ -4190,6 +4190,24 @@ static void check_pb2bv_regressions() {
         "(assert (<= 0 x 1))\n"
         "(assert (> 1 x))\n"
         "(check-sat-using (then pb2bv smt))\n") == "sat\n");
+
+    // The bound can be at least the sum of the coefficients.
+    ENSURE(run_pb2bv_commands(
+        "(set-option :sat.pb.solver totalizer)\n"
+        "(declare-const a Bool)\n"
+        "(declare-const b Bool)\n"
+        "(assert (<= (+ (ite a 1 0) (ite b 2 0)) 3))\n"
+        "(assert a)\n"
+        "(assert b)\n"
+        "(check-sat-using (then card2bv smt))\n") == "sat\n");
+    ENSURE(run_pb2bv_commands(
+        "(set-option :sat.pb.solver totalizer)\n"
+        "(declare-const a Bool)\n"
+        "(declare-const b Bool)\n"
+        "(assert (>= (+ (ite a 1 0) (ite b 2 0)) 4))\n"
+        "(assert a)\n"
+        "(assert b)\n"
+        "(check-sat-using (then card2bv smt))\n") == "unsat\n");
 }
 
 static void check_bv1_blast_scopes() {
