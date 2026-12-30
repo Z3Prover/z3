@@ -4,7 +4,9 @@
 # Dependency-free tests for the Markdown summary of scripts/ci_lean_proofs.sh.
 ############################################
 import json
+import math
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -13,7 +15,7 @@ import unittest
 _ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(_ROOT / "scripts"))
 import lean_proof_summary  # noqa: E402
-from lean_arena_page import page  # noqa: E402
+from lean_arena_page import page, rule_graphic  # noqa: E402
 
 _UNITTEST_LOG = """\
 test_a (test_proof_to_lean_uf.TestUF.test_a) ... ok
@@ -190,6 +192,19 @@ class TestLeanProofSummary(unittest.TestCase):
         self.assertNotIn("internal case detail", html)
         with self.assertRaisesRegex(ValueError, "no per-rule results"):
             page([], "abc123", 42, "2026-12-17 02:00 UTC")
+
+    def test_no_click_target_of_an_arena_dot_covers_another_dot(self):
+        observed = {route: {"c": "ACCEPT"} for route in ("scripts", "verified")}
+        for count in (1, 7, 18, 30):
+            rule = {"key": "rewrite", "slug": "rewrite", "group": "Rewriting", "status": "ACCEPT", "verified": "ACCEPT",
+                    "tests": [{"name": f"t{i}", "observed": observed, "problems": []} for i in range(count)]}
+            targets = [tuple(map(float, found)) for found in re.findall(
+                r'<circle cx="([\d.]+)" cy="([\d.]+)" r="([\d.]+)" fill-opacity="0"/>', rule_graphic(rule, "abc123"))]
+            with self.subTest(count=count):
+                self.assertEqual(len(targets), 2 * count)
+                for i, (x, y, radius) in enumerate(targets):
+                    self.assertLess(radius, min(math.dist((x, y), other[:2])
+                                                for j, other in enumerate(targets) if j != i))
 
     def test_uncertified_probe_inputs_do_not_fail_the_run_but_defects_are_listed(self):
         bench = str(self.corpus / "QF_LIA" / "%s.smt2")

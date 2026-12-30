@@ -17,6 +17,7 @@ Run as a module (or by discovery), every test is checked in one parallel campaig
 only that test's input is checked.
 """
 
+import math
 import os
 from pathlib import Path
 import tempfile
@@ -188,6 +189,25 @@ class FigureLinkTests(unittest.TestCase):
         core, dot = figure.iter(svg + "a")
         self.assertIsNotNone(core.find(".//" + svg + "text"))
         self.assertIn("nnf-pos/forall", dot.get("aria-label"))
+
+    def test_no_click_target_covers_another_dot(self):
+        svg = "{http://www.w3.org/2000/svg}"
+        for scripts, verified in ((1, 1), (18, 18), (18, 3), (7, 30)):
+            tests = [dict(name="t%d" % i, observed=dict(
+                         {"scripts": {"c": "ACCEPT"}} if i < scripts else {},
+                         **({"verified": {"c": "ACCEPT"}} if i < verified else {})))
+                     for i in range(max(scripts, verified))]
+            row = dict(key="rewrite", slug="rewrite", group="Rewriting", description="d", status="ACCEPT",
+                       verified="ACCEPT", instances=[], classes=[], tests=tests)
+            figure = ElementTree.fromstring("<svg xmlns='http://www.w3.org/2000/svg'>%s</svg>"
+                                            % "".join(lean_arena._rule_core(50, 50, row)))
+            targets = [[float(circle.get(name)) for name in ("cx", "cy", "r")]
+                       for circle in figure.iter(svg + "circle") if circle.get("fill-opacity") == "0"]
+            with self.subTest(scripts=scripts, verified=verified):
+                self.assertEqual(len(targets), scripts + verified)
+                for i, (x, y, radius) in enumerate(targets):
+                    nearest = min(math.dist((x, y), other[:2]) for j, other in enumerate(targets) if j != i)
+                    self.assertLess(radius, nearest)
 
 
 class InputClauseCutOutTests(unittest.TestCase):

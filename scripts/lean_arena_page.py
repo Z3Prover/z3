@@ -62,13 +62,15 @@ def rule_graphic(rule, revision):
     for route, side, name in (("scripts", -1, "Lean scripts"), ("verified", 1, "Verified checker")):
         dots = [(i, status, test) for i, test in enumerate(rule["tests"], 1)
                 if (status := case_status(test, route))]
+        # A transparent target reaches at most halfway to the next dot.
+        target = min(4, 22 * sin(pi / (2 * len(dots)))) if dots else 0
         for n, (i, status, test) in enumerate(dots):
             angle = pi * ((n + .5) / len(dots) - .5)
             x, y = 32 + side * 22 * cos(angle), 31 + 22 * sin(angle)
             stroke = ' stroke="white"' if test["problems"] else ""
             note = "; expectations not met" if test["problems"] else ""
             title = f'<title>Case {i} ({escape(test["name"])}), {name}: {status}{note}</title>'
-            parts.append(link(f'<g>{title}<circle cx="{x:.2f}" cy="{y:.2f}" r="4" fill-opacity="0"/>'
+            parts.append(link(f'<g>{title}<circle cx="{x:.2f}" cy="{y:.2f}" r="{target:.2f}" fill-opacity="0"/>'
                               f'<circle cx="{x:.2f}" cy="{y:.2f}" r="2" fill="{COLORS[status]}"{stroke}/></g>',
                               revision, rule, test))
     label = f'<code>{escape(arena_rule_label(rule["key"], rule["group"]))}</code>'

@@ -1450,15 +1450,18 @@ def _rule_core(x, y, row):
         shown = [(test, _test_status(test, route)) for test in tests]
         shown = [(test, status) for test, status in shown if status]
         count = len(shown)
+        # Each dot has a larger transparent target, up to halfway to the next dot: a wider one
+        # would take the clicks on its neighbor.
+        target = min(3.5, (r + 4.5) * math.sin(math.pi / (2 * count))) if count else 0
         for k, (test, status) in enumerate(shown):
             # spread over the half circle of the route, from top to bottom
             angle = math.pi / 2 - (k + 0.5) * math.pi / count if count else 0
             dx, dy = (r + 4.5) * math.cos(angle) * side, -(r + 4.5) * math.sin(angle)
             stroke = ' stroke="#ffffff" stroke-width="0.8"' if test.get("problems") else ""
-            parts.append(_link(row, '<g data-rule="%s"><title>%s</title><circle cx="%.1f" cy="%.1f" r="3.5" fill="%s" '
+            parts.append(_link(row, '<g data-rule="%s"><title>%s</title><circle cx="%.1f" cy="%.1f" r="%.2f" fill="%s" '
                          'fill-opacity="0"/><circle cx="%.1f" cy="%.1f" r="1.9" fill="%s"%s/></g>'
                          % (html.escape("%s/%s %s" % (row["slug"], test["name"], route)),
-                            html.escape(_test_tooltip(row, test, route)), x + dx, y + dy, _BACKGROUND,
+                            html.escape(_test_tooltip(row, test, route)), x + dx, y + dy, target, _BACKGROUND,
                             x + dx, y + dy, _CORE.get(status) or _RING, stroke), test,
                                "%s/%s, %s: %s" % (row["slug"], test["name"], _ROUTE_NAMES[route], status)))
     return parts
