@@ -269,7 +269,8 @@ namespace euf {
             normalize();
             apply_subst(old_fmls);
             ++count;
-            save_subst({});
+            // the formulas imply these equations: replay asserts the equations
+            save_subst({}, false);
         } 
         while (!m_subst_ids.empty() && count < 20 && m.inc());
 
@@ -288,7 +289,9 @@ namespace euf {
             extract_subst();
             normalize();
             apply_subst(old_fmls);
-            save_subst(old_fmls);
+            // The formulas do not imply an equation within a context: replay asserts old_fmls.
+            // If apply_subst was cancelled, the formulas that are not in old_fmls are unchanged.
+            save_subst(old_fmls, true);
         }
     }
 
@@ -342,11 +345,9 @@ namespace euf {
         return num_values <= 1;
     }
 
-    void solve_eqs::save_subst(vector<dependent_expr> const& old_fmls) {
-        // The equations are consequences of the formulas unless they were solved within a context.
-        // In that case old_fmls has the formulas they were solved in, and replay adds these back.
+    void solve_eqs::save_subst(vector<dependent_expr> const& old_fmls, bool replay_constraints) {
         if (!m_subst->empty())
-            m_fmls.model_trail().push(m_subst.detach(), old_fmls, !old_fmls.empty());
+            m_fmls.model_trail().push(m_subst.detach(), old_fmls, replay_constraints);
     }
 
     void solve_eqs::filter_unsafe_vars() {
