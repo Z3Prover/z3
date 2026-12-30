@@ -143,6 +143,22 @@ class LegacyCutOutTests(unittest.TestCase):
                 self.assertEqual(lean_arena.problems(row, name, expect), [])
                 self.assertIn(negative, lean_arena.problems(row, name, expect, [negative])[0])
 
+    def test_long_conclusions_are_kept_whole_for_verified_instances(self):
+        names = ["a_long_variable_name_%d" % i for i in range(30)]
+        clause = "(or %s)" % " ".join(names)
+        source = "\n".join(["(declare-const %s Bool)" % n for n in names] + ["(assert %s)" % clause]
+                           + ["(assert (not %s))" % n for n in names] + ["(check-sat)"])
+        for slug in ("asserted", "log-assume"):
+            row = next(row for row in lean_arena.ROWS if row["slug"] == slug)
+            with self.subTest(slug), tempfile.TemporaryDirectory() as directory, \
+                    mock.patch.object(lean_arena, "tests", lambda row: {"long": Path(directory)}):
+                (Path(directory) / lean_arena.INPUT).write_text(source, encoding="utf-8")
+                candidates, _, _ = lean_arena.collect([row])
+                entries = lean_arena.plan(row, candidates[row["key"]])
+                conclusion = max((entry["conclusion"] for entry in entries), key=len)
+                for name in names:
+                    self.assertIn(name, conclusion)
+
     def test_fixture_cannot_substitute_an_unrelated_unsupported_step_of_its_rule(self):
         slug, name = "nnf-neg", "double-negation-in-iff"
         target = lean_arena.TEST_DIR / slug / name / lean_arena.INPUT
@@ -168,6 +184,10 @@ class FigureLinkTests(unittest.TestCase):
         links = [(link.get("href"), link.find(svg + "g").get("data-rule")) for link in figure.iter(svg + "a")]
         rule = lean_arena.TESTS_URL + "/nnf-pos"
         self.assertEqual(links, [(rule, "nnf-pos"), (rule + "/forall", "nnf-pos/forall scripts")])
+        # The page's script removes every <title>: a link needs text or a label of its own.
+        core, dot = figure.iter(svg + "a")
+        self.assertIsNotNone(core.find(".//" + svg + "text"))
+        self.assertIn("nnf-pos/forall", dot.get("aria-label"))
 
 
 class InputClauseCutOutTests(unittest.TestCase):

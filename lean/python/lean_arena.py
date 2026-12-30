@@ -1060,7 +1060,7 @@ def plan(row, candidates):
                     skip, failure = None, dict(outcome="UNSUPPORTED", by="exporter", detail=str(error)[:300])
                 for route in ROUTES:
                     entry = dict(row=row["key"], index=index, test=case, route=route, mutant=mutant,
-                                 conclusion=_sexpr_text(entries[position])[:400], kind=kind, explanation=explained)
+                                 conclusion=_sexpr_text(entries[position]), kind=kind, explanation=explained)
                     if failure:
                         entry["result"] = failure
                     elif skip:
@@ -1074,7 +1074,7 @@ def plan(row, candidates):
         explanation = _explain_step(step, keep)
         for mutant in (False, True):
             entry = dict(row=row["key"], index=index, test=case,
-                         conclusion=_conclusion(step).sexpr()[:400], mutant=mutant, kind=kind,
+                         conclusion=_conclusion(step).sexpr(), mutant=mutant, kind=kind,
                          explanation=explanation)
             certificate = None
             try:
@@ -1412,13 +1412,15 @@ def _short(key):
 _CELL, _ROW_HEIGHT, _CORE_RADIUS, _PANEL = 84, 66, 11, 420
 
 
-def _link(row, content, test=None):
+def _link(row, content, test=None, label=None):
     """content as a link to a rule's directory of unit tests, or to one unit test's; the legend's
-    sample rule has no directory."""
+    sample rule has no directory. label is the accessible name of a link without text: the page's
+    script removes the <title> elements."""
     if not row["slug"]:
         return content
     url = "/".join([TESTS_URL, row["slug"]] + ([test["name"]] if test else []))
-    return '<a href="%s" target="_blank">%s</a>' % (html.escape(url), content)
+    name = ' aria-label="%s"' % html.escape(label) if label else ""
+    return '<a href="%s" target="_blank"%s>%s</a>' % (html.escape(url), name, content)
 
 
 def _rule_core(x, y, row):
@@ -1457,7 +1459,8 @@ def _rule_core(x, y, row):
                          'fill-opacity="0"/><circle cx="%.1f" cy="%.1f" r="1.9" fill="%s"%s/></g>'
                          % (html.escape("%s/%s %s" % (row["slug"], test["name"], route)),
                             html.escape(_test_tooltip(row, test, route)), x + dx, y + dy, _BACKGROUND,
-                            x + dx, y + dy, _CORE.get(status) or _RING, stroke), test))
+                            x + dx, y + dy, _CORE.get(status) or _RING, stroke), test,
+                               "%s/%s, %s: %s" % (row["slug"], test["name"], _ROUTE_NAMES[route], status)))
     return parts
 
 
