@@ -170,7 +170,6 @@ class TestLeanProofSummary(unittest.TestCase):
         html = page({"timestamp": "2026-12-16T21:00:00.5-05:00", "rows": records}, "abc123")
         self.assertIn("0/1 cases as expected", html)
         self.assertIn("<code>rewrite &lt;x&gt;</code>", html)
-        self.assertIn("<td>0/0</td><td>NO CASE</td><td>NO CASE</td>", html)
         self.assertIn("Measured 2026-12-17 02:00 UTC", html)
         self.assertIn('"https://github.com/Z3Prover/z3/blob/abc123/lean/arena/results.json"', html)
         self.assertLess(html.index('<figure class="coverage"'), html.index("<h1>"))
@@ -180,11 +179,13 @@ class TestLeanProofSummary(unittest.TestCase):
         self.assertIn("Lean scripts PARTIAL, verified checker N/A", html)
         self.assertIn("Case 1 (case-name), Lean scripts: PARTIAL; expectations not met", html)
         figure, table = html.split("</figure>", 1)
-        for key, label in (("log rup", "rup"), ("th-lemma arith farkas", "arith farkas")):
-            self.assertIn(f'data-rule="{key}"', figure)
-            self.assertIn(f'<code>{label}</code>', figure)
-            self.assertIn(f'title="{key}"><code>{label}</code>', table)
-        self.assertIn('stroke-dasharray="3 3"', html)
+        results = table[table.index("Results by rule"):]
+        for key in ("log rup", "th-lemma arith farkas"):  # without a unit test: only named, as a gap
+            self.assertNotIn(key, figure + results)
+            self.assertIn(f"<code>{key}</code>", table)
+        self.assertIn("unit tests of 1 of the 3 inference rules", html)
+        for group in ("Legacy", "Clause log (sat.smt)", "Theory lemmas"):  # the page has no topics
+            self.assertNotIn(group, html)
         rule = "https://github.com/Z3Prover/z3/tree/abc123/lean/python/data/arena/rules/rewrite-x"
         case = "Case 1 (case-name), Lean scripts: PARTIAL; expectations not met"
         self.assertIn(f'<a href="{rule}/case-name" aria-label="{case}"><g><title>{case}</title>', figure)
@@ -208,7 +209,7 @@ class TestLeanProofSummary(unittest.TestCase):
         self.assertIn("6/6 cases as expected", html)
         table = html[html.index("<table>"):]
         self.assertLess(table.index("Accepted by Lean</th>"), table.index("as expected"))
-        self.assertIn("<td>Legacy</td><td>2/6</td><td><a ", table)
+        self.assertIn("<td>2/6</td><td><a ", table)
 
     def test_public_page_shows_missed_expectations_only_if_there_are_any(self):
         def html(*problems):

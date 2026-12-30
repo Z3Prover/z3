@@ -10,7 +10,7 @@ from math import cos, pi, sin
 from pathlib import Path
 import re
 
-from lean_proof_summary import ARENA_COLUMNS, arena_results, arena_rule_label
+from lean_proof_summary import ARENA_COLUMNS, arena_results
 
 
 COLORS = {
@@ -176,44 +176,38 @@ def rule_graphic(rule, revision):
             parts.append(link(f'<g><title>{escape(case)}</title><circle cx="{x:.2f}" cy="{y:.2f}" r="{target:.2f}" fill-opacity="0"/>'
                               f'<circle cx="{x:.2f}" cy="{y:.2f}" r="{radius}" fill="{COLORS[status]}"/>{ring}</g>',
                               revision, rule, test, case))
-    label = f'<code>{escape(arena_rule_label(rule["key"], rule["group"]))}</code>'
+    label = f"<code>{key}</code>"
     parts.append(f'</svg>{link(label, revision, rule) if rule["tests"] else label}</li>')
     return "".join(parts)
 
 
 def coverage_graphic(records, revision):
-    groups = {}
-    for rule in records:
-        groups.setdefault(rule["group"], []).append(rule)
-    panels = []
-    for group, rules in groups.items():
-        wide = " wide" if len(rules) > 12 else ""
-        panels.append(f'<div class="rule-group{wide}"><h2>{escape(group)}</h2><ul>'
-                      + "".join(rule_graphic(rule, revision) for rule in rules) + "</ul></div>")
-    return '<figure class="coverage" aria-label="Inference rule coverage graphic">\n' + "\n".join(panels) + "\n</figure>"
+    return ('<figure class="coverage" aria-label="Unit tests by inference rule"><ul>\n'
+            + "\n".join(rule_graphic(rule, revision) for rule in records) + "\n</ul></figure>")
 
 
 def page(data, revision):
     """The page of data, the contents of results.json at the Z3 commit revision."""
     records = data["rows"]
-    results = arena_results(records)
-    if not results:
+    if not records:
         raise ValueError("the Lean Arena results have no rules")
+    # The page shows the unit tests: a rule without one is only named, among the gaps.
+    tested = sorted((rule for rule in records if rule["tests"]), key=lambda rule: rule["key"])
+    results = arena_results(tested)
+    graphic = coverage_graphic(tested, revision)
     cases = sum(row[3] for row in results)
     passed = sum(row[2] for row in results)
-    targeted = sum(bool(row[3]) for row in results)
-    accepted = Counter(acceptance(test) for rule in records for test in rule["tests"])
-    columns = list(ARENA_COLUMNS)
-    columns.insert(2, "Accepted by Lean")
+    accepted = Counter(acceptance(test) for rule in tested for test in rule["tests"])
+    columns = [column for column in ARENA_COLUMNS if column != "Group"]
+    columns.insert(1, "Accepted by Lean")
     headings = "".join(f'<th scope="col">{escape(column)}</th>' for column in columns)
     rows = []
-    for rule, (key, group, ok, total, scripts, verified) in zip(records, results):
+    for rule, (key, _, ok, total, scripts, verified) in zip(tested, results):
         ratio = f"{ok}/{total}"
         full = sum(acceptance(test) == "all" for test in rule["tests"])
         cells = "".join(f"<td>{text}</td>" for text in (
-            escape(group), f"{full}/{total}", link(ratio, revision, rule) if total else ratio, escape(scripts), escape(verified)))
-        label = escape(arena_rule_label(key, group))
-        rows.append(f'<tr><th scope="row" title="{escape(key)}"><code>{label}</code></th>{cells}</tr>')
+            f"{full}/{total}", link(ratio, revision, rule), escape(scripts), escape(verified)))
+        rows.append(f'<tr><th scope="row"><code>{escape(key)}</code></th>{cells}</tr>')
     date = datetime.fromisoformat(data["timestamp"]).astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     recorded = f"https://github.com/Z3Prover/z3/blob/{revision}/lean/arena/results.json"
     legend = " ".join(
@@ -228,12 +222,8 @@ def page(data, revision):
 <style>
   :root {{ color-scheme: light dark; }}
   body {{ font: 1rem system-ui, sans-serif; max-width: 70rem; margin: auto; padding: 1rem; }}
-  .coverage {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr));
-    gap: 1rem; margin: 0 0 1.5rem; }}
-  .rule-group {{ background: #111827; color: #e5e7eb; padding: 1rem; border-radius: .5rem; }}
-  .rule-group.wide {{ grid-column: 1 / -1; }}
-  .rule-group h2 {{ margin: 0 0 .5rem; font-size: 1rem; }}
-  .rule-group ul {{ display: grid; grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));
+  .coverage {{ background: #111827; color: #e5e7eb; padding: 1rem; margin: 0 0 1.5rem; border-radius: .5rem; }}
+  .coverage ul {{ display: grid; grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
     gap: .5rem; padding: 0; margin: 0; list-style: none; }}
   .rule {{ display: flex; flex-direction: column; align-items: center; text-align: center;
     overflow-wrap: anywhere; font-size: .8rem; }}
@@ -251,17 +241,17 @@ def page(data, revision):
   th, td {{ text-align: left; padding: .5rem; border-bottom: 1px solid GrayText; }}
 </style>
 <main>
-{missed_banner(records, revision)}{coverage_graphic(records, revision)}
+{missed_banner(records, revision)}{graphic}
 <h1>Lean Arena: Z3 inference rules</h1>
 <p>Measured {date}; <a href="{escape(recorded)}">results</a> recorded in Z3 revision
 <code>{escape(revision[:12])}</code>.</p>
 <p><strong>{accepted["all"]} of {cases} cases fully accepted by Lean</strong>, {accepted["some"]} in part,
-{accepted["none"]} not at all. The cases target {targeted} of {len(results)} catalog rules.</p>
+{accepted["none"]} not at all. The cases are unit tests of {len(tested)} of the {len(records)} inference rules.</p>
 <p>{passed}/{cases} cases as expected: a case may record that Lean does not support its rule yet.</p>
 {gap_table(records, revision)}
-<p>Each disk is one inference rule: Lean scripts on the left, verified checker on the right.
+<p>Each disk is one inference rule with unit tests: Lean scripts on the left, verified checker on the right.
 Dots show observed case results.{" A red ring marks a case that missed its expectations." if passed < cases else ""}
-A dashed disk means no rule step was observed. Hover over a disk or dot for its status; click a disk for
+{"A dashed disk means no rule step was observed. " if "stroke-dasharray" in graphic else ""}Hover over a disk or dot for its status; click a disk for
 the rule's unit tests on GitHub, a dot for one test: its formula and what it expects.</p>
 <p class="legend">{legend}</p>
 <p>The case count measures pinned expectations, not support: a case that expects nothing yet records a
