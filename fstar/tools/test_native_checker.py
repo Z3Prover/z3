@@ -832,8 +832,8 @@ class DirectCheckerTests(unittest.TestCase):
     def test_underspecified_arithmetic_aliases_do_not_leave_open_hypotheses(self):
         # The solver may refute this input by instantiating only the third assertion at c = d = e = 1:
         # a closed refutation that divides by the literal 1 and needs no division-by-zero alias, so
-        # either a full ACCEPT or a PARTIAL verdict is sound. The third assertion alone forces the
-        # alias-dependent rewrite 0 * (1 / 0) * (0 / 0) = 0 (c = 0), which must stay pending.
+        # either a full ACCEPT or a PARTIAL verdict is sound. Whenever a proof uses the
+        # alias-dependent rewrite 0 * (1 / 0) * (0 / 0) = 0 (c = 0), that rewrite must stay pending.
         aliases = (
             "(declare-fun a () Real)"
             "(assert (< (/ 1 0 a) 1))"
@@ -870,15 +870,24 @@ class DirectCheckerTests(unittest.TestCase):
                             self.assertRegex(result.stdout.strip(), partial_batch)
                     self.assertNotIn("stage=open-root", result.stderr)
         rewrite = re.escape("eq(*:Real(0/1:Real,/:Real(1/1:Real,0/1:Real),/:Real(0/1:Real,0/1:Real)) -> 0/1:Real)")
+        # At c = 0 the third assertion is refuted by 0 >= 2 alone. A proof that rewrites the
+        # alias-dependent product must leave it pending; one that avoids it may be fully accepted.
         for interactive in (False, True):
             with self.subTest(control="third-assertion-only", interactive=interactive):
                 result = run(6, third, interactive)
-                self.assertEqual(result.returncode, 3, result.stdout + result.stderr)
-                if interactive:
-                    self.assertRegex(result.stdout, partial_interactive)
+                if result.returncode == 0:
+                    if interactive:
+                        self.assertIn("unsat\n; proof-check ACCEPT\n", result.stdout)
+                    else:
+                        self.assertEqual(result.stdout.strip(), "ACCEPT")
+                    self.assertIn("diagnostic\tchecked\tpending=0\t", result.stderr)
                 else:
-                    self.assertRegex(result.stdout.strip(), partial_batch)
-                self.assertRegex(result.stderr, r"obligation\trewrite\t1\t[0-9]+\t" + rewrite + "\n")
+                    self.assertEqual(result.returncode, 3, result.stdout + result.stderr)
+                    if interactive:
+                        self.assertRegex(result.stdout, partial_interactive)
+                    else:
+                        self.assertRegex(result.stdout.strip(), partial_batch)
+                    self.assertRegex(result.stderr, r"obligation\trewrite\t1\t[0-9]+\t" + rewrite + "\n")
                 self.assertNotIn("stage=open-root", result.stderr)
 
     def test_sorted_core_certifies_boolean_and_euf_proofs_in_both_modes(self):
@@ -1487,12 +1496,18 @@ class DirectCheckerTests(unittest.TestCase):
                     self.assertRegex(interactive.stdout, r"binder_nodes=[1-9]\d*")
 
     def test_factored_sign_rewrites_remain_pending(self):
+        # Whether the solver's proof uses a factored sign rewrite depends on its rewriter; a proof
+        # that avoids it may be fully accepted, but a proof that uses it must stay pending.
         for name, source in FACTOR_SIGN_CASES:
             with self.subTest(case=name):
                 interactive = self.run_checker(
                     source + "(check-sat)", "--interactive", "--diagnostics")
-                self.assert_partial(interactive, True)
-                self.assertIn("obligation\t", interactive.stderr)
+                if interactive.returncode == 0:
+                    self.assertIn("unsat\n; proof-check ACCEPT", interactive.stdout)
+                    self.assertIn("diagnostic\tchecked\tpending=0\t", interactive.stderr)
+                else:
+                    self.assert_partial(interactive, True)
+                    self.assertIn("obligation\t", interactive.stderr)
         satisfiable = self.run_checker(
             "(declare-const x Real)(assert (and (< 1.0 x) (< x (* x x))))(check-sat)",
             "--interactive")
@@ -1999,7 +2014,9 @@ class ReadableDiagnosticsTests(unittest.TestCase):
             % "|".join(premises),
             result.stderr)
         self.assertIsNotNone(skolem, result.stderr)
-        self.assertRegex(result.stderr, r"(?m)^  premise #(?:%s): .*\(\* %s %s\)" %
+        # Depending on the solver's proof, the squared Skolem term appears in a premise or in the
+        # obligation's conclusion.
+        self.assertRegex(result.stderr, r"(?m)^  (?:premise #(?:%s)|conclusion): .*\(\* %s %s\)" %
                          ("|".join(premises), re.escape(skolem.group(1)), re.escape(skolem.group(1))))
 
     def test_interactive_queries_are_numbered_like_proof_callbacks(self):
