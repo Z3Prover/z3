@@ -298,6 +298,45 @@ static void tst_finite_set_merged_members() {
     }
 }
 
+// A range constrained by other set operations must contain every value between its bounds (#12456).
+static void tst_finite_set_range_interval() {
+    struct test_case {
+        char const* formula;
+        char const* expected;
+    };
+    test_case cases[] = {
+        {"(assert (= (set.range 1 3) (set.union (set.singleton 1) (set.singleton 3))))", "unsat\n"},
+        {"(assert (= (as set.empty (FiniteSet Int)) (set.difference (set.range 1 1002)"
+         " (set.union (set.singleton 1) (set.singleton 1002)))))", "unsat\n"},
+        {"(assert (set.subset (set.range 1 3) (set.union (set.singleton 1) (set.singleton 3))))", "unsat\n"},
+        {"(assert (= (set.filter (lambda ((x Int)) (and (< 499 x) (< x 501))) (set.range 1 1000))"
+         " (as set.empty (FiniteSet Int))))", "unsat\n"},
+        {"(declare-const a Int)"
+         "(assert (= (set.range a (+ a 2)) (set.union (set.singleton a) (set.singleton (+ a 2)))))", "unsat\n"},
+        {"(declare-const p Bool)"
+         "(assert (=> (not (= (set.range 1 3) (set.union (set.singleton 1) (set.singleton 3)))) (and p (not p))))",
+         "unsat\n"},
+        {"(assert (= (set.range 1 3) (set.union (set.singleton 1) (set.union (set.singleton 2) (set.singleton 3)))))",
+         "sat\n"},
+        {"(declare-const s (FiniteSet Int))"
+         "(assert (set.subset (set.range 1 5) s))(assert (not (set.in 6 s)))", "sat\n"},
+        {"(declare-const a Int)"
+         "(assert (= (set.range a (+ a 1)) (set.union (set.singleton a) (set.singleton (+ a 1)))))", "sat\n"},
+    };
+    for (auto const& c : cases) {
+        Z3_config cfg = Z3_mk_config();
+        Z3_context ctx = Z3_mk_context(cfg);
+        Z3_del_config(cfg);
+        std::string spec = c.formula;
+        spec += "(check-sat)";
+        std::string result = Z3_eval_smtlib2_string(ctx, spec.c_str());
+        if (result != c.expected)
+            std::cout << c.formula << "\n" << result;
+        ENSURE(result == c.expected);
+        Z3_del_context(ctx);
+    }
+}
+
 // Extensionality witnesses range over a two-element sort, so at most four sets are distinct.
 // The witness memberships must be relevant for their congruences to be checked.
 static void tst_finite_set_distinct_finite_domain() {
@@ -1085,6 +1124,7 @@ void tst_finite_set() {
     tst_finite_set_is_fully_interp();
     tst_finite_set_sort_size();
     tst_finite_set_merged_members();
+    tst_finite_set_range_interval();
     tst_finite_set_distinct_finite_domain();
     tst_finite_set_size_domain_bound();
     tst_finite_set_size_members();
