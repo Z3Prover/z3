@@ -356,6 +356,10 @@ namespace smt {
         if (activate_range_local_axioms())
             return FC_CONTINUE;
 
+        lbool range_status = activate_range_interval_axioms();
+        if (range_status == l_true)
+            return FC_CONTINUE;
+
         if (assume_eqs())
             return FC_CONTINUE;
 
@@ -404,6 +408,8 @@ namespace smt {
         case l_undef: return FC_GIVEUP;
         }
         
+        if (range_status == l_undef)
+            return FC_GIVEUP;
         return is_fully_solved() ? FC_DONE : FC_GIVEUP;
     }
 
@@ -1026,6 +1032,90 @@ namespace smt {
             new_axiom = true;
         }
         return new_axiom;
+    }
+
+    /*
+     * Let r := (set.range lo hi). The model of the class of r is built from
+     * the values of its membership atoms, so set terms that share the class
+     * with r, or that use it as an argument, are only checked at the values
+     * of existing membership atoms. Gaps between them can hide a conflict,
+     * e.g. (set.range 1 3) = {1, 3}. When the class is constrained by other
+     * set operations, add (lo + k) in r for every value lo + k in [lo, hi]
+     * that is not witnessed by a membership atom.
+     * Returns l_true if axioms were added, and l_undef if some value could
+     * not be witnessed.
+     */
+    lbool theory_finite_set::activate_range_interval_axioms() {
+        func_decl_ref range_fn(u.mk_range_decl(), m);
+        if (ctx.get_num_enodes_of(range_fn.get()) == 0)
+            return l_false;
+        unsigned const max_range_size = 10000;
+        unsigned budget = 1000;
+        arith_value av(m);
+        av.init(&ctx);
+        arith_util a(m);
+        bool new_axiom = false, incomplete = false;
+        for (auto range : ctx.enodes_of(range_fn.get())) {
+            if (budget == 0)
+                break;
+            if (!ctx.is_relevant(range))
+                continue;
+            auto v = range->get_th_var(get_id());
+            if (v == null_theory_var)
+                continue;
+            auto d = m_var_data[find(v)];
+            bool constrained = !d->m_parent_setops.empty() ||
+                any_of(d->m_setops, [&](enode *n) { return n->get_root() == range->get_root() && n != range; });
+            if (!constrained)
+                continue;
+            expr *lo = nullptr, *hi = nullptr;
+            VERIFY(u.is_range(range->get_expr(), lo, hi));
+            rational lo_v, hi_v;
+            if (!av.get_value_equiv(lo, lo_v) || !av.get_value_equiv(hi, hi_v) || !lo_v.is_int() || !hi_v.is_int()) {
+                incomplete = true;
+                continue;
+            }
+            if (lo_v > hi_v)
+                continue;
+            if (hi_v - lo_v >= rational(max_range_size)) {
+                incomplete = true;
+                continue;
+            }
+            vector<rational> values;
+            for (auto in : d->m_parent_in) {
+                rational val;
+                if (ctx.is_relevant(in) && in->get_arg(1)->get_root() == range->get_root() &&
+                    av.get_value_equiv(in->get_arg(0)->get_expr(), val) && lo_v <= val && val <= hi_v)
+                    values.push_back(val);
+            }
+            std::sort(values.begin(), values.end());
+            values.push_back(hi_v + 1);
+            auto &range_local = m_var_data[v]->m_range_local;
+            rational next = lo_v;
+            for (auto const &val : values) {
+                for (; next < val && budget > 0; ++next) {
+                    expr_ref elem(a.mk_add(lo, a.mk_int(next - lo_v)), m);
+                    m_rw(elem);
+                    if (range_local.contains(elem)) {
+                        // a witness for this value was added before, but it has no relevant membership atom.
+                        incomplete = true;
+                        continue;
+                    }
+                    ctx.push_trail(push_back_vector(range_local));
+                    range_local.push_back(elem);
+                    m_axioms.in_range_axiom(elem, range->get_expr());
+                    new_axiom = true;
+                    --budget;
+                }
+                if (budget == 0)
+                    break;
+                if (next <= val)
+                    next = val + 1;
+            }
+        }
+        if (new_axiom)
+            return l_true;
+        return incomplete ? l_undef : l_false;
     }
 
     bool theory_finite_set::assert_clause(theory_axiom const *ax) {
