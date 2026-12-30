@@ -916,8 +916,6 @@ namespace smt {
         void undo_mk_enode();
 
 
-        void apply_sort_cnstr(expr * term, enode * e);
-
         bool simplify_aux_clause_literals(unsigned & num_lits, literal * lits, literal_buffer & simp_lits);
 
         bool simplify_aux_lemma_literals(unsigned & num_lits, literal * lits);
@@ -988,6 +986,8 @@ namespace smt {
     public:        
 
         void ensure_internalized(expr* e);
+
+        void apply_sort_cnstr(expr * term, enode * e);
 
         void internalize(expr * n, bool gate_ctx);
         void internalize(expr* const* exprs, unsigned num_exprs, bool gate_ctx);
