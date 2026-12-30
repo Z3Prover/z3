@@ -359,11 +359,12 @@ void parse_opb(opt::context& opt, std::istream& is, unsigned_vector& h) {
 
 struct asymbol {
     bool     m_is_num;
+    bool     m_is_neg = false;  // the numeral is written with a minus sign, as also -0 is
     symbol   m_sym;
     rational m_num;
     unsigned m_line;
     asymbol(symbol const& s, unsigned l): m_is_num(false), m_sym(s), m_line(l) {}
-    asymbol(rational const& r, unsigned l): m_is_num(true), m_num(r), m_line(l) {}
+    asymbol(rational const& r, bool neg, unsigned l): m_is_num(true), m_is_neg(neg), m_num(r), m_line(l) {}
 };
 
 std::ostream& operator<<(std::ostream& out, asymbol const& c) {
@@ -398,6 +399,10 @@ public:
             return false;
         }
         return m_tokens[i + m_pos].m_is_num;        
+    }
+
+    bool peek_neg_num(unsigned i) {
+        return peek_num(i) && m_tokens[i + m_pos].m_is_neg;
     }
 
     rational const& get_num(unsigned i) {
@@ -441,22 +446,26 @@ private:
             if (c == '-') {
                 in.next();
                 c = in.ch();
-                m_buffer.reset();
-                m_buffer.push_back('-');
                 if (is_num(c)) {
                     neg = true;
                 }
-                else {
-                    while (!is_ws(c) && !in.eof()) {
-                        m_buffer.push_back(c);
-                        in.next();
-                        c = in.ch();
-                    }
-                    m_buffer.push_back(0);
-                    m_tokens.push_back(asymbol(symbol(m_buffer.data()), in.line()));
+                else if (c == '>') {
+                    in.next();
+                    m_tokens.push_back(asymbol(symbol("->"), in.line()));
                     IF_VERBOSE(10, verbose_stream() << "tok: " << m_tokens.back() << "\n");
                     continue;
                 }
+                else {
+                    m_tokens.push_back(asymbol(symbol("-"), in.line()));
+                    IF_VERBOSE(10, verbose_stream() << "tok: " << m_tokens.back() << "\n");
+                    continue;
+                }
+            }
+            else if (c == '+') {
+                in.next();
+                m_tokens.push_back(asymbol(symbol("+"), in.line()));
+                IF_VERBOSE(10, verbose_stream() << "tok: " << m_tokens.back() << "\n");
+                continue;
             }
 
             if (is_num(c)) {
@@ -479,7 +488,7 @@ private:
                 }
                 if (div > rational(1)) n = n / div;
                 if (neg) n.neg();
-                m_tokens.push_back(asymbol(n, in.line()));
+                m_tokens.push_back(asymbol(n, neg, in.line()));
                 IF_VERBOSE(10, verbose_stream() << "num: " << m_tokens.back() << "\n");
                 continue;
             }
@@ -513,7 +522,7 @@ private:
     }
 
     bool is_ws(char c) const {
-        return c == ' ' || c == '\n' || c == '\t';
+        return c == ' ' || c == '\n' || c == '\t' || c == '\r';
     }
 
     bool is_sym(char c) const {
@@ -676,6 +685,9 @@ private:
         lin_term terms;
         parse_expr(terms);
         rel_op op = parse_relation();
+        try_accept("+");
+        if (!tok.peek_num(0))
+            error("numeral expected");
         rational rhs = tok.get_num(0);
         tok.next();
         m_constraints.push_back(constraint(name, var, val, terms, op, rhs));
@@ -695,9 +707,12 @@ private:
         }
         terms.push_back(parse_term());
         if (!pos) terms.back().first = -terms.back().first; 
-        while (peek(0) == "+" || peek(0) == "-") {
-            bool pos = peek(0) == "+";
-            tok.next();
+        while (peek(0) == "+" || peek(0) == "-" || tok.peek_neg_num(0)) {
+            bool pos = true;
+            if (peek(0) == "+" || peek(0) == "-") {
+                pos = peek(0) == "+";
+                tok.next();
+            }
             terms.push_back(parse_term());
             if (!pos) terms.back().first = -terms.back().first; 
         }
@@ -784,11 +799,13 @@ private:
         }
         else if (peek_minus_infty_long(0) && peek_le(2)) {
             v = peek(3);
+            remove_lower(v);
             tok.next(4);
             parse_upper(v);
         }
         else if (peek_minus_infty_short(0) && peek_le(1)) {
             v = peek(2);
+            remove_lower(v);
             tok.next(3);
             parse_upper(v);
         }
@@ -831,6 +848,13 @@ private:
         m_bounds.insert(v, b);
     }
 
+    void remove_lower(symbol const& v) {
+        bound b;
+        m_bounds.find(v, b);
+        b.m_lo.reset();
+        m_bounds.insert(v, b);
+    }
+
     void update_upper(symbol const& v, rational const& r) {
         bound b;
         if (!m_bounds.find(v, b)) {
@@ -857,7 +881,10 @@ private:
         }
         symbol const& v = peek(0);        
         bound b;
-        m_bounds.find(v, b);        
+        if (!m_bounds.find(v, b)) {
+            // set the lower bound to default 0
+            b.m_lo = rational::zero();
+        }
         b.m_int = true;
         m_bounds.insert(v, b);
         tok.next();        
@@ -866,6 +893,8 @@ private:
     void post_process() {
         ast_manager& m = opt.get_manager();
         arith_util a(m);
+        // A variable that occurs only in the objective gets its default bound here, before the bounds are asserted.
+        expr_ref objective = process_terms(m_objective.m_expr);
         for (constraint const& c : m_constraints) {            
             expr_ref fml(m);
             expr_ref term = process_terms(c.m_expr);
@@ -899,8 +928,7 @@ private:
                 opt.add_hard_constraint(a.mk_le(term, a.mk_numeral(*b.m_hi, is_int)));
             }
         }
-        expr_ref term = process_terms(m_objective.m_expr);
-        m_h.push_back(opt.add_objective(to_app(term), m_objective.m_is_max));
+        m_h.push_back(opt.add_objective(to_app(objective), m_objective.m_is_max));
     }
 
     expr_ref process_terms(lin_term const& terms) {

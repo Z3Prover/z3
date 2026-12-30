@@ -226,6 +226,7 @@ namespace seq {
 
         // Nullable check: returns a Boolean expression
         expr_ref is_nullable(expr* r);
+        bool is_nullable_step(expr* r, obj_map<expr, expr*> const& cache, ptr_buffer<expr>& todo, expr_ref& result);
         expr_ref is_nullable_symbolic_regex(expr* r, sort* seq_sort);
 
         // Smart constructors with path-aware simplification and ACI canonicalization

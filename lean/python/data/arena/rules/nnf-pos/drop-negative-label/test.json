@@ -1,0 +1,5 @@
+{
+ "rule": "nnf-pos",
+ "description": "Positive traversal drops a negative label from a ground disjunction using one premise.",
+ "expect": {}
+}

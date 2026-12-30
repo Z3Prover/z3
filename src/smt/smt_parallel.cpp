@@ -103,7 +103,7 @@ namespace smt {
         if (res == l_true) {
             IF_VERBOSE(2, verbose_stream() << "SLS worker found SAT\n");
             model_ref mdl = m_sls->get_model();
-            b.set_sat(m_l2g, *mdl);
+            b.set_sat(m_l2g, mdl.get());
         }
     }
 
@@ -257,7 +257,7 @@ namespace smt {
         if (terminal_result == l_true) {
             model_ref mdl;
             ctx->get_model(mdl);
-            b.set_sat(m_l2g, *mdl);
+            b.set_sat(m_l2g, mdl.get());
         }
         return terminal_result;
     }
@@ -435,7 +435,7 @@ namespace smt {
                         LOG_BB_WORKER(1, " batch check returned SAT, thus entire formula is SAT\n");
                         model_ref mdl;
                         ctx->get_model(mdl);
-                        b.set_sat(m_l2g, *mdl);
+                        b.set_sat(m_l2g, mdl.get());
                         bb_curr_batch_candidates.reset();
                         return;
                     }
@@ -703,7 +703,7 @@ namespace smt {
                 ++m_num_core_minimize_found_sat;
                 model_ref mdl;
                 ctx->get_model(mdl);
-                b.set_sat(m_l2g, *mdl);
+                b.set_sat(m_l2g, mdl.get());
                 return;
             }
             case l_false: {
@@ -810,6 +810,8 @@ namespace smt {
                     b.set_unknown(reason);
                     return;
                 }
+                if (!b.can_retry_cube())
+                    return;
                 update_max_thread_conflicts();
                 if (m_config.m_max_cube_depth <= cube.size())
                     goto check_cube_start;
@@ -825,7 +827,16 @@ namespace smt {
                 LOG_WORKER(1, " found sat cube\n");
                 model_ref mdl;
                 ctx->get_model(mdl);
-                b.set_sat(m_l2g, *mdl);
+                // The worker or its lease can be canceled after the check above.
+                if (!mdl) {
+                    if (!b.checkpoint_worker(id, lease, lease_canceled))
+                        return;
+                    if (lease_canceled) {
+                        LOG_WORKER(1, " abandoning canceled lease\n");
+                        continue;
+                    }
+                }
+                b.set_sat(m_l2g, mdl.get());
                 return;
             }
             case l_false: {
@@ -1761,13 +1772,17 @@ namespace smt {
         return result;
     }
 
-    void parallel::batch_manager::set_sat(ast_translation &l2g, model &m) {
+    void parallel::batch_manager::set_sat(ast_translation &l2g, model *mdl) {
+        // context::get_model returns null after a cancellation. Whoever canceled
+        // the thread decides the result; sat without a model would hide theirs.
+        if (!mdl && l2g.from().limit().is_canceled())
+            return;
         std::scoped_lock lock(mux);
         IF_VERBOSE(1, verbose_stream() << "Batch manager setting SAT.\n");
         if (m_state != state::is_running && m_state != state::is_unknown)
             return;
         m_state = state::is_sat;
-        p.ctx.set_model(m.translate(l2g));
+        p.ctx.set_model(mdl ? mdl->translate(l2g) : nullptr);
         cancel_background_threads();
     }
 
@@ -1792,7 +1807,14 @@ namespace smt {
             return;  // a definitive sat/unsat verdict or exception already won.
         m_state = state::is_unknown;
         m_reason_unknown = reason;
-        cancel_background_threads();
+        // Let other CDCL workers finish their current check. They can still
+        // find a model or a global conflict, but won't start another cube.
+        cancel_auxiliary_workers();
+    }
+
+    bool parallel::batch_manager::can_retry_cube() {
+        std::scoped_lock lock(mux);
+        return m_state == state::is_running;
     }
 
     void parallel::batch_manager::set_exception(unsigned error_code) {
@@ -1894,6 +1916,7 @@ namespace smt {
         parallel_params pp(p.ctx.m_params);
         m_ablate_backtracking = pp.ablate_backtracking();
         m_canceled = false;
+        m_auxiliary_canceled = false;
     }
 
     void parallel::batch_manager::collect_statistics(::statistics &st) const {
@@ -1982,14 +2005,17 @@ namespace smt {
                 if (lim.is_canceled())
                     m_batch_manager.set_canceled();
             } catch (z3_error &err) {
-                IF_VERBOSE(0, verbose_stream() << "Exception in parallel solver: " << err.what() << "\n");
+                unsigned lvl = lim.is_canceled() ? 1 : 0; // a canceled thread is no error
+                IF_VERBOSE(lvl, verbose_stream() << "Exception in parallel solver: " << err.what() << "\n");
                 if (!lim.is_canceled())
                     m_batch_manager.set_exception(err.error_code());
                 else
                     m_batch_manager.set_canceled();
             } catch (z3_exception &ex) {
-                IF_VERBOSE(0, verbose_stream() << "Exception in parallel solver: " << ex.what() << "\n");
-                if (!lim.is_canceled() && !is_cancellation_exception(ex.what()))
+                bool canceled = lim.is_canceled() || is_cancellation_exception(ex.what());
+                unsigned lvl = canceled ? 1 : 0;
+                IF_VERBOSE(lvl, verbose_stream() << "Exception in parallel solver: " << ex.what() << "\n");
+                if (!canceled)
                     m_batch_manager.set_exception(ex.what());
                 else
                     m_batch_manager.set_canceled();

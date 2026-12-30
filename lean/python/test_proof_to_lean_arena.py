@@ -17,15 +17,20 @@ Run as a module (or by discovery), every test is checked in one parallel campaig
 only that test's input is checked.
 """
 
+import math
 import os
 from pathlib import Path
 import tempfile
 import threading
 import unittest
 from unittest import mock
+from xml.etree import ElementTree
+
+import z3
 
 import lean_arena
 import lean_arena_tests
+from proof_certificate import DagBuilder
 
 os.environ.setdefault("Z3_LEAN_ARENA_JOBS", str(max(1, (os.cpu_count() or 2) // 2)))
 
@@ -73,6 +78,189 @@ class BuildZ3checkTests(unittest.TestCase):
             self.assertFalse((lean_dir / "overlap").exists(),
                              "builds overlapped: %s" % ((lean_dir / "overlap").read_text()
                                                          if (lean_dir / "overlap").exists() else ""))
+
+
+class SerialCampaignTests(unittest.TestCase):
+    def test_one_job_checks_originals_and_mutants_without_a_process_pool(self):
+        with mock.patch.dict(os.environ), \
+                mock.patch.object(lean_arena, "ProcessPoolExecutor", side_effect=AssertionError("started a pool")):
+            rows, _ = lean_arena.campaign(jobs=1, selected={"log-assume/bool-or"})
+        row, = rows
+        self.assertEqual(row["verified"], "ACCEPT")
+        outcomes = {(item["verified"]["outcome"], item["verified"]["mutant"]["outcome"])
+                    for item in row["instances"] if "verified" in item}
+        self.assertEqual(outcomes, {("ACCEPTED", "REJECTED")})
+
+
+class LegacyCutOutTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        lean_arena.build_z3check()
+
+    def test_verified_route_checks_the_given_resolution_premises(self):
+        source = """(declare-const p Bool) (declare-const q Bool) (declare-const r Bool)
+(assert (or p q)) (assert (not p)) (assert (not q)) (assert r) (assert (not r)) (check-sat)
+"""
+        context = z3.Context()
+        builder = DagBuilder()
+        assertions = [builder.expression(a) for a in z3.parse_smt2_string(source, ctx=context)]
+        asserted = builder.rule(z3.Z3_OP_PR_ASSERTED, "asserted", 0)
+        clause, not_p, not_q, r, not_r = [builder.node(asserted, [a]) for a in assertions]
+        false = builder.expression(z3.BoolVal(False, ctx=context))
+        cases = (
+            ("valid", [not_p, not_q], None),
+            ("contradictory unrelated units", [r, not_r], "does not complement"),
+            ("extra unrelated unit", [not_p, not_q, r], "does not complement"),
+            ("missing unit", [not_p], "nonempty residual"),
+        )
+        for name, units, error in cases:
+            with self.subTest(case=name):
+                resolve = builder.rule(z3.Z3_OP_PR_UNIT_RESOLUTION, "unit-resolution", len(units) + 1)
+                root = builder.node(resolve, [clause, *units, false])
+                proof = builder.certificate(source, "propositional", assertions, root, compact=True)
+                result = lean_arena.check(("proof-verified", source, proof, False))
+                if error:
+                    self.assertEqual((result["by"], result["outcome"]), ("normalizer", "REJECTED"), result)
+                    self.assertIn(error, result["detail"])
+                else:
+                    self.assertEqual((result["by"], result["outcome"]), ("z3check", "ACCEPTED"), result)
+                    proof["assertions"].pop()  # The dropped assertion was not used by the proof.
+                    result = lean_arena.check(("proof-verified", source, proof, False))
+                    self.assertEqual((result["by"], result["outcome"]), ("normalizer", "REJECTED"), result)
+                    self.assertIn("assertion table does not match", result["detail"])
+
+    def test_verified_instance_expectations_require_routing_and_a_rejected_mutant(self):
+        name, negative = "test", "(not (or p q))"
+        checked = dict(outcome="ACCEPTED", by="z3check", mutant=dict(outcome="REJECTED", by="normalizer"))
+        positive = dict(test=name, kind="or", conclusion="(or p q r)", verified=checked)
+        negated = dict(positive, conclusion=negative)
+        row = dict(group="Legacy", instances=[positive, negated])
+        expect = {"verified": {"or": "ACCEPT"}}
+        self.assertEqual(lean_arena.problems(row, name, expect, [negative]), [])
+        for instances in ([positive], [positive, dict(negated, verified=None)],
+                          [positive, dict(negated, verified=dict(checked, mutant={"outcome": "SKIPPED"}))]):
+            with self.subTest(instances=instances):
+                row["instances"] = instances
+                self.assertEqual(lean_arena.problems(row, name, expect), [])
+                self.assertIn(negative, lean_arena.problems(row, name, expect, [negative])[0])
+
+    def test_long_conclusions_are_kept_whole_for_verified_instances(self):
+        names = ["a_long_variable_name_%d" % i for i in range(30)]
+        clause = "(or %s)" % " ".join(names)
+        source = "\n".join(["(declare-const %s Bool)" % n for n in names] + ["(assert %s)" % clause]
+                           + ["(assert (not %s))" % n for n in names] + ["(check-sat)"])
+        for slug in ("asserted", "log-assume"):
+            row = next(row for row in lean_arena.ROWS if row["slug"] == slug)
+            with self.subTest(slug), tempfile.TemporaryDirectory() as directory, \
+                    mock.patch.object(lean_arena, "tests", lambda row: {"long": Path(directory)}):
+                (Path(directory) / lean_arena.INPUT).write_text(source, encoding="utf-8")
+                candidates, _, _ = lean_arena.collect([row])
+                entries = lean_arena.plan(row, candidates[row["key"]])
+                conclusion = max((entry["conclusion"] for entry in entries), key=len)
+                for name in names:
+                    self.assertIn(name, conclusion)
+
+    def test_fixture_cannot_substitute_an_unrelated_unsupported_step_of_its_rule(self):
+        slug, name = "nnf-neg", "double-negation-in-iff"
+        target = lean_arena.TEST_DIR / slug / name / lean_arena.INPUT
+        replacement = target.parents[1] / "negated-exists" / lean_arena.INPUT
+        source, read_text = replacement.read_text(encoding="utf-8"), Path.read_text
+
+        def substitute(path, *args, **kwargs):
+            return source if path == target else read_text(path, *args, **kwargs)
+
+        with mock.patch.object(Path, "read_text", substitute):
+            rows, _ = lean_arena.campaign(jobs=1, selected={slug + "/" + name})
+        test, = rows[0]["tests"]
+        self.assertEqual(test["problems"], [name + ": expected a proof step of class not"])
+
+
+class FigureLinkTests(unittest.TestCase):
+    def test_each_rule_and_dot_leads_to_the_directory_of_its_unit_tests(self):
+        row = dict(key="nnf-pos", slug="nnf-pos", group="Quantifiers", description="d", status="ACCEPT", verified="N/A",
+                   instances=[], classes=[], tests=[dict(name="forall", observed=dict(scripts={"c": "ACCEPT"}))])
+        untested = dict(row, key="goal", slug="goal", status="NO CASE", tests=[])
+        figure = ElementTree.fromstring(lean_arena.picture(dict(rows=[row, untested], round="r")))
+        svg = "{http://www.w3.org/2000/svg}"
+        links = [(link.get("href"), link.find(svg + "g").get("data-rule")) for link in figure.iter(svg + "a")]
+        rule = lean_arena.TESTS_URL + "/nnf-pos"
+        self.assertEqual(links, [(rule, "nnf-pos"), (rule + "/forall", "nnf-pos/forall scripts")])
+        # The page's script removes every <title>, and an "img" hides the links in it from screen readers.
+        core, dot = figure.iter(svg + "a")
+        self.assertIn("nnf-pos", core.get("aria-label"))
+        self.assertIn("nnf-pos/forall", dot.get("aria-label"))
+        self.assertEqual(figure.get("role"), "group")
+
+    def test_no_click_target_covers_another_dot(self):
+        svg = "{http://www.w3.org/2000/svg}"
+        for scripts, verified in ((1, 1), (18, 18), (18, 3), (7, 30)):
+            tests = [dict(name="t%d" % i, observed=dict(
+                         {"scripts": {"c": "ACCEPT"}} if i < scripts else {},
+                         **({"verified": {"c": "ACCEPT"}} if i < verified else {})))
+                     for i in range(max(scripts, verified))]
+            row = dict(key="rewrite", slug="rewrite", group="Rewriting", description="d", status="ACCEPT",
+                       verified="ACCEPT", instances=[], classes=[], tests=tests)
+            figure = ElementTree.fromstring("<svg xmlns='http://www.w3.org/2000/svg'>%s</svg>"
+                                            % "".join(lean_arena._rule_core(50, 50, row)))
+            targets = [[float(circle.get(name)) for name in ("cx", "cy", "r")]
+                       for circle in figure.iter(svg + "circle") if circle.get("fill-opacity") == "0"]
+            with self.subTest(scripts=scripts, verified=verified):
+                self.assertEqual(len(targets), scripts + verified)
+                for i, (x, y, radius) in enumerate(targets):
+                    nearest = min(math.dist((x, y), other[:2]) for j, other in enumerate(targets) if j != i)
+                    self.assertLess(radius, nearest)
+
+
+class InputClauseCutOutTests(unittest.TestCase):
+    """`isolate_log` on an input clause that no single assertion implies (Z3 left out the
+    literals its units refute): the assertions stated with it have a model."""
+
+    DECLARATIONS = "(declare-const p Bool) (declare-const q Bool) (declare-const r Bool)\n" \
+                   "(declare-const s Bool) (declare-const t Bool) (declare-const x Int)\n"
+    # each with a contradiction among the assertions that has nothing to do with the clause
+    CASES = {
+        "a contradiction after the clause": ["p", "(or (not p) q r)", "s", "(not s)"],
+        "a contradiction before the unit": ["s", "(not s)", "p", "(or (not p) q r)"],
+        "a second refutation": ["p", "(or (not p) q r)", "(not q)", "(not r)", "s", "(or (not s) t)", "(not t)"],
+        "an arithmetic contradiction": ["p", "(or (not p) q r)", "(> x 0)", "(< x 0)"],
+        "a contradiction before a unit stated first": ["s", "(not s)", "(not p)", "(or p (and q r))", "(not q)"],
+        # the assertions that stay satisfiable in input order do not imply (assume r): the reverse order
+        "a unit after the clause, a contradiction last": ["(not q)", "(or p (and q r))", "(not p)", "s", "(not s)"],
+    }
+
+    @classmethod
+    def setUpClass(cls):
+        lean_arena.build_z3check()
+
+    def test_the_assertions_stated_for_an_input_clause_have_a_model(self):
+        """A set of assertions that refutes itself implies every clause: stated for an input
+        clause, the step would be about another refutation of the case (the verified route
+        rejected it) and its mutant would follow too and be skipped. For each cut-out input
+        clause the stated assertions are satisfiable without the claims, the mutant does not
+        follow from them, and the verified route accepts the step and rejects the mutant."""
+        for name, assertions in self.CASES.items():
+            with self.subTest(case=name):
+                source = self.DECLARATIONS + "".join("(assert %s)\n" % a for a in assertions) + "(check-sat)\n"
+                entries, definitions = lean_arena._clause_log(source)[1:]
+                several = 0
+                for index, entry in enumerate(entries):
+                    if entry[0] != "assume" or len(entry) == 1:
+                        continue
+                    unit, log, _ = lean_arena.isolate_log(source, entries, definitions, index)
+                    stated = [line for line in unit.splitlines() if line.startswith("(assert ")]
+                    given = stated[:len(stated) - (len(entry) - 1)]
+                    several += len(given) > 1
+                    solver = z3.Solver(ctx=z3.Context())
+                    solver.from_string(self.DECLARATIONS + "\n".join(given))
+                    self.assertEqual(str(solver.check()), "sat",
+                                     "%s is cut out with assertions that refute themselves: %s" % (entry, given))
+                    self.assertEqual(lean_arena.check(("log-verified", unit, log, False))["outcome"], "ACCEPTED",
+                                     "%s with %s" % (entry, given))
+                    mutant, log, _ = lean_arena.isolate_log(source, entries, definitions, index, True)
+                    self.assertFalse(lean_arena._follows(mutant), "the mutant of %s follows from %s" % (entry, given))
+                    self.assertEqual(lean_arena.check(("log-verified", mutant, log, True))["outcome"], "REJECTED",
+                                     "the mutant of %s with %s" % (entry, given))
+                self.assertTrue(several, "no input clause of the log needs more than one assertion")
 
 
 class TestLeanArena(lean_arena_tests.TestLeanArena):

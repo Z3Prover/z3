@@ -29,9 +29,8 @@ Revision History:
  * I holds iff (forall i :: i \not\in I => a[i] == b[i]). In other words, peq is
  * a restricted form of the extensionality axiom
  *
- * Using this class, we denote (a =I b) as f(a,b,i0,i1,...),
- * where f is an uninterpreted predicate with the name PARTIAL_EQ and
- * I = {i0,i1,...}
+ * Using this class, we denote (a =I b) as OP_PEQ(a,b,i0,i1,...),
+ * where I = {i0,i1,...}.
  */
 
 class peq {
@@ -39,11 +38,9 @@ class peq {
     expr_ref m_lhs;
     expr_ref m_rhs;
     vector<expr_ref_vector> m_diff_indices;
-    func_decl_ref m_decl; // the partial equality declaration
     app_ref m_peq;        // partial equality application
     app_ref m_eq;         // equivalent std equality using def. of partial eq
     array_util m_arr_u;
-    symbol m_name;
 
   public:
     peq(app *p, ast_manager &m);
@@ -82,10 +79,3 @@ class peq {
  */
 app_ref mk_peq(expr *e0, expr *e1, vector<expr_ref_vector> const &indices,
                ast_manager &m);
-
-bool is_partial_eq(const func_decl *f);
-
-bool is_partial_eq(const expr *a);
-
-inline bool is_peq(const func_decl *f) { return is_partial_eq(f); }
-inline bool is_peq(const expr *a) { return is_partial_eq(a); }

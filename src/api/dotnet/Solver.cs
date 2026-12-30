@@ -537,8 +537,8 @@ namespace Microsoft.Z3
              if (CubeVariables != null) 
                 foreach (var b in CubeVariables) cv.Push(b);
 
+	     uint lvl = 0; // start a new enumeration
 	     while (true) {
-                var lvl = BacktrackLevel;
                 BacktrackLevel = uint.MaxValue;
                 using ASTVector r = new ASTVector(Context, Native.Z3_solver_cube(Context.nCtx, NativeObject, cv.NativeObject, lvl));
                 var v = r.ToBoolExprArray();
@@ -550,6 +550,7 @@ namespace Microsoft.Z3
                 if (v.Length == 0) {
                    break;
                 }
+                lvl = BacktrackLevel == 0 ? uint.MaxValue : BacktrackLevel;
 	     }
 	}
 

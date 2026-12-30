@@ -1,4 +1,4 @@
-module Prime = Z3IndependentFiniteFieldPrime
+module Prime = Z3_FiniteField_Prime
 
 let reference n =
   let rec check d =

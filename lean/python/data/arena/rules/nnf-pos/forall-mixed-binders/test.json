@@ -1,0 +1,5 @@
+{
+ "rule": "nnf-pos",
+ "description": "The proof binder captures both an Int and an uninterpreted argument of the inner Skolem function.",
+ "expect": {}
+}

@@ -577,7 +577,15 @@ END_DISABLE_WARNING;
                 reduce_smul_no_underflow(args[0], args[1], result);
                 return BR_DONE;
 
-            case OP_BIT2BOOL:
+            case OP_BIT2BOOL: {
+                // An unreduced bit of a blasted term is an opaque atom to the SAT solver.
+                SASSERT(num == 1);
+                unsigned idx = f->get_parameter(0).get_int();
+                if (!butil().is_mkbv(args[0]) || idx >= to_app(args[0])->get_num_args())
+                    return BR_FAILED;
+                result = to_app(args[0])->get_arg(idx);
+                return BR_DONE;
+            }
             case OP_MKBV:
             case OP_INT2BV:
             case OP_UBV2INT:
@@ -802,7 +810,6 @@ void bit_blaster_rewriter::get_translation(obj_map<func_decl, expr*>& const2bits
 }
 
 void bit_blaster_rewriter::translate(bit_blaster_rewriter const& src, ast_translation& tr) const {
-    SASSERT(src.get_num_scopes() == 0);
     obj_map<func_decl, expr*> source;
     ptr_vector<func_decl> source_bits;
     src.m_imp->get_translation(source, source_bits);

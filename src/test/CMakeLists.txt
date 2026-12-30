@@ -17,8 +17,10 @@ add_executable(test-z3
   api_polynomial.cpp
   api_pb.cpp
   api_datalog.cpp
+  api_interrupt.cpp
   api_qbmc_recursive.cpp
   parametric_datatype.cpp
+  arith_axioms_rlimit.cpp
   arith_rewriter.cpp
   arith_simplifier_plugin.cpp
   ast.cpp
@@ -36,6 +38,7 @@ add_executable(test-z3
   tactic_unused_params.cpp
   qfbv_default_params.cpp
   bv_canonical_sums.cpp
+  bvarray2uf.cpp
   tactic_scope.cpp
   tactic_cleanup.cpp
   cube_clause.cpp
@@ -54,6 +57,7 @@ add_executable(test-z3
   dlist.cpp
   egraph.cpp
   elim_uncnstr.cpp
+  intblast.cpp
   escaped.cpp
   euf_assoc_plugin.cpp
   euf_bv_plugin.cpp
@@ -70,6 +74,7 @@ add_executable(test-z3
   factor_rewriter.cpp
   finder.cpp
   fixed_bit_vector.cpp
+  fixedpoint_interrupt.cpp
   flatten_clauses.cpp
   for_each_file.cpp
   get_consequences.cpp
@@ -86,6 +91,8 @@ add_executable(test-z3
   hwf.cpp
   inc_sat_solver_interrupt.cpp
   inc_sat_solver_pop.cpp
+  inc_sat_solver_push.cpp
+  inc_sat_solver_translate.cpp
   inf_rational.cpp
   interval.cpp
   karr.cpp
@@ -95,6 +102,7 @@ add_executable(test-z3
   list.cpp
   main.cpp
   macro_decl_parameter.cpp
+  nseq_model_lengths.cpp
   map.cpp
   matcher.cpp
   memory.cpp
@@ -115,6 +123,7 @@ add_executable(test-z3
   nlarith_util.cpp
   nla_intervals.cpp
   nlsat.cpp
+  nnf_interrupt.cpp
   no_overflow.cpp
   object_allocator.cpp
   old_interval.cpp
@@ -130,6 +139,7 @@ add_executable(test-z3
   pdd.cpp
   pdd_solver.cpp
   permutation.cpp
+  fd_solver_interrupt.cpp
   ff_domain.cpp
   ff_solver.cpp
   ff_euf.cpp
@@ -157,6 +167,9 @@ add_executable(test-z3
   regex_range_collapse.cpp
   sat_local_search.cpp
   sat_config.cpp
+  sat_ddfw.cpp
+  sat_euf_recfun_assumptions.cpp
+  sat_euf_stale_bool_var.cpp
   sat_lookahead.cpp
   sat_stale_lowest.cpp
   sat_allocator.cpp
@@ -174,7 +187,9 @@ add_executable(test-z3
   seq_parikh.cpp
   seq_eq_approx.cpp
   seq_solver_facet.cpp
+  seq_solver_interrupt.cpp
   seq_eq_facet.cpp
+  seq_eq_interrupt.cpp
   seq_ho_facet.cpp
   seq_lex_facet.cpp
   seq_mem_facet.cpp
@@ -182,6 +197,7 @@ add_executable(test-z3
   seq_power_facet.cpp
   seq_replace_all_facet.cpp
   seq_regex_witness.cpp
+  seq_regex_info_depth.cpp
   seq_monadic.cpp
   seq_monadic_bench.cpp
   seq_profile_abs.cpp
@@ -196,6 +212,7 @@ add_executable(test-z3
   smt_context.cpp
   smt_context_pop.cpp
   solver_pool.cpp
+  solver_translate.cpp
   sorting_network.cpp
   spacer.cpp
   stack.cpp

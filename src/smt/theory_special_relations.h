@@ -64,6 +64,7 @@ namespace smt {
             void set_phase(bool b) { m_phase = b; }
             theory_var v1() const { return m_v1; }
             theory_var v2() const { return m_v2; }
+            edge_id pos_edge() const { return m_pos; }
             literal explanation() const { return literal(m_bvar, !m_phase); }
             bool enable() {
                 edge_id edge = m_phase?m_pos:m_neg;
@@ -107,6 +108,13 @@ namespace smt {
             union_find_t           m_uf;
             literal_vector         m_explanation;
 
+            // The undirected forest of edges that joined distinct PLO components.
+            struct link {
+                theory_var m_var;
+                edge_id    m_edge;
+            };
+            vector<vector<link>>   m_plo_links;
+
             relation(sr_property p, func_decl* d, ast_manager& m): m(m), m_next(m), m_property(p), m_decl(d, m), m_asserted_qhead(0), m_uf(m_ufctx) {}
 
             func_decl* decl() { return m_decl; }
@@ -118,7 +126,7 @@ namespace smt {
             void push();
             void pop(unsigned num_scopes);
             void ensure_var(theory_var v);
-            bool new_eq_eh(literal l, theory_var v1, theory_var v2);
+            void merge_plo(edge_id e);
             bool new_eq_eh(literal_vector const& ls, theory_var v1, theory_var v2);
             void operator()(literal_vector const & ex) {
                 m_explanation.append(ex);
@@ -136,12 +144,12 @@ namespace smt {
         special_relations_util         m_util;
         atoms                          m_atoms;
         unsigned_vector                m_atoms_lim;
-        // asserted equalities, they are added to relations that are created later.
+        // Replay equalities with their original premises in relations created later.
         struct eq_info {
-            literal    m_eq;
-            theory_var m_v1, m_v2;
+            literal_vector m_lits;
+            theory_var     m_v1, m_v2;
         };
-        svector<eq_info>               m_eqs;
+        vector<eq_info>                m_eqs;
         unsigned_vector                m_eqs_lim;
         ptr_vector<app>                m_terms;
         obj_map<func_decl, relation*>  m_relations;
@@ -161,7 +169,9 @@ namespace smt {
         lbool propagate(relation& r);
         lbool enable(atom& a);
         bool  extract_equalities(relation& r);
+        void add_equality(literal_vector lits, theory_var v1, theory_var v2, relation* source = nullptr);
         void set_neg_cycle_conflict(relation& r);
+        void explain_plo(relation& r);
         void set_conflict(relation& r);
         lbool  propagate_plo(atom& a);
         lbool  propagate_po(atom& a); 
@@ -171,6 +181,8 @@ namespace smt {
         struct forest;
         void mk_forest(relation& r, forest& f);
         bool find_path(relation& r, theory_var src, theory_var dst);
+        bool_vector used_vars(relation& r);
+        app* value_of(theory_var v, sort* s, model_generator& mg);
         expr_ref mk_inj(relation& r, model_generator& m);
         expr_ref mk_class(relation& r, model_generator& m);
         void init_model_lo(relation& r, model_generator& m);

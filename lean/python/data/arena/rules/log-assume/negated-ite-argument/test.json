@@ -1,0 +1,12 @@
+{
+ "rule": "log assume",
+ "description": "an input clause whose Boolean ite argument loses its negated guard by swapping branches",
+ "expect": {
+  "scripts": {
+   "Bool, unit, with applications": "ACCEPT"
+  },
+  "verified": {
+   "Bool, unit, with applications": "ACCEPT"
+  }
+ }
+}

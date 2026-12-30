@@ -435,7 +435,7 @@ namespace smt {
         if (st.m_num_uninterpreted_functions == 0) {
             m_params.m_arith_eq2ineq        = true;
             m_params.m_arith_propagate_eqs  = false;
-            if (st.is_dense()) {
+            if (!m_params.m_arith_auto_config_simplex && st.is_dense()) {
                 m_params.m_arith_small_lemma_size = 128;
                 m_params.m_lemma_gc_half          = true;
                 m_params.m_restart_strategy       = RS_GEOMETRIC;
@@ -491,6 +491,9 @@ namespace smt {
         TRACE(setup, tout << "QF_LIA setup\n";);
         m_params.setup_QF_LIA(st);
         setup_lra_arith();
+        // Tactics such as eq2bv can introduce bit-vectors into an LIA goal.
+        if (st.m_has_bv)
+            setup_bv();
     }
 
     void setup::setup_QF_UFLIA() {
@@ -545,6 +548,8 @@ namespace smt {
         m_params.setup_QF_AUFLIA(st);
         setup_i_arith();
         setup_arrays();
+        if (st.m_has_bv)
+            setup_bv();
     }
 
     void setup::setup_AUFLIA(bool simple_array) {
@@ -660,7 +665,9 @@ namespace smt {
         bool fixnum = st.arith_k_sum_is_small() && m_params.m_arith_fixnum;
         bool int_only = !st.m_has_rational && !st.m_has_real && m_params.m_arith_int_only;
         auto mode = m_params.m_arith_mode;
-        if (m_logic == "QF_LIA") {
+        if (m_logic == "QF_LIA" ||
+            (m_params.m_arith_auto_config_simplex &&
+             (mode == arith_solver_id::AS_DIFF_LOGIC || mode == arith_solver_id::AS_DENSE_DIFF_LOGIC))) {
             mode = arith_solver_id::AS_NEW_ARITH;
         }
         switch(mode) {
@@ -731,7 +738,8 @@ namespace smt {
         switch (m_params.m_bv_solver) {
         case 2:
             m_context.register_plugin(alloc(smt::theory_intblast, m_context));
-            setup_lra_arith();
+            if (!m_context.get_theory(m_manager.mk_family_id("arith")))
+                setup_lra_arith();
             return;
         default:
             break;

@@ -1,0 +1,5 @@
+{
+ "rule": "sk",
+ "description": "An existential operand of Boolean equality supplies a Skolemized positive premise to the four-premise iff expansion.",
+ "expect": {}
+}

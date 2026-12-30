@@ -67,6 +67,19 @@ expr_ref model_reconstruction_trail::mk_definition(func_decl* f, expr* def) {
     return fml;
 }
 
+void model_reconstruction_trail::add_names(unsigned qhead, dependent_expr_state& st, ast_mark& free_vars, ast_mark& param_vars) {
+    expr_dependency_ref deps(m);
+    for (unsigned i = qhead; i < st.qtail(); ++i)
+        deps = m.mk_join(deps, st[i].dep());
+    ptr_vector<expr> names;
+    m.linearize(deps, names);
+    for (expr* name : names) {
+        add_vars(name, free_vars, param_vars);
+        for (expr* t : subterms::all(expr_ref(name, m)))
+            if (is_uninterp(t))
+                param_vars.mark(to_app(t)->get_decl(), true);
+    }
+}
 
 // accumulate a set of dependent exprs, updating m_trail to exclude loose 
 // substitutions that use variables from the dependent expressions.
@@ -78,13 +91,14 @@ void model_reconstruction_trail::replay(unsigned qhead, expr_ref_vector& assumpt
     if (qhead == st.qtail() && assumptions.empty())
         return;
 
-    // the functions of the formulas and assumptions, and the ones among them that are referenced
-    // through a parameter of a declaration
+    // the functions of the formulas, their names and the assumptions, and the ones among them that
+    // are referenced through a parameter of a declaration or in a name
     ast_mark free_vars, param_vars;
     m_intersects_with_model = false;
     scoped_ptr<expr_replacer> rp = mk_default_expr_replacer(m, st.proofs_enabled());
     for (unsigned i = qhead; i < st.qtail(); ++i)        
         add_vars(st[i], free_vars, param_vars);
+    add_names(qhead, st, free_vars, param_vars);
     for (expr* a : assumptions)
         add_vars(a, free_vars, param_vars);
 
@@ -119,11 +133,10 @@ void model_reconstruction_trail::replay(unsigned qhead, expr_ref_vector& assumpt
                 add_vars(v, free_vars, param_vars);
                 proof* pr = nullptr;
                 expr_dependency* dep = nullptr;
-                if (st.proofs_enabled()) {
-                    expr* value = nullptr;
-                    if (!t->m_subst->find(k, value, pr, dep) || !pr)
-                        throw default_exception("cannot replay a substitution without its proof");
-                }
+                expr* value = nullptr;
+                VERIFY(t->m_subst->find(k, value, pr, dep));
+                if (st.proofs_enabled() && !pr)
+                    throw default_exception("cannot replay a substitution without its proof");
                 st.add(dependent_expr(m, m.mk_eq(k, v), pr, dep));
             }
             m_trail_stack.push(value_trail(t->m_active));
@@ -148,7 +161,7 @@ void model_reconstruction_trail::replay(unsigned qhead, expr_ref_vector& assumpt
             all_const &= d->get_arity() == 0;
 
         // A function that is referenced through a parameter of a declaration, as f in (_ as-array f),
-        // is not applied there: the reference cannot be replaced by the definition of f.
+        // is not applied there: the reference cannot be replaced by the definition of f. Nor can a name.
         // What defines the functions of the entry is asserted again: the removed formulas of a loose entry,
         // the definitions otherwise. The functions are frozen: a simplifier does not eliminate them again
         // while the reference is there.

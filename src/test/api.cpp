@@ -324,6 +324,30 @@ void test_optimize_translate() {
     Z3_del_context(ctx1);
 }
 
+// A tracked constraint has no effect in a copy that does not know its literal.
+static void test_optimize_translate_tracked() {
+    Z3_config cfg = Z3_mk_config();
+    Z3_context ctx = Z3_mk_context(cfg);
+    Z3_context other = Z3_mk_context(cfg);
+    Z3_del_config(cfg);
+    Z3_optimize opt = Z3_mk_optimize(ctx);
+    Z3_optimize_inc_ref(ctx, opt);
+    Z3_sort int_sort = Z3_mk_int_sort(ctx), bool_sort = Z3_mk_bool_sort(ctx);
+    Z3_ast x = Z3_mk_const(ctx, Z3_mk_string_symbol(ctx, "x"), int_sort);
+    Z3_ast p = Z3_mk_const(ctx, Z3_mk_string_symbol(ctx, "p"), bool_sort);
+    Z3_ast q = Z3_mk_const(ctx, Z3_mk_string_symbol(ctx, "q"), bool_sort);
+    Z3_optimize_assert_and_track(ctx, opt, Z3_mk_gt(ctx, x, Z3_mk_int(ctx, 5, int_sort)), p);
+    Z3_optimize_assert_and_track(ctx, opt, Z3_mk_lt(ctx, x, Z3_mk_int(ctx, 3, int_sort)), q);
+    Z3_optimize copy = Z3_optimize_translate(ctx, opt, other);
+    Z3_optimize_inc_ref(other, copy);
+    ENSURE(Z3_optimize_check(other, copy, 0, nullptr) == Z3_L_FALSE);
+    ENSURE(Z3_ast_vector_size(other, Z3_optimize_get_unsat_core(other, copy)) == 2);
+    Z3_optimize_dec_ref(other, copy);
+    Z3_optimize_dec_ref(ctx, opt);
+    Z3_del_context(other);
+    Z3_del_context(ctx);
+}
+
 static void test_optimize_arith_params();
 
 void test_strict_real_maximize() {
@@ -395,6 +419,45 @@ void test_strict_real_maximize_disjunction() {
     ENSURE(std::string(Z3_ast_to_string(ctx, Z3_optimize_get_lower(ctx, opt, h))) == "1");
 
     Z3_optimize_dec_ref(ctx, opt);
+    Z3_del_context(ctx);
+}
+
+// The propagator requires that the registered bit-vector terms x and (ite c y z) are 0.
+// When a term has its value from an equal term, a conflict must not lose the condition of the equality.
+static void test_propagator_fixed_by_equal_term() {
+    Z3_context ctx = Z3_mk_context(nullptr);
+    Z3_solver solver = Z3_mk_simple_solver(ctx);
+    Z3_solver_inc_ref(ctx, solver);
+    auto push = [](void*, Z3_solver_callback) {};
+    auto pop = [](void*, Z3_solver_callback, unsigned) {};
+    auto fresh = [](void* user, Z3_context) { return user; };
+    auto fixed = [](void* user, Z3_solver_callback cb, Z3_ast term, Z3_ast value) {
+        Z3_context ctx = static_cast<Z3_context>(user);
+        unsigned v = 0;
+        ENSURE(Z3_get_numeral_uint(ctx, value, &v));
+        if (v != 0)
+            Z3_solver_propagate_consequence(ctx, cb, 1, &term, 0, nullptr, nullptr, Z3_mk_false(ctx));
+    };
+    Z3_solver_propagate_init(ctx, solver, ctx, push, pop, fresh);
+    Z3_solver_propagate_fixed(ctx, solver, fixed);
+    Z3_sort bv2 = Z3_mk_bv_sort(ctx, 2), b = Z3_mk_bool_sort(ctx);
+    auto mk_const = [&](char const* name, Z3_sort s) { return Z3_mk_const(ctx, Z3_mk_string_symbol(ctx, name), s); };
+    auto mk_num = [&](unsigned n) { return Z3_mk_unsigned_int(ctx, n, bv2); };
+    Z3_ast x = mk_const("x", bv2), y = mk_const("y", bv2), z = mk_const("z", bv2), t = mk_const("t", bv2);
+    Z3_ast p = mk_const("p", b), c = mk_const("c", b), not_c = Z3_mk_not(ctx, c);
+    Z3_solver_propagate_register(ctx, solver, x);
+    Z3_solver_propagate_register(ctx, solver, Z3_mk_ite(ctx, c, y, z));
+    Z3_solver_assert(ctx, solver, Z3_mk_implies(ctx, p, Z3_mk_eq(ctx, Z3_mk_bvadd(ctx, x, t), mk_num(0))));
+    Z3_solver_assert(ctx, solver, Z3_mk_bvult(ctx, mk_num(0), y));
+    ENSURE(Z3_solver_check_assumptions(ctx, solver, 1, &p) == Z3_L_TRUE);
+    for (unsigned i = 0; i < 4; ++i) {
+        // without p, t can have any value
+        Z3_ast t_is_i = Z3_mk_eq(ctx, t, mk_num(i));
+        ENSURE(Z3_solver_check_assumptions(ctx, solver, 1, &t_is_i) == Z3_L_TRUE);
+    }
+    ENSURE(Z3_solver_check_assumptions(ctx, solver, 1, &c) == Z3_L_FALSE);
+    ENSURE(Z3_solver_check_assumptions(ctx, solver, 1, &not_c) == Z3_L_TRUE);
+    Z3_solver_dec_ref(ctx, solver);
     Z3_del_context(ctx);
 }
 
@@ -884,6 +947,16 @@ static void test_zero_frequency_params() {
     }
 }
 
+static void test_bv_bounds2_propagate_eq() {
+    Z3_config cfg = Z3_mk_config();
+    Z3_context ctx = Z3_mk_context(cfg);
+    Z3_del_config(cfg);
+    std::string response = Z3_eval_smtlib2_string(ctx,
+        "(check-sat-using (using-params propagate-bv-bounds2 :propagate_eq true))\n");
+    ENSURE(response == "sat\n");
+    Z3_del_context(ctx);
+}
+
 static void test_eq2bv_recursive_definitions() {
     for (char const* value : {"0", "1", "2147483647", "2147483648", "4294967295"}) {
         for (bool equality : {false, true}) {
@@ -917,6 +990,44 @@ static void test_eq2bv_recursive_definitions() {
                 }
             }
         }
+    }
+}
+
+// eq2bv replaces color by a bit-vector. The solver sees the integer color again when an initial value or a preferred
+// formula mentions it. The value of color in the model must still come from the bit-vector.
+static void test_eq2bv_hints() {
+    for (char const* command : {
+            "(set-initial-value color 1)",
+            "(set-initial-value copy 1)",
+            "(set-initial-value price 5)",
+            "(set-initial-value (= color 1) true)",
+            "(prefer (= color 1))",
+            "(prefer (distinct color 1))"}) {
+        std::ostringstream input;
+        input <<
+            "(declare-const color Int)\n"
+            "(declare-const copy Int)\n"
+            "(declare-const price Int)\n"
+            "(declare-const cost Int)\n"
+            "(assert (>= color 0))\n"
+            "(assert (= copy color))\n"
+            "(assert (= price (ite (= color 1) 5 3)))\n"
+            "(assert (>= cost 0))\n"
+            "(minimize cost)\n"
+            "(assert-soft (distinct color 1))\n"
+            << command <<
+            "(check-sat)\n"
+            "(eval (and (distinct color 1) (= copy color) (= price 3)))\n"
+            "(assert (distinct color 0))\n"
+            "(check-sat)\n"
+            "(eval (and (distinct color 0 1) (= copy color) (= price 3)))\n";
+        Z3_config cfg = Z3_mk_config();
+        Z3_context ctx = Z3_mk_context(cfg);
+        Z3_del_config(cfg);
+        std::string response = Z3_eval_smtlib2_string(ctx, input.str().c_str());
+        ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+        ENSURE(response == "sat\ntrue\nsat\ntrue\n");
+        Z3_del_context(ctx);
     }
 }
 
@@ -959,6 +1070,77 @@ static void test_nary_probe() {
     ENSURE(holds("(= (+ 2 3 4) 9)"));
     ENSURE(holds("(= (* 2 3 4) 24)"));
     ENSURE(holds("(= (+ 7) 7)"));
+    Z3_del_context(ctx);
+}
+
+static void test_char_and_u32string_range() {
+    Z3_config cfg = Z3_mk_config();
+    Z3_context ctx = Z3_mk_context(cfg);
+    Z3_del_config(cfg);
+    Z3_set_error_handler(ctx, [](Z3_context, Z3_error_code) {});
+
+    // Max valid Unicode code point in Z3 is 0x2FFFF.
+    Z3_ast ok_ch = Z3_mk_char(ctx, 0x2FFFF);
+    ENSURE(ok_ch != nullptr);
+    ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+
+    Z3_ast bad_ch = Z3_mk_char(ctx, 0x30000);
+    ENSURE(bad_ch == nullptr);
+    ENSURE(Z3_get_error_code(ctx) == Z3_INVALID_ARG);
+
+    unsigned ok_chars[2] = { 0x41, 0x2FFFF };
+    Z3_ast ok_str = Z3_mk_u32string(ctx, 2, ok_chars);
+    ENSURE(ok_str != nullptr);
+    ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+
+    unsigned bad_chars[2] = { 0x41, 0x30000 };
+    Z3_ast bad_str = Z3_mk_u32string(ctx, 2, bad_chars);
+    ENSURE(bad_str == nullptr);
+    ENSURE(Z3_get_error_code(ctx) == Z3_INVALID_ARG);
+
+    Z3_ast empty_str = Z3_mk_u32string(ctx, 0, nullptr);
+    ENSURE(empty_str != nullptr);
+    ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+
+    Z3_ast null_str = Z3_mk_u32string(ctx, 1, nullptr);
+    ENSURE(null_str == nullptr);
+    ENSURE(Z3_get_error_code(ctx) == Z3_INVALID_ARG);
+
+    Z3_del_context(ctx);
+}
+
+// Unsigned arguments that are stored as int parameters are rejected when they exceed INT_MAX.
+static void test_int_param_range() {
+    Z3_config cfg = Z3_mk_config();
+    Z3_context ctx = Z3_mk_context(cfg);
+    Z3_del_config(cfg);
+    Z3_set_error_handler(ctx, [](Z3_context, Z3_error_code) {});
+    unsigned const big = 2147483648u;
+    Z3_sort bv8 = Z3_mk_bv_sort(ctx, 8);
+    Z3_ast x = Z3_mk_const(ctx, Z3_mk_string_symbol(ctx, "x"), bv8);
+    Z3_ast b = Z3_mk_const(ctx, Z3_mk_string_symbol(ctx, "b"), Z3_mk_bool_sort(ctx));
+    Z3_ast t = Z3_mk_fpa_zero(ctx, Z3_mk_fpa_sort_single(ctx), false);
+    Z3_ast rm = Z3_mk_fpa_rne(ctx);
+    Z3_ast re = Z3_mk_re_full(ctx, Z3_mk_re_sort(ctx, Z3_mk_string_sort(ctx)));
+    auto expect_invalid = [&](void const* r) {
+        ENSURE(r == nullptr);
+        ENSURE(Z3_get_error_code(ctx) == Z3_INVALID_ARG);
+    };
+    expect_invalid(Z3_mk_bv_sort(ctx, big));
+    expect_invalid(Z3_mk_extract(ctx, big, 0, x));
+    expect_invalid(Z3_mk_extract(ctx, 7, big, x));
+    expect_invalid(Z3_mk_rotate_left(ctx, 4294967295u, x));
+    expect_invalid(Z3_mk_zero_ext(ctx, big, x));
+    expect_invalid(Z3_mk_int2bv(ctx, big, Z3_mk_int(ctx, 1, Z3_mk_int_sort(ctx))));
+    expect_invalid(Z3_mk_atmost(ctx, 1, &b, big));
+    expect_invalid(Z3_mk_atleast(ctx, 1, &b, big));
+    expect_invalid(Z3_mk_divides(ctx, Z3_mk_unsigned_int(ctx, big, Z3_mk_int_sort(ctx)), Z3_mk_int(ctx, 1, Z3_mk_int_sort(ctx))));
+    expect_invalid(Z3_mk_partial_order(ctx, bv8, big));
+    expect_invalid(Z3_mk_fpa_sort(ctx, 8, big));
+    expect_invalid(Z3_mk_fpa_to_ubv(ctx, rm, t, big));
+    expect_invalid(Z3_mk_re_power(ctx, re, big));
+    ENSURE(Z3_mk_rotate_left(ctx, 2147483647u, x) != nullptr);
+    ENSURE(Z3_get_error_code(ctx) == Z3_OK);
     Z3_del_context(ctx);
 }
 
@@ -1187,6 +1369,26 @@ static void test_euf_completion_preserves_equivalence() {
     }
 }
 
+// With the option euf, this solver uses euf::solver, which has no node for p.
+static void test_initial_value_of_unused_constant() {
+    Z3_config cfg = Z3_mk_config();
+    Z3_context ctx = Z3_mk_context(cfg);
+    Z3_del_config(cfg);
+    Z3_solver s = Z3_mk_solver_for_logic(ctx, Z3_mk_string_symbol(ctx, "QF_FD"));
+    Z3_solver_inc_ref(ctx, s);
+    Z3_params params = Z3_mk_params(ctx);
+    Z3_params_inc_ref(ctx, params);
+    Z3_params_set_bool(ctx, params, Z3_mk_string_symbol(ctx, "sat.euf"), true);
+    Z3_solver_set_params(ctx, s, params);
+    Z3_params_dec_ref(ctx, params);
+    Z3_ast p = Z3_mk_const(ctx, Z3_mk_string_symbol(ctx, "p"), Z3_mk_bool_sort(ctx));
+    Z3_solver_set_initial_value(ctx, s, p, Z3_mk_true(ctx));
+    ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+    ENSURE(Z3_solver_check(ctx, s) == Z3_L_TRUE);
+    Z3_solver_dec_ref(ctx, s);
+    Z3_del_context(ctx);
+}
+
 // Issue #12003: the objectives and values of the last optimization must not
 // survive a pop.
 static void test_get_objectives_after_pop() {
@@ -1272,6 +1474,27 @@ static void test_get_objectives_after_pop() {
     ENSURE(Z3_optimize_check(ctx, opt, 0, nullptr) == Z3_L_TRUE);
     ENSURE(lower_is_5());
     Z3_optimize_dec_ref(ctx, opt);
+    Z3_del_context(ctx);
+}
+
+// The bound for n turns (> n 5) into false, and this simplifies the sum of the objective.
+static void test_optimize_min_of_sums() {
+    Z3_config cfg = Z3_mk_config();
+    Z3_context ctx = Z3_mk_context(cfg);
+    Z3_del_config(cfg);
+    std::string response = Z3_eval_smtlib2_string(ctx,
+        "(declare-const cost Int)\n"
+        "(declare-const n Int)\n"
+        "(declare-const p Bool)\n"
+        "(declare-const q Bool)\n"
+        "(assert (<= 0 n 1))\n"
+        "(assert (or (> n 5) (not q)))\n"
+        "(assert (>= cost (+ (ite p 1 0) (ite q 1 0) (ite (not q) 1 0))))\n"
+        "(minimize cost)\n"
+        "(check-sat)\n"
+        "(eval cost)\n");
+    ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+    ENSURE(response == "sat\n1\n");
     Z3_del_context(ctx);
 }
 
@@ -1624,13 +1847,34 @@ static void test_intblast_bit_operators();
 static void test_max_with_nl_blocker();
 static void test_max_with_nl_giveup();
 
+static void test_horn_non_unique_values() {
+    cmd_context commands;
+    std::ostringstream output;
+    commands.set_regular_stream(output);
+    commands.set_solver_factory(mk_smt_strategic_solver_factory());
+    std::istringstream script(R"(
+(set-logic HORN)
+(declare-fun P ((Array Int Int)) Bool)
+(assert (P (store ((as const (Array Int Int)) 0) 0 0)))
+(assert (=> (P ((as const (Array Int Int)) 0)) false))
+(check-sat)
+)");
+    ENSURE(parse_smt2_commands(commands, script));
+    ENSURE(output.str() == "unsat\n");
+}
+
 void tst_api() {
+    test_horn_non_unique_values();
+    test_char_and_u32string_range();
+    test_int_param_range();
     test_euf_completion_preserves_equivalence();
     test_ignore_binder_names();
     test_intblast_final_check_term_lifetime();
     test_intblast_repeated_tactic_checks();
     test_intblast_bit_operators();
+    test_bv_bounds2_propagate_eq();
     test_eq2bv_recursive_definitions();
+    test_eq2bv_hints();
     test_dt2bv_under_qf_dt();
     test_solver_model_completion();
     test_apps();
@@ -1640,13 +1884,17 @@ void tst_api() {
     test_static_features_arith_eq();
     test_mk_distinct();
     test_optimize_translate();
+    test_optimize_translate_tracked();
     test_optimize_arith_params();
     test_get_objectives_after_pop();
+    test_initial_value_of_unused_constant();
     test_invalid_string_solver();
+    test_optimize_min_of_sums();
     test_failed_push_is_retracted();
     test_solver_seq_params();
     test_strict_real_maximize();
     test_strict_real_maximize_disjunction();
+    test_propagator_fixed_by_equal_term();
     test_max_with_nl_blocker();
     test_max_with_nl_giveup();
     test_error_handler();

@@ -338,16 +338,18 @@ class bv_expr_inverter : public iexpr_inverter {
                 ++sh;
             }
             mk_fresh_uncnstr_var_for(f, r);
+            expr_ref fresh(r, m);
             if (sh > 0) {
-                auto _seq0 = bv.mk_extract(sz - sh - 1, 0, r);
+                auto _seq0 = bv.mk_extract(sz - sh - 1, 0, fresh);
                 auto _seq1 = bv.mk_zero(sh);
                 r = bv.mk_concat(_seq0, _seq1);
             }
 
             if (m_mc) {
+                // x := J^-1 * fresh, not J^-1 * (fresh << sh): then x * K = fresh << sh = r.
                 rational inv_r;
                 VERIFY(val.mult_inverse(sz, inv_r));
-                add_def(args[1], bv.mk_bv_mul(bv.mk_numeral(inv_r, sz), r)); 
+                add_def(args[1], bv.mk_bv_mul(bv.mk_numeral(inv_r, sz), fresh));
             }
             return true;
         }

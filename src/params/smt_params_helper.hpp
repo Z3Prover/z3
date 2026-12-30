@@ -128,7 +128,7 @@ Abstract:
   BOOL_  (bv_watch_diseq,                          "bv.watch_diseq",                          false,                    "use watch lists instead of eager axioms for bit-vectors") \
   BOOL_  (bv_delay,                                "bv.delay",                                false,                    "delay internalize expensive bit-vector operations") \
   BOOL_  (bv_size_reduce,                          "bv.size_reduce",                          false,                    "pre-processing; turn assertions that set the upper bits of a bit-vector to constants into a substitution that replaces the bit-vector with constant bits. Useful for minimizing circuits as many input bits to circuits are constant") \
-  UINT_  (bv_solver,                               "bv.solver",                               0,                        "bit-vector solver engine: 0 - bit-blasting, 1 - polysat, 2 - intblast, requires sat.smt=true") \
+  UINT_  (bv_solver,                               "bv.solver",                               0,                        "bit-vector solver engine: 0 - bit-blasting, 1 - polysat, 2 - intblast") \
   BOOL_  (arith_random_initial_value,              "arith.random_initial_value",              false,                    "use random initial values in the simplex-based procedure for linear arithmetic") \
   UINT_  (arith_solver,                            "arith.solver",                            6,                        "arithmetic solver: 0 - no solver, 1 - bellman-ford based solver (diff. logic only), 2 - simplex based solver, 3 - floyd-warshall based solver (diff. logic only) and no theory combination 4 - utvpi, 5 - infinitary lra, 6 - lra solver") \
   BOOL_  (arith_nl,                                "arith.nl",                                true,                     "(incomplete) nonlinear arithmetic support based on Groebner basis and interval propagation, relevant only if smt.arith.solver=2") \
@@ -182,6 +182,7 @@ Abstract:
   UINT_  (arith_branch_cut_ratio,                  "arith.branch_cut_ratio",                  2,                        "branch/cut ratio for linear integer arithmetic") \
   BOOL_  (arith_int_eq_branch,                     "arith.int_eq_branch",                     false,                    "branching using derived integer equations") \
   BOOL_  (arith_ignore_int,                        "arith.ignore_int",                        false,                    "treat integer variables as real") \
+  BOOL_  (arith_eager_underspecified,             "arith.eager_underspecified",              false,                    "mark underspecified division, mod and rem definitions relevant when created") \
   BOOL_  (arith_dump_lemmas,                       "arith.dump_lemmas",                       false,                    "dump arithmetic theory lemmas to files") \
   BOOL_  (arith_dump_bound_lemmas,                 "arith.dump_bound_lemmas",                 false,                    "dump linear solver bounds to files in smt2 format") \
   BOOL_  (arith_greatest_error_pivot,              "arith.greatest_error_pivot",              false,                    "Pivoting strategy") \

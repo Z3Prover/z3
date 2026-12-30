@@ -106,6 +106,40 @@ static void test_issue_11882() {
     VERIFY(l_false == ctx.check());
 }
 
+static void test_nested_array_store_elimination() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    cmd_context commands(false, &m);
+    std::istringstream input(R"(
+(declare-const i Int)
+(declare-const j Int)
+(declare-const k Int)
+(declare-const B (Array Int Int))
+(assert (exists ((A (Array Int Int)))
+  (= (store (store A i 1) j 2) B)))
+(assert (and (= (select B j) 2)
+             (or (= i j) (= (select B i) 1))))
+(assert (exists ((A (Array Int Int)))
+  (and (= (store (store (store A i 1) j 2) k 3) B)
+       (= (select A j) 4))))
+(assert (and (= (select B k) 3)
+             (or (= j k) (= (select B j) 2))
+             (or (= i j) (= i k) (= (select B i) 1))))
+)");
+    VERIFY(parse_smt2_commands(commands, input));
+
+    smt_params params;
+    qe::expr_quant_elim qelim(m, params);
+    for (unsigned i = 0; i < commands.assertions().size(); i += 2) {
+        expr_ref result(m);
+        qelim(m.mk_true(), commands.assertions().get(i), result);
+        smt::context ctx(m, params);
+        // Compare the projection against the last-write-wins conditions.
+        ctx.assert_expr(m.mk_not(m.mk_iff(result, commands.assertions().get(i + 1))));
+        VERIFY(l_false == ctx.check());
+    }
+}
+
 static char const* example1 = "(and (<= x 3.0) (<= (* 3.0 x) y) (<= z y))";
 static char const* example2 = "(and (<= z x) (<= x 3.0) (<= (* 3.0 x) y) (<= z y))";
 static char const* example3 = "(and (<= z x) (<= x 3.0) (< (* 3.0 x) y) (<= z y))";
@@ -661,6 +695,7 @@ static void test_project() {
 
 
 void tst_qe_arith() {
+    test_nested_array_store_elimination();
     test_issue_6946();
     test_issue_11882();
     test_project();

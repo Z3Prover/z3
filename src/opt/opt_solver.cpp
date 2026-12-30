@@ -397,8 +397,10 @@ namespace opt {
             arith_util a(m);
             rational r;
             expr_ref value = (*m_model)(m_objective_terms.get(i));
-            if (model_value_bound(a, value, true, r) && inf_eps(r) > m_objective_values[i])
+            if (model_value_bound(a, value, true, r) && inf_eps(r) > m_objective_values[i]) {
                 m_objective_values[i] = inf_eps(r);
+                m_objective_models.set(i, m_model.get());
+            }
         };
 
         if (m.limit().is_canceled()) {

@@ -113,6 +113,9 @@ public:
     }
 
     char const* name() const override { return "propagate-ineqs"; }
+
+    // see rewriter_simplifier::pop
+    void pop(unsigned n) override { m_rewriter.reset(); dependent_expr_simplifier::pop(n); }
       
     bool supports_proofs() const override { return false; }
 

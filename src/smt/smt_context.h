@@ -19,6 +19,7 @@ Revision History:
 #pragma once
 
 #include <atomic>
+#include <string>
 #include "ast/quantifier_stat.h"
 #include "ast/simplifiers/dependent_expr_state.h"
 #include "smt/smt_clause.h"
@@ -244,7 +245,7 @@ namespace smt {
         // -----------------------------------
         proto_model_ref            m_proto_model;
         model_ref                  m_model;
-        const char *               m_unknown;
+        std::string                m_unknown;
         void                       mk_proto_model();
         void                       reset_model() { m_model = nullptr; m_proto_model = nullptr; }
 
@@ -871,6 +872,8 @@ namespace smt {
 
         bool has_lambda();
 
+        bool has_lambda_argument();
+
         void internalize_lambda(quantifier * q);
 
         void internalize_formula_core(app * n, bool gate_ctx);
@@ -912,8 +915,6 @@ namespace smt {
         mk_enode_trail   m_mk_enode_trail;
         void undo_mk_enode();
 
-
-        void apply_sort_cnstr(expr * term, enode * e);
 
         bool simplify_aux_clause_literals(unsigned & num_lits, literal * lits, literal_buffer & simp_lits);
 
@@ -985,6 +986,8 @@ namespace smt {
     public:        
 
         void ensure_internalized(expr* e);
+
+        void apply_sort_cnstr(expr * term, enode * e);
 
         void internalize(expr * n, bool gate_ctx);
         void internalize(expr* const* exprs, unsigned num_exprs, bool gate_ctx);

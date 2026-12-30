@@ -29,7 +29,8 @@ step that concludes false is the root itself). proof_to_lean reconstructs the ce
 checks it, so only that step is checked; the steps that derived its premises are not. A lemma
 keeps its whole subproof, because its hypotheses are only meaningful inside it; the hypothesis row
 is checked through the same subproofs. A clause-log step is cut out the same way, as a small clause
-log, and checked on two routes: the scripts and the verified checker z3check.
+log, and checked on two routes: the scripts and the verified checker z3check. The verified
+route also reads propositional asserted cut-outs of the legacy proof object.
 
 Each instance also has a mutant: the same step claiming the negation of its conclusion (or, for a
 step that concludes false, missing its last premise), kept only when Z3 confirms the claim does not
@@ -136,11 +137,14 @@ def shared_inputs():
 
 
 def spec(directory):
-    """A unit test's test.json: {"rule", "description", "expect": {route: {class: status}}}."""
+    """Read test.json, including optional required_classes and verified_instances."""
     return json.loads((Path(directory) / SPEC).read_text(encoding="utf-8"))
 
 
 CLAUSE_GROUP = "Clause log (sat.smt)"
+PUBLIC_PAGE = "https://z3prover.github.io/coz3/lean-arena.html"
+# Where the figure's rules and dots lead: the unit tests' directories on GitHub.
+TESTS_URL = "https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules"
 CHECKER_DIR = ROOT / "lean" / "checker"
 Z3CHECK = ROOT / "lean" / ".lake" / "build" / "bin" / "z3check"
 
@@ -446,8 +450,8 @@ def _follows(source):
 
 
 def check(job):
-    """Check one unit test on one route; runs in a worker process. A job is
-    ("proof", source, certificate, mutant) for a step of the legacy proof object, or
+    """Check one unit test on one route. A job is
+    ("proof" | "proof-verified", source, certificate, mutant) for a step of the legacy proof object, or
     ("log-scripts" | "log-verified", source, clause log, mutant) for a clause-log step."""
     route, source, payload, mutant = job
     start = time.perf_counter()
@@ -456,8 +460,8 @@ def check(job):
         return dict(outcome="UNSUPPORTED" if unsupported and not mutant else "REJECTED", by=by,
                     detail=str(error)[:300], ms=round(1000 * (time.perf_counter() - start), 1))
 
-    if route == "log-verified":
-        return _check_verified(source, payload, mutant, start, refused)
+    if route in ("log-verified", "proof-verified"):
+        return _check_verified(source, payload, route == "proof-verified", start, refused)
     certificate = payload
     if route == "log-scripts":
         context = z3.Context()
@@ -486,13 +490,14 @@ def check(job):
     return dict(outcome="REJECTED", by="lean", detail=("\n".join(errors[:3]) or output[-300:])[:300], ms=ms)
 
 
-def _check_verified(source, log, mutant, start, refused):
-    """The verified route: z3cert.py (untrusted) normalizes the clause log, z3check checks it."""
+def _check_verified(source, payload, legacy, start, refused):
+    """The verified route: z3cert.py (untrusted) normalizes the payload, z3check checks it."""
     if str(CHECKER_DIR) not in sys.path:
         sys.path.insert(0, str(CHECKER_DIR))
     import z3cert
     try:
-        text, stats, done = z3cert.certificate(source, log)
+        normalize = z3cert.legacy_certificate if legacy else z3cert.certificate
+        text, stats, done = normalize(source, payload)
     except (ValueError, KeyError, z3.Z3Exception) as error:
         return refused("normalizer", error, "unsupported" in str(error))
     if not done or stats.get("x"):
@@ -854,24 +859,61 @@ def isolate_log(source, entries, definitions, index, mutant=False):
 
     if kind == "assume":
         # The one assertion of the case that implies the clause justifies it; all of them
-        # together would be unsatisfiable and justify anything.
+        # together would be unsatisfiable and justify anything. Z3 leaves a literal out of an
+        # input clause when a unit it already has refutes it (p, then (or (not p) q r), is
+        # logged as p and (or q r)): no single assertion implies such a clause, and the test
+        # states assertions that imply it together, none of which can be left out. They are
+        # chosen for the clause of the log, so a mutant is stated with the same ones (a mutant
+        # they imply is skipped: `_follows`). They have a model: a contradiction among the
+        # assertions that has nothing to do with the clause would imply it too, and its mutant.
         context = z3.Context()
-        assertions = z3.parse_smt2_string(source, ctx=context)
+        assertions = list(z3.parse_smt2_string(source, ctx=context))
         declarations = _declarations_of(source)
         negation = z3.parse_smt2_string(declarations + "".join(
             "(assert %s)" % _sexpr_text(expand(claim)) for claim in [_negate(l) for l in entries[index][1:]]),
             ctx=context)
-        justifying = None
-        for assertion in assertions:
+
+        def implied(given):
             solver = z3.Solver(ctx=context)
             solver.set("timeout", 10000)
-            solver.add(assertion, *negation)
-            if solver.check() == z3.unsat:
-                justifying = assertion
-                break
+            solver.add(*given, *negation)
+            return solver.check() == z3.unsat
+
+        def satisfiable(given):
+            solver = z3.Solver(ctx=context)
+            solver.set("timeout", 10000)
+            solver.add(*given)
+            return solver.check() == z3.sat
+
+        def needed(positions):
+            """The assertions at `positions` less each one the others imply the clause without."""
+            for position in list(positions):
+                rest = [other for other in positions if other != position]
+                if implied([assertions[other] for other in rest]):
+                    positions = rest
+            return [assertions[position] for position in positions]
+
+        justifying = next(([assertion] for assertion in assertions if implied([assertion])), None)
         if justifying is None:
-            raise Unsupported("no single assertion implies the input clause")
-        stated = [declarations, "(assert %s)" % justifying.sexpr()]
+            everything = list(range(len(assertions)))
+            if not implied(assertions):
+                raise Unsupported("the assertions do not imply the input clause")
+            justifying = needed(everything)
+            if not satisfiable(justifying):
+                # What is left refutes itself. Start again from assertions that have a model
+                # together: each one that the ones kept before it leave satisfiable, in the
+                # order of the input and then in the reverse order.
+                for order in (everything, everything[::-1]):
+                    kept = []
+                    for position in order:
+                        if satisfiable([assertions[other] for other in kept + [position]]):
+                            kept.append(position)
+                    if implied([assertions[position] for position in kept]):
+                        justifying = needed(sorted(kept))
+                        break
+                else:
+                    raise Unsupported("no satisfiable set of assertions was found that implies the input clause")
+        stated = [declarations] + ["(assert %s)" % assertion.sexpr() for assertion in justifying]
     else:
         stated = [_sexpr_text(entry) for entry in header if entry[0] in ("declare-sort", "define-sort")
                   or (entry[0] in ("declare-fun", "declare-const") and entry[-1] != "Proof")]
@@ -892,8 +934,11 @@ def isolate_log(source, entries, definitions, index, mutant=False):
     claim = _readable_smt([clause[0] if len(clause) == 1 else "(or %s)" % " ".join(clause)], declarations)[0] \
         if clause else "false"
     if kind == "assume":
-        why = "an input clause of Z3's CNF; the test derives it from one assertion of the case"
-        given = [_readable(justifying)]
+        why = "an input clause of Z3's CNF; the test derives it from %s" % (
+            "one assertion of the case" if len(justifying) == 1 else
+            "the %d assertions of the case that imply it together (Z3 left out the literals that "
+            "its units refute)" % len(justifying))
+        given = [_readable(assertion) for assertion in justifying]
     elif step[-1] == "rup":
         why = "rup: the clause follows by unit propagation from earlier clauses of the log"
         given = _readable_smt([_sexpr_text(formula(clause)) for clause in premises], declarations)
@@ -1015,7 +1060,7 @@ def plan(row, candidates):
                     skip, failure = None, dict(outcome="UNSUPPORTED", by="exporter", detail=str(error)[:300])
                 for route in ROUTES:
                     entry = dict(row=row["key"], index=index, test=case, route=route, mutant=mutant,
-                                 conclusion=_sexpr_text(entries[position])[:400], kind=kind, explanation=explained)
+                                 conclusion=_sexpr_text(entries[position]), kind=kind, explanation=explained)
                     if failure:
                         entry["result"] = failure
                     elif skip:
@@ -1025,24 +1070,30 @@ def plan(row, candidates):
                     jobs.append(entry)
             continue
         _, step = step
+        verified = row["kind"] == z3.Z3_OP_PR_ASSERTED and kind in ("atom over Bool", "or")
+        explanation = _explain_step(step, keep)
         for mutant in (False, True):
-            entry = dict(row=row["key"], index=index, test=case, route="scripts",
-                         conclusion=_conclusion(step).sexpr()[:400], mutant=mutant, kind=kind,
-                         explanation=_explain_step(step, keep))
+            entry = dict(row=row["key"], index=index, test=case,
+                         conclusion=_conclusion(step).sexpr(), mutant=mutant, kind=kind,
+                         explanation=explanation)
+            certificate = None
             try:
                 source, certificate = isolate(step, keep, mutant)
                 if mutant and _follows(source):
                     entry["skip"] = "the mutated claim still follows"
                 else:
                     entry["job"] = ("proof", source, certificate, mutant)
-            except Unsupported as error:
-                entry["result"] = dict(outcome="UNSUPPORTED", by="exporter", detail=str(error)[:300])
-            except z3.Z3Exception as error:
+            except (Unsupported, z3.Z3Exception) as error:
                 entry["result"] = dict(outcome="UNSUPPORTED", by="exporter", detail=str(error)[:300])
             except proof_certificate.ProofExportError as error:
                 entry["result"] = dict(outcome="UNSUPPORTED" if not mutant else "REJECTED",
                                        by="exporter", detail=str(error)[:300])
-            jobs.append(entry)
+            jobs.append(dict(entry, route="scripts"))
+            if verified and (certificate is None or certificate["fragment"] == "propositional"):
+                checked = dict(entry, route="verified")
+                if "job" in checked:
+                    checked["job"] = ("proof-verified", source, certificate, mutant)
+                jobs.append(checked)
     return jobs
 
 
@@ -1068,13 +1119,16 @@ def _route(item, route):
 
 
 def route_status(row, route):
-    """The status of a rule on a route, or N/A for the verified route on legacy proof rules."""
-    if route == "verified" and row["group"] != CLAUSE_GROUP:
-        return "N/A"
+    """The status of a rule over its routed instances, or N/A for unrouted legacy steps."""
     pairs = []
     for item in row["instances"]:
-        result = _route(item, route) or {}
+        result = _route(item, route)
+        if result is None and row["group"] != CLAUSE_GROUP:
+            continue
+        result = result or {}
         pairs.append((result.get("outcome"), (result.get("mutant") or {}).get("outcome")))
+    if not pairs and route == "verified" and row["group"] != CLAUSE_GROUP:
+        return "N/A"
     return _row_status(pairs)
 
 
@@ -1104,9 +1158,13 @@ def campaign(jobs=4, keys=None, selected=None):
         first["result"] = check(first["job"])
     os.environ["Z3_LEAN_SKIP_BUILD"] = "1"
     rest = [entry for entry in work if "result" not in entry]
-    with ProcessPoolExecutor(max_workers=jobs) as workers:
-        for entry, result in zip(rest, workers.map(check, [entry["job"] for entry in rest])):
-            entry["result"] = result
+    if jobs == 1:
+        for entry in rest:
+            entry["result"] = check(entry["job"])
+    elif rest:
+        with ProcessPoolExecutor(max_workers=jobs) as workers:
+            for entry, result in zip(rest, workers.map(check, [entry["job"] for entry in rest])):
+                entry["result"] = result
     results = []
     for row in rows:
         instances = {}
@@ -1129,12 +1187,13 @@ def campaign(jobs=4, keys=None, selected=None):
                       missed=missed[row["key"]], instances=instances)
         result["tests"] = [dict(name=name, description=test.get("description", ""),
                                 expect=test.get("expect") or {}, observed=observed(result, name),
+                                problems=problems(result, name, test.get("expect"),
+                                                  test.get("verified_instances", ()),
+                                                  test.get("required_classes", ())),
                                 shared_with=shared.get("%s/%s" % (row["slug"], name), []))
                            for name, path in tests(row).items()
                            if selected is None or "%s/%s" % (row["slug"], name) in selected
                            for test in [spec(path)]]
-        for test in result["tests"]:
-            test["problems"] = problems(result, test["name"], test["expect"])
         result["status"] = route_status(result, "scripts")
         result["verified"] = route_status(result, "verified")
         result["classes"] = classes(result)
@@ -1160,12 +1219,14 @@ def observed(row, name):
 _RANK = {"ACCEPT": 2, "PARTIAL": 1}
 
 
-def problems(row, name, expect):
+def problems(row, name, expect, verified_instances=(), required_classes=()):
     """Why a test does not meet its test.json: it misses its rule, a mutant was accepted, or a
-    class it expects is missing or below its expected status. An empty list when it passes."""
+    required class or verified instance was absent or did not meet its checker expectation."""
     if name in (row.get("missed") or {}):
         return ["%s: %s" % (name, row["missed"][name])]
     found, out = observed(row, name), []
+    for kind in sorted(set(required_classes) - found.get("scripts", {}).keys()):
+        out.append("%s: expected a proof step of class %s" % (name, kind))
     for route, by_kind in found.items():
         out += ["%s, %s / %s: UNSOUND, a mutant was accepted" % (name, route, kind)
                 for kind, status in by_kind.items() if status == "UNSOUND"]
@@ -1179,6 +1240,17 @@ def problems(row, name, expect):
                 details = [((_route(item, route) or {}).get("outcome"), ((_route(item, route) or {}).get("detail") or "")[:200])
                            for item in row["instances"] if item["test"] == name and item["kind"] == kind]
                 out.append("%s, %s / %s: expected %s, got %s %s" % (name, route, kind, wanted, got, details))
+    for conclusion in verified_instances:
+        results = [item.get("verified") or {} for item in row["instances"]
+                   if item["test"] == name and item["conclusion"] == conclusion]
+        if not results:
+            out.append("%s, verified instance %s: missing" % (name, conclusion))
+        for result in results:
+            mutant = result.get("mutant") or {}
+            if (result.get("outcome"), result.get("by")) != ("ACCEPTED", "z3check") or \
+                    mutant.get("outcome") != "REJECTED" or mutant.get("by") not in ("normalizer", "z3check"):
+                out.append("%s, verified instance %s: expected acceptance by z3check and a rejected mutant, "
+                           "got %s / %s" % (name, conclusion, result or "not routed", mutant or "not routed"))
     return out
 
 
@@ -1340,6 +1412,17 @@ def _short(key):
 _CELL, _ROW_HEIGHT, _CORE_RADIUS, _PANEL = 84, 66, 11, 420
 
 
+def _link(row, content, test=None, label=None):
+    """content as a link to a rule's directory of unit tests, or to one unit test's; the legend's
+    sample rule has no directory. label is the link's accessible name where its content has no
+    or shortened text (the page's script removes the <title> elements)."""
+    if not row["slug"]:
+        return content
+    url = "/".join([TESTS_URL, row["slug"]] + ([test["name"]] if test else []))
+    name = ' aria-label="%s"' % html.escape(label) if label else ""
+    return '<a href="%s" target="_blank"%s>%s</a>' % (html.escape(url), name, content)
+
+
 def _rule_core(x, y, row):
     """One inference rule: a core split by route, its unit tests as dots beside each half, its name."""
     parts = ['<g data-rule="%s"><title>%s</title>' % (html.escape(row["key"]), html.escape(_rule_tooltip(row))),
@@ -1361,20 +1444,27 @@ def _rule_core(x, y, row):
                  % (x, y + r + 14, _TEXT, html.escape(_short(row["key"])[:17])))
     parts.append("</g>")
     tests = row.get("tests") or []
+    if tests:
+        parts = [_link(row, "".join(parts), label="%s: scripts %s, verified checker %s"
+                       % (row["key"], row["status"], row.get("verified", "N/A")))]
     for side, route in ((-1, "scripts"), (1, "verified")):
         shown = [(test, _test_status(test, route)) for test in tests]
         shown = [(test, status) for test, status in shown if status]
         count = len(shown)
+        # Each dot has a larger transparent target, up to halfway to the next dot: a wider one
+        # would take the clicks on its neighbor.
+        target = min(3.5, (r + 4.5) * math.sin(math.pi / (2 * count))) if count else 0
         for k, (test, status) in enumerate(shown):
             # spread over the half circle of the route, from top to bottom
             angle = math.pi / 2 - (k + 0.5) * math.pi / count if count else 0
             dx, dy = (r + 4.5) * math.cos(angle) * side, -(r + 4.5) * math.sin(angle)
             stroke = ' stroke="#ffffff" stroke-width="0.8"' if test.get("problems") else ""
-            parts.append('<g data-rule="%s"><title>%s</title><circle cx="%.1f" cy="%.1f" r="3.5" fill="%s" '
+            parts.append(_link(row, '<g data-rule="%s"><title>%s</title><circle cx="%.1f" cy="%.1f" r="%.2f" fill="%s" '
                          'fill-opacity="0"/><circle cx="%.1f" cy="%.1f" r="1.9" fill="%s"%s/></g>'
                          % (html.escape("%s/%s %s" % (row["slug"], test["name"], route)),
-                            html.escape(_test_tooltip(row, test, route)), x + dx, y + dy, _BACKGROUND,
-                            x + dx, y + dy, _CORE.get(status) or _RING, stroke))
+                            html.escape(_test_tooltip(row, test, route)), x + dx, y + dy, target, _BACKGROUND,
+                            x + dx, y + dy, _CORE.get(status) or _RING, stroke), test,
+                               "%s/%s, %s: %s" % (row["slug"], test["name"], _ROUTE_NAMES[route], status)))
     return parts
 
 
@@ -1383,14 +1473,14 @@ def _legend(y):
     sample = dict(key="rule", status="ACCEPT", verified="PARTIAL",
                   tests=[dict(name="a", observed=dict(scripts={"c": "ACCEPT"}, verified={"c": "ACCEPT"})),
                          dict(name="b", observed=dict(scripts={"c": "ACCEPT"}, verified={"c": "FAIL"}))],
-                  slug="rule", description="", group="", instances=[], classes=[])
+                  slug="", description="", group="", instances=[], classes=[])
     parts = _rule_core(44, y, sample)
     text = [("One core per inference rule of the catalog, labeled with its name and clustered by group "
-             "(hover it for its classes and tests)."),
+             "(hover it for its classes and tests, click it for their directory)."),
             ("Left half: the scripts route, proof_to_lean.py writes a Lean proof and Lean's kernel checks it. "
              "Right half: the verified checker z3check, proved sound in Lean."),
             ("Dots: the rule's unit tests, one per test directory, beside the half of their route "
-             "(hover one for its input, steps and outcomes); white ring: does not meet its test.json.")]
+             "(hover one for its steps, click it for its input); white ring: does not meet its test.json.")]
     for i, line in enumerate(text):
         parts.append('<text x="%d" y="%d" font-size="14" fill="%s">%s</text>'
                      % (84, y - 14 + 19 * i, _TEXT, html.escape(line)))
@@ -1462,7 +1552,7 @@ def picture(data):
         return ", ".join("%d %s" % (counts[status], status.lower()) for status in STATUS_ORDER if counts[status])
 
     head = [
-        '<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d" role="img" '
+        '<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d" role="group" '
         'aria-labelledby="title description">' % (width, height, width, height),
         '<title id="title">Lean Arena: Z3 inference rules checked in Lean</title>',
         '<desc id="description">One core per inference rule, labeled and clustered by group. Left half: the '
@@ -1477,7 +1567,7 @@ def picture(data):
         % (_TEXT, html.escape(data["round"]), len(rows), sum(bool(row.get("tests")) for row in rows),
            _count(rows), _count(rows, True), _count(rows) - _count(rows, True)),
         '<text x="24" y="84" font-size="15" fill="%s">Rules on the scripts route: %s.</text>' % (_TEXT, tally("scripts")),
-        '<text x="24" y="106" font-size="15" fill="%s">Rules on the verified checker (clause-log rules only): %s.</text>'
+        '<text x="24" y="106" font-size="15" fill="%s">Rules on the verified checker: %s.</text>'
         % (_TEXT, tally("verified")),
     ] + _legend(156)
     return "\n".join(head + parts + ["</g>", "</svg>"]) + "\n"
@@ -1532,7 +1622,7 @@ def rule_table(data):
     for row in data["rows"]:
         kinds = row.get("classes") or []
         applicable = [entry for entry in kinds if entry["verified"] != "N/A"]
-        tests = ["<code%s>%s</code>" % (
+        tests = [_link(row, "<code%s>%s</code>", test) % (
                      ' class="bad" title="%s"' % html.escape("; ".join(test["problems"])) if test.get("problems")
                      else ' class="shared" title="%s"' % html.escape("input shared with " + ", ".join(test["shared_with"]))
                      if test.get("shared_with") else "", html.escape(test["name"]))
@@ -1574,7 +1664,7 @@ def page(data):
         "table{border-collapse:collapse;width:100%%}th,td{text-align:left;vertical-align:top;padding:4px 8px;"
         "border-bottom:1px solid #374151}th{position:sticky;top:0;background:%s}"
         ".s{display:inline-block;width:10px;height:10px;border-radius:50%%;margin-right:6px}"
-        "code{font-size:12px}code.bad{color:#fca5a5;text-decoration:underline dotted}code.shared{color:%s}"
+        "main a{color:inherit}code{font-size:12px}code.bad{color:#fca5a5;text-decoration:underline dotted}code.shared{color:%s}"
         "#filter{width:340px;padding:4px 8px;margin:8px 0 12px;background:#1f2937;color:%s;border:1px solid %s;"
         "border-radius:4px}</style>" % (_BACKGROUND, _TEXT, _TEXT, _RING, _BACKGROUND, _MUTED, _TEXT, _RING),
         "</head>", "<body>", picture(data), "<main>",
@@ -1609,7 +1699,9 @@ def section(data, rounds):
                  data["timestamp"][:16].replace("T", " ") + " UTC", (data["revision"] or "unknown")[:9],
                  data["z3_version"], data["lean_version"]),
              "",
-             "[![Z3 proof rules checked in Lean](doc/lean-arena/progress.svg)](doc/lean-arena/progress.html)",
+             "[![Z3 proof rules checked in Lean](doc/lean-arena/progress.svg)](%s)" % PUBLIC_PAGE,
+             "",
+             "Click the figure for the public page, where each rule and each dot leads to its unit tests.",
              "",
              "Each rule's unit tests are directories of their own, `%s/SLUG/TEST/` (an input, `input.smt2`, "
              "and what the test expects, `test.json`); within a rule, steps are "
@@ -1629,20 +1721,21 @@ def section(data, rounds):
     lines += ["| %s | %d | %d |" % (status, scripts[status], verified[status]) for status in STATUS_ORDER]
     covered = sum(bool(row["instances"]) for row in rows)
     gaps = [row for row in rows if not row["instances"]]
-    lines += ["| not applicable | 0 | %d |" % sum(row.get("verified", "N/A") == "N/A" for row in rows),
+    not_applicable = sum(row.get("verified", "N/A") == "N/A" for row in rows)
+    lines += ["| not applicable | 0 | %d |" % not_applicable,
               "", "Status: **ACCEPT**: every unit test of the rule checks and every mutant is rejected. "
               "**PARTIAL**: some unit tests check. **FAIL**: the route rejects them. **UNSUPPORTED**: the "
               "route does not handle the formulas or the rule yet (for example quantifiers, or bit-vectors "
               "and constant arrays in the verified checker). **NO CASE**: no test makes Z3 use the "
               "rule yet, a gap of "
               "the catalog. "
-              "**UNSOUND**: a mutant was accepted. The verified checker reads clause logs only, so it does not "
-              "apply to the rules of the legacy proof object.", "",
+              "**UNSOUND**: a mutant was accepted. The verified checker reads clause logs and selected "
+              "legacy proof steps. Verified statuses count only the instances sent to that route.", "",
               "Coverage of the catalog: %d of %d inference rules have a unit test (%d tests: %d aimed at their "
               "rule, %d with an input shared by several rules); the scripts accept %d of the rules, the verified "
-              "checker %d of the %d clause-log rules." % (
+              "checker %d of the %d applicable rules." % (
                   covered, len(rows), _count(rows), _count(rows, True), _count(rows) - _count(rows, True),
-                  scripts["ACCEPT"], verified["ACCEPT"], sum(row["group"] == CLAUSE_GROUP for row in rows)), ""]
+                  scripts["ACCEPT"], verified["ACCEPT"], len(rows) - not_applicable), ""]
     if gaps:
         lines += ["Rules without a unit test (add one to `%s/SLUG/TEST/`): %s." % (
             data.get("test_dir", "lean/python/data/arena/rules"),
@@ -1769,6 +1862,7 @@ def main(argv=None):
     commands.add_parser("report", help="regenerate LeanArena.md and the picture from results.json")
     args = parser.parse_args(argv)
     if args.command == "run":
+        build_z3check()
         rows, unlisted = campaign(args.jobs)
         now = datetime.now(timezone.utc).isoformat()
         data = dict(version=2, timestamp=now, round=args.round or now[:10], revision=_revision(),
@@ -1801,8 +1895,11 @@ def main(argv=None):
             print("recorded", name)
         for row in data["rows"]:  # the report shows the tests against their new test.json
             for test in row["tests"]:
-                test["expect"] = spec(TEST_DIR / row["slug"] / test["name"]).get("expect") or {}
-                test["problems"] = problems(row, test["name"], test["expect"])
+                fixture = spec(TEST_DIR / row["slug"] / test["name"])
+                test["expect"] = fixture.get("expect") or {}
+                test["problems"] = problems(row, test["name"], test["expect"],
+                                            fixture.get("verified_instances", ()),
+                                            fixture.get("required_classes", ()))
         RESULTS.write_text(json.dumps(data, indent=1) + "\n", encoding="utf-8")
         report()
     else:

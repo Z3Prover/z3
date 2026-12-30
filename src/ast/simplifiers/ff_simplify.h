@@ -113,6 +113,8 @@ public:
     ff_basic_simplifier(ast_manager &m, params_ref const &p, dependent_expr_state &s);
     char const *name() const override { return "ff-simplify"; }
     bool supports_proofs() const override { return true; }
+    void push() override { dependent_expr_simplifier::push(); m_impl->push(); }
+    void pop(unsigned n) override { m_impl->pop(n); dependent_expr_simplifier::pop(n); }
     void reduce() override;
     void collect_statistics(statistics &st) const override;
     void reset_statistics() override;

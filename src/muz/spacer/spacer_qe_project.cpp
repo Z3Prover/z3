@@ -39,8 +39,6 @@ Author:
 #include "muz/spacer/spacer_qe_project.h"
 
 namespace spacer_qe {
-bool is_partial_eq(app *a);
-
 /**
  * \brief utility class for partial equalities
  *
@@ -48,9 +46,8 @@ bool is_partial_eq(app *a);
  * I holds iff (Forall i. i \not\in I => a[i] == b[i]); in other words, it is a
  *   restricted form of the extensionality axiom
  *
- * using this class, we denote (a =I b) as f(a,b,i0,i1,...)
- *   where f is an uninterpreted predicate with name PARTIAL_EQ and
- *   I = {i0,i1,...}
+ * using this class, we denote (a =I b) as OP_PEQ(a,b,i0,i1,...),
+ *   where I = {i0,i1,...}.
  */
 class peq {
     ast_manager &m;
@@ -58,14 +55,11 @@ class peq {
     expr_ref m_rhs;
     unsigned m_num_indices;
     expr_ref_vector m_diff_indices;
-    func_decl_ref m_decl; // the partial equality declaration
     app_ref m_peq;        // partial equality application
     app_ref m_eq;         // equivalent std equality using def. of partial eq
     array_util m_arr_u;
 
   public:
-    static const char *PARTIAL_EQ;
-
     peq(app *p, ast_manager &m);
 
     peq(expr *lhs, expr *rhs, unsigned num_indices, expr *const *diff_indices,
@@ -83,13 +77,11 @@ class peq {
                bool stores_on_rhs = true);
 };
 
-const char *peq::PARTIAL_EQ = "partial_eq";
-
 peq::peq(app *p, ast_manager &m)
     : m(m), m_lhs(p->get_arg(0), m), m_rhs(p->get_arg(1), m),
       m_num_indices(p->get_num_args() - 2), m_diff_indices(m),
-      m_decl(p->get_decl(), m), m_peq(p, m), m_eq(m), m_arr_u(m) {
-    VERIFY(is_partial_eq(p));
+      m_peq(p, m), m_eq(m), m_arr_u(m) {
+    VERIFY(m_arr_u.is_peq(p));
     SASSERT(m_arr_u.is_array(m_lhs) && m_arr_u.is_array(m_rhs) &&
             ast_eq_proc()(m_lhs->get_sort(), m_rhs->get_sort()));
     for (unsigned i = 2; i < p->get_num_args(); ++i) {
@@ -100,18 +92,10 @@ peq::peq(app *p, ast_manager &m)
 peq::peq(expr *lhs, expr *rhs, unsigned num_indices, expr *const *diff_indices,
          ast_manager &m)
     : m(m), m_lhs(lhs, m), m_rhs(rhs, m), m_num_indices(num_indices),
-      m_diff_indices(m), m_decl(m), m_peq(m), m_eq(m), m_arr_u(m) {
+      m_diff_indices(m), m_peq(m), m_eq(m), m_arr_u(m) {
     SASSERT(m_arr_u.is_array(lhs) && m_arr_u.is_array(rhs) &&
             ast_eq_proc()(lhs->get_sort(), rhs->get_sort()));
-    ptr_vector<sort> sorts;
-    sorts.push_back(m_lhs->get_sort());
-    sorts.push_back(m_rhs->get_sort());
-    for (unsigned i = 0; i < num_indices; ++i) {
-        sorts.push_back(diff_indices[i]->get_sort());
-        m_diff_indices.push_back(diff_indices[i]);
-    }
-    m_decl = m.mk_func_decl(symbol(PARTIAL_EQ), sorts.size(), sorts.data(),
-                            m.mk_bool_sort());
+    m_diff_indices.append(num_indices, diff_indices);
 }
 
 void peq::lhs(expr_ref &result) { result = m_lhs; }
@@ -132,7 +116,7 @@ void peq::mk_peq(app_ref &result) {
         for (auto idx : m_diff_indices) 
             args.push_back(idx);
         
-        m_peq = m.mk_app(m_decl, args.size(), args.data());
+        m_peq = m_arr_u.mk_peq(args.size(), args.data());
     }
     result = m_peq;
 }
@@ -156,10 +140,6 @@ void peq::mk_eq(app_ref_vector &aux_consts, app_ref &result,
         m_eq = m.mk_eq(lhs, rhs);
     }
     result = m_eq;
-}
-
-bool is_partial_eq(app *a) {
-    return a->get_decl()->get_name() == peq::PARTIAL_EQ;
 }
 
 } // namespace spacer_qe

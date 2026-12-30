@@ -187,6 +187,9 @@ namespace euf {
         clear_propagation_queue();
         dependent_expr_simplifier::pop(n);
         m_egraph.pop(n);
+        // The rewriter caches unfoldings of recursive functions. A function defined in a popped
+        // scope can be defined again with the same name and signature but another body.
+        m_rewriter.reset();
         if (m_side_condition_solver)
             m_side_condition_solver->pop(n);
     }

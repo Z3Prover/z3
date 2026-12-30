@@ -18,11 +18,16 @@ Revision History:
 --*/
 
 #include "util/mpz.h"
+#include "util/mpn.h"
 #include "util/rational.h"
 #include "util/timeit.h"
 #include "util/scoped_numeral.h"
+#include <algorithm>
 #include <iostream>
 #include <climits>
+#include <random>
+#include <string>
+#include <vector>
 
 static void tst1() {
     synch_mpz_manager m;
@@ -524,7 +529,171 @@ static void tst_hash_small_big_bug() {
     ENSURE(a.hash() == rational(-1).hash());
 }
 
+// mpn_manager::mul picks a schoolbook, a 64-bit limb or a Karatsuba path by operand size.
+// Compare each path with a plain schoolbook product over 32-bit limbs.
+static void mpn_mul_reference(mpn_digit const* a, unsigned la, mpn_digit const* b, unsigned lb, mpn_digit* c) {
+    for (unsigned i = 0; i < la + lb; ++i)
+        c[i] = 0;
+    for (unsigned j = 0; j < lb; ++j) {
+        uint64_t carry = 0;
+        for (unsigned i = 0; i < la; ++i) {
+            uint64_t t = static_cast<uint64_t>(a[i]) * b[j] + c[i + j] + carry;
+            c[i + j] = static_cast<mpn_digit>(t);
+            carry = t >> 32;
+        }
+        c[j + la] = static_cast<mpn_digit>(carry);
+    }
+}
+
+static void tst_mpn_mul() {
+    mpn_manager m;
+    std::mt19937 rng(17);
+    unsigned zero_top = 0;
+    auto fill = [&](std::vector<mpn_digit>& v, unsigned kind) {
+        for (auto& d : v) {
+            switch (kind) {
+            case 0: d = rng(); break;
+            case 1: d = UINT_MAX; break;
+            case 2: d = (rng() % 3 == 0) ? 0 : ((rng() % 2) ? UINT_MAX : rng()); break;
+            default: d = 0; break;
+            }
+        }
+        v.back() = kind == 2 ? 1 : (v.back() | 0x80000000u);
+    };
+    auto check = [&](unsigned la, unsigned lb) {
+        std::vector<mpn_digit> a(la), b(lb), c(la + lb), r(la + lb);
+        auto mul_and_compare = [&](std::vector<mpn_digit> const& x, std::vector<mpn_digit> const& y) {
+            for (unsigned i = 0; i < c.size(); ++i)
+                c[i] = ~r[i];
+            m.mul(x.data(), static_cast<unsigned>(x.size()), y.data(), static_cast<unsigned>(y.size()), c.data());
+            ENSURE(c == r);
+        };
+        for (unsigned kind = 0; kind < 4; ++kind) {
+            // kind 2 has top limb 1; paired with kind 3 (top bit only) the top result limb is 0
+            fill(a, kind);
+            fill(b, (kind + 1) % 4);
+            mpn_mul_reference(a.data(), la, b.data(), lb, r.data());
+            zero_top += r.back() == 0;
+            mul_and_compare(a, b);
+            mul_and_compare(b, a);
+        }
+    };
+    for (unsigned la = 1; la <= 40; ++la)
+        for (unsigned lb = 1; lb <= la; ++lb)
+            check(la, lb);
+    unsigned large[][2] = { {64, 64}, {97, 96}, {128, 128}, {200, 13}, {257, 129}, {300, 300}, {500, 5}, {700, 24} };
+    for (auto const& s : large)
+        check(s[0], s[1]);
+    ENSURE(zero_top > 0);
+}
+
+static std::string mpn_to_string_reference(mpn_digit const* a, unsigned lng) {
+    std::vector<mpn_digit> tmp(a, a + lng);
+    while (!tmp.empty() && tmp.back() == 0)
+        tmp.pop_back();
+    if (tmp.empty())
+        return "0";
+    std::string out;
+    while (!tmp.empty()) {
+        uint64_t rem = 0;
+        for (size_t i = tmp.size(); i-- > 0; ) {
+            uint64_t cur = (rem << 32) | tmp[i];
+            tmp[i] = static_cast<mpn_digit>(cur / 10);
+            rem = cur % 10;
+        }
+        out.push_back(static_cast<char>('0' + rem));
+        while (!tmp.empty() && tmp.back() == 0)
+            tmp.pop_back();
+    }
+    std::reverse(out.begin(), out.end());
+    return out;
+}
+
+static void tst_mpn_to_string() {
+    mpn_manager m;
+    auto check_limbs = [&](std::vector<mpn_digit> const& v, std::string const& expected) {
+        std::vector<char> buf(expected.size() + 32, 'X');
+        char* r = m.to_string(v.data(), static_cast<unsigned>(v.size()), buf.data(), static_cast<unsigned>(buf.size()));
+        ENSURE(r == buf.data());
+        ENSURE(std::string(r) == expected);
+        // Exact-fit buffer check with trailing sentinel
+        unsigned exact = static_cast<unsigned>(expected.size() + 1);
+        std::vector<char> tight(exact + 4, '#');
+        m.to_string(v.data(), static_cast<unsigned>(v.size()), tight.data(), exact);
+        ENSURE(std::string(tight.data()) == expected);
+        ENSURE(tight[exact] == '#');
+        // Truncated buffer safety check (never writes past lbuf - 1)
+        if (exact > 2) {
+            unsigned trunc = exact / 2;
+            std::vector<char> small(trunc + 4, '#');
+            m.to_string(v.data(), static_cast<unsigned>(v.size()), small.data(), trunc);
+            ENSURE(small[trunc - 1] == '\0');
+            ENSURE(small[trunc] == '#');
+            ENSURE(std::string(small.data()) == expected.substr(0, trunc - 1));
+        }
+    };
+
+    // Zero, empty, and leading-zero edge cases
+    {
+        char b[8] = "XXXXXXX";
+        m.to_string(nullptr, 0, b, 2);
+        ENSURE(std::string(b) == "0");
+        ENSURE(b[2] == 'X');
+        char b1[4] = "XXX";
+        m.to_string(nullptr, 0, b1, 1);
+        ENSURE(b1[0] == '\0' && b1[1] == 'X');
+    }
+    check_limbs({0}, "0");
+    check_limbs({0, 0}, "0");
+    check_limbs({0, 0, 0, 0}, "0");
+    check_limbs({1}, "1");
+    check_limbs({9}, "9");
+    check_limbs({10}, "10");
+    check_limbs({99}, "99");
+    check_limbs({100}, "100");
+    check_limbs({999999999u}, "999999999");
+    check_limbs({1000000000u}, "1000000000");
+    check_limbs({1000000001u}, "1000000001");
+    check_limbs({UINT_MAX}, "4294967295");
+    check_limbs({42, 0, 0}, "42");
+    check_limbs({0, 1}, "4294967296");
+    check_limbs({0, 1, 0, 0}, "4294967296");
+    check_limbs({UINT_MAX, UINT_MAX}, "18446744073709551615");
+    check_limbs({0, 0, 1}, "18446744073709551616");
+    // Exact powers of 10^9 boundaries (testing inner zero-padded chunks)
+    {
+        uint64_t e18 = 1000000000000000000ull;
+        check_limbs({static_cast<mpn_digit>(e18), static_cast<mpn_digit>(e18 >> 32)}, "1000000000000000000");
+        check_limbs({static_cast<mpn_digit>(e18 - 1), static_cast<mpn_digit>((e18 - 1) >> 32)}, "999999999999999999");
+        check_limbs({static_cast<mpn_digit>(e18 + 1), static_cast<mpn_digit>((e18 + 1) >> 32)}, "1000000000000000001");
+    }
+    // Powers of 2^k and 2^k - 1 across stack (<=64) and heap (>64) limbs
+    for (unsigned k : {1u, 31u, 32u, 33u, 63u, 64u, 65u, 96u, 128u, 256u, 512u, 2048u, 2080u, 4096u}) {
+        unsigned limbs = k / 32 + 1;
+        std::vector<mpn_digit> p2(limbs, 0);
+        p2[k / 32] = 1u << (k % 32);
+        check_limbs(p2, mpn_to_string_reference(p2.data(), limbs));
+        std::vector<mpn_digit> pm1(limbs, 0);
+        for (unsigned i = 0; i < k / 32; ++i) pm1[i] = UINT_MAX;
+        if (k % 32) pm1[k / 32] = (1u << (k % 32)) - 1u;
+        check_limbs(pm1, mpn_to_string_reference(pm1.data(), limbs));
+    }
+    // Random multi-limb coverage across stack and heap paths
+    std::mt19937 rng(2026);
+    for (unsigned lng : {1u, 2u, 3u, 4u, 8u, 16u, 32u, 63u, 64u, 65u, 72u, 128u, 256u}) {
+        for (unsigned t = 0; t < 16; ++t) {
+            std::vector<mpn_digit> v(lng);
+            for (unsigned i = 0; i < lng; ++i)
+                v[i] = (t % 4 == 0 && i + 1 < lng) ? 0u : rng();
+            if (t % 4 == 1 && lng > 1) v[lng - 1] = 0;
+            check_limbs(v, mpn_to_string_reference(v.data(), lng));
+        }
+    }
+}
+
 void tst_mpz() {
+    tst_mpn_mul();
+    tst_mpn_to_string();
     tst_hash_small_big_bug();
     disable_trace("mpz");
     enable_trace("mpz_2k");

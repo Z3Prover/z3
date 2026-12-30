@@ -1,0 +1,6 @@
+(declare-fun P (Int) Bool)
+(declare-const g Bool)
+(assert (= (! (exists ((x Int)) (P x)) :lblpos L) g))
+(assert (P 0))
+(assert (not g))
+(check-sat)

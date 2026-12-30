@@ -4,7 +4,9 @@
 # Dependency-free tests for the Markdown summary of scripts/ci_lean_proofs.sh.
 ############################################
 import json
+import math
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -13,7 +15,7 @@ import unittest
 _ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(_ROOT / "scripts"))
 import lean_proof_summary  # noqa: E402
-from lean_arena_page import page  # noqa: E402
+from lean_arena_page import gaps, page, rule_graphic, ONE_ROUTE, REJECTED, UNTESTED  # noqa: E402
 
 _UNITTEST_LOG = """\
 test_a (test_proof_to_lean_uf.TestUF.test_a) ... ok
@@ -159,33 +161,136 @@ class TestLeanProofSummary(unittest.TestCase):
 
     def test_public_page_keeps_gaps_and_failed_cases_without_private_details(self):
         records = [
-            dict(key="rewrite <x>", group="Legacy", status="PARTIAL", verified="N/A",
-                 tests=[dict(name="internal case name", problems=["internal case detail"],
+            dict(key="rewrite <x>", slug="rewrite-x", group="Legacy", status="PARTIAL", verified="N/A",
+                 tests=[dict(name="case-name", problems=["internal case detail"],
                              observed=dict(scripts={"a": "ACCEPT", "b": "FAIL"}))]),
-            dict(key="log rup", group="Clause log (sat.smt)", status="NO CASE", verified="NO CASE", tests=[]),
+            dict(key="log rup", slug="log-rup", group="Clause log (sat.smt)", status="NO CASE", verified="NO CASE", tests=[]),
             dict(key="th-lemma arith farkas", group="Theory lemmas", status="NO CASE", verified="N/A", tests=[]),
         ]
-        html = page(records, "abc123", 42, "2026-12-17 02:00 UTC")
-        self.assertIn("0/1 cases passed", html)
+        html = page({"timestamp": "2026-12-16T21:00:00.5-05:00", "rows": records}, "abc123")
+        self.assertIn("0/1 cases as expected", html)
         self.assertIn("<code>rewrite &lt;x&gt;</code>", html)
-        self.assertIn("<td>0/0</td><td>NO CASE</td><td>NO CASE</td>", html)
-        self.assertIn("https://github.com/Z3Prover/z3/actions/runs/42", html)
+        self.assertIn("Measured 2026-12-17 02:00 UTC", html)
+        self.assertIn('"https://github.com/Z3Prover/z3/blob/abc123/lean/arena/results.json"', html)
         self.assertLess(html.index('<figure class="coverage"'), html.index("<h1>"))
         self.assertLess(html.index("</figure>"), html.index("Each disk is one inference rule"))
         self.assertLess(html.index("</figure>"), html.index("<table>"))
         self.assertIn('data-rule="rewrite &lt;x&gt;"', html)
         self.assertIn("Lean scripts PARTIAL, verified checker N/A", html)
-        self.assertIn("Case 1, Lean scripts: PARTIAL; expectations not met", html)
+        self.assertIn("Case 1 (case-name), Lean scripts: PARTIAL; expectations not met", html)
         figure, table = html.split("</figure>", 1)
-        for key, label in (("log rup", "rup"), ("th-lemma arith farkas", "arith farkas")):
-            self.assertIn(f'data-rule="{key}"', figure)
-            self.assertIn(f'<code>{label}</code>', figure)
-            self.assertIn(f'title="{key}"><code>{label}</code>', table)
-        self.assertIn('stroke-dasharray="3 3"', html)
-        self.assertNotIn("internal case name", html)
+        results = table[table.index("Results by rule"):]
+        for key in ("log rup", "th-lemma arith farkas"):  # without a unit test: only named, as a gap
+            self.assertNotIn(key, figure + results)
+            self.assertIn(f"<code>{key}</code>", table)
+        self.assertIn("unit tests of 1 of the 3 inference rules", html)
+        for group in ("Legacy", "Clause log (sat.smt)", "Theory lemmas"):  # the page has no topics
+            self.assertNotIn(group, html)
+        rule = "https://github.com/Z3Prover/z3/tree/abc123/lean/python/data/arena/rules/rewrite-x"
+        case = "Case 1 (case-name), Lean scripts: PARTIAL; expectations not met"
+        self.assertIn(f'<a href="{rule}/case-name" aria-label="{case}"><g><title>{case}</title>', figure)
+        self.assertIn(f'<a href="{rule}" aria-label="Tests of rewrite &lt;x&gt;"><path', figure)
+        self.assertIn(f'<a href="{rule}"><code>', figure)  # the disk's label
+        self.assertNotIn('role="img"', figure)  # it would hide the links from screen readers
+        self.assertIn(f'<td><a href="{rule}">0/1</a></td>', table)
+        self.assertNotIn("rules/log-rup", html)  # no directory without a test
         self.assertNotIn("internal case detail", html)
-        with self.assertRaisesRegex(ValueError, "no per-rule results"):
-            page([], "abc123", 42, "2026-12-17 02:00 UTC")
+        with self.assertRaisesRegex(ValueError, "have no rules"):
+            page({"timestamp": "2026-12-17T02:00:00+00:00", "rows": []}, "abc123")
+
+    def test_public_page_counts_what_lean_accepts_apart_from_expectations(self):
+        observed = [dict(scripts={"a": "ACCEPT"}, verified={"a": "ACCEPT"}), dict(scripts={"a": "ACCEPT"}),
+                    dict(scripts={"a": "UNSUPPORTED"}, verified={"a": "ACCEPT"}),
+                    dict(scripts={"a": "ACCEPT", "b": "FAIL"}), dict(scripts={"a": "UNSUPPORTED"}), {}]
+        rule = dict(key="mp", slug="mp", group="Legacy", status="PARTIAL", verified="PARTIAL",
+                    tests=[dict(name=f"t{i}", problems=[], observed=o) for i, o in enumerate(observed)])
+        html = page({"timestamp": "2026-12-17T02:00:00+00:00", "rows": [rule]}, "abc123")
+        self.assertIn("<strong>2 of 6 cases fully accepted by Lean</strong>, 2 in part,\n2 not at all.", html)
+        self.assertIn("6/6 cases as expected", html)
+        table = html[html.index("<table>"):]
+        self.assertLess(table.index("Accepted by Lean</th>"), table.index("as expected"))
+        self.assertIn("<td>2/6</td><td><a ", table)
+
+    def test_public_page_shows_missed_expectations_only_if_there_are_any(self):
+        def html(*problems):
+            tests = [dict(name=f"t{i}", problems=p, observed=dict(scripts={"step": "ACCEPT"}))
+                     for i, p in enumerate(problems)]
+            return page({"timestamp": "2026-12-17T02:00:00+00:00", "rows": [
+                dict(key="a<b", slug="a", group="Legacy", status="ACCEPT", verified="N/A", tests=tests)]}, "abc123")
+
+        fine = html([], [])
+        for text in ('class="missed"', "red ring", "#ef4444"):
+            self.assertNotIn(text, fine)
+        missed = html([], ["internal detail"])
+        self.assertIn("<strong>1 case missed expectations</strong>", missed)
+        self.assertIn("a&lt;b: t1</a>", missed)
+        self.assertNotIn("a&lt;b: t0</a>", missed)
+        self.assertNotIn("internal detail", missed)
+        self.assertIn("A red ring marks", missed)
+        self.assertEqual(missed.count('stroke="#ef4444"'), 1)
+        self.assertLess(missed.index('class="missed"'), missed.index('class="coverage"'))
+
+    def test_public_page_draws_the_verified_benchmarks(self):
+        family = dict(total=2, verified=1, rules={"log rup": 1}, benchmarks=[
+            ["a.smt2", "lean-verified", {"log rup": 3}, ""], ["b.smt2", "timeout", None, "</script><b>"]])
+        benchmarks = dict(timestamp="2026-12-30T02:07:12+00:00", revision="0123456789abcdef", formats=[
+            dict(key="log", title="Clause log", families={"QF_UF": family},
+                 layout=dict(nodes={"QF_UF": [0, 0], "log rup": [9, 9]}, edges=[["QF_UF", "log rup", "M0 0L9 9"]]))])
+        results = {"timestamp": "2026-12-17T02:00:00+00:00", "rows": [
+            dict(key="log rup", slug="log-rup", group="Legacy", status="ACCEPT", verified="ACCEPT",
+                 tests=[dict(name="t", problems=[], observed={})])]}
+        html = page(results, "abc123", benchmarks)
+        self.assertIn("Clause log: 1 of 2 benchmarks verified", html)
+        self.assertIn('id="graph-log"', html)
+        data = html.split('id="graph-data">', 1)[1].split("</script>", 1)[0]
+        self.assertEqual(json.loads(data)["formats"], benchmarks["formats"])
+        self.assertTrue(json.loads(data)["tests"]["log rup"].endswith("/abc123/lean/python/data/arena/rules/log-rup"))
+        self.assertNotIn("graph-data", page(results, "abc123"))
+
+    def test_public_page_groups_the_gaps_by_their_reason(self):
+        def rule(key, status, verified, *steps):
+            return dict(key=key, slug=key, group="Legacy", status=status, verified=verified, instances=list(steps),
+                        tests=[dict(name="t", problems=[], observed={})] if steps else [])
+
+        accepted, rejected = dict(outcome="ACCEPTED"), dict(outcome="REJECTED", detail="bad premises at node 7")
+        quantified = dict(outcome="UNSUPPORTED", detail="quantified formulas: the Lean checker states others only")
+        unknown = dict(outcome="UNSUPPORTED", detail="something <new>")
+        records = [rule("mp", "PARTIAL", "N/A", accepted, quantified), rule("der", "UNSUPPORTED", "N/A", quantified),
+                   rule("trans", "PARTIAL", "N/A", accepted, rejected), rule("goal", "NO CASE", "N/A"),
+                   rule("log bv", "UNSUPPORTED", "ACCEPT", dict(quantified, verified=accepted)),  # one route is enough
+                   rule("log x", "UNSUPPORTED", "UNSUPPORTED", dict(quantified, verified=unknown))]
+        found = {reason: ([r["key"] for r in none], [r["key"] for r in some]) for reason, none, some in gaps(records)}
+        self.assertEqual(found.pop("something <new>"), (["log x"], []))
+        self.assertEqual(found.pop(REJECTED), ([], ["trans"]))
+        self.assertEqual(found.pop(ONE_ROUTE), ([], ["mp", "trans"]))
+        self.assertEqual(found.pop(UNTESTED), (["goal"], []))
+        (reason, rules), = found.items()
+        self.assertIn("Quantified formulas", reason)
+        self.assertEqual(rules, (["der"], ["mp"]))
+        html = page({"timestamp": "2026-12-17T02:00:00+00:00", "rows": records}, "abc123")
+        self.assertIn("something &lt;new&gt;", html)
+        self.assertLess(html.index("What Lean cannot check yet"), html.index("Results by rule"))
+
+    def test_public_page_is_rendered_from_the_recorded_results(self):
+        results = _ROOT / "lean/arena/results.json"
+        run = subprocess.run([sys.executable, str(_ROOT / "scripts/lean_arena_page.py"), str(results), "--revision", "abc123"],
+                             capture_output=True, text=True, check=True)
+        for rule in json.loads(results.read_text(encoding="utf-8"))["rows"]:
+            for test in rule["tests"]:
+                self.assertIn(f"/{rule['slug']}/{test['name']}\"", run.stdout)
+
+    def test_no_click_target_of_an_arena_dot_covers_another_dot(self):
+        observed = {route: {"c": "ACCEPT"} for route in ("scripts", "verified")}
+        for count in (1, 7, 18, 30):
+            rule = {"key": "rewrite", "slug": "rewrite", "group": "Rewriting", "status": "ACCEPT", "verified": "ACCEPT",
+                    "tests": [{"name": f"t{i}", "observed": observed, "problems": []} for i in range(count)]}
+            targets = [tuple(map(float, found)) for found in re.findall(
+                r'<circle cx="([\d.]+)" cy="([\d.]+)" r="([\d.]+)" fill-opacity="0"/>', rule_graphic(rule, "abc123"))]
+            with self.subTest(count=count):
+                self.assertEqual(len(targets), 2 * count)
+                for i, (x, y, radius) in enumerate(targets):
+                    self.assertLess(radius, min(math.dist((x, y), other[:2])
+                                                for j, other in enumerate(targets) if j != i))
 
     def test_uncertified_probe_inputs_do_not_fail_the_run_but_defects_are_listed(self):
         bench = str(self.corpus / "QF_LIA" / "%s.smt2")

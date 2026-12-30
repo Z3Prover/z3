@@ -107,10 +107,7 @@ void static_features::reset() {
 }
 
 void static_features::flush_cache() {
-    m_expr2depth.reset(); 
-    m_expr2or_and_depth.reset();
     m_expr2ite_depth.reset();
-    m_expr2formula_depth.reset();
 }
 
 
@@ -462,31 +459,18 @@ void static_features::post_process(expr * e, bool form_ctx, bool or_and_ctx, boo
 
     mark_post(e);
 
-    if (is_quantifier(e)) {
-        expr * body = to_quantifier(e)->get_expr();
-        set_depth(e, get_depth(body)+1);
+    if (is_quantifier(e))
         return;
-    }
-
-    unsigned depth = 0;
-    unsigned ite_depth = 0;
 
     auto [form_ctx_new, or_and_ctx_new, ite_ctx_new] = new_ctx(e);
 
-    for (expr* arg : *to_app(e)) {
-        m.is_not(arg, arg);
-        SASSERT(is_marked_post(arg));
-        depth        = std::max(depth, get_depth(arg));
-        if (ite_ctx_new)
-            ite_depth    = std::max(ite_depth, get_ite_depth(arg));
-    }
-
-    depth++;
-    set_depth(e, depth);
-    if (depth > m_max_depth)
-        m_max_depth = depth;
-    
     if (ite_ctx_new) {
+        unsigned ite_depth = 0;
+        for (expr* arg : *to_app(e)) {
+            m.is_not(arg, arg);
+            SASSERT(is_marked_post(arg));
+            ite_depth = std::max(ite_depth, get_ite_depth(arg));
+        }
         ite_depth++;
         if (!ite_ctx) {
             m_num_ite_trees++;
@@ -546,6 +530,7 @@ void static_features::process_root(expr * e) {
         return;
     }
     m_num_roots++;
+    m_max_depth = std::max(m_max_depth, get_depth(e));
     if (m.is_or(e)) {
         mark_post(e);
         m_num_clauses++;
@@ -554,19 +539,13 @@ void static_features::process_root(expr * e) {
         m_sum_clause_size += num_args;
         if (num_args == 2)
             m_num_bin_clauses++;
-        unsigned depth = 0;
         for (unsigned i = 0; i < num_args; ++i) {
             expr * arg = to_app(e)->get_arg(i);
             if (m.is_not(arg))
                 arg = to_app(arg)->get_arg(0);
             add_process(arg, true, true, false);
             process_all();
-            depth        = std::max(depth, get_depth(arg));
         }
-        depth++;
-        set_depth(e, depth);
-        if (depth > m_max_depth)
-            m_max_depth = depth;
         return;
     }
     if (!is_gate(e)) {

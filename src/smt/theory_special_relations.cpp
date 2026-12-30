@@ -23,6 +23,7 @@ Notes:
 #include "ast/reg_decl_plugins.h"
 #include "ast/datatype_decl_plugin.h"
 #include "ast/recfun_decl_plugin.h"
+#include "ast/bv_decl_plugin.h"
 #include "ast/ast_pp.h"
 #include "ast/ast_util.h"
 #include "ast/rewriter/recfun_replace.h"
@@ -67,16 +68,29 @@ namespace smt {
             m_graph.init_var(m_uf.mk_var());
     }
 
-    bool theory_special_relations::relation::new_eq_eh(literal l, theory_var v1, theory_var v2) {
-        literal_vector ls;
-        ls.push_back(l);        
-        return new_eq_eh(ls, v1, v2);
+    // Union by size links roots, which need not be the arguments of the atom or equality.
+    // Keep the actual endpoints and the graph edge with its justification on the same trail.
+    void theory_special_relations::relation::merge_plo(edge_id e) {
+        theory_var v1 = m_graph.get_source(e), v2 = m_graph.get_target(e);
+        if (m_uf.find(v1) == m_uf.find(v2))
+            return;
+        m_uf.merge(v1, v2);
+        m_plo_links.reserve(m_uf.get_num_vars());
+        m_plo_links[v1].push_back({ v2, e });
+        m_plo_links[v2].push_back({ v1, e });
+        m_ufctx.get_trail_stack().push(push_back2_trail(m_plo_links, v1));
+        m_ufctx.get_trail_stack().push(push_back2_trail(m_plo_links, v2));
     }
 
     bool theory_special_relations::relation::new_eq_eh(literal_vector const& ls, theory_var v1, theory_var v2) {
         ensure_var(v1);
         ensure_var(v2);
-        return m_graph.add_non_strict_edge(v1, v2, ls) && m_graph.add_non_strict_edge(v2, v1, ls);
+        // Equal elements belong to the same PLO component. Either direction
+        // carries the full explanation of the equality, including derived equalities.
+        edge_id e = m_graph.add_edge(v1, v2, s_integer(0), ls);
+        if (m_property == sr_plo)
+            merge_plo(e);
+        return m_graph.enable_edge(e) && m_graph.add_non_strict_edge(v2, v1, ls);
     }
 
     std::ostream& theory_special_relations::relation::display(theory_special_relations const& th, std::ostream& out) const {
@@ -163,7 +177,7 @@ namespace smt {
                 unsigned lim = i < m_eqs_lim.size() ? m_eqs_lim[i] : m_eqs.size();
                 for (; j < lim; ++j) {
                     auto const& e = m_eqs[j];
-                    r->new_eq_eh(e.m_eq, e.m_v1, e.m_v2);
+                    r->new_eq_eh(e.m_lits, e.m_v1, e.m_v2);
                 }
                 if (i < m_atoms_lim.size())
                     r->push();
@@ -197,17 +211,42 @@ namespace smt {
     }
 
     void theory_special_relations::new_eq_eh(theory_var v1, theory_var v2) {
-        expr* t1 = get_expr(v1);
-        expr* t2 = get_expr(v2);
-        literal eq = mk_eq(t1, t2, false);
-        m_eqs.push_back({ eq, v1, v2 });
+        enode* x = get_enode(v1);
+        enode* y = get_enode(v2);
+        SASSERT(x->get_root() == y->get_root());
+        literal eq = mk_eq(x->get_expr(), y->get_expr(), false);
+        // mk_eq can simplify an equality of provably distinct terms to false.
+        // Report the merge itself in that case, since there is no atom to assign.
+        if (eq == false_literal) {
+            enode_pair p(x, y);
+            ctx.set_conflict(ctx.mk_justification(
+                ext_theory_conflict_justification(get_id(), ctx, 0, nullptr, 1, &p)));
+            return;
+        }
+        // Congruence closure has merged x and y, but only a congruent equality
+        // may have been assigned so far. A Boolean equivalence can also be pending.
+        if (ctx.get_assignment(eq) != l_true) {
+            // Match the argument order chosen by mk_eq in the proof.
+            if (to_app(ctx.bool_var2expr(eq.var()))->get_arg(0) != x->get_expr())
+                std::swap(x, y);
+            ctx.assign(eq, ctx.mk_justification(eq_propagation_justification(x, y)));
+            if (ctx.inconsistent())
+                return;
+        }
+        add_equality(literal_vector(1, eq), v1, v2);
+    }
+
+    // Keep the same premises for existing relations and for replay in internalize_atom.
+    void theory_special_relations::add_equality(literal_vector lits, theory_var v1, theory_var v2, relation* source) {
+        SASSERT(all_of(lits, [&](literal l) { return ctx.get_assignment(l) == l_true; }));
         for (auto const& kv : m_relations) {
             relation& r = *kv.m_value;
-            if (!r.new_eq_eh(eq, v1, v2)) {
+            if (&r != source && !r.new_eq_eh(lits, v1, v2)) {
                 set_neg_cycle_conflict(r);
                 break;
             }
         }
+        m_eqs.push_back({ std::move(lits), v1, v2 });
     }
 
     final_check_status theory_special_relations::final_check_eh(unsigned) {
@@ -857,12 +896,56 @@ namespace smt {
     void theory_special_relations::set_neg_cycle_conflict(relation& r) {
         r.m_explanation.reset();
         r.m_graph.traverse_neg_cycle2(false, r);
+        if (r.m_property == sr_plo)
+            explain_plo(r);
         set_conflict(r);
+    }
+
+    // A negative PLO atom implies a strict edge only within a component. Explain
+    // connectivity lazily, when the edge is used in a conflict. All vertices of
+    // the cycle are in one tree, so a single traversal suffices for all its atoms.
+    void theory_special_relations::explain_plo(relation& r) {
+        svector<theory_var> todo;
+        u_map<relation::link> parent;
+        unsigned head = 0;
+        auto connect = [&](theory_var v) {
+            if (todo.empty()) {
+                todo.push_back(v);
+                parent.insert(v, { v, null_edge_id });
+            }
+            while (!parent.contains(v)) {
+                SASSERT(head < todo.size());
+                theory_var u = todo[head++];
+                for (auto [w, e] : r.m_plo_links[u]) {
+                    if (parent.contains(w))
+                        continue;
+                    parent.insert(w, { u, e });
+                    todo.push_back(w);
+                }
+            }
+            // Stop at the part of the tree already included in the explanation.
+            while (parent[v].m_edge != null_edge_id) {
+                auto& p = parent[v];
+                r.m_explanation.append(r.m_graph.get_explanation(p.m_edge));
+                p.m_edge = null_edge_id;
+                v = p.m_var;
+            }
+        };
+        // Only the negative atoms of this relation on the original cycle need paths.
+        for (unsigned i = 0, sz = r.m_explanation.size(); i < sz; ++i) {
+            literal l = r.m_explanation[i];
+            atom* a = nullptr;
+            if (l.sign() && m_bool_var2atom.find(l.var(), a) && &a->get_relation() == &r) {
+                connect(a->v1());
+                connect(a->v2());
+            }
+        }
     }
 
     void theory_special_relations::set_conflict(relation& r) {
         literal_vector const& lits = r.m_explanation;
         TRACE(special_relations, ctx.display_literals_verbose(tout, lits) << "\n";);
+        SASSERT(all_of(lits, [&](literal l) { return ctx.get_assignment(l) == l_true; }));
         vector<parameter> params;
         ctx.set_conflict(
             ctx.mk_justification(
@@ -933,20 +1016,9 @@ namespace smt {
                     eq_justification js(ctx.mk_justification(ext_theory_eq_propagation_justification(get_id(), ctx, lits.size(), lits.data(), 0, nullptr, 
                                                                                                      x, y)));
                     ctx.assign_eq(x, y, js);
-                    // The core does not call new_eq_eh for an equality that this theory propagated.
-                    // The other relations get it here. The literals of the cycle justify it:
-                    // the literal of the equality is not assigned before the core has merged x and y.
-                    literal_vector eq_lits(lits);
-                    theory_var v1 = i, v2 = j;
-                    for (auto const& kv : m_relations) {
-                        relation& r2 = *kv.m_value;
-                        if (&r2 != &r && !r2.new_eq_eh(eq_lits, v1, v2)) {
-                            set_neg_cycle_conflict(r2);
-                            break;
-                        }
-                    }
-                    // The relations that are created later get it from m_eqs, see internalize_atom.
-                    m_eqs.push_back({ mk_eq(x->get_expr(), y->get_expr(), false), v1, v2 });
+                    // assign_eq queues the merge and does not notify this theory.
+                    // Use the cycle premises directly, even for relations created later.
+                    add_equality(lits, i, j, &r);
                 }
             }
             else {
@@ -963,7 +1035,7 @@ namespace smt {
         lbool res = l_true;
         relation& r = a.get_relation();
         if (a.phase()) {
-            r.m_uf.merge(a.v1(), a.v2());
+            r.merge_plo(a.pos_edge());
             res = enable(a);
         }
         else if (r.m_uf.find(a.v1()) == r.m_uf.find(a.v2())) {
@@ -1122,6 +1194,34 @@ namespace smt {
         TRACE(special_relations, g.display(tout););
     }
 
+    /**
+       \brief the theory variables that are arguments of an atom of r that the search assigned.
+       The other variables have no constraint from r: their number in the graph and their class
+       must not decide the order of their value, which can be the value of another element.
+     */
+    bool_vector theory_special_relations::used_vars(relation& r) {
+        bool_vector used(r.m_uf.get_num_vars(), false);
+        for (atom* a : r.m_asserted_atoms) {
+            used[a->v1()] = true;
+            used[a->v2()] = true;
+        }
+        return used;
+    }
+
+    /**
+       \brief the model value of the class of theory variable v, if v has the sort of the relation
+       and the class has a value. The tables of the models of linear and piecewise linear orders are
+       keyed by values: a term that is not a value (for example an arithmetic term) would be
+       replaced by a fresh constant in the model, unrelated to the value of the term.
+     */
+    app* theory_special_relations::value_of(theory_var v, sort* s, model_generator& mg) {
+        enode* n = get_enode(v);
+        app* val = nullptr;
+        if (n->get_expr()->get_sort() != s || !mg.get_root2value().find(n->get_root(), val))
+            return nullptr;
+        return val;
+    }
+
     expr_ref theory_special_relations::mk_inj(relation& r, model_generator& mg) {
         ast_manager& m = get_manager();
         r.push();
@@ -1132,19 +1232,54 @@ namespace smt {
         sort* const* ty = r.decl()->get_domain();
         fn = m.mk_fresh_func_decl("inj", 1, ty, arith.mk_int());
         unsigned sz = r.m_uf.get_num_vars();
+        bool_vector used = used_vars(r);
         func_interp* fi = alloc(func_interp, m, 1);
         for (unsigned i = 0; i < sz; ++i) {
+            expr* arg = used[i] ? value_of(i, *ty, mg) : nullptr;
+            if (!arg || fi->get_entry(&arg))
+                continue;
             s_integer val = r.m_graph.get_assignment(i);
-            expr* arg = get_expr(i);
             fi->insert_new_entry(&arg, arith.mk_numeral(val.to_rational(), true));
         }
         TRACE(special_relations, r.m_graph.display(tout););
         r.pop(1);
         fi->set_else(arith.mk_numeral(rational(0), true));
         mg.get_model().register_decl(fn, fi);
-        expr_ref lhs(m.mk_app(fn, m.mk_var(0, *ty)), m);
-        expr_ref rhs(m.mk_app(fn, m.mk_var(1, *ty)), m);
-        result = arith.mk_ge(lhs, rhs);
+        expr_ref x(m.mk_var(0, *ty), m), y(m.mk_var(1, *ty), m);
+        expr_ref lhs(m.mk_app(fn.get(), x.get()), m);
+        expr_ref rhs(m.mk_app(fn.get(), y.get()), m);
+        // inj is not injective: elements without an entry take the default 0, and the graph can
+        // give the same number to elements that no atom orders. Break the ties by a rank that is
+        // injective on the elements, so that the interpretation is a linear order: arithmetic
+        // elements are their own rank, bit-vectors are ranked by their unsigned value, and the
+        // values of the classes of other sorts are numbered.
+        expr_ref rx(x, m), ry(y, m);
+        bv_util bv(m);
+        if (bv.is_bv_sort(*ty)) {
+            rx = bv.mk_ubv2int(x);
+            ry = bv.mk_ubv2int(y);
+        }
+        else if (!arith.is_int_real(*ty)) {
+            func_decl_ref rank(m.mk_fresh_func_decl("rank", 1, ty, arith.mk_int()), m);
+            func_interp* ri = alloc(func_interp, m, 1);
+            unsigned k = 0;
+            for (auto const& kv : mg.get_root2value()) {
+                expr* arg = kv.m_value;
+                if (arg->get_sort() != *ty || ri->get_entry(&arg))
+                    continue;
+                ri->insert_new_entry(&arg, arith.mk_int(++k));
+            }
+            ri->set_else(arith.mk_int(0));
+            mg.get_model().register_decl(rank, ri);
+            rx = m.mk_app(rank.get(), x.get());
+            ry = m.mk_app(rank.get(), y.get());
+        }
+        // one term at a time: the evaluation order of nested arguments depends on the compiler.
+        expr_ref gt(arith.mk_gt(lhs, rhs), m);
+        expr_ref eq(m.mk_eq(lhs, rhs), m);
+        expr_ref ge(arith.mk_ge(rx, ry), m);
+        expr_ref tie(m.mk_and(eq, ge), m);
+        result = m.mk_or(gt, tie);
         return result;
     }
 
@@ -1157,9 +1292,12 @@ namespace smt {
         sort* const* ty = r.decl()->get_domain();
         fn = m.mk_fresh_func_decl("class", 1, ty, arith.mk_int());
         unsigned sz = r.m_uf.get_num_vars();
+        bool_vector used = used_vars(r);
         for (unsigned i = 0; i < sz; ++i) {
+            expr* arg = used[i] ? value_of(i, *ty, mg) : nullptr;
+            if (!arg || fi->get_entry(&arg))
+                continue;
             unsigned val = r.m_uf.find(i);
-            expr* arg = get_expr(i);
             fi->insert_new_entry(&arg, arith.mk_numeral(rational(val), true));
         }
         fi->set_else(arith.mk_numeral(rational(0), true));
@@ -1510,10 +1648,8 @@ namespace smt {
         for (auto const& kv : m_relations) {
             switch (kv.m_value->m_property) {
             case sr_lo:
-                init_model_lo(*kv.m_value, m);
-                break;
             case sr_plo:
-                init_model_plo(*kv.m_value, m);
+                // built by finalize_model from the values of the equivalence classes.
                 break;
             case sr_to:
                 // built by finalize_model from the values of the equivalence classes.
@@ -1534,13 +1670,17 @@ namespace smt {
     }
 
     void theory_special_relations::finalize_model(model_generator & mg) {
-        // the partial orders and tree orders come first: the closure of an order is the order itself,
+        // the orders come first: the closure of an order is the order itself,
         // init_model_tc refers to its interpretation.
         for (auto const& kv : m_relations) {
             if (kv.m_value->m_property == sr_po && ctx.internalized_quantifiers())
                 finalize_model_po(*kv.m_value, mg);
             else if (kv.m_value->m_property == sr_to)
                 finalize_model_to(*kv.m_value, mg);
+            else if (kv.m_value->m_property == sr_lo)
+                init_model_lo(*kv.m_value, mg);
+            else if (kv.m_value->m_property == sr_plo)
+                init_model_plo(*kv.m_value, mg);
         }
         func_decl_set done;
         for (auto const& kv : m_relations)

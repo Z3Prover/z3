@@ -12,8 +12,8 @@ import re
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent / "shared"))
-from z3db import Z3DB, parse_model, parse_stats, parse_unsat_core, setup_logging
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
+from z3agent.z3db import Z3DB, parse_model, parse_stats, parse_unsat_core, setup_logging
 
 
 def detect_type(text: str) -> str:

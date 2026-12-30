@@ -251,33 +251,124 @@ def _dependency_numbers(sexpr):
 # Commands of a trimmed log kept whatever the dependency closure.
 _DECLARATION_COMMANDS = ("declare-sort", "declare-datatypes", "declare-fun")
 
+# Skip flat subexpressions and runs of ordinary atoms in native code. Quoted
+# tokens, comments and bit-vector numerals use the same lexer as replay.
+_TRIMMED_PART = re.compile(r'\([^();"|#]*\)|[^\s();"|#][^();"|#]*|'
+                           + _TOKEN.pattern + r'|(.)', re.DOTALL)
+# The exact spelling emitted by the trimmer; other definitions use the full parser.
+_NATIVE_DEPS = re.compile(r'\(define-const ([^\s();"|#]+) Proof \(deps (\d+(?: \d+)*)\)\)')
+
+
+def _trimmed_commands(text):
+    """Yield the span, head and name (clause annotation or native dependency definition)."""
+    position = 0
+    while position < len(text):
+        start = position
+        match = _TOKEN.match(text, start)
+        if match is None:
+            raise ProofExportError("unsupported token in the clause log at character %d" % start)
+        position = match.end()
+        token = text[start]
+        if token.isspace() or token == ";":
+            continue
+        if token == ")":
+            raise ProofExportError("unbalanced clause log")
+        if token != "(":
+            raise ProofExportError("unsupported trimmed-log command at character %d" % start)
+        if text.startswith("define-const ", position):
+            native = _NATIVE_DEPS.match(text, start)
+            if native:
+                position = native.end()
+                yield (start, position), "define-const", native[1]
+                continue
+        depth, head, tail = 1, None, None
+        for part in _TRIMMED_PART.finditer(text, position):
+            offset, end = part.span()
+            token = text[offset]
+            if part.lastindex:
+                raise ProofExportError("unsupported token in the clause log at character %d" % offset)
+            if token.isspace() or token == ";":
+                continue
+            if token == ")":
+                depth -= 1
+                if not depth:
+                    position = end
+                    if head is None:
+                        raise ProofExportError("empty command in trimmed clause log")
+                    name = _annotation_name(text, tail) if head in ("assume", "infer") else None
+                    yield (start, end), head, name
+                    break
+                continue
+            if depth == 1:
+                if head is None:
+                    header = _TOKEN.match(text, offset)
+                    head = header.group()
+                    if token != "(":
+                        offset = header.end()
+                tail = (offset, end) if token != "(" and offset < end else None
+            if token == "(" and end == offset + 1:
+                depth += 1
+        else:
+            raise ProofExportError("unterminated clause log")
+
+
+def _annotation_name(text, tail):
+    if tail is not None:
+        start, end = tail
+        if text[start] in '"|':
+            return text[start:end]
+        while start < end and text[end - 1].isspace():
+            end -= 1
+        offset = end
+        while start < offset and not text[offset - 1].isspace():
+            offset -= 1
+        if offset < end:
+            return text[offset:end]
+    raise ProofExportError("missing trimmed-log dependency annotation")
+
 
 def _dependency_core(text):
     """Select the final empty clause's dependency closure, keeping proof hints."""
-    commands = _sexpressions(text)
+    def parse(span):
+        start, end = span
+        return _sexpressions(text[start:end])[0]
+
     definitions, entries = {}, {}
+    declarations = []
     last = None
-    for command in commands:
-        if not command:
-            raise ProofExportError("empty command in trimmed clause log")
-        if command[0] == "define-const":
-            if len(command) != 4 or not isinstance(command[1], str) or command[1] in definitions:
+    for span, head, name in _trimmed_commands(text):
+        if head == "define-const":
+            if name is None:
+                command = parse(span)
+                if len(command) != 4 or not isinstance(command[1], str):
+                    raise ProofExportError("malformed or duplicate trimmed-log definition")
+                name = command[1]
+            if name in definitions:
                 raise ProofExportError("malformed or duplicate trimmed-log definition")
-            definitions[command[1]] = command
-        elif command[0] in ("assume", "infer"):
-            if len(command) < 2 or not isinstance(command[-1], str):
-                raise ProofExportError("missing trimmed-log dependency annotation")
-            definition = definitions.get(command[-1])
-            if definition is None or definition[2] != "Proof":
+            definitions[name] = span
+        elif head in ("assume", "infer"):
+            definition = definitions.get(name)
+            if definition is None:
                 raise ProofExportError("undefined trimmed-log dependency annotation")
-            ident, dependencies = _dependency_numbers(definition[3])
+            native = _NATIVE_DEPS.fullmatch(text, *definition)
+            if native:
+                numbers = iter(map(int, native[2].split()))
+                ident, dependencies = next(numbers), tuple(numbers)
+            else:
+                command = parse(definition)
+                if command[2] != "Proof":
+                    raise ProofExportError("undefined trimmed-log dependency annotation")
+                ident, dependencies = _dependency_numbers(command[3])
             if ident in entries:
                 raise ProofExportError("duplicate clause dependency identifier")
-            entries[ident] = command, dependencies
+            entries[ident] = span, dependencies
             last = ident
-        elif command[0] not in _DECLARATION_COMMANDS:
-            raise ProofExportError("unsupported trimmed-log command: %s" % command[0])
-    if last is None or entries[last][0][0] != "infer" or len(entries[last][0]) != 3:
+        elif head in _DECLARATION_COMMANDS:
+            declarations.append(span)
+        else:
+            raise ProofExportError("unsupported trimmed-log command: %s" % head)
+    final = parse(entries[last][0]) if last is not None else []
+    if len(final) != 3 or final[0] != "infer":
         raise ProofExportError("trimmed clause log has no final empty clause")
     needed, visiting, ordered, pending = set(), set(), [], [(last, False)]
     while pending:
@@ -294,26 +385,21 @@ def _dependency_core(text):
             visiting.add(ident)
             pending.append((ident, True))
             pending.extend((dep, False) for dep in reversed(entries[ident][1]))
-    required, pending = set(), [entries[ident][0] for ident in needed]
-    while pending:
-        part = pending.pop()
-        if isinstance(part, list):
-            pending.extend(part)
-        elif part in definitions and part not in required:
-            required.add(part)
-            pending.append(definitions[part][3])
-
-    def render(expr):
-        return "(" + " ".join(render(arg) if isinstance(arg, list) else arg for arg in expr) + ")"
-
-    result = []
-    for command in commands:
-        if command[0] in _DECLARATION_COMMANDS:
-            result.append(render(command))
-        elif command[0] == "define-const" and command[1] in required:
-            result.append(render(command))
-    result.extend(render(entries[ident][0]) for ident in ordered)
-    return "\n".join(result) + "\n"
+    required, clauses = set(), []
+    for ident in ordered:
+        command = parse(entries[ident][0])
+        clauses.append(_text(command))
+        pending = command[:]
+        while pending:
+            part = pending.pop()
+            if isinstance(part, list):
+                pending.extend(part)
+            elif part in definitions and part not in required:
+                required.add(part)
+                pending.append(parse(definitions[part])[3])
+    preamble = sorted(declarations + [definitions[name] for name in required])
+    result = [_text(parse(span)) for span in preamble]
+    return "\n".join(result + clauses) + "\n"
 
 
 def trim_clause_log(z3_executable, text, timeout=None, memory=None):

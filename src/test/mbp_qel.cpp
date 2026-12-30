@@ -21,13 +21,18 @@ Author:
 #include "qe/qe_tactic.h"
 #include "qe/qsat.h"
 #include "ast/array_decl_plugin.h"
+#include "ast/array_peq.h"
 #include "ast/reg_decl_plugins.h"
 #include "ast/datatype_decl_plugin.h"
 #include "ast/arith_decl_plugin.h"
 #include "ast/ast_pp.h"
+#include "ast/rewriter/th_rewriter.h"
 #include "smt/smt_context.h"
 #include "params/smt_params.h"
+#include "cmd_context/cmd_context.h"
+#include "parsers/smt2/smt2parser.h"
 #include <iostream>
+#include <sstream>
 
 // Test that MBP with QEL does not return false for a satisfiable formula
 // involving datatype accessors applied past the end of a list.
@@ -329,6 +334,50 @@ static void test_qe2_does_not_expose_array_bound_constant() {
         VERIFY(constant == valid || constant == mem || constant == a_var || constant == b_var);
 }
 
+// Regression: projecting an array through a multi-dimensional store must use the
+// stored value, not the second index, in the select equalities it adds.
+static void test_array_project_multidim_store() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    arith_util a(m);
+    array_util arrays(m);
+
+    sort* integer = a.mk_int();
+    sort* domain[] = { integer, integer };
+    sort_ref array2(arrays.mk_array_sort(2, domain, integer), m);
+    app_ref arr(m.mk_const("a", array2), m);
+    app_ref b(m.mk_const("b", array2), m);
+    app_ref i(m.mk_const("i", integer), m);
+    expr_ref zero(a.mk_int(0), m), one(a.mk_int(1), m);
+    expr* inner_args[] = { arr, i, one, a.mk_int(42) };
+    expr_ref inner(arrays.mk_store(4, inner_args), m);
+    expr* outer_args[] = { inner, zero, zero, a.mk_int(99) };
+    expr_ref outer(arrays.mk_store(4, outer_args), m);
+    expr* arr_00[] = { arr, zero, zero };
+    expr_ref store_eq(m.mk_eq(outer, b), m);
+    expr_ref sel_00(arrays.mk_select(3, arr_00), m);
+    expr_ref sel_eq(m.mk_eq(sel_00, zero), m);
+    expr_ref i_pos(a.mk_gt(i, zero), m);
+    expr_ref fml(m.mk_and(store_eq, sel_eq, i_pos), m);
+
+    model_ref mdl;
+    smt_params params;
+    smt::context ctx(m, params);
+    ctx.assert_expr(fml);
+    VERIFY(ctx.check() == l_true);
+    ctx.get_model(mdl);
+
+    app_ref_vector vars(m);
+    vars.push_back(arr);
+    params_ref p;
+    p.set_bool("qsat_use_qel", false);
+    qe::mbproj mbp(m, p);
+    expr_ref projected(fml, m);
+    mbp.spacer(vars, *mdl.get(), projected);
+
+    VERIFY(mdl->is_true(projected));
+}
+
 static void test_frobenius_qe_keeps_satisfying_bound() {
     ast_manager m;
     reg_decl_plugins(m);
@@ -378,11 +427,103 @@ static void test_frobenius_qe_keeps_satisfying_bound() {
     VERIFY(ctx.check() == l_true);
 }
 
+// Regression: Spacer's fallback to classic MBP must not recursively
+// re-enter QEL when projecting nested multidimensional array stores.
+static void test_spacer_qel_fallback_recursion() {
+    cmd_context commands;
+    std::ostringstream output;
+    commands.set_regular_stream(output);
+    commands.set_solver_factory(mk_smt_strategic_solver_factory());
+    std::istringstream script(R"(
+(set-logic HORN)
+(declare-fun P ((Array Int Int Int)) Bool)
+(declare-fun Q ((Array Int Int Int)) Bool)
+(assert (forall ((a (Array Int Int Int))) (=> (= (select a 0 0) 0) (P a))))
+(assert (forall ((a (Array Int Int Int)) (b (Array Int Int Int)) (i Int))
+  (=> (and (P a) (= (store (store a i 1 42) 0 0 99) b)
+           (distinct i 0) (= (select b (+ (select a 0 0) i) 1) 42))
+      (Q b))))
+(assert (forall ((b (Array Int Int Int))) (=> (and (Q b) (= (select b 0 0) 99)) false)))
+(check-sat)
+)");
+    ENSURE(parse_smt2_commands(commands, script));
+    ENSURE(output.str() == "unsat\n");
+}
+
+static void test_array_partial_equality() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    arith_util a(m);
+    array_util arrays(m);
+    sort* integer = a.mk_int();
+    sort_ref s(arrays.mk_array_sort(integer, m.mk_bool_sort(), integer), m);
+    app_ref x(m.mk_const("x", s), m);
+    expr_ref_vector index(m);
+    index.push_back(a.mk_int(0));
+    index.push_back(m.mk_false());
+    vector<expr_ref_vector> indices;
+    indices.push_back(index);
+
+    app_ref p = mk_peq(x, x, indices, m);
+    VERIFY(arrays.is_peq(p));
+    VERIFY(arrays.is_peq(p->get_decl()));
+    vector<expr_ref_vector> decoded;
+    peq(p, m).get_diff_indices(decoded);
+    VERIFY(decoded.size() == 1 && decoded[0].size() == 2);
+    VERIFY(decoded[0].get(0) == index.get(0) && decoded[0].get(1) == index.get(1));
+
+    th_rewriter rw(m);
+    expr_ref result(m);
+    rw(p, result);
+    VERIFY(m.is_true(result));
+
+    func_decl* d = p->get_decl();
+    func_decl_info info(null_family_id, null_decl_kind);
+    info.set_skolem(true);
+    func_decl_ref skolem(m.mk_func_decl(d->get_name(), d->get_arity(), d->get_domain(), d->get_range(), info), m);
+    app_ref other(m.mk_app(skolem, p->get_num_args(), p->get_args()), m);
+    VERIFY(!arrays.is_peq(other));
+    rw(other, result);
+    VERIFY(result == other);
+}
+
+// A function from the input that has the internal name of partial equalities
+// is an ordinary uninterpreted function.
+static void test_user_function_named_partial_eq() {
+    cmd_context commands;
+    std::ostringstream output;
+    commands.set_regular_stream(output);
+    commands.set_solver_factory(mk_smt_strategic_solver_factory());
+    std::istringstream script(R"(
+(declare-const x Int)
+(declare-const a (Array Int Int))
+(push)
+(declare-fun |!partial_eq| (Int Int) Bool)
+(assert (not (|!partial_eq| x x)))
+(check-sat)
+(pop)
+(push)
+(declare-fun |!partial_eq| ((Array Int Int) (Array Int Int)) Bool)
+(assert (not (|!partial_eq| a a)))
+(check-sat)
+(pop)
+(declare-fun |!partial_eq| (Int Int) Int)
+(assert (= (|!partial_eq| x x) 3))
+(check-sat)
+)");
+    ENSURE(parse_smt2_commands(commands, script));
+    ENSURE(output.str() == "sat\nsat\nsat\n");
+}
+
 void tst_mbp_qel() {
+    test_array_partial_equality();
+    test_user_function_named_partial_eq();
+    test_spacer_qel_fallback_recursion();
     test_dt_accessor_past_end();
     test_dt_accessor_past_end_depth2();
     test_dt_multiple_vars();
     test_qe2_does_not_expose_fresh_constant();
     test_qe2_does_not_expose_array_bound_constant();
     test_frobenius_qe_keeps_satisfying_bound();
+    test_array_project_multidim_store();
 }
