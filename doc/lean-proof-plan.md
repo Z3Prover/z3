@@ -8472,6 +8472,15 @@ reinsertion. Backward propagation still undoes every attachment and
 deletion in the original log. The certificate checker and its trust boundary
 are unchanged.
 
+## 2026-12-30: verified legacy Boolean unit resolution
+
+The Lean Arena routes propositional `unit-resolution` cut-outs with one or
+two units and a nonempty conclusion to `z3check`. The normalizer reads the
+stated residual clause and emits a RUP step using only that inference's
+premises, then checks the closing resolution separately. Asserted leaves
+still have to match the isolated source. Other resolution classes remain
+unrouted, and no Lean rule or trust assumption was added.
+
 ## Completed first-milestone evidence
 
 - CMake/Ninja Release build with local Python bindings; full native build

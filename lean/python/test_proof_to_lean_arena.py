@@ -129,6 +129,38 @@ class LegacyCutOutTests(unittest.TestCase):
                     self.assertEqual((result["by"], result["outcome"]), ("normalizer", "REJECTED"), result)
                     self.assertIn("assertion table does not match", result["detail"])
 
+    def test_verified_resolution_checks_the_intermediate_clause(self):
+        source = """(declare-const p Bool) (declare-const q Bool) (declare-const r Bool)
+(assert (or p q r)) (assert (not r)) (assert (not p)) (assert (not q)) (check-sat)
+"""
+        context = z3.Context()
+        builder = DagBuilder()
+        parsed = z3.parse_smt2_string(source, ctx=context)
+        assertions = [builder.expression(a) for a in parsed]
+        asserted = builder.rule(z3.Z3_OP_PR_ASSERTED, "asserted", 0)
+        clause, not_r, not_p, not_q = [builder.node(asserted, [a]) for a in assertions]
+        p, q, _ = parsed[0].children()
+        resolve = builder.rule(z3.Z3_OP_PR_UNIT_RESOLUTION, "unit-resolution", 2)
+        close = builder.rule(z3.Z3_OP_PR_UNIT_RESOLUTION, "unit-resolution", 3)
+        false = builder.expression(z3.BoolVal(False, ctx=context))
+        reordered = z3.Or(q, p)
+        shared = reordered
+        for _ in range(28):
+            shared = z3.Or(shared, shared)
+        for name, residual, valid in (("reordered", reordered, True), ("shared", shared, True),
+                                      ("strengthened", p, False)):
+            with self.subTest(residual=name):
+                inner = builder.node(resolve, [clause, not_r, builder.expression(residual)])
+                root = (builder.node(close, [inner, not_p, not_q, false]) if valid
+                        else builder.node(resolve, [inner, not_p, false]))
+                proof = builder.certificate(source, "propositional", assertions, root, compact=True)
+                result = lean_arena.check(("proof-verified", source, proof, False))
+                if valid:
+                    self.assertEqual((result["by"], result["outcome"]), ("z3check", "ACCEPTED"), result)
+                else:
+                    self.assertEqual((result["by"], result["outcome"]), ("normalizer", "REJECTED"), result)
+                    self.assertIn("does not match the residual clause", result["detail"])
+
     def test_verified_instance_expectations_require_routing_and_a_rejected_mutant(self):
         name, negative = "test", "(not (or p q))"
         checked = dict(outcome="ACCEPTED", by="z3check", mutant=dict(outcome="REJECTED", by="normalizer"))

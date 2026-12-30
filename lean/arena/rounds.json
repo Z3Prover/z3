@@ -724,5 +724,27 @@
    "UNSOUND": 0
   },
   "note": "Expand legacy nnf-pos, nnf-neg, and sk fixtures; pin native proof shapes without changing checker coverage"
+ },
+ {
+  "round": "200",
+  "timestamp": "2026-12-30T17:45:22.604117+00:00",
+  "revision": "25db19e4883b15faf158e57c3ba6b4e430abbc3e",
+  "counts": {
+   "ACCEPT": 31,
+   "PARTIAL": 8,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 22,
+   "PARTIAL": 0,
+   "FAIL": 0,
+   "UNSUPPORTED": 4,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "Verify propositional legacy unit resolution to a nonempty clause with one or two units."
  }
 ]
