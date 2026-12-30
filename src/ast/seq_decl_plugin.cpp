@@ -1225,13 +1225,14 @@ app* seq_util::rex::mk_power(expr* r, unsigned n) {
 }
 
 
+// Loop bounds are unsigned values stored in int parameters; is_loop reads them back as unsigned.
 app* seq_util::rex::mk_loop(expr* r, unsigned lo) {
-    parameter param(lo);
+    parameter param(static_cast<int>(lo));
     return m.mk_app(m_fid, OP_RE_LOOP, 1, &param, 1, &r);
 }
 
 app* seq_util::rex::mk_loop(expr* r, unsigned lo, unsigned hi) {
-    parameter params[2] = { parameter(lo), parameter(hi) };
+    parameter params[2] = { parameter(static_cast<int>(lo)), parameter(static_cast<int>(hi)) };
     return m.mk_app(m_fid, OP_RE_LOOP, 2, params, 1, &r);
 }
 
@@ -1250,7 +1251,7 @@ expr* seq_util::rex::mk_loop_proper(expr* r, unsigned lo, unsigned hi)
         // do not create a loop unless it actually is a loop
         return r;
     }
-    parameter params[2] = { parameter(lo), parameter(hi) };
+    parameter params[2] = { parameter(static_cast<int>(lo)), parameter(static_cast<int>(hi)) };
     return m.mk_app(m_fid, OP_RE_LOOP, 2, params, 1, &r);
 }
 
