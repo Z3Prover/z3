@@ -4192,6 +4192,21 @@ static void check_pb2bv_regressions() {
         "(check-sat-using (then pb2bv smt))\n") == "sat\n");
 }
 
+static void check_pb_resolve_rounding() {
+    // Resolving on a pseudo-Boolean constraint with sat.pb.resolve=rounding
+    // must keep the sign of the rounded coefficient.
+    ENSURE(run_pb2bv_commands(
+        "(set-option :sat.pb.resolve rounding)\n"
+        "(declare-const b0 Bool)\n"
+        "(declare-const b1 Bool)\n"
+        "(declare-const b2 Bool)\n"
+        "(declare-const b3 Bool)\n"
+        "(assert ((_ pbge 1 1 1) b0 b3))\n"
+        "(assert ((_ pble 2 2 3 2 1) (not b2) b1 b3 b0))\n"
+        "(assert (or b3 b0))\n"
+        "(check-sat-using sat)\n") == "sat\n");
+}
+
 static void check_bv1_blast_scopes() {
     // The bits of x blasted inside a scope must not be reused after pop,
     // where x is no longer defined by them.
@@ -4446,6 +4461,7 @@ static void check_bounded_string_preprocessing() {
 void tst_smt_context()
 {
     check_pb2bv_regressions();
+    check_pb_resolve_rounding();
     check_bv_roundtrip_propagation();
     check_regex_precheck_with_word_constraints();
     check_bounded_string_preprocessing();
