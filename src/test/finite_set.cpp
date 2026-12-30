@@ -823,8 +823,10 @@ static void tst_finite_set_lambda_predicates(bool reuse_witness) {
     Z3_ast zero = Z3_mk_int(ctx, 0, int_sort);
     Z3_ast negative = Z3_mk_lt(ctx, variable, zero);
     Z3_ast complement = Z3_mk_lambda(ctx, 1, &int_sort, &name, negative);
-    Z3_ast lhs = Z3_mk_array_default(ctx, predicate);
-    Z3_ast rhs = Z3_mk_array_default(ctx, complement);
+    // Compare pointwise: array defaults of lambdas over Int are unconstrained.
+    Z3_ast k = Z3_mk_const(ctx, Z3_mk_string_symbol(ctx, "k"), int_sort);
+    Z3_ast lhs = Z3_mk_select(ctx, predicate, k);
+    Z3_ast rhs = Z3_mk_select(ctx, complement, k);
     Z3_solver_push(ctx, solver);
     Z3_solver_assert(ctx, solver, Z3_mk_eq(ctx, lhs, rhs));
     ENSURE(Z3_solver_check(ctx, solver) == Z3_L_FALSE);
