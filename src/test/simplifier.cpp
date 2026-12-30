@@ -1183,6 +1183,30 @@ static void test_solve_eqs_proof_scope() {
     }
 }
 
+static std::string eval_with_solve_eqs(std::string const& script) {
+    Z3_config cfg = Z3_mk_config();
+    Z3_context ctx = Z3_mk_context(cfg);
+    Z3_del_config(cfg);
+    std::string r = Z3_eval_smtlib2_string(ctx, ("(set-simplifier solve-eqs)" + script).c_str());
+    Z3_del_context(ctx);
+    return r;
+}
+
+// solve-eqs solves x = y + 1 within a disjunction and the check is cancelled before the
+// solution is used in a formula. The equation is not a consequence of the formulas, so a
+// later assertion with x must not bring it back.
+static void test_solve_eqs_cancelled_context_replay() {
+    std::string decls = "(declare-const p Bool)(declare-const x Int)(declare-const y Int)";
+    for (unsigned limit = 1; limit <= 150; ++limit) {
+        std::string r = eval_with_solve_eqs(decls + "(assert (or p (= x (+ y 1))))(set-option :rlimit " + std::to_string(limit) +
+                                            ")(check-sat)(set-option :rlimit 0)(assert (= x y))(check-sat)");
+        bool ok = r == "sat\nsat\n" || r == "unknown\nsat\n";
+        if (!ok)
+            std::cerr << "rlimit " << limit << ": " << r << "\n";
+        ENSURE(ok);
+    }
+}
+
 static void test_flatten_suffix_proofs() {
     ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
@@ -3078,6 +3102,7 @@ void tst_simplifier() {
     test_solve_eqs_proof_scope();
     test_solve_eqs_max_occs();
     test_solve_eqs_tactic_keeps_params();
+    test_solve_eqs_cancelled_context_replay();
     test_flatten_suffix_proofs();
     test_skolemize_bug();
     test_lambda_simplifier_proofs();
