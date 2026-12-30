@@ -59,6 +59,20 @@ static void check_lp(char const* input, rational const& expected) {
     ENSURE(upper == expected);
 }
 
+// A variable without bounds is non-negative.
+static void check_lp_default_bounds() {
+    char const* general[] = { "", "General\n x y\n" };
+    for (std::string g : general) {
+        check_lp(("Maximize\n 3 x + 2 y\nSubject To\n x + y <= 4\n x + 3 y <= 6\n" + g + "End\n").c_str(), rational(12));
+        check_lp(("Minimize\n x + y\nSubject To\n x + 2 y >= -10\n" + g + "End\n").c_str(), rational(0));
+        // y occurs only in the objective
+        check_lp(("Minimize\n x + y\nSubject To\n x >= 2\n" + g + "End\n").c_str(), rational(2));
+        // explicit bounds, before and after the section for integers
+        check_lp(("Minimize\n x + y\nSubject To\n x + y >= -7\nBounds\n -inf <= x <= 3\n -2 <= y\n" + g + "End\n").c_str(), rational(-7));
+        check_lp(("Minimize\n x + y\nSubject To\n x >= -7\n" + g + "Bounds\n -infinity <= x\n y <= 5\nEnd\n").c_str(), rational(-7));
+    }
+}
+
 void tst_opt_parse() {
     check_wcnf("p wcnf 1 2 100\n10 1 0\n4294967297 -1 0\n", "10", 1, false);
     check_wcnf("p wcnf 1 2 4294967297\n10 1 0\n5 -1 0\n", "5", 0, true);
@@ -141,4 +155,5 @@ void tst_opt_parse() {
         " b\n"
         "End\n",
         rational(9));
+    check_lp_default_bounds();
 }
