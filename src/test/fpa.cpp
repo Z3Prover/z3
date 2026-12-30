@@ -772,6 +772,45 @@ static void test_small_index_sorts() {
         "(check-sat)\n", "sat\n");
 }
 
+static void test_small_index_sorts_terminate() {
+    // The array solver used to create new skolem symbols for an index sort whenever the search backtracked,
+    // and did not find an answer.
+    std::string options = "(set-option :rlimit 1000000)\n(set-option :model_validate true)\n";
+    check_fp_commands((options + R"(
+(declare-const a RoundingMode)
+(declare-const b RoundingMode)
+(declare-const m (Array RoundingMode Int))
+(assert (= m (store (store (store (store (store ((as const (Array RoundingMode Int)) 1) RTP 0) RNA 0) b 0) a 2) RNA 1)))
+(assert (or (not (forall ((q RoundingMode)) (or (= q RNA) (= q RTP)))) (= (select m a) 2)))
+(assert (or (forall ((q RoundingMode)) (or (= q a) (= q RTP) (= q RTN) (= q b) (= q RTZ))) (= b RNA)))
+(assert (or (not (= (select m RTP) 2))))
+(assert (or (= (select m b) 0) (= (select m b) 1)))
+(assert (or (not (forall ((q RoundingMode)) (or (= q RNA) (= q a) (= q b) (= q RTZ) (= q RTN))))))
+(assert (or (forall ((q RoundingMode)) (or (= q b) (= q RTP) (= q RNE) (= q RNA))) (not (= (select m a) 0))))
+(check-sat)
+)").c_str(), "sat\n");
+
+    check_fp_commands((options + R"(
+(define-sort F () (_ FloatingPoint 2 2))
+(declare-const a F)
+(declare-const b F)
+(declare-const m (Array F Bool))
+(assert (= m (store (store (store ((as const (Array F Bool)) true) b false) b false) a false)))
+(assert (forall ((q F)) (= (select m q) false)))
+(check-sat)
+)").c_str(), "unsat\n");
+
+    // Other finite sorts are affected, too.
+    check_fp_commands((options + R"(
+(declare-datatypes ((E 0)) (((e0) (e1) (e2) (e3) (e4))))
+(declare-const a E)
+(declare-const m (Array E Int))
+(assert (= m (store (store (store ((as const (Array E Int)) 0) e3 1) a 1) a 2)))
+(assert (forall ((q E)) (= (select m q) 2)))
+(check-sat)
+)").c_str(), "unsat\n");
+}
+
 static void test_eval_small_index_sorts() {
     // Declare one array for each store and evaluate if the last one is the constant 2.
     auto eval = [](std::vector<std::string> const& values, std::string const& range, bool assert_eq) {
@@ -894,6 +933,7 @@ void tst_fpa() {
     test_rounding_mode_uf_terminates();
     test_sort_sizes();
     test_small_index_sorts();
+    test_small_index_sorts_terminate();
     test_eval_small_index_sorts();
     test_float_values_are_distinct();
     test_fixedpoint_engine();
