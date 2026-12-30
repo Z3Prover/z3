@@ -2594,6 +2594,57 @@ static void tst_initial_value() {
     }
 }
 
+// An initial value can move basic variables out of their bounds. It must not
+// change the answer, and the model must satisfy the assertions.
+static void tst_initial_value_basic_bounds() {
+    auto eval = [](char const* script) {
+        Z3_config cfg = Z3_mk_config();
+        Z3_context ctx = Z3_mk_context(cfg);
+        Z3_del_config(cfg);
+        std::string result = Z3_eval_smtlib2_string(ctx, script);
+        Z3_del_context(ctx);
+        return result;
+    };
+    ENSURE(eval(R"(
+        (set-logic QF_LIA)
+        (declare-const x6 Int)
+        (declare-const x Int)
+        (assert (< x6 6039487805))
+        (assert (< (+ (* 13 x) (* x6 (- 1))) x6))
+        (maximize (+ x x6))
+        (maximize x6)
+        (set-initial-value x 0)
+        (check-sat)
+        (eval (and (< x6 6039487805) (< (+ (* 13 x) (* x6 (- 1))) x6)))
+        (eval x6)
+    )") == "sat\ntrue\n6039487804\n");
+    ENSURE(eval(R"(
+        (set-logic QF_LIA)
+        (declare-const x Int)
+        (declare-const y Int)
+        (declare-const k Int)
+        (assert (= y (+ (* 11 k) 5)))
+        (assert (<= (+ (* 2 x) (* 11 y)) (- 93)))
+        (assert (>= y (- 192)))
+        (maximize (+ (* 11 x) (* 7 y)))
+        (set-initial-value k 5)
+        (check-sat)
+        (eval (and (= y (+ (* 11 k) 5)) (<= (+ (* 2 x) (* 11 y)) (- 93)) (>= y (- 192))))
+        (eval (+ (* 11 x) (* 7 y)))
+    )") == "sat\ntrue\n9220\n");
+    ENSURE(eval(R"(
+        (set-logic QF_LRA)
+        (declare-const x Real)
+        (declare-const y Real)
+        (assert (<= (+ x y) 1))
+        (set-initial-value x 5.0)
+        (check-sat)
+        (push)
+        (check-sat)
+        (eval (<= (+ x y) 1))
+    )") == "sat\nsat\ntrue\n");
+}
+
 static void tst_min_max_ite_sums() {
     struct test_case {
         char const* constraints;
@@ -3030,6 +3081,7 @@ void tst_opt_bounds() {
     tst_soft_equalities();
     tst_maxsmt_mutex_existing_disjunction();
     tst_initial_value();
+    tst_initial_value_basic_bounds();
     tst_min_max_ite_sums();
     std::cout << "opt_bounds: models that reach the reported optimum\n";
     tst_model_reaches_optimum();

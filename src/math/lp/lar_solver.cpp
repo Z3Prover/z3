@@ -2858,6 +2858,9 @@ namespace lp {
             return false;
         
         set_value_for_nbasic_column(j, ivalue);
+        // The move can push basic columns out of their bounds. Keep a recorded conflict.
+        if (get_status() != lp_status::INFEASIBLE)
+            set_status(lp_status::UNKNOWN);
         return true;
     }
 
