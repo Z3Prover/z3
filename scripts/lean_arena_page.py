@@ -124,6 +124,23 @@ def gap_table(records, revision):
 <h2>Results by rule</h2>"""
 
 
+def missed_banner(records, revision):
+    """A banner that names the cases that missed their expectations, or nothing if there are none."""
+    missed = [(rule, test) for rule in records for test in rule["tests"] if test["problems"]]
+    if not missed:
+        return ""
+    names = "\n".join(f'<li>{link(escape(rule["key"] + ": " + test["name"]), revision, rule, test)}</li>'
+                      for rule, test in missed)
+    count = "1 case" if len(missed) == 1 else f"{len(missed)} cases"
+    return f"""<div class="missed">
+<strong>{count} missed expectations</strong>, marked with a red ring below:
+<ul>
+{names}
+</ul>
+</div>
+"""
+
+
 def rule_graphic(rule, revision):
     key = escape(rule["key"])
     scripts, verified = rule["status"], rule["verified"]
@@ -150,11 +167,14 @@ def rule_graphic(rule, revision):
         for n, (i, status, test) in enumerate(dots):
             angle = pi * ((n + .5) / len(dots) - .5)
             x, y = 32 + side * 22 * cos(angle), 31 + 22 * sin(angle)
-            stroke = ' stroke="white"' if test["problems"] else ""
+            radius, ring = 2, ""
+            if test["problems"]:
+                radius = 3
+                ring = f'<circle cx="{x:.2f}" cy="{y:.2f}" r="5" fill="none" stroke="#ef4444" stroke-width="1.5"/>'
             note = "; expectations not met" if test["problems"] else ""
             case = f'Case {i} ({test["name"]}), {name}: {status}{note}'
             parts.append(link(f'<g><title>{escape(case)}</title><circle cx="{x:.2f}" cy="{y:.2f}" r="{target:.2f}" fill-opacity="0"/>'
-                              f'<circle cx="{x:.2f}" cy="{y:.2f}" r="2" fill="{COLORS[status]}"{stroke}/></g>',
+                              f'<circle cx="{x:.2f}" cy="{y:.2f}" r="{radius}" fill="{COLORS[status]}"/>{ring}</g>',
                               revision, rule, test, case))
     label = f'<code>{escape(arena_rule_label(rule["key"], rule["group"]))}</code>'
     parts.append(f'</svg>{link(label, revision, rule) if rule["tests"] else label}</li>')
@@ -221,6 +241,9 @@ def page(data, revision):
   .legend {{ display: flex; flex-wrap: wrap; gap: .75rem; }}
   .swatch {{ display: inline-block; width: .75rem; height: .75rem; margin-right: .25rem;
     border-radius: 50%; border: 1px solid GrayText; }}
+  .missed {{ background: #b91c1c; color: white; padding: 1rem; margin: 0 0 1rem; border-radius: .5rem; }}
+  .missed a {{ color: inherit; }}
+  .missed ul {{ margin: .5rem 0 0; }}
   .results {{ overflow-x: auto; }}
   table {{ width: 100%; border-collapse: collapse; }}
   .gaps th[scope=row] {{ width: 40%; font-weight: normal; }}
@@ -228,7 +251,7 @@ def page(data, revision):
   th, td {{ text-align: left; padding: .5rem; border-bottom: 1px solid GrayText; }}
 </style>
 <main>
-{coverage_graphic(records, revision)}
+{missed_banner(records, revision)}{coverage_graphic(records, revision)}
 <h1>Lean Arena: Z3 inference rules</h1>
 <p>Measured {date}; <a href="{escape(recorded)}">results</a> recorded in Z3 revision
 <code>{escape(revision[:12])}</code>.</p>
@@ -237,7 +260,7 @@ def page(data, revision):
 <p>{passed}/{cases} cases as expected: a case may record that Lean does not support its rule yet.</p>
 {gap_table(records, revision)}
 <p>Each disk is one inference rule: Lean scripts on the left, verified checker on the right.
-Dots show observed case results. A white outline on a dot marks a case that missed its expectations.
+Dots show observed case results.{" A red ring marks a case that missed its expectations." if passed < cases else ""}
 A dashed disk means no rule step was observed. Hover over a disk or dot for its status; click a disk for
 the rule's unit tests on GitHub, a dot for one test: its formula and what it expects.</p>
 <p class="legend">{legend}</p>

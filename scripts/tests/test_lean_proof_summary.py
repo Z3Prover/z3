@@ -210,6 +210,25 @@ class TestLeanProofSummary(unittest.TestCase):
         self.assertLess(table.index("Accepted by Lean</th>"), table.index("as expected"))
         self.assertIn("<td>Legacy</td><td>2/6</td><td><a ", table)
 
+    def test_public_page_shows_missed_expectations_only_if_there_are_any(self):
+        def html(*problems):
+            tests = [dict(name=f"t{i}", problems=p, observed=dict(scripts={"step": "ACCEPT"}))
+                     for i, p in enumerate(problems)]
+            return page({"timestamp": "2026-12-17T02:00:00+00:00", "rows": [
+                dict(key="a<b", slug="a", group="Legacy", status="ACCEPT", verified="N/A", tests=tests)]}, "abc123")
+
+        fine = html([], [])
+        for text in ('class="missed"', "red ring", "#ef4444"):
+            self.assertNotIn(text, fine)
+        missed = html([], ["internal detail"])
+        self.assertIn("<strong>1 case missed expectations</strong>", missed)
+        self.assertIn("a&lt;b: t1</a>", missed)
+        self.assertNotIn("a&lt;b: t0</a>", missed)
+        self.assertNotIn("internal detail", missed)
+        self.assertIn("A red ring marks", missed)
+        self.assertEqual(missed.count('stroke="#ef4444"'), 1)
+        self.assertLess(missed.index('class="missed"'), missed.index('class="coverage"'))
+
     def test_public_page_groups_the_gaps_by_their_reason(self):
         def rule(key, status, verified, *steps):
             return dict(key=key, slug=key, group="Legacy", status=status, verified=verified, instances=list(steps),
