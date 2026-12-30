@@ -171,6 +171,7 @@ add_executable(test-z3
   sat_euf_recfun_assumptions.cpp
   sat_euf_stale_bool_var.cpp
   sat_lookahead.cpp
+  sat_simplifier.cpp
   sat_stale_lowest.cpp
   sat_allocator.cpp
   sat_user_scope.cpp
