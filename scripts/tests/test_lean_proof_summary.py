@@ -185,8 +185,11 @@ class TestLeanProofSummary(unittest.TestCase):
             self.assertIn(f'title="{key}"><code>{label}</code>', table)
         self.assertIn('stroke-dasharray="3 3"', html)
         rule = "https://github.com/Z3Prover/z3/tree/abc123/lean/python/data/arena/rules/rewrite-x"
-        self.assertIn(f'<a href="{rule}/case-name"><g><title>Case 1', figure)
-        self.assertEqual(figure.count(f'<a href="{rule}">'), 2)  # the disk and its label
+        case = "Case 1 (case-name), Lean scripts: PARTIAL; expectations not met"
+        self.assertIn(f'<a href="{rule}/case-name" aria-label="{case}"><g><title>{case}</title>', figure)
+        self.assertIn(f'<a href="{rule}" aria-label="Tests of rewrite &lt;x&gt;"><path', figure)
+        self.assertIn(f'<a href="{rule}"><code>', figure)  # the disk's label
+        self.assertNotIn('role="img"', figure)  # it would hide the links from screen readers
         self.assertIn(f'<td><a href="{rule}">0/1</a></td>', table)
         self.assertNotIn("rules/log-rup", html)  # no directory without a test
         self.assertNotIn("internal case detail", html)

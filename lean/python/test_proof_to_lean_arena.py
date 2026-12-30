@@ -185,10 +185,11 @@ class FigureLinkTests(unittest.TestCase):
         links = [(link.get("href"), link.find(svg + "g").get("data-rule")) for link in figure.iter(svg + "a")]
         rule = lean_arena.TESTS_URL + "/nnf-pos"
         self.assertEqual(links, [(rule, "nnf-pos"), (rule + "/forall", "nnf-pos/forall scripts")])
-        # The page's script removes every <title>: a link needs text or a label of its own.
+        # The page's script removes every <title>, and an "img" hides the links in it from screen readers.
         core, dot = figure.iter(svg + "a")
-        self.assertIsNotNone(core.find(".//" + svg + "text"))
+        self.assertIn("nnf-pos", core.get("aria-label"))
         self.assertIn("nnf-pos/forall", dot.get("aria-label"))
+        self.assertEqual(figure.get("role"), "group")
 
     def test_no_click_target_covers_another_dot(self):
         svg = "{http://www.w3.org/2000/svg}"

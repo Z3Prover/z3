@@ -21,11 +21,13 @@ COLORS = {
 }
 
 
-def link(content, revision, rule, test=None):
-    """content as a link to a rule's directory of unit tests, or to one unit test's."""
+def link(content, revision, rule, test=None, label=None):
+    """content as a link to a rule's directory of unit tests, or to one unit test's. label is the
+    accessible name of a link without text."""
     path = "/".join([rule["slug"]] + ([test["name"]] if test else []))
     url = f"https://github.com/Z3Prover/z3/tree/{revision}/lean/python/data/arena/rules/{path}"
-    return f'<a href="{escape(url)}">{content}</a>'
+    name = f' aria-label="{escape(label)}"' if label else ""
+    return f'<a href="{escape(url)}"{name}>{content}</a>'
 
 
 def case_status(test, route):
@@ -47,7 +49,7 @@ def rule_graphic(rule, revision):
     label = f"{key}: Lean scripts {scripts}, verified checker {verified}"
     core = []
     parts = [f'<li class="rule" data-rule="{key}"><svg width="64" height="62" viewBox="0 0 64 62" '
-             f'role="img" aria-label="{label}"><title>{label}</title>']
+             f'role="group" aria-label="{label}"><title>{label}</title>']
     if scripts == "NO CASE" and verified in ("NO CASE", "N/A"):
         core.append('<circle cx="32" cy="31" r="15" fill="none" stroke="#9ca3af" stroke-dasharray="3 3"/>')
     else:
@@ -58,7 +60,7 @@ def rule_graphic(rule, revision):
         core.append('<circle cx="32" cy="31" r="15" fill="none" stroke="#9ca3af" stroke-width=".75"/>')
         core.append('<path d="M32 16v30" stroke="#111827"/>')
     core = "".join(core)
-    parts.append(link(core, revision, rule) if rule["tests"] else core)
+    parts.append(link(core, revision, rule, label=f"Tests of {rule['key']}") if rule["tests"] else core)
     for route, side, name in (("scripts", -1, "Lean scripts"), ("verified", 1, "Verified checker")):
         dots = [(i, status, test) for i, test in enumerate(rule["tests"], 1)
                 if (status := case_status(test, route))]
@@ -69,10 +71,10 @@ def rule_graphic(rule, revision):
             x, y = 32 + side * 22 * cos(angle), 31 + 22 * sin(angle)
             stroke = ' stroke="white"' if test["problems"] else ""
             note = "; expectations not met" if test["problems"] else ""
-            title = f'<title>Case {i} ({escape(test["name"])}), {name}: {status}{note}</title>'
-            parts.append(link(f'<g>{title}<circle cx="{x:.2f}" cy="{y:.2f}" r="{target:.2f}" fill-opacity="0"/>'
+            case = f'Case {i} ({test["name"]}), {name}: {status}{note}'
+            parts.append(link(f'<g><title>{escape(case)}</title><circle cx="{x:.2f}" cy="{y:.2f}" r="{target:.2f}" fill-opacity="0"/>'
                               f'<circle cx="{x:.2f}" cy="{y:.2f}" r="2" fill="{COLORS[status]}"{stroke}/></g>',
-                              revision, rule, test))
+                              revision, rule, test, case))
     label = f'<code>{escape(arena_rule_label(rule["key"], rule["group"]))}</code>'
     parts.append(f'</svg>{link(label, revision, rule) if rule["tests"] else label}</li>')
     return "".join(parts)

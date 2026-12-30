@@ -1414,8 +1414,8 @@ _CELL, _ROW_HEIGHT, _CORE_RADIUS, _PANEL = 84, 66, 11, 420
 
 def _link(row, content, test=None, label=None):
     """content as a link to a rule's directory of unit tests, or to one unit test's; the legend's
-    sample rule has no directory. label is the accessible name of a link without text: the page's
-    script removes the <title> elements."""
+    sample rule has no directory. label is the link's accessible name where its content has no
+    or shortened text (the page's script removes the <title> elements)."""
     if not row["slug"]:
         return content
     url = "/".join([TESTS_URL, row["slug"]] + ([test["name"]] if test else []))
@@ -1445,7 +1445,8 @@ def _rule_core(x, y, row):
     parts.append("</g>")
     tests = row.get("tests") or []
     if tests:
-        parts = [_link(row, "".join(parts))]
+        parts = [_link(row, "".join(parts), label="%s: scripts %s, verified checker %s"
+                       % (row["key"], row["status"], row.get("verified", "N/A")))]
     for side, route in ((-1, "scripts"), (1, "verified")):
         shown = [(test, _test_status(test, route)) for test in tests]
         shown = [(test, status) for test, status in shown if status]
@@ -1551,7 +1552,7 @@ def picture(data):
         return ", ".join("%d %s" % (counts[status], status.lower()) for status in STATUS_ORDER if counts[status])
 
     head = [
-        '<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d" role="img" '
+        '<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d" role="group" '
         'aria-labelledby="title description">' % (width, height, width, height),
         '<title id="title">Lean Arena: Z3 inference rules checked in Lean</title>',
         '<desc id="description">One core per inference rule, labeled and clustered by group. Left half: the '
