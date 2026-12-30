@@ -1,0 +1,6 @@
+{
+ "rule": "nnf-neg",
+ "description": "A negative visit to a matching negative label converts it to a positive label before the label-literal rewrite.",
+ "expect": {},
+ "required_classes": ["lblneg"]
+}

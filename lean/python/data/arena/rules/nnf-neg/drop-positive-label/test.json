@@ -1,0 +1,6 @@
+{
+ "rule": "nnf-neg",
+ "description": "A negative visit to a mismatched positive label drops it and uses the dualized quantifier as its premise.",
+ "expect": {},
+ "required_classes": ["lblpos"]
+}

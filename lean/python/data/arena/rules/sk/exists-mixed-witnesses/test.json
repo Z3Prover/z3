@@ -1,0 +1,5 @@
+{
+ "rule": "sk",
+ "description": "A positive existential introduces two fresh constants of different sorts in their respective argument positions.",
+ "expect": {}
+}

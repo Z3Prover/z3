@@ -1,0 +1,5 @@
+{
+ "rule": "sk",
+ "description": "After an outer negative universal is Skolemized, the negative traversal of its conjunction substitutes a second counterexample.",
+ "expect": {}
+}

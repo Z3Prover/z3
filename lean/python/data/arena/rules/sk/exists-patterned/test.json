@@ -1,0 +1,5 @@
+{
+ "rule": "sk",
+ "description": "Skolemization substitutes in the body of a patterned existential without carrying its trigger into the ground result.",
+ "expect": {}
+}

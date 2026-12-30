@@ -1,0 +1,5 @@
+{
+ "rule": "nnf-pos",
+ "description": "The universal's proof-bind premise rewrites its existential body to a witness function of the retained variable.",
+ "expect": {}
+}

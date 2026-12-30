@@ -1,0 +1,5 @@
+{
+ "rule": "nnf-pos",
+ "description": "The preserved universal loses its special sk_hack trigger even though its body stays unchanged.",
+ "expect": {}
+}

@@ -4,7 +4,9 @@
 # Dependency-free tests for the Markdown summary of scripts/ci_lean_proofs.sh.
 ############################################
 import json
+import math
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -13,7 +15,7 @@ import unittest
 _ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(_ROOT / "scripts"))
 import lean_proof_summary  # noqa: E402
-from lean_arena_page import page  # noqa: E402
+from lean_arena_page import page, rule_graphic  # noqa: E402
 
 _UNITTEST_LOG = """\
 test_a (test_proof_to_lean_uf.TestUF.test_a) ... ok
@@ -159,14 +161,14 @@ class TestLeanProofSummary(unittest.TestCase):
 
     def test_public_page_keeps_gaps_and_failed_cases_without_private_details(self):
         records = [
-            dict(key="rewrite <x>", group="Legacy", status="PARTIAL", verified="N/A",
-                 tests=[dict(name="internal case name", problems=["internal case detail"],
+            dict(key="rewrite <x>", slug="rewrite-x", group="Legacy", status="PARTIAL", verified="N/A",
+                 tests=[dict(name="case-name", problems=["internal case detail"],
                              observed=dict(scripts={"a": "ACCEPT", "b": "FAIL"}))]),
-            dict(key="log rup", group="Clause log (sat.smt)", status="NO CASE", verified="NO CASE", tests=[]),
+            dict(key="log rup", slug="log-rup", group="Clause log (sat.smt)", status="NO CASE", verified="NO CASE", tests=[]),
             dict(key="th-lemma arith farkas", group="Theory lemmas", status="NO CASE", verified="N/A", tests=[]),
         ]
         html = page(records, "abc123", 42, "2026-12-17 02:00 UTC")
-        self.assertIn("0/1 cases passed", html)
+        self.assertIn("0/1 cases as expected", html)
         self.assertIn("<code>rewrite &lt;x&gt;</code>", html)
         self.assertIn("<td>0/0</td><td>NO CASE</td><td>NO CASE</td>", html)
         self.assertIn("https://github.com/Z3Prover/z3/actions/runs/42", html)
@@ -175,17 +177,37 @@ class TestLeanProofSummary(unittest.TestCase):
         self.assertLess(html.index("</figure>"), html.index("<table>"))
         self.assertIn('data-rule="rewrite &lt;x&gt;"', html)
         self.assertIn("Lean scripts PARTIAL, verified checker N/A", html)
-        self.assertIn("Case 1, Lean scripts: PARTIAL; expectations not met", html)
+        self.assertIn("Case 1 (case-name), Lean scripts: PARTIAL; expectations not met", html)
         figure, table = html.split("</figure>", 1)
         for key, label in (("log rup", "rup"), ("th-lemma arith farkas", "arith farkas")):
             self.assertIn(f'data-rule="{key}"', figure)
             self.assertIn(f'<code>{label}</code>', figure)
             self.assertIn(f'title="{key}"><code>{label}</code>', table)
         self.assertIn('stroke-dasharray="3 3"', html)
-        self.assertNotIn("internal case name", html)
+        rule = "https://github.com/Z3Prover/z3/tree/abc123/lean/python/data/arena/rules/rewrite-x"
+        case = "Case 1 (case-name), Lean scripts: PARTIAL; expectations not met"
+        self.assertIn(f'<a href="{rule}/case-name" aria-label="{case}"><g><title>{case}</title>', figure)
+        self.assertIn(f'<a href="{rule}" aria-label="Tests of rewrite &lt;x&gt;"><path', figure)
+        self.assertIn(f'<a href="{rule}"><code>', figure)  # the disk's label
+        self.assertNotIn('role="img"', figure)  # it would hide the links from screen readers
+        self.assertIn(f'<td><a href="{rule}">0/1</a></td>', table)
+        self.assertNotIn("rules/log-rup", html)  # no directory without a test
         self.assertNotIn("internal case detail", html)
         with self.assertRaisesRegex(ValueError, "no per-rule results"):
             page([], "abc123", 42, "2026-12-17 02:00 UTC")
+
+    def test_no_click_target_of_an_arena_dot_covers_another_dot(self):
+        observed = {route: {"c": "ACCEPT"} for route in ("scripts", "verified")}
+        for count in (1, 7, 18, 30):
+            rule = {"key": "rewrite", "slug": "rewrite", "group": "Rewriting", "status": "ACCEPT", "verified": "ACCEPT",
+                    "tests": [{"name": f"t{i}", "observed": observed, "problems": []} for i in range(count)]}
+            targets = [tuple(map(float, found)) for found in re.findall(
+                r'<circle cx="([\d.]+)" cy="([\d.]+)" r="([\d.]+)" fill-opacity="0"/>', rule_graphic(rule, "abc123"))]
+            with self.subTest(count=count):
+                self.assertEqual(len(targets), 2 * count)
+                for i, (x, y, radius) in enumerate(targets):
+                    self.assertLess(radius, min(math.dist((x, y), other[:2])
+                                                for j, other in enumerate(targets) if j != i))
 
     def test_uncertified_probe_inputs_do_not_fail_the_run_but_defects_are_listed(self):
         bench = str(self.corpus / "QF_LIA" / "%s.smt2")
