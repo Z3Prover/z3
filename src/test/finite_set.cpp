@@ -410,6 +410,94 @@ static void tst_finite_set_size_domain_bound() {
     Z3_del_context(ctx);
 }
 
+static void tst_finite_set_size_combined_domain_bound() {
+    struct test_case {
+        char const* spec;
+        char const* expected;
+    };
+    test_case const cases[] = {
+        {
+            "(declare-const A (FiniteSet Bool))(declare-const B (FiniteSet Bool))"
+            "(assert (= (set.size A) 2))(assert (= (set.size B) 2))"
+            "(assert (= (set.size (set.intersect A B)) 0))(check-sat)",
+            "unsat\n"
+        },
+        {
+            "(declare-const A (FiniteSet Bool))(declare-const B (FiniteSet Bool))"
+            "(assert (= (set.size A) 2))(assert (= (set.size B) 2))"
+            "(assert (not (= A B)))(check-sat)",
+            "unsat\n"
+        },
+        {
+            "(declare-const A (FiniteSet Bool))(declare-const B (FiniteSet Bool))"
+            "(assert (= (set.size A) 2))(assert (= (set.size B) 2))"
+            "(assert (= (set.size (set.intersect A B)) 2))(check-sat)",
+            "sat\n"
+        },
+        {
+            "(declare-const A (FiniteSet (_ BitVec 1)))(declare-const B (FiniteSet (_ BitVec 1)))"
+            "(assert (= (set.size A) 2))(assert (= (set.size B) 2))"
+            "(assert (= (set.size (set.intersect A B)) 0))(check-sat)",
+            "unsat\n"
+        },
+        {
+            "(declare-const A (FiniteSet Bool))(declare-const B (FiniteSet Bool))(declare-const C (FiniteSet Bool))"
+            "(assert (= (set.size A) 1))(assert (= (set.size B) 1))(assert (= (set.size C) 1))"
+            "(assert (= (set.size (set.intersect A B)) 0))"
+            "(assert (= (set.size (set.intersect A C)) 0))"
+            "(assert (= (set.size (set.intersect B C)) 0))(check-sat)",
+            "unsat\n"
+        },
+        {
+            "(declare-const A (FiniteSet Bool))(declare-const B (FiniteSet Bool))(declare-const C (FiniteSet Bool))"
+            "(assert (= (set.size A) 1))(assert (= (set.size B) 1))(assert (= (set.size C) 1))"
+            "(assert (distinct A B C))(check-sat)",
+            "unsat\n"
+        },
+        {
+            "(declare-const A (FiniteSet Bool))(declare-const B (FiniteSet Bool))"
+            "(assert (= (set.size A) 1))(assert (= (set.size B) 1))"
+            "(assert (not (= A B)))(check-sat)",
+            "sat\n"
+        },
+        {
+            "(declare-datatype E ((e0) (e1) (e2)))"
+            "(declare-const A (FiniteSet E))(declare-const B (FiniteSet E))"
+            "(assert (= (set.size A) 2))(assert (= (set.size B) 2))"
+            "(assert (= (set.size (set.intersect A B)) 0))(check-sat)",
+            "unsat\n"
+        },
+        {
+            "(declare-datatype E ((e0) (e1) (e2)))"
+            "(declare-const A (FiniteSet E))(declare-const B (FiniteSet E))"
+            "(assert (= (set.size A) 2))(assert (= (set.size B) 2))"
+            "(assert (= (set.size (set.intersect A B)) 1))(check-sat)",
+            "sat\n"
+        },
+        {
+            "(declare-const A (FiniteSet Bool))(declare-const B (FiniteSet Bool))"
+            "(declare-const X (FiniteSet Int))"
+            "(assert (= (set.size A) 2))(assert (= (set.size B) 2))"
+            "(assert (= (set.size (set.intersect A B)) 2))"
+            "(assert (= (set.size X) 100))(check-sat)",
+            "sat\n"
+        },
+        {
+            "(declare-const A (FiniteSet Bool))(declare-const B (FiniteSet Bool))"
+            "(declare-const X (FiniteSet Int))"
+            "(assert (= (set.size A) 2))(assert (= (set.size B) 2))"
+            "(assert (= (set.size (set.intersect A B)) 0))"
+            "(assert (= (set.size X) 100))(check-sat)",
+            "unsat\n"
+        },
+    };
+    for (auto const& test : cases) {
+        Z3_context ctx = Z3_mk_context(nullptr);
+        ENSURE(std::string(Z3_eval_smtlib2_string(ctx, test.spec)) == test.expected);
+        Z3_del_context(ctx);
+    }
+}
+
 static void tst_finite_set_size_members() {
     Z3_config cfg = Z3_mk_config();
     Z3_context ctx = Z3_mk_context(cfg);
@@ -1222,6 +1310,7 @@ void tst_finite_set() {
     tst_finite_set_range_interval();
     tst_finite_set_distinct_finite_domain();
     tst_finite_set_size_domain_bound();
+    tst_finite_set_size_combined_domain_bound();
     tst_finite_set_size_members();
     tst_finite_set_size_three_members();
     tst_finite_set_size_union_singletons();

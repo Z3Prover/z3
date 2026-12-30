@@ -376,14 +376,17 @@ namespace smt {
         m_slack_members.reset();
         expr_ref_vector slack_exprs(m);
         obj_map<expr, expr *> slack_sums;
+        obj_map<func_decl, expr *> sort_slack_sums;
         arith_util a(m);
         expr_ref z(a.mk_int(0), m);
-        for (auto f : m_set_size_decls)
+        for (auto f : m_set_size_decls) {
+            sort_slack_sums.insert(f, z);
             for (auto n : ctx.enodes_of(f))
                 if (n2b.contains(n->get_arg(0))) {
                     slack_sums.insert(n->get_expr(), z);
                     m_sized.insert(n);
                 }
+        }
                    
         while (true) {
             lbool r = m_solver->check(asms.size(), asms.data());
@@ -436,6 +439,22 @@ namespace smt {
                               for (auto lit : lemma) tout << ctx.literal2expr(lit) << "\n";);
                         ctx.mk_th_axiom(th.get_id(), lemma);
                     }
+                    sort* elem_sort = nullptr;
+                    VERIFY(u.is_finite_set(f->get_domain(0), elem_sort));
+                    auto const& domain_size = elem_sort->get_num_elements();
+                    if (domain_size.is_finite()) {
+                        auto total = sort_slack_sums[f];
+                        if (total != z) {
+                            expr_ref bound(a.mk_int(rational(domain_size.size(), rational::ui64())), m);
+                            expr_ref ineq(a.mk_le(total, bound), m);
+                            th.m_rw(ineq);
+                            literal_vector lemma(lits);
+                            lemma.push_back(th.mk_literal(ineq));
+                            TRACE(finite_set, tout << "Asserting domain bound lemma\n";
+                                  for (auto lit : lemma) tout << ctx.literal2expr(lit) << "\n";);
+                            ctx.mk_th_axiom(th.get_id(), lemma);
+                        }
+                    }
                 }
                 TRACE(finite_set, ctx.display(tout << "Core " << core << "\n"));
                 m_solver_ran = true;
@@ -454,6 +473,7 @@ namespace smt {
 
             expr_ref_vector props(m);
             for (auto f : m_set_size_decls) {
+                bool sort_has_true = false;
                 for (auto n : ctx.enodes_of(f)) {
                     auto arg = n->get_arg(0);
                     if (!n2b.contains(arg))
@@ -462,11 +482,18 @@ namespace smt {
                     auto b_is_true = mdl->is_true(b);
                     props.push_back(b_is_true ? b : m.mk_not(b));
                     if (b_is_true) {
+                        sort_has_true = true;
                         auto s = slack_sums[n->get_expr()];
                         s = s == z ? slack : a.mk_add(s, slack);
                         slack_exprs.push_back(s);
                         slack_sums.insert(n->get_expr(), s);
                     }
+                }
+                if (sort_has_true) {
+                    auto s = sort_slack_sums[f];
+                    s = s == z ? slack : a.mk_add(s, slack);
+                    slack_exprs.push_back(s);
+                    sort_slack_sums.insert(f, s);
                 }
             }
             m_slacks.push_back(slack);
