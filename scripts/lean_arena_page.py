@@ -186,8 +186,39 @@ def coverage_graphic(records, revision):
             + "\n".join(rule_graphic(rule, revision) for rule in records) + "\n</ul></figure>")
 
 
-def page(data, revision):
-    """The page of data, the contents of results.json at the Z3 commit revision."""
+def benchmark_section(benchmarks, records, revision):
+    """The graphs of benchmarks.json: the rules in the verified proofs of whole benchmarks."""
+    if not benchmarks:
+        return ""
+    tests = {rule["key"]: f"https://github.com/Z3Prover/z3/tree/{revision}/lean/python/data/arena/rules/{rule['slug']}"
+             for rule in records if rule["tests"]}
+    data = json.dumps(dict(formats=benchmarks["formats"], tests=tests), ensure_ascii=False).replace("<", "\\u003c")
+    graphs = []
+    for proofs in benchmarks["formats"]:
+        families = proofs["families"].values()
+        verified, total = sum(f["verified"] for f in families), sum(f["total"] for f in families)
+        key, title = escape(proofs["key"]), escape(proofs["title"])
+        graphs.append(f"""<h3>{title}: {verified} of {total} benchmarks verified</h3>
+<svg class="graph" id="graph-{key}" role="group" aria-label="{title}"></svg>
+<div id="details-{key}" aria-live="polite"></div>""")
+    date = datetime.fromisoformat(benchmarks["timestamp"]).astimezone(timezone.utc).strftime("%Y-%m-%d")
+    script = (Path(__file__).parent / "lean_arena_graph.js").read_text(encoding="utf-8")
+    return f"""<h2 id="benchmarks">Whole benchmarks and the rules their verified proofs use</h2>
+<p>Unlike the unit tests, these are complete SMT-LIB and F* problems, checked on {date} with Z3 revision
+<code>{escape(benchmarks["revision"][:12])}</code>. A box is a family of benchmarks, colored from red (Lean verifies none) to green (all).
+Lines show the rules in the proofs that Lean verified: a rule is closer to a family, and its line thicker, the more of the
+family's verified proofs use it. Other rules may occur in proofs that Lean cannot check yet. Lean verifies no benchmark
+of the families with a dashed border. Click a family for its benchmarks, a rule for the families that use it.</p>
+{chr(10).join(graphs)}
+<script type="application/json" id="graph-data">{data}</script>
+<script>
+{script}</script>
+"""
+
+
+def page(data, revision, benchmarks=None):
+    """The page of data, the contents of results.json at the Z3 commit revision, and of benchmarks,
+    those of benchmarks.json."""
     records = data["rows"]
     if not records:
         raise ValueError("the Lean Arena results have no rules")
@@ -234,6 +265,12 @@ def page(data, revision):
   .missed {{ background: #b91c1c; color: white; padding: 1rem; margin: 0 0 1rem; border-radius: .5rem; }}
   .missed a {{ color: inherit; }}
   .missed ul {{ margin: .5rem 0 0; }}
+  .graph {{ width: 100%; height: auto; background: #111827; border-radius: .5rem; }}
+  .graph text {{ font: 13px ui-monospace, monospace; fill: #e5e7eb; text-anchor: middle; pointer-events: none; }}
+  .graph .family text {{ font-weight: 700; fill: #111827; }}
+  .graph .family .note {{ font: 11px system-ui, sans-serif; }}
+  .graph .node {{ cursor: pointer; }}
+  .graph .dim {{ opacity: .1; }}
   .results {{ overflow-x: auto; }}
   table {{ width: 100%; border-collapse: collapse; }}
   .gaps th[scope=row] {{ width: 40%; font-weight: normal; }}
@@ -248,6 +285,7 @@ def page(data, revision):
 <p><strong>{accepted["all"]} of {cases} cases fully accepted by Lean</strong>, {accepted["some"]} in part,
 {accepted["none"]} not at all. The cases are unit tests of {len(tested)} of the {len(records)} inference rules.</p>
 <p>{passed}/{cases} cases as expected: a case may record that Lean does not support its rule yet.</p>
+{'<p>See also the <a href="#benchmarks">whole benchmarks</a> that Lean verifies.</p>' if benchmarks else ""}
 {gap_table(records, revision)}
 <p>Each disk is one inference rule with unit tests: Lean scripts on the left, verified checker on the right.
 Dots show observed case results.{" A red ring marks a case that missed its expectations." if passed < cases else ""}
@@ -266,7 +304,7 @@ NO CASE (no observed step), and N/A (verified checker not applicable).</p>
 </tbody>
 </table>
 </div>
-</main>
+{benchmark_section(benchmarks, records, revision)}</main>
 </html>
 """
 
@@ -275,8 +313,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("results", type=Path, help="lean/arena/results.json")
     parser.add_argument("--revision", required=True, help="the Z3 commit that has these results")
+    parser.add_argument("--benchmarks", type=Path, help="lean/arena/benchmarks.json")
     args = parser.parse_args()
-    print(page(json.loads(args.results.read_text(encoding="utf-8")), args.revision), end="")
+    benchmarks = json.loads(args.benchmarks.read_text(encoding="utf-8")) if args.benchmarks else None
+    print(page(json.loads(args.results.read_text(encoding="utf-8")), args.revision, benchmarks), end="")
 
 
 if __name__ == "__main__":

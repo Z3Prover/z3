@@ -230,6 +230,23 @@ class TestLeanProofSummary(unittest.TestCase):
         self.assertEqual(missed.count('stroke="#ef4444"'), 1)
         self.assertLess(missed.index('class="missed"'), missed.index('class="coverage"'))
 
+    def test_public_page_draws_the_verified_benchmarks(self):
+        family = dict(total=2, verified=1, rules={"log rup": 1}, benchmarks=[
+            ["a.smt2", "lean-verified", {"log rup": 3}, ""], ["b.smt2", "timeout", None, "</script><b>"]])
+        benchmarks = dict(timestamp="2026-12-30T02:07:12+00:00", revision="0123456789abcdef", formats=[
+            dict(key="log", title="Clause log", families={"QF_UF": family},
+                 layout=dict(nodes={"QF_UF": [0, 0], "log rup": [9, 9]}, edges=[["QF_UF", "log rup", "M0 0L9 9"]]))])
+        results = {"timestamp": "2026-12-17T02:00:00+00:00", "rows": [
+            dict(key="log rup", slug="log-rup", group="Legacy", status="ACCEPT", verified="ACCEPT",
+                 tests=[dict(name="t", problems=[], observed={})])]}
+        html = page(results, "abc123", benchmarks)
+        self.assertIn("Clause log: 1 of 2 benchmarks verified", html)
+        self.assertIn('id="graph-log"', html)
+        data = html.split('id="graph-data">', 1)[1].split("</script>", 1)[0]
+        self.assertEqual(json.loads(data)["formats"], benchmarks["formats"])
+        self.assertTrue(json.loads(data)["tests"]["log rup"].endswith("/abc123/lean/python/data/arena/rules/log-rup"))
+        self.assertNotIn("graph-data", page(results, "abc123"))
+
     def test_public_page_groups_the_gaps_by_their_reason(self):
         def rule(key, status, verified, *steps):
             return dict(key=key, slug=key, group="Legacy", status=status, verified=verified, instances=list(steps),

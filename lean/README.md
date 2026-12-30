@@ -47,6 +47,11 @@ the checkers has to include the results of `lean_arena.py run`. The rule
 graphic comes first, followed by its legend and the results table. Nightly
 runs check the Arena but do not publish the page.
 
+The page also draws which rules the Lean-verified proofs of whole benchmarks
+use, from `lean/arena/benchmarks.json`. `lean/python/lean_arena_benchmarks.py`
+writes that file from the artifacts of a nightly's boundary probe, and
+`scripts/lean_arena_layout.mjs` adds the graphs' layout with msagljs.
+
 From the Z3 repository root, with a Release build in `build/`, run the Arena
 alone with:
 

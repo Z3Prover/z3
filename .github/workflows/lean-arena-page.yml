@@ -1,7 +1,7 @@
 name: Lean Arena page
 
 # Publishes https://z3prover.github.io/coz3/lean-arena.html from the results recorded in
-# lean/arena/results.json, after a merge that changes them or the page's renderer. The results come
+# lean/arena/results.json and benchmarks.json, after a merge that changes them or the page's renderer. The results come
 # with the merged change (lean/python/lean_arena.py run); nothing is built or measured here.
 
 on:
@@ -9,7 +9,9 @@ on:
     branches: [master]
     paths:
       - 'lean/arena/results.json'
+      - 'lean/arena/benchmarks.json'
       - 'scripts/lean_arena_page.py'
+      - 'scripts/lean_arena_graph.js'
       - 'scripts/lean_proof_summary.py'
       - '.github/workflows/lean-arena-page.yml'
   workflow_dispatch:
@@ -42,7 +44,7 @@ jobs:
       - name: Render the page
         run: |
           python3 scripts/lean_arena_page.py lean/arena/results.json \
-            --revision "$(git rev-parse HEAD)" > "$RUNNER_TEMP/lean-arena.html"
+            --benchmarks lean/arena/benchmarks.json --revision "$(git rev-parse HEAD)" > "$RUNNER_TEMP/lean-arena.html"
 
       - name: Mint CoZ3 Pages token
         id: pages-token
