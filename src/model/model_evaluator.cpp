@@ -563,7 +563,11 @@ struct evaluator_cfg : public default_rewriter_cfg {
                 bool finite = true;
                 for (unsigned i = 0; finite && i < arity; ++i) {
                     sort* d = get_array_domain(asort, i);
-                    if (d->is_infinite()) {
+                    if (d->get_family_id() == m_f_rw.get_fid() && d->get_decl_kind() == ROUNDING_MODE_SORT) {
+                        // The RoundingMode sort is not declared with a size, but it has exactly five values.
+                        dom_size *= rational(5);
+                    }
+                    else if (d->is_infinite()) {
                         // Uninterpreted sorts are statically infinite, but a
                         // model may give them a finite universe.  Use that
                         // universe when deciding whether defaults are
