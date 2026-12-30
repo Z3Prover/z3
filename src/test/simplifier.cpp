@@ -1183,6 +1183,142 @@ static void test_solve_eqs_proof_scope() {
     }
 }
 
+// The name of a tracked assertion is assumed by the solver. A simplifier must not eliminate it.
+struct tracked_name_checker {
+    Z3_context c = nullptr;
+    Z3_solver  s = nullptr;
+    Z3_sort    B = nullptr, I = nullptr;
+
+    // chain is a sequence of simplifiers in front of the solver, it can be empty.
+    tracked_name_checker(bool sat_smt, std::vector<char const*> const& chain) {
+        Z3_global_param_set("sat.smt", sat_smt ? "true" : "false");
+        Z3_config cfg = Z3_mk_config();
+        c = Z3_mk_context(cfg);
+        Z3_del_config(cfg);
+        B = Z3_mk_bool_sort(c);
+        I = Z3_mk_int_sort(c);
+        s = Z3_mk_solver(c);
+        Z3_solver_inc_ref(c, s);
+        Z3_simplifier simp = nullptr;
+        for (char const* name : chain) {
+            Z3_simplifier next = Z3_mk_simplifier(c, name);
+            Z3_simplifier_inc_ref(c, next);
+            if (simp) {
+                Z3_simplifier both = Z3_simplifier_and_then(c, simp, next);
+                Z3_simplifier_inc_ref(c, both);
+                Z3_simplifier_dec_ref(c, simp);
+                Z3_simplifier_dec_ref(c, next);
+                next = both;
+            }
+            simp = next;
+        }
+        if (simp) {
+            Z3_solver t = Z3_solver_add_simplifier(c, s, simp);
+            Z3_solver_inc_ref(c, t);
+            Z3_solver_dec_ref(c, s);
+            Z3_simplifier_dec_ref(c, simp);
+            s = t;
+        }
+    }
+    ~tracked_name_checker() {
+        Z3_solver_dec_ref(c, s);
+        Z3_del_context(c);
+        Z3_global_param_reset_all();
+    }
+    Z3_ast b(char const* n) { return Z3_mk_const(c, Z3_mk_string_symbol(c, n), B); }
+    Z3_ast x() { return Z3_mk_const(c, Z3_mk_string_symbol(c, "x"), I); }
+    Z3_ast num(int i) { return Z3_mk_int(c, i, I); }
+    void add(Z3_ast f) { Z3_solver_assert(c, s, f); }
+    void track(Z3_ast f, char const* n) { Z3_solver_assert_and_track(c, s, f, b(n)); }
+    void check(Z3_lbool expected, unsigned core_size = 0) {
+        ENSURE(Z3_solver_check(c, s) == expected);
+        if (expected != Z3_L_FALSE)
+            return;
+        Z3_ast_vector core = Z3_solver_get_unsat_core(c, s);
+        Z3_ast_vector_inc_ref(c, core);
+        ENSURE(Z3_ast_vector_size(c, core) == core_size);
+        for (unsigned i = 0; i < core_size; ++i) {
+            Z3_ast e = Z3_ast_vector_get(c, core, i);
+            ENSURE(e == b("h1") || e == b("h2"));
+        }
+        Z3_ast_vector_dec_ref(c, core);
+    }
+};
+
+template<typename F>
+static void for_each_tracked_name_config(F const& test) {
+    std::vector<std::vector<char const*>> chains = {
+        {}, {"simplify"}, {"solve-eqs"}, {"elim-unconstrained"},
+        {"simplify", "solve-eqs"}, {"simplify", "elim-unconstrained"},
+        {"simplify", "elim-predicates"}, {"randomizer"} };
+    for (bool sat_smt : {false, true})
+        for (auto const& chain : chains) {
+            tracked_name_checker t(sat_smt, chain);
+            test(t);
+        }
+}
+
+static void test_tracked_name_is_frozen() {
+    // the names occur nowhere else
+    for_each_tracked_name_config([](tracked_name_checker& t) {
+        t.track(t.b("p"), "h1");
+        t.track(Z3_mk_not(t.c, t.b("p")), "h2");
+        t.check(Z3_L_FALSE, 2);
+    });
+    // the formula that h1 names is dropped, h1 is still assumed
+    for_each_tracked_name_config([](tracked_name_checker& t) {
+        t.track(Z3_mk_true(t.c), "h1");
+        t.check(Z3_L_TRUE);
+        Z3_solver_push(t.c, t.s);
+        t.add(Z3_mk_implies(t.c, t.b("h1"), t.b("p")));
+        t.add(Z3_mk_not(t.c, t.b("p")));
+        t.check(Z3_L_FALSE, 1);
+        Z3_solver_pop(t.c, t.s, 1);
+        t.check(Z3_L_TRUE);
+    });
+    // after a pop the name is an ordinary variable
+    for_each_tracked_name_config([](tracked_name_checker& t) {
+        Z3_solver_push(t.c, t.s);
+        t.track(Z3_mk_true(t.c), "h1");
+        t.add(Z3_mk_implies(t.c, t.b("h1"), Z3_mk_false(t.c)));
+        t.check(Z3_L_FALSE, 1);
+        Z3_solver_pop(t.c, t.s, 1);
+        t.add(Z3_mk_implies(t.c, t.b("h1"), Z3_mk_false(t.c)));
+        t.check(Z3_L_TRUE);
+    });
+}
+
+static void test_tracked_name_restores_eliminated() {
+    // the formulas about h1 come back, not one solution of them
+    for_each_tracked_name_config([](tracked_name_checker& t) {
+        Z3_ast ps[2] = {t.b("p"), t.b("q")};
+        t.add(Z3_mk_implies(t.c, t.b("h1"), Z3_mk_or(t.c, 2, ps)));
+        t.check(Z3_L_TRUE);
+        t.track(t.b("p"), "h1");
+        t.check(Z3_L_TRUE);
+        t.add(Z3_mk_not(t.c, t.b("q")));
+        t.check(Z3_L_TRUE);
+    });
+    // the first check can eliminate h1, a later assertion has the name h1
+    for (bool equiv : {false, true}) {
+        for_each_tracked_name_config([=](tracked_name_checker& t) {
+            Z3_ast xx[2] = {t.x(), t.x()};
+            Z3_ast gt = Z3_mk_gt(t.c, t.x(), t.num(1)), lt = Z3_mk_lt(t.c, t.x(), t.num(0));
+            t.add(Z3_mk_eq(t.c, Z3_mk_mul(t.c, 2, xx), t.num(4)));
+            t.add(equiv ? Z3_mk_iff(t.c, t.b("h1"), gt) : Z3_mk_implies(t.c, t.b("h1"), gt));
+            t.check(Z3_L_TRUE);
+            Z3_solver_push(t.c, t.s);
+            t.track(lt, "h1");
+            t.check(Z3_L_FALSE, 1);
+            Z3_solver_pop(t.c, t.s, 1);
+            t.add(lt);
+            t.check(Z3_L_TRUE);
+            t.track(t.b("r"), "h1");
+            t.check(Z3_L_FALSE, 1);
+        });
+    }
+}
+
 static std::string eval_with_solve_eqs(std::string const& script) {
     Z3_config cfg = Z3_mk_config();
     Z3_context ctx = Z3_mk_context(cfg);
@@ -3114,6 +3250,8 @@ void tst_simplifier() {
     test_solve_eqs_tactic_keeps_params();
     test_solve_eqs_cancelled_context_replay();
     test_solve_eqs_replay_dependencies();
+    test_tracked_name_is_frozen();
+    test_tracked_name_restores_eliminated();
     test_flatten_suffix_proofs();
     test_skolemize_bug();
     test_lambda_simplifier_proofs();
