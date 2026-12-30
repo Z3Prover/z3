@@ -1207,6 +1207,16 @@ static void test_solve_eqs_cancelled_context_replay() {
     }
 }
 
+// An equation that is asserted again keeps its dependencies: the core contains h1.
+static void test_solve_eqs_replay_dependencies() {
+    std::string r = eval_with_solve_eqs(
+        "(set-option :produce-unsat-cores true)(declare-const x Int)(declare-const y Int)"
+        "(assert (! (= x (+ y 1)) :named h1))(push)(assert (! (= x y) :named h2))(check-sat)(get-unsat-core)");
+    if (r != "unsat\n(h1 h2)\n")
+        std::cerr << r << "\n";
+    ENSURE(r == "unsat\n(h1 h2)\n");
+}
+
 static void test_flatten_suffix_proofs() {
     ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
@@ -3103,6 +3113,7 @@ void tst_simplifier() {
     test_solve_eqs_max_occs();
     test_solve_eqs_tactic_keeps_params();
     test_solve_eqs_cancelled_context_replay();
+    test_solve_eqs_replay_dependencies();
     test_flatten_suffix_proofs();
     test_skolemize_bug();
     test_lambda_simplifier_proofs();
