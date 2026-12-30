@@ -153,7 +153,8 @@ class CherryScopeWiringTests(unittest.TestCase):
 
     def test_run_tests_verifies_every_module_and_test_then_runs_both_suites(self):
         commands, verified, extraction, metadata, report = self.build(True)
-        self.assertEqual(verified, MANIFEST["modules"] + MANIFEST["cherry_modules"] + ["glue/native/Z3.Native.Cherry.fst"]
+        self.assertEqual(verified, MANIFEST["modules"] + MANIFEST["cherry_modules"]
+                         + ["glue/native/Z3.Native.Cherry.fsti", "glue/native/Z3.Native.Cherry.fst"]
                          + MANIFEST["tests"] + ["glue/native/Z3.Native.CherryTests.fst"])
         self.assertEqual(Path(extraction[-1]).relative_to(build_cherry_checker.ROOT).as_posix(), "glue/native/Z3.Native.CherryTests.fst")
         self.assertIn("Z3.Native.CherryTests.run", extraction)
