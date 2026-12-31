@@ -234,7 +234,7 @@ NOT_READ = [
     # Z3 calls pi a numeral (Z3_NUMERAL_AST: a term that is its own value); it has no numeral's value
     ("a constant of the reals that is no numeral", "(declare-const r Real)", "(> r pi)", "unsupported operator: pi"),
     ("a function of the reals", "(declare-const r Real)", "(> r (sin r))", "unsupported operator: sin"),
-    ("a conversion", "(declare-const x Int)", "(= (to_real x) 1.5)", "unsupported operator: ToReal"),
+    ("a floor conversion", "(declare-const x Real)", "(= (to_int x) 1)", "unsupported operator: ToInt"),
     ("a bit-vector", "(declare-const v (_ BitVec 4))", "(= v #x1)", "unsupported sort: BitVec(4)"),
     ("a bit-vector numeral", "(declare-const p Bool)", "(or p (= #x1 #x2))", "unsupported sort: BitVec(4)"),
     ("an operator over a sort that is not read", "(declare-const v (_ BitVec 4))", "(bvult (bvadd v v) v)",
@@ -246,6 +246,8 @@ NOT_READ = [
     ("a product of two Real variables", "(declare-const r Real) (declare-const s Real)", "(= (* r s) 1.0)",
      "unsupported product of Real terms"),
     ("a Real square", "(declare-const r Real)", "(= (* r r) 2.0)", "unsupported product of Real terms"),
+    ("a Real product with a cast", "(declare-const x Int) (declare-const r Real)",
+     "(= (* (to_real x) r) 2.0)", "unsupported product of Real terms"),
     ("a division by a variable", "(declare-const r Real) (declare-const s Real)", "(= (/ r s) 1.0)",
      "division by a term that is not a nonzero numeral"),
     ("a quotient by 0", "(declare-const x Int)", "(= (div x 0) 1)", "unsupported divisor of div"),

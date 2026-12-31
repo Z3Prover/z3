@@ -8496,6 +8496,38 @@ as flat tokens and copies their original spans into the preamble instead
 of rebuilding S-expression trees. Other definitions still use the full
 parser; dependency order and the certificate checker are unchanged.
 
+## 2026-12-30: parse retained aliases once
+
+The span scan indexes alias names and checks definition arity without
+building term trees. Retained term and hint aliases share one parse for
+reference discovery and preamble rendering. Dependency order and the
+certificate checker are unchanged.
+
+## 2026-12-30: verified legacy Boolean equivalence and conditional assertions
+
+The Lean Arena routes propositional `asserted / iff` and `asserted / ite`
+cut-outs to `z3check` using the existing source-backed assumptions and
+closing RUP step. This does not add support for equivalence or conditional
+rewrite steps in whole legacy proofs.
+
+## 2026-12-31: stream clause-log parsing in the compiled route
+
+The normalizer reads one top-level S-expression at a time, retaining
+definitions needed by later steps rather than every command's syntax tree.
+It still checks the syntax after the empty clause and starts each retry
+from the original log text. On `gensys_brn805`, normalization peak RSS
+fell from 240.3 MB to 195.6 MB with the same certificate size and checker
+verdict. The log text remains in memory; the checker is unchanged.
+`test_proof_to_lean_checker_log_reading_memory.py` covers the startup
+memory bound and parsing across command lines and after the empty clause.
+
+## 2026-12-31: verified mixed Int/Real bound propagation
+
+The compiled route reads `to_real` as the same numeric value as its Int
+operand, retaining the Real sort when reading log terms. This lets the
+existing checked linear rules verify the mixed-row Real bound cut-outs
+without a new certificate rule or a fresh variable for the cast.
+
 ## Completed first-milestone evidence
 
 - CMake/Ninja Release build with local Python bindings; full native build

@@ -1,0 +1,5 @@
+{
+ "rule": "elim-unused",
+ "description": "Destructive equality resolution substitutes y for x, then removes only the newly unused x.",
+ "expect": {}
+}

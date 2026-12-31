@@ -295,7 +295,9 @@ operations, hashing).
 The assertions are the certificate's graph. That this graph is the SMT-LIB input is not
 proved: the normalizer builds it from Z3's parse of the input (`from_z3`: a node for each
 term, read from z3's handle by its declaration kind, its arguments and, where the operator
-does not give it, its sort; never from how z3 prints it).
+does not give it, its sort; never from how z3 prints it). The normalizer reads `to_real`
+as the same rational value as its Int operand and uses the original sorts for overload
+selection. It does not erase `to_int`, which changes the value.
 
 Real variables and Real-valued functions range over the rationals. For linear arithmetic
 this loses nothing: a set of linear constraints with rational coefficients that has a real

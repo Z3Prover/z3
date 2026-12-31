@@ -1,0 +1,5 @@
+{
+ "rule": "log bit2eq",
+ "description": "The fixed equality conflicts with a direct vector disequality instead of an EUF application equality.",
+ "expect": {"verified": {"Bool, wide": "ACCEPT"}}
+}

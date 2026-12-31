@@ -1,0 +1,5 @@
+{
+ "rule": "elim-unused",
+ "description": "Destructive equality resolution consumes the only guard and eliminates both binders from the result.",
+ "expect": {}
+}

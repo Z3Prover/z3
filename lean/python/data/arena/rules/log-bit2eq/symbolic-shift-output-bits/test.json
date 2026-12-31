@@ -1,0 +1,5 @@
+{
+ "rule": "log bit2eq",
+ "description": "A shared symbolic shift amount yields nested AND and ITE gates in the output-bit equality explanation.",
+ "expect": {}
+}
