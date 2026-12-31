@@ -47,6 +47,10 @@ the checkers has to include the results of `lean_arena.py run`. The rule
 graphic comes first, followed by its legend and the results table. Nightly
 runs check the Arena but do not publish the page.
 
+The page's progress section shows how each merged pull request changed the unit
+tests. `scripts/lean_arena_history.py` reads it from the versions of
+`lean/arena/results.json` in the Git history when the page is published.
+
 The page also draws which rules the Lean-verified proofs of whole benchmarks
 use, from `lean/arena/benchmarks.json`. `lean/python/lean_arena_benchmarks.py`
 writes that file from the artifacts of a nightly's boundary probe, and
