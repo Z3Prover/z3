@@ -116,6 +116,15 @@ let replay_diagnostic schema doc verdict =
   | Z3_Document_Soundness.RootCertified -> Z3_Document_Syntax.DocumentChecked (Z.zero, [])
   | _ -> Z3_Checker_Main.diagnose schema doc
 
+(* Finite-field replay certifies a pending verdict on every route; --field-replay
+   (with optional prime evidence) already selected it. *)
+let field_fallback field_replay schema doc verdict diagnostic =
+  match verdict with
+  | Z3_Document_Soundness.RootPending _
+    when not field_replay && Z3_Checker_FieldFallback.certified schema doc ->
+      Z3_Document_Soundness.RootCertified, Some (Z3_Document_Syntax.DocumentChecked (Z.zero, []))
+  | _ -> verdict, diagnostic
+
 let whitespace = function ' ' | '\t' | '\r' | '\n' -> true | _ -> false
 
 let read_command channel =
@@ -232,6 +241,8 @@ let interactive
          else if array_replay then Z3_Checker_Main.check_array schema doc
          else if definition_replay then Z3_Checker_Main.check_definition schema doc
          else Z3_Checker_Main.check schema doc), None in
+    let verdict, cached_diagnostic =
+      field_fallback field_replay schema doc verdict cached_diagnostic in
     let checked = Unix.gettimeofday () in
     (match verdict with
      | Z3_Document_Soundness.RootRejected -> rejected := true
@@ -421,6 +432,8 @@ let run args =
              else if !array_replay then Z3_Checker_Main.check_array schema doc
              else if !definition_replay then Z3_Checker_Main.check_definition schema doc
              else Z3_Checker_Main.check schema doc), None in
+        let verdict, cached_diagnostic =
+          field_fallback !field_replay schema doc verdict cached_diagnostic in
         let checked = Unix.gettimeofday () in
         if !diagnostics then
           report_diagnostics verdict

@@ -13,16 +13,20 @@ module SK = Z3.Quantifier.Skolem
 module SP = Z3.Proof.Checker
 module L = FStar.List.Tot
 
+(* Closed Skolem formulas of F* queries routinely unfold past 8,192 nodes; this
+   route runs only after the 4,096-node epsilon route left the proof pending. *)
+let max_formula : nat = 131072
+
 let definition (s:S.checked_schema) (e:P.entry) : option (E.definition s) =
   if e.P.rule <> U.Skolemization || e.P.premise_ids <> [] ||
-     not (Some? (expression_budget 8192 e.P.formula)) then None
+     not (Some? (expression_budget max_formula e.P.formula)) then None
   else match U.classify_fact e.P.formula with
   | Some (U.Observational a b) -> E.definition_of s a b
   | _ -> None
 
 let inner_definition (s:S.checked_schema) (b:U.binder_entry) : option (E.definition s) =
   if b.U.binder_name <> "sk" || b.U.binder_premises <> [] || Some? b.U.binder_sorts ||
-     not (Some? (expression_budget 8192 b.U.binder_formula)) ||
+     not (Some? (expression_budget max_formula b.U.binder_formula)) ||
      not (D.scoped [] b.U.binder_formula && SP.in_context s b.U.binder_formula) then None
   else match U.classify_fact b.U.binder_formula with
   | Some (U.Observational a c) -> E.definition_of s a c

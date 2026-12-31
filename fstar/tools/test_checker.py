@@ -106,8 +106,13 @@ class IndependentCheckerTests(unittest.TestCase):
                   "(assert (and (= (ff.add (ff.mul x x) (as ff-2 F)) (ff.mul (ff.mul x x) y))"
                   " (= y (ff.bitsum (ite (= x y) y (as ff-6 F))"
                   " (ff.bitsum (as ff1 F) x)))))(check-sat)")
-        baseline = self.run_checker(source, "--diagnostics")
-        self.assertEqual(baseline.returncode, 3, baseline.stdout + baseline.stderr)
+        # The root-gated field fallback certifies field proofs on every route.
+        for route in ((), ("--definition-replay",)):
+            with self.subTest(route=route):
+                fallback = self.run_checker(source, *route, "--diagnostics")
+                self.assertEqual((fallback.returncode, fallback.stdout.strip()), (0, "ACCEPT"),
+                                 fallback.stdout + fallback.stderr)
+                self.assertIn("diagnostic\tchecked\tpending=0\tfamilies=0", fallback.stderr)
         enhanced = self.run_checker(source, "--field-replay", "--diagnostics", "--stats")
         self.assertEqual((enhanced.returncode, enhanced.stdout.strip()), (0, "ACCEPT"))
         self.assertIn("diagnostic\tchecked\tpending=0\tfamilies=0", enhanced.stderr)
