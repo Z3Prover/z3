@@ -124,6 +124,8 @@ struct evaluator_cfg : public default_rewriter_cfg {
         return r;
     }
 
+    bool preserve_partial() const { return m_model.is_partial() && !m_model_completion; }
+
     // Try to use the entries to quickly evaluate the fi
     bool eval_fi(func_interp * fi, unsigned num, expr * const * args, expr_ref & result) {
         if (fi->num_entries() == 0)
@@ -477,17 +479,23 @@ struct evaluator_cfg : public default_rewriter_cfg {
             }
 
             if (!fi) {
+                if (preserve_partial())
+                    return BR_FAILED;
                 result = m_au.mk_numeral(rational(0), f->get_range());
                 return BR_DONE;
             }
         }
         else if (!fi && m_fpau.is_considered_uninterpreted(f, num, args)) {
+            if (preserve_partial())
+                return BR_FAILED;
             result = m.get_some_value(f->get_range());
             return BR_DONE;
         }
         else if (m_dt.is_accessor(f)) {
             expr* arg = args[0];
             if (m.is_value(arg) && !fi) {
+                if (preserve_partial())
+                    return BR_FAILED;
                 fi = alloc(func_interp, m, f->get_arity());
                 expr* val = m_model.get_some_value(f->get_range());
                 fi->set_else(val);
@@ -506,8 +514,11 @@ struct evaluator_cfg : public default_rewriter_cfg {
         }
 
         if (fi) {
-            if (fi->is_partial())
+            if (fi->is_partial()) {
+                if (preserve_partial())
+                    return eval_fi(fi, num, args, result) ? BR_REWRITE1 : BR_FAILED;
                 fi->set_else(m.get_some_value(f->get_range()));
+            }
 
             // the interpretation of a recursive function is its definition.
             bool is_rec = m_rec_rw.is_defined(f);
@@ -551,6 +562,9 @@ struct evaluator_cfg : public default_rewriter_cfg {
         expr_ref else1(m), else2(m);
         if (extract_array_func_interp(a, stores1, else1, args_are_unique1) &&
             extract_array_func_interp(b, stores2, else2, args_are_unique2)) {
+            // Symbolic indices may cover the whole domain even when their values are not known.
+            if (preserve_partial() && (!args_are_unique1 || !args_are_unique2))
+                return m_ar_rw.mk_eq_core(a, b, result);
             expr_ref_vector conj(m), args1(m), args2(m);
             // When the array domain is small and finite and the union of explicit
             // store indices already covers every domain element, the "else" (default)
