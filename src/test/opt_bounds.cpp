@@ -2886,8 +2886,10 @@ static void tst_symba_lex_model() {
 // #12320: the initial feasible model need not attain the final bound.
 static void tst_symba_optimal_model() {
     opt_fixture f("lex", 64, true, 100000, "symba");
+    // A real slack selects theory_inf_arith without changing the integer objectives.
     Z3_optimize_from_string(f.ctx, f.opt,
         "(declare-const a Int) (declare-const b Int) "
+        "(declare-const r Real) (assert (>= r 0)) "
         "(assert (or (and (= a 0) (= b 0)) (and (= a 1) (= b 2)))) "
         "(assert (<= b 2))");
     ENSURE(Z3_get_error_code(f.ctx) == Z3_OK);
@@ -2925,8 +2927,10 @@ static void tst_symba_lex_unbounded_model() {
 // The baseline can improve x after a different witness has been cached.
 static void tst_symba_lex_baseline_witness() {
     opt_fixture f("lex", 64, true, 100000, "symba");
+    // A real slack selects theory_inf_arith without changing the integer objectives.
     Z3_optimize_from_string(f.ctx, f.opt,
         "(declare-const x Int) (declare-const y Int) (declare-const z Int) "
+        "(declare-const r Real) (assert (>= r 0)) "
         "(assert (or (and (= z 0) (= x (- 45828867941))) "
         "            (and (= z 1) (= x (- 45697614632))) "
         "            (and (= z 2) (<= x (- 45697614631)))))");
