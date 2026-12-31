@@ -5,6 +5,13 @@
   "scripts": {
    "atom over Bool": "ACCEPT",
    "ite": "ACCEPT"
+  },
+  "verified": {
+   "atom over Bool": "ACCEPT",
+   "ite": "ACCEPT"
   }
- }
+ },
+ "verified_instances": [
+  "(ite p q r)"
+ ]
 }

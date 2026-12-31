@@ -1,0 +1,5 @@
+{
+ "rule": "sk",
+ "description": "The same fresh Boolean witness replaces both uses of the bound ITE selector.",
+ "expect": {}
+}

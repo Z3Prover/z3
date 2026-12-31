@@ -577,7 +577,7 @@ namespace sat {
         }
 
         ~lookahead() {
-            m_s.rlimit().pop_child();
+            m_s.rlimit().pop_child(&m_rlimit);
             for (nary* n : m_nary_clauses) { 
                 m_allocator.deallocate(n->obj_size(), n);
             }
@@ -597,6 +597,8 @@ namespace sat {
         */
 
         lbool cube(bool_var_vector& vars, literal_vector& lits, unsigned backtrack_level);
+
+        unsigned num_vars() const { return m_num_vars; }
 
         void update_cube_statistics(statistics& st);
 

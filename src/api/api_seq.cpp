@@ -355,6 +355,7 @@ extern "C" {
         Z3_TRY;
         LOG_Z3_mk_re_power(c, r, n);
         RESET_ERROR_CODE();
+        CHECK_INT_PARAM(n, nullptr);
         app* a = mk_c(c)->sutil().re.mk_power(to_expr(r), n);
         mk_c(c)->save_ast_trail(a);
         RETURN_Z3(of_ast(a));        

@@ -1,0 +1,5 @@
+{
+ "rule": "proof-bind",
+ "description": "Bind the negative NNF child proof when dualizing an existential disjunction.",
+ "expect": {}
+}

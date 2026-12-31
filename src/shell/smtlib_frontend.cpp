@@ -160,6 +160,8 @@ unsigned read_smtlib2_commands(char const * file_name) {
     register_on_timeout_proc(on_timeout);
     signal(SIGINT, on_ctrl_c);
     cmd_context ctx;
+    // the process exits after this context, so set-option updates need not be undone.
+    ctx.set_restore_global_params(false);
 
     ctx.set_solver_factory(mk_smt_strategic_solver_factory());
     install_dl_cmds(ctx);

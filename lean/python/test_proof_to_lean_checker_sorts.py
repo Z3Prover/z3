@@ -48,12 +48,15 @@ Out of this module's reach, and not asserted: Bool-valued functions over a sort 
 under `select` are read since iteration 179, test_proof_to_lean_checker_arrays.py); inputs Z3
 decides before the log
 ((distinct a b c) against (or (= a b) (= b c) (= a c)): an obligation for the input clause);
-applications whose Int arguments Z3 rewrites ((k (+ x 1)) against (k (+ 1 x))); Bool arguments
-that are equal by a congruence of their own ((fe (= a c)) against (fe (= b c)) under a = b).
+Bool arguments that are equal by a congruence of their own ((fe (= a c)) against (fe (= b c))
+under a = b).
+(Applications whose Int arguments Z3 rewrites, (k (+ x 1)) against (k (+ 1 x)), are read as the
+input's since iteration 188: test_proof_to_lean_checker_respelled_arguments.)
 """
 
 import sys
 import unittest
+from unittest import mock
 
 import z3
 
@@ -328,8 +331,7 @@ ALSO_READ = [
      "(declare-sort U 0) (declare-const a U) (declare-const b U) (declare-const x Int) (declare-const r Real)\n"
      "(declare-fun h (U) Int) (declare-fun hr (U) Real)\n",
      ["(= a b)", "(< x (h a))", "(< (hr a) r)", "(or (<= (h b) x) (<= r (hr b)))"]),
-    # No sort is declared: the log declares e twice, the Real one after the last use of the Int
-    # one, and the later declaration is taken, as it was before sorts were read.
+    # The log declares e twice and may qualify its Real occurrence with (as e Real).
     ("a constant name at Int and at Real, both in the log",
      "(declare-const e Int) (declare-const e Real) (declare-const d Int) (declare-const d Real)\n"
      "(declare-const r Real)\n",
@@ -348,8 +350,9 @@ NOT_READ = [
       "(not (= (+ (h (as e U)) (h (as e V))) (+ (h (as d U)) (h (as d V)))))"], "unsupported: the log declares"),
     ("a datatype", "(declare-datatypes ((D 0)) (((one) (two))))\n(declare-const a D) (declare-const b D)\n"
      "(declare-const c D)\n", ["(distinct a b c)"], "unsupported sort"),
-    ("a bit-vector argument", "(declare-sort U 0) (declare-fun f ((_ BitVec 2)) U) (declare-const a U)\n",
-     ["(= (f #b01) a)", "(not (= a (f #b01)))"], "unsupported sort: BitVec(2)"),
+    ("a bit-vector argument",
+     "(declare-sort U 0) (declare-fun f ((_ BitVec 2)) U) (declare-const a U) (declare-const b (_ BitVec 2))\n",
+     ["(= (f b) a)", "(not (= a (f b)))"], "unsupported sort of an argument of f: (_ BitVec 2)"),
     ("instances of a parametric sort", "(declare-sort P 1) (declare-const e (P Int)) (declare-const e (P Real))\n"
      "(declare-const d (P Int)) (declare-const d (P Real))\n",
      ["(= (as e (P Int)) (as d (P Int)))", "(not (= (as e (P Real)) (as d (P Real))))"],
@@ -414,7 +417,142 @@ BROKEN_NAMES = [
 ]
 
 
+class QualifiedConstantLogTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        if str(lean_arena.CHECKER_DIR) not in sys.path:
+            sys.path.insert(0, str(lean_arena.CHECKER_DIR))
+
+    def test_qualified_constants_use_the_declared_sort(self):
+        from z3cert import Graph, Log
+
+        graph = Graph()
+        log = Log(graph, """
+            (declare-fun |x y| () Int)
+            (declare-fun |x y| () Real)
+            (declare-fun |as| (Real Int) Int)
+            (declare-fun |as| (Int Real) Int)
+            (define-const $1 Int (|as| (as |x y| Int) (as |x y| Real)))
+        """)
+        self.assertEqual(list(log.steps()), [])
+        _, (_, *args) = graph.nodes[log.term("$1")]
+        self.assertEqual([graph.nodes[a] for a in args], [("iv", ("x y",)), ("rv", ("x y",))])
+        self.assertEqual(log.term("x y"), args[1])
+
+    def test_qualification_cannot_invent_a_declaration(self):
+        from z3cert import Graph, Log
+
+        log = Log(Graph(), "(declare-fun x () Int) (assume (= (as x Real) 0.0))")
+        with self.assertRaisesRegex(ValueError, "undeclared qualified constant"):
+            list(log.steps())
+
+    def test_erased_cast_keeps_the_real_overload(self):
+        from z3cert import Graph, Log
+
+        graph = Graph()
+        log = Log(graph, """
+            (declare-fun x () Int)
+            (declare-fun f (Int) Int)
+            (declare-fun f (Real) Int)
+            (declare-fun p () Bool)
+            (define-const $1 Real (ite p (to_real x) 0.0))
+        """)
+        self.assertEqual(list(log.steps()), [])
+        self.assertEqual(log.term(["to_real", "x"]), log.term("x"))
+        for real in (["to_real", "x"], ["ite", "p", ["to_real", "x"], "0.0"], "$1"):
+            with self.subTest(real=real):
+                node = log.term(["f", real])
+                self.assertEqual(graph.nodes[node][1][0], graph.function("f", ["Real"], "Int"))
+                with self.assertRaisesRegex(ValueError, "unsupported product of Real terms"):
+                    log.term(["*", real, "x"])
+        with self.assertRaisesRegex(ValueError, "expected one Int argument"):
+            log.term(["to_real", "$1"])
+
+    def test_cast_and_overload_read_nested_sum_once(self):
+        from z3cert import Graph, Log
+
+        graph = Graph()
+        log = Log(graph, """
+            (declare-fun x () Int)
+            (declare-fun to_real (Bool) Int)
+            (declare-fun f (Int) Int)
+            (declare-fun f (Real) Int)
+        """)
+        self.assertEqual(list(log.steps()), [])
+        length = 96
+        operand = "x"
+        for _ in range(length):
+            operand = ["+", operand, "1"]
+
+        with mock.patch.object(graph, "node", wraps=graph.node) as make_node:
+            node = log.term(["f", ["to_real", operand]])
+        self.assertEqual(graph.nodes[node][1][0], graph.function("f", ["Real"], "Int"))
+        additions = sum(call.args[0] == "+" for call in make_node.call_args_list)
+        self.assertLessEqual(additions, length)
+
+    def test_declared_to_real_is_not_a_cast(self):
+        from z3cert import Graph, Log
+
+        graph = Graph()
+        log = Log(graph, """
+            (declare-sort U 0)
+            (declare-fun u () U)
+            (declare-fun x () Int)
+            (declare-fun to_real (U) Int)
+            (declare-fun to_real (Int Int) Int)
+            (declare-fun f (Int) Int)
+            (declare-fun f (Real) Int)
+        """)
+        self.assertEqual(list(log.steps()), [])
+        for application, params in ((["to_real", "u"], [log.sorts["u"]]),
+                                    (["to_real", "x", "x"], ["Int", "Int"])):
+            with self.subTest(application=application):
+                kind, (function, *args) = graph.nodes[log.term(application)]
+                self.assertEqual((kind, function, args),
+                                 ("fi", graph.function("to_real", params, "Int"),
+                                  [log.term(arg) for arg in application[1:]]))
+                outer = log.term(["f", application])
+                self.assertEqual(graph.nodes[outer][1][0], graph.function("f", ["Int"], "Int"))
+        outer = log.term(["f", ["to_real", "x"]])
+        self.assertEqual(graph.nodes[outer][1][0], graph.function("f", ["Real"], "Int"))
+
+    def test_declared_arithmetic_names_keep_the_result_sort(self):
+        from z3cert import Graph, Log
+
+        for name, result in (("+", "Real"), ("-", "Real"), ("*", "Real"), ("/", "Int")):
+            with self.subTest(name=name):
+                graph = Graph()
+                log = Log(graph, """
+                    (declare-fun p () Bool)
+                    (declare-fun |%s| (Bool) %s)
+                    (declare-fun f (Int) Int)
+                    (declare-fun f (Real) Int)
+                    (define-const $1 Int (f (|%s| p)))
+                """ % (name, result, name))
+                self.assertEqual(list(log.steps()), [])
+                kind, (function, arg) = graph.nodes[log.term("$1")]
+                self.assertEqual((kind, function), ("fi", graph.function("f", [result], "Int")))
+                self.assertEqual(arg, graph.application(name, ["Bool"], result, [log.term("p")]))
+
+
 class CheckerSortTests(unittest.TestCase):
+    def test_log_distinguishes_sorted_constants_from_a_function_named_as(self):
+        import z3cert
+        graph = z3cert.Graph()
+        log = z3cert.Log(graph, """
+            (declare-fun x () Real)
+            (declare-fun x () Int)
+            (declare-fun Real () Int)
+            (declare-fun |as| (Int Int) Int)
+            (define-const sorted Real (as x Real))
+            (define-const applied Int (|as| x Real))
+        """)
+        list(log.steps())
+        self.assertEqual(log.names["sorted"], graph.constant("x", "Real"))
+        self.assertNotEqual(log.names["sorted"], log.names["x"])
+        kind, args = graph.nodes[log.names["applied"]]
+        self.assertEqual((kind, args[1:]), ("fi", (log.names["x"], log.names["Real"])))
+
     @classmethod
     def setUpClass(cls):
         lean_arena.build_z3check()
@@ -554,7 +692,13 @@ class CheckerSortTests(unittest.TestCase):
                     result = verified(source, log)
                     self.assertFalse(result["accepted"], "a satisfiable input is accepted: %s\n%s"
                                      % (result["detail"], result["certificate"]))
-                    self.assertIn("unsupported sort: " + name, result["detail"])
+                    if sort == "(_ BitVec 2)":
+                        # Two-bit constants can now be read, independently of the lookalike sort.
+                        # Functions returning them are still outside the fragment.
+                        if which == "function values":
+                            self.assertIn("unsupported sort of the function k: " + sort, result["detail"])
+                    else:
+                        self.assertIn("unsupported sort: " + name, result["detail"])
         source = source_of(["(= e d)", "(not (= |e U| |d U|))"], SPACED)
         self.assertTrue(satisfiable(source), "the row is to be a satisfiable input")
         logs = [contradiction_log(["(declare-sort U 0)", "(declare-fun d () U)", "(declare-fun e () U)"], "(= e d)"),

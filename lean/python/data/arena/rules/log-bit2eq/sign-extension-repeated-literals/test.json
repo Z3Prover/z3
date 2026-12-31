@@ -1,0 +1,5 @@
+{
+ "rule": "log bit2eq",
+ "description": "The sign-extension equality hint repeats the distinct sign-bit pair for two positions.",
+ "expect": {}
+}

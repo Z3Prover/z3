@@ -677,8 +677,8 @@ namespace smt {
                 return t_result;
             }
 
-            // we should not assume that uninterpreted sorts are infinite in benchmarks with quantifiers.
-            bool is_infinite(sort* s) const { return !m.is_uninterp(s) && s->is_infinite(); }
+            // Cardinality metadata alone cannot justify a fresh witness for a model-dependent sort.
+            bool is_infinite(sort* s) const { return s->is_infinite() && m.is_fully_interp(s); }
 
             /**
                \brief Return a fresh constant k that is used as a witness for elements that must be different from

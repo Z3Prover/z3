@@ -483,9 +483,7 @@ class set_option_cmd : public set_get_option_cmd {
 
     void set_param(cmd_context & ctx, char const * value) {
         try {            
-            gparams::set(m_option, value);
-            env_params::updt_params();
-            ctx.global_params_updated();
+            ctx.set_global_param(m_option, value);
         }
         catch (const gparams::exception & ex) {
             throw cmd_exception(ex.what());

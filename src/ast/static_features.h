@@ -88,6 +88,7 @@ struct static_features {
     bool                     m_has_seq_non_str; // has non-String-typed Sequence terms
     bool                     m_has_arrays;      //
     bool                     m_has_ext_arrays;  // does this use extended array theory.
+    bool                     m_has_labels;      // has lblpos/lblneg labels or label literals
     rational                 m_arith_k_sum;     // sum of the numerals in arith atoms.
     unsigned                 m_num_arith_terms;
     unsigned                 m_num_arith_eqs;   // equalities of the form t = k where k is a numeral
@@ -106,12 +107,9 @@ struct static_features {
     unsigned                 m_num_aliens;            //
     unsigned_vector          m_num_aliens_per_family; // mapping family_id -> num_alies exprs 
     
-    unsigned_vector          m_expr2depth; // expr-id -> depth
     unsigned                 m_max_stack_depth;      // maximal depth of stack we are willing to walk.
 
-    u_map<unsigned>          m_expr2or_and_depth; 
-    u_map<unsigned>          m_expr2ite_depth;
-    u_map<unsigned>          m_expr2formula_depth;
+    svector<unsigned char>   m_expr2ite_depth; // expr-id -> min(ite depth, 255)
 
     unsigned                 m_num_theories; 
     bool_vector              m_theories;       // mapping family_id -> bool
@@ -174,11 +172,8 @@ struct static_features {
     void process_all();
     std::tuple<bool, bool, bool> new_ctx(expr* );
     void process_root(expr * e);
-    unsigned get_depth(expr const * e) const { return m_expr2depth.get(e->get_id(), 1); }
-    void set_depth(expr const * e, unsigned d) { m_expr2depth.setx(e->get_id(), d, 1); }
-    
-    unsigned get_ite_depth(expr const * e) const { unsigned d = 0; m_expr2ite_depth.find(e->get_id(), d); return d; }
-    void set_ite_depth(expr const * e, unsigned d) { m_expr2ite_depth.insert(e->get_id(), d); }
+    unsigned get_ite_depth(expr const * e) const { return m_expr2ite_depth.get(e->get_id(), 0); }
+    void set_ite_depth(expr const * e, unsigned d) { m_expr2ite_depth.setx(e->get_id(), (unsigned char)std::min(d, 255u), 0); }
     static_features(ast_manager & m);
     void reset();
     void flush_cache();

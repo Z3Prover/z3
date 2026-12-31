@@ -58,6 +58,7 @@ protected:
 
 public:
     model(ast_manager & m);
+    model(ast_manager & m, bool partial);
     ~model() override;
 
     void copy_func_interps(model const & source);

@@ -1,0 +1,5 @@
+{
+ "rule": "lemma",
+ "description": "Discharge a negated Boolean extensionality witness after equality of the reads at false.",
+ "expect": {}
+}

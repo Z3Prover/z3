@@ -1,0 +1,5 @@
+{
+ "rule": "log bit2eq",
+ "description": "Equal concatenations omit the identical SAT literals for their shared symbolic prefix from the hint.",
+ "expect": {}
+}

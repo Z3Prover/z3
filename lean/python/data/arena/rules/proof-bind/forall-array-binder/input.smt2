@@ -1,0 +1,5 @@
+(declare-fun P ((Array Int Int)) Bool)
+(declare-const A (Array Int Int))
+(assert (forall ((B (Array Int Int))) (P B)))
+(assert (not (P A)))
+(check-sat)

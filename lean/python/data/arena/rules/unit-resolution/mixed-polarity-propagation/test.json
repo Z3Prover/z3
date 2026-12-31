@@ -1,0 +1,19 @@
+{
+ "rule": "unit-resolution",
+ "description": "a shared negative unit yields not p from a binary clause and, with a positive unit, not q from a ternary clause",
+ "expect": {
+  "scripts": {
+   "1 unit, to a clause": "ACCEPT",
+   "2 units, to a clause": "ACCEPT",
+   "2 units, to false": "ACCEPT"
+  },
+  "verified": {
+   "1 unit, to a clause": "ACCEPT",
+   "2 units, to a clause": "ACCEPT"
+  }
+ },
+ "verified_instances": [
+  "(not p)",
+  "(not q)"
+ ]
+}

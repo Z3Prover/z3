@@ -1,0 +1,6 @@
+{
+ "rule": "nnf-neg",
+ "description": "The negative traversal of the rewritten implication visits its negated antecedent and removes the resulting double negation.",
+ "expect": {},
+ "required_classes": ["not"]
+}

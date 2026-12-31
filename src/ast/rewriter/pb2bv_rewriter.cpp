@@ -275,7 +275,12 @@ struct pb2bv_rewriter::imp {
             expr_ref_vector args1(m);
             rational bound;
             flip(sz, args, args1, _k, bound);
-            if (bound.get_unsigned() < k) {
+            if (!bound.is_pos()) {
+                // the sum of all coefficients is at most k
+                result = m.mk_true();
+                return true;
+            }
+            if (bound < _k) {
                 return mk_ge_tot(sz, args1.data(), bound, result);
             }
             if (k > 20) {
@@ -293,7 +298,12 @@ struct pb2bv_rewriter::imp {
             expr_ref_vector args1(m);
             rational bound;
             flip(sz, args, args1, _k, bound);
-            if (bound.get_unsigned() < k) {
+            if (bound.is_neg()) {
+                // the sum of all coefficients is below k
+                result = m.mk_false();
+                return true;
+            }
+            if (bound < _k) {
                 return mk_le_tot(sz, args1.data(), bound, result);
             }
             if (k > 20) {

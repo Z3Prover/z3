@@ -18,7 +18,6 @@ Revision History:
 --*/
 #include "qe/mbp/mbp_qel.h"
 #include "ast/array_decl_plugin.h"
-#include "ast/array_peq.h"
 #include "ast/datatype_decl_plugin.h"
 #include "model/model.h"
 #include "qe/mbp/mbp_arrays.h"
@@ -180,7 +179,7 @@ public:
                tout << "\n";);
 
         std::function<bool(expr *)> non_core = [&](expr *e) {
-            if (is_partial_eq(e))
+            if (m_array_util.is_peq(e))
                 return true;
             if (m.is_ite(e) || m.is_or(e) || m.is_implies(e) || m.is_distinct(e))
                 return true;
@@ -209,7 +208,7 @@ public:
 
         std::function<bool(expr *)> substituted = [&](expr *e) {
             return
-                is_partial_eq(e) ||
+                m_array_util.is_peq(e) ||
                 m.is_ite(e) ||
                 red_vars.is_marked(e) ||
                 s_vars.is_marked(e);

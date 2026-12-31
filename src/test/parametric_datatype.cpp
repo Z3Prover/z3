@@ -16,12 +16,14 @@ Author:
 --*/
 
 #include "api/z3.h"
+#include "ast/ast_translation.h"
 #include "cmd_context/cmd_context.h"
 #include "parsers/smt2/smt2parser.h"
 #include "smt/smt_context.h"
 #include "tactic/smtlogics/smt_tactic.h"
 #include "util/util.h"
 #include <iostream>
+#include <set>
 #include <sstream>
 #include <string>
 
@@ -338,7 +340,7 @@ static void test_array_field_cardinality() {
     }
 }
 
-static void check_datatype_commands(char const* input, char const* expected, char const* string_solver = nullptr) {
+static std::string eval_datatype_commands(char const* input, char const* string_solver) {
     Z3_config cfg = Z3_mk_config();
     Z3_context ctx = Z3_mk_context(cfg);
     Z3_del_config(cfg);
@@ -347,10 +349,15 @@ static void check_datatype_commands(char const* input, char const* expected, cha
         commands = "(set-option :smt.string_solver " + std::string(string_solver) + ")\n";
     commands += input;
     std::string actual = Z3_eval_smtlib2_string(ctx, commands.c_str());
-    if (actual != expected)
-        std::cout << commands << "\n" << actual;
-    ENSURE(actual == expected);
     Z3_del_context(ctx);
+    return actual;
+}
+
+static void check_datatype_commands(char const* input, char const* expected, char const* string_solver = nullptr) {
+    std::string actual = eval_datatype_commands(input, string_solver);
+    if (actual != expected)
+        std::cout << (string_solver ? string_solver : "default") << "\n" << input << "\n" << actual;
+    ENSURE(actual == expected);
 }
 
 static void test_substituted_array_cardinality() {
@@ -487,6 +494,122 @@ static void test_scoped_sort_alias_datatype() {
     }
 }
 
+static void check_sort_size(sort* s, sort_size const& expected) {
+    sort_size const& actual = s->get_num_elements();
+    ENSURE(actual.is_finite() == expected.is_finite());
+    ENSURE(actual.is_infinite() == expected.is_infinite());
+    ENSURE(actual.is_very_big() == expected.is_very_big());
+    if (expected.is_finite())
+        ENSURE(actual.size() == expected.size());
+}
+
+// Check the sizes of the sort of a field and of the datatype that has the field.
+static void check_field_size(std::string const& input, char const* field, sort_size const& field_size, sort_size const& datatype_size) {
+    cmd_context cmd;
+    std::istringstream is(input);
+    ENSURE(parse_smt2_commands(cmd, is));
+    func_decl* f = cmd.find_func_decl(symbol(field));
+    check_sort_size(f->get_range(), field_size);
+    check_sort_size(f->get_domain(0), datatype_size);
+}
+
+static char const* const option_datatype =
+    "(declare-datatypes ((Option 1)) ((par (T) ((none) (some (val T))))))\n";
+// The size of a pointer does not depend on T.
+static char const* const pointer_datatype =
+    "(declare-datatypes ((Ptr 1)) ((par (T) ((ptr (addr Bool))))))\n";
+
+// The sort of a field is created before the datatypes that are declared with it have a size.
+static void test_datatype_block_cardinality() {
+    struct test_case {
+        char const* field;
+        sort_size expected;
+    };
+    test_case cases[] = {
+        {"(Option E)", sort_size(3)},
+        {"(Array Bool E)", sort_size(4)},
+        {"(Array Bool (Option E))", sort_size(9)},
+        {"(Array (_ BitVec 64) E)", sort_size::mk_very_big()},
+        {"(FiniteSet E)", sort_size(4)},
+        {"(FiniteSet (Array Bool E))", sort_size(16)},
+        {"(Option P)", sort_size::mk_infinite()},
+        {"(Array Bool P)", sort_size::mk_infinite()},
+        {"(Ptr P)", sort_size(2)}
+    };
+    std::string prelude = std::string(option_datatype) + pointer_datatype;
+    std::string e = "((e1) (e2))";
+    for (auto const& test : cases) {
+        std::string p = "((nil) (p (g " + std::string(test.field) + ")))";
+        // P has one more value, nil
+        sort_size p_size = test.expected.is_finite() ? sort_size(test.expected.size() + 1) : test.expected;
+        for (std::string const& block : {"((E 0) (P 0)) (" + e + " " + p + ")", "((P 0) (E 0)) (" + p + " " + e + ")"})
+            check_field_size(prelude + "(declare-datatypes " + block + ")\n", "g", test.expected, p_size);
+    }
+
+    // Node and Edge refer to each other, but only through a pointer.
+    for (char const* block : {
+            "((Node 0) (Edge 0)) (((node (out Edge))) ((edge (to (Ptr Node)))))",
+            "((Edge 0) (Node 0)) (((edge (to (Ptr Node)))) ((node (out Edge))))"})
+        check_field_size(prelude + "(declare-datatypes " + block + ")\n", "out", sort_size(2), sort_size(2));
+}
+
+static void test_datatype_block_check_sat() {
+    // P has three values
+    std::string input = std::string(option_datatype) +
+        "(declare-datatypes ((E 0) (P 0)) (((e1) (e2)) ((p (g (Option E))))))\n"
+        "(declare-const a P)\n"
+        "(declare-const b P)\n"
+        "(declare-const c P)\n"
+        "(declare-const d P)\n"
+        "(assert (distinct a b c d))\n"
+        "(check-sat)\n";
+    check_datatype_commands(input.c_str(), "unsat\n");
+
+    // (Array Bool U) has one value
+    check_datatype_commands(
+        "(declare-datatypes ((U 0) (P 0)) (((u)) ((p (g (Array Bool U))))))\n"
+        "(define-sort A () (Array (Array Bool U) Int))\n"
+        "(assert (= (store ((as const A) 1) ((as const (Array Bool U)) u) 2) ((as const A) 2)))\n"
+        "(check-sat)\n",
+        "sat\n");
+}
+
+// A sort can still exist with the size that it had before a pop.
+static void test_datatype_cardinality_after_pop() {
+    check_datatype_commands(
+        "(push)\n"
+        "(declare-datatypes ((E 0)) (((e1))))\n"
+        "(declare-const a (Array Bool E))\n"
+        "(pop)\n"
+        "(declare-datatypes ((E 0)) (((e1) (e2))))\n"
+        "(define-sort A () (Array (Array Bool E) Int))\n"
+        "(assert (= (store ((as const A) 1) ((as const (Array Bool E)) e1) 2) ((as const A) 2)))\n"
+        "(check-sat)\n",
+        "unsat\n");
+
+    check_field_size(
+        "(push)\n"
+        "(declare-datatypes ((P 0)) (((p1) (p2))))\n"
+        "(declare-const a (Array Bool P))\n"
+        "(pop)\n"
+        "(declare-datatypes ((P 0)) (((nil) (p (g (Array Bool P))))))\n",
+        "g", sort_size::mk_infinite(), sort_size::mk_infinite());
+}
+
+// A copy of a manager declares all datatypes together, in the order of a hash table.
+static void test_datatype_cardinality_in_copy(std::string const& e, std::string const& p) {
+    cmd_context cmd;
+    std::istringstream is(option_datatype +
+        ("(declare-datatypes ((" + e + " 0)) (((e1) (e2))))\n") +
+        "(declare-datatypes ((" + p + " 0)) (((p (g (Option " + e + "))))))\n");
+    ENSURE(parse_smt2_commands(cmd, is));
+    ast_manager m;
+    ast_translation tr(cmd.m(), m);
+    sort* s = tr(cmd.find_func_decl(symbol("g"))->get_domain(0));
+    // the copied sort has the original size, create it again to get the size from the copied declaration
+    check_sort_size(m.mk_sort(s->get_family_id(), s->get_decl_kind(), s->get_num_parameters(), s->get_parameters()), sort_size(3));
+}
+
 static void test_inferred_match_constructor() {
     check_datatype_commands(
         "(declare-datatype O (par (X) ((none) (some (val X)))))\n"
@@ -590,6 +713,76 @@ static void test_nested_sequence_field_occurs_check(char const* solver) {
         std::string input = std::string(prelude) + cycle + "(check-sat)\n";
         check_datatype_commands(input.c_str(), "unsat\n", solver);
     }
+}
+
+// A datatype that contains itself through seq.contains, seq.prefixof or seq.suffixof has no value.
+static void test_sequence_relation_occurs_check(char const* solver) {
+    struct { char const* assertions; bool is_sat; } const tests[] = {
+        {"(assert (seq.contains (kids x) (seq.unit x)))", false},
+        {"(assert (seq.prefixof (seq.unit x) (kids x)))", false},
+        {"(assert (seq.suffixof (seq.unit x) (kids x)))", false},
+        {"(assert (= s (kids x)))(assert (seq.contains s (seq.unit x)))", false},
+        {"(assert (seq.contains (kids x) (seq.unit y)))(assert (seq.contains (kids y) (seq.unit x)))", false},
+        {"(assert (seq.prefixof (seq.unit y) (kids x)))(assert (seq.suffixof (seq.unit x) (kids y)))", false},
+        {"(assert (seq.contains (kids x) s))(assert (seq.contains s (seq.unit x)))", false},
+        {"(assert (seq.suffixof s (kids x)))(assert (seq.prefixof (seq.unit x) s))", false},
+        {"(assert (seq.contains (kids x) (seq.unit y)))", true},
+        {"(assert (not (seq.contains (kids x) (seq.unit x))))", true},
+        {"(assert (or (seq.contains (kids x) (seq.unit x)) (= x y)))", true},
+        // here x is an element of the larger sequence
+        {"(assert (seq.contains s (kids x)))(assert (seq.contains s (seq.unit x)))", true},
+        {"(assert (seq.prefixof (kids x) s))(assert (seq.suffixof (seq.unit x) s))", true},
+        {"(assert (seq.contains (kids x) (seq.unit y)))(assert (seq.prefixof s (kids y)))(assert (seq.contains (kids x) s))", true}
+    };
+    std::string const prelude =
+        "(declare-datatype T ((leaf (id Int)) (node (kids (Seq T)))))\n"
+        "(declare-const x T)\n(declare-const y T)\n(declare-const s (Seq T))\n"
+        "(assert ((_ is node) x))\n(assert ((_ is node) y))\n";
+    for (auto const& t : tests) {
+        std::string const assertions = std::string(t.assertions) + "\n", expected = t.is_sat ? "sat\n" : "unsat\n";
+        check_datatype_commands((prelude + assertions + "(check-sat)\n").c_str(), expected.c_str(), solver);
+        check_datatype_commands((prelude + assertions + "(push)\n(check-sat)\n").c_str(), expected.c_str(), solver);
+        check_datatype_commands((prelude + "(push)\n" + assertions + "(check-sat)\n(pop)\n(check-sat)\n").c_str(),
+                                (expected + "sat\n").c_str(), solver);
+    }
+}
+
+static void test_later_field_occurs_check_core(char const* solver) {
+    // The first field is acyclic. The second reaches t through an equality and two predicates.
+    std::istringstream out(eval_datatype_commands(R"(
+(set-option :produce-unsat-cores true)
+(set-option :model_validate true)
+(declare-datatype Tree ((leaf (val Int)) (node (other Tree) (kids (Seq Tree)))))
+(declare-const t Tree)
+(declare-const a (Seq Tree))
+(declare-const b (Seq Tree))
+(declare-const c (Seq Tree))
+(declare-const g_node Bool)
+(declare-const g_alias Bool)
+(declare-const g_contains Bool)
+(declare-const g_suffix Bool)
+(assert (=> g_node (= t (node (leaf 0) a))))
+(assert (seq.contains a (seq.unit (leaf 1))))
+(assert (=> g_alias (= a b)))
+(assert (=> g_contains (seq.contains b c)))
+(assert (=> g_suffix (seq.suffixof (seq.unit t) c)))
+(check-sat-assuming (g_node g_alias g_contains g_suffix))
+(get-unsat-core)
+(check-sat-assuming ((not g_node) g_alias g_contains g_suffix))
+(check-sat-assuming (g_node (not g_alias) g_contains g_suffix))
+(check-sat-assuming (g_node g_alias (not g_contains) g_suffix))
+(check-sat-assuming (g_node g_alias g_contains (not g_suffix)))
+)", solver));
+    std::string line;
+    ENSURE(std::getline(out, line) && line == "unsat");
+    ENSURE(std::getline(out, line) && line.starts_with('(') && line.ends_with(')'));
+    std::istringstream core(line.substr(1, line.size() - 2));
+    std::set<std::string> guards;
+    for (std::string guard; core >> guard;)
+        guards.insert(guard);
+    ENSURE((guards == std::set<std::string>{"g_node", "g_alias", "g_contains", "g_suffix"}));
+    for (unsigned i = 0; i < 4; ++i)
+        ENSURE(std::getline(out, line) && line == "sat");
 }
 
 static void test_mixed_container_occurs_check(char const* solver) {
@@ -910,6 +1103,29 @@ static void test_non_recursive_recognizer_phases() {
     }
 }
 
+static void test_datatype_fully_interpreted() {
+    cmd_context ctx;
+    std::istringstream input(R"(
+(declare-sort U 0)
+(declare-datatypes ((Tree 1) (Forest 1))
+  ((par (A) ((leaf (value A)) (branch (children (Forest A)))))
+   (par (A) ((empty) (nodes (items (Array Bool (Tree A))))))))
+(declare-const partial (Forest U))
+(declare-const total (Forest Int))
+(declare-const nested (Forest (Forest Int)))
+(declare-datatype Growing (par (A) ((zero) (step (next (Growing (Array Int A)))))))
+(declare-const growing (Growing Int))
+)");
+    ENSURE(parse_smt2_commands(ctx, input));
+    auto fully_interpreted = [&](char const* name) {
+        return ctx.m().is_fully_interp(ctx.find_func_decl(symbol(name))->get_range());
+    };
+    ENSURE(!fully_interpreted("partial"));
+    ENSURE(fully_interpreted("total"));
+    ENSURE(fully_interpreted("nested"));
+    ENSURE(!fully_interpreted("growing"));
+}
+
 void tst_parametric_datatype() {
     test_failed_datatype_declarations();
     test_scoped_sort_alias_datatype();
@@ -919,6 +1135,8 @@ void tst_parametric_datatype() {
     for (char const* solver : {"seq", "nseq"}) {
         test_sequence_field_occurs_check_terminates(solver);
         test_nested_sequence_field_occurs_check(solver);
+        test_sequence_relation_occurs_check(solver);
+        test_later_field_occurs_check_core(solver);
         test_mixed_container_occurs_check(solver);
     }
     test_nested_container_covariance();
@@ -930,6 +1148,12 @@ void tst_parametric_datatype() {
     test_nested_datatype_declaration_printing();
     test_smt2_parametric_datatype_is_constructor();
     test_subterm_declarations();
+    test_datatype_block_cardinality();
+    test_datatype_block_check_sat();
+    test_datatype_cardinality_after_pop();
+    test_datatype_cardinality_in_copy("E", "P");
+    test_datatype_cardinality_in_copy("P", "E");
     test_array_field_cardinality();
     test_substituted_array_cardinality();
+    test_datatype_fully_interpreted();
 }

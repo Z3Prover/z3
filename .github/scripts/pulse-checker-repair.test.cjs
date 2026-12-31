@@ -326,11 +326,13 @@ test("large repair sources cross the artifact boundary with only a compact tool 
 });
 
 test("candidate transport rejects missing, duplicate, malformed and mismatched digests", t => {
-    for (const mode of ["missing", "duplicate", "malformed", "mismatch", "oversized", "wrong-base"]) {
+    for (const mode of ["missing", "duplicate", "mixed", "errors", "malformed", "mismatch", "oversized", "wrong-base"]) {
         const { args } = fixture(t);
         const request = candidate(args);
         if (mode === "missing") request.output.items.length = 0;
         if (mode === "duplicate") request.output.items.push(request.output.items[0]);
+        if (mode === "mixed") request.output.items.push({ type: "noop", message: "No action" });
+        if (mode === "errors") request.output.errors.push("tool failed");
         if (mode === "malformed") request.output.items[0].payload_sha256 = "../payload.json";
         if (mode === "mismatch") fs.appendFileSync(request.filename, "\n");
         if (mode === "oversized") fs.writeFileSync(request.filename, "x".repeat(3 * 1024 * 1024 + 1));
@@ -339,32 +341,28 @@ test("candidate transport rejects missing, duplicate, malformed and mismatched d
     }
 });
 
-test("an explicit no-op still produces a retained run report without a candidate", async t => {
+test("a run without a candidate still produces a retained run report", async t => {
     const { args, summaries, failures } = fixture(t);
     const request = candidate(args);
     fs.unlinkSync(request.filename);
-    fs.writeFileSync(request.outputFile, JSON.stringify({ items: [{
-        type: "noop", message: "Cancelled producer; no reports or new proof-rule evidence.",
-    }] }));
     await writeRunReport(request);
     assert.deepEqual(failures, []);
-    assert.ok(summaries[0].includes("no issue requested"));
-    assert.ok(summaries[0].includes("Cancelled producer"));
+    assert.ok(summaries[0].includes("none recorded"));
     assert.ok(fs.existsSync(path.join(request.reportDirectory, "report.md")));
     assert.equal(fs.existsSync(path.join(request.reportDirectory, "payload.json")), false);
 });
 
-test("empty outputs, failed tools and corrupted candidates fail visibly and retain a report", async t => {
-    for (const mode of ["empty", "incomplete", "corrupt", "mixed", "missing-output"]) {
+test("corrupted, oversized and linked candidates fail visibly and retain a report", async t => {
+    for (const mode of ["corrupt", "oversized", "symlink"]) {
         const { args, failures, summaries } = fixture(t);
         const request = candidate(args);
-        if (mode === "empty") request.output.items.length = 0;
-        if (mode === "incomplete")
-            request.output.items = [{ type: "missing_tool", reason: "Publishing tool unavailable." }];
-        if (mode === "corrupt") fs.appendFileSync(request.filename, "\n");
-        if (mode === "mixed") request.output.items.push({ type: "noop", message: "No action" });
-        fs.writeFileSync(request.outputFile, JSON.stringify(request.output));
-        if (mode === "missing-output") fs.unlinkSync(request.outputFile);
+        if (mode === "corrupt") fs.writeFileSync(request.filename, "not json");
+        if (mode === "oversized") fs.writeFileSync(request.filename, "x".repeat(3 * 1024 * 1024 + 1));
+        if (mode === "symlink") {
+            const target = path.join(args.directory, "elsewhere.json");
+            fs.renameSync(request.filename, target);
+            try { fs.symlinkSync(target, request.filename); } catch { continue; }
+        }
         await writeRunReport(request);
         assert.equal(failures.length, 1);
         assert.ok(summaries[0].includes("Publication blocked"));

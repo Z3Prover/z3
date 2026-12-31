@@ -620,5 +620,26 @@ namespace datalog {
         void display_rel_decl(std::ostream& out, func_decl* f);
     };
 
+    /**
+       \brief A query adds a rule for the query predicate to the rules of the context and transforms them.
+       Give the context its own rules back when the query is left, also when the resource limit or an
+       interrupt throws in between.
+    */
+    class scoped_restore_rules {
+        context& m_ctx;
+        rule_set m_rules;
+        bool     m_restored = false;
+    public:
+        scoped_restore_rules(context& ctx): m_ctx(ctx), m_rules(ctx.get_rules()) {}
+        ~scoped_restore_rules() { restore(); }
+        void restore() {
+            if (m_restored)
+                return;
+            m_restored = true;
+            m_ctx.ensure_opened();
+            m_ctx.replace_rules(m_rules);
+        }
+    };
+
 }
 

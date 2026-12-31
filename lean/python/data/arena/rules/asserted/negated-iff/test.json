@@ -1,0 +1,17 @@
+{
+ "rule": "asserted",
+ "description": "a negated Boolean equivalence refuted by both sides being true",
+ "expect": {
+  "scripts": {
+   "atom over Bool": "ACCEPT",
+   "iff": "ACCEPT"
+  },
+  "verified": {
+   "atom over Bool": "ACCEPT",
+   "iff": "ACCEPT"
+  }
+ },
+ "verified_instances": [
+  "(not (= p q))"
+ ]
+}

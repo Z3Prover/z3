@@ -1,0 +1,5 @@
+{
+ "rule": "der",
+ "description": "A negated existential Boolean conjunct substitutes false into the remaining predicate.",
+ "expect": {}
+}

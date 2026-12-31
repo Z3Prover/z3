@@ -83,6 +83,7 @@ void static_features::reset() {
     m_has_seq_non_str                      = false;
     m_has_arrays                           = false;
     m_has_ext_arrays                       = false;
+    m_has_labels                           = false;
     m_arith_k_sum                          .reset();
     m_num_arith_terms                      = 0;
     m_num_arith_eqs                        = 0;
@@ -107,10 +108,7 @@ void static_features::reset() {
 }
 
 void static_features::flush_cache() {
-    m_expr2depth.reset(); 
-    m_expr2or_and_depth.reset();
     m_expr2ite_depth.reset();
-    m_expr2formula_depth.reset();
 }
 
 
@@ -298,6 +296,8 @@ void static_features::update_core(expr * e) {
         m_has_ff = true;
     if (is_app(e) && to_app(e)->get_family_id() == m_srfid) 
         m_has_sr = true;
+    if (is_app(e) && to_app(e)->get_family_id() == m_lfid)
+        m_has_labels = true;
     if (!m_has_arrays && m_arrayutil.is_array(e)) 
         check_array(e->get_sort());
     if (!m_has_ext_arrays && m_arrayutil.is_array(e) && 
@@ -462,31 +462,18 @@ void static_features::post_process(expr * e, bool form_ctx, bool or_and_ctx, boo
 
     mark_post(e);
 
-    if (is_quantifier(e)) {
-        expr * body = to_quantifier(e)->get_expr();
-        set_depth(e, get_depth(body)+1);
+    if (is_quantifier(e))
         return;
-    }
-
-    unsigned depth = 0;
-    unsigned ite_depth = 0;
 
     auto [form_ctx_new, or_and_ctx_new, ite_ctx_new] = new_ctx(e);
 
-    for (expr* arg : *to_app(e)) {
-        m.is_not(arg, arg);
-        SASSERT(is_marked_post(arg));
-        depth        = std::max(depth, get_depth(arg));
-        if (ite_ctx_new)
-            ite_depth    = std::max(ite_depth, get_ite_depth(arg));
-    }
-
-    depth++;
-    set_depth(e, depth);
-    if (depth > m_max_depth)
-        m_max_depth = depth;
-    
     if (ite_ctx_new) {
+        unsigned ite_depth = 0;
+        for (expr* arg : *to_app(e)) {
+            m.is_not(arg, arg);
+            SASSERT(is_marked_post(arg));
+            ite_depth = std::max(ite_depth, get_ite_depth(arg));
+        }
         ite_depth++;
         if (!ite_ctx) {
             m_num_ite_trees++;
@@ -546,6 +533,7 @@ void static_features::process_root(expr * e) {
         return;
     }
     m_num_roots++;
+    m_max_depth = std::max(m_max_depth, get_depth(e));
     if (m.is_or(e)) {
         mark_post(e);
         m_num_clauses++;
@@ -554,19 +542,13 @@ void static_features::process_root(expr * e) {
         m_sum_clause_size += num_args;
         if (num_args == 2)
             m_num_bin_clauses++;
-        unsigned depth = 0;
         for (unsigned i = 0; i < num_args; ++i) {
             expr * arg = to_app(e)->get_arg(i);
             if (m.is_not(arg))
                 arg = to_app(arg)->get_arg(0);
             add_process(arg, true, true, false);
             process_all();
-            depth        = std::max(depth, get_depth(arg));
         }
-        depth++;
-        set_depth(e, depth);
-        if (depth > m_max_depth)
-            m_max_depth = depth;
         return;
     }
     if (!is_gate(e)) {
@@ -641,6 +623,7 @@ void static_features::display_primitive(std::ostream & out) const {
     out << "HAS_RATIONAL " << m_has_rational << "\n";
     out << "HAS_INT " << m_has_int << "\n";
     out << "HAS_REAL " << m_has_real << "\n";
+    out << "HAS_LABELS " << m_has_labels << "\n";
     out << "ARITH_K_SUM " << m_arith_k_sum << "\n";
     out << "NUM_ARITH_TERMS " << m_num_arith_terms << "\n";
     out << "NUM_ARITH_EQS " << m_num_arith_eqs << "\n";

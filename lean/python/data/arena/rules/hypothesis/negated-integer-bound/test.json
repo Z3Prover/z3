@@ -1,0 +1,9 @@
+{
+ "rule": "hypothesis",
+ "description": "An integer difference-cycle conflict assumes a negated normalized bound used by the linear arithmetic proof.",
+ "expect": {
+  "scripts": {
+   "1 hypothesis": "ACCEPT"
+  }
+ }
+}

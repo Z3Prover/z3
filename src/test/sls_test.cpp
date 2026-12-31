@@ -365,11 +365,118 @@ static void test_restart_base_zero() {
     }
 }
 
+static void test_smt_sls_assumptions() {
+    struct test_case {
+        char const* assumption;
+        char const* check;
+    };
+    for (auto const& test : {
+             test_case{"p", "(check-sat-assuming (p))"},
+             test_case{"(not p)", "(check-sat-assuming ((not p)))"},
+             test_case{"(or p q)", "(check-sat-assuming ((or p q)))"},
+             test_case{nullptr, "(check-sat)"}
+         }) {
+        for (bool satisfiable : {false, true}) {
+            Z3_context ctx = Z3_mk_context(nullptr);
+            std::string spec =
+                "(set-option :smt.sls.enable true)"
+                "(set-option :timeout 2000)"
+                "(set-option :produce-unsat-cores true)"
+                "(declare-const p Bool)(declare-const q Bool)"
+                "(declare-const x Int)(declare-const y Int)";
+            std::string equation = satisfiable ?
+                "(= (* x x) (+ 1 (* 5 y)))" :
+                "(= (* x x) (+ 2 (* 5 y)))";
+            if (test.assumption)
+                spec += "(assert (=> " + std::string(test.assumption) + " " + equation + "))";
+            else
+                spec += "(assert (! " + equation + " :named a))";
+            spec += test.check;
+            if (satisfiable) {
+                spec += "(get-value (";
+                if (test.assumption)
+                    spec += std::string(test.assumption) + " ";
+                spec += equation + "))";
+            }
+            std::string response = Z3_eval_smtlib2_string(ctx, spec.c_str());
+            Z3_del_context(ctx);
+            // Squares are never 2 modulo 5; an incomplete solver may return unknown.
+            bool ok = satisfiable ?
+                response.starts_with("sat\n") &&
+                    response.find("false") == std::string::npos &&
+                    response.find("error") == std::string::npos :
+                response == "unsat\n" || response == "unknown\n";
+            if (!ok)
+                std::cout << spec << "\n" << response << "\n";
+            ENSURE(ok);
+        }
+    }
+}
+
+static void test_sls_overflow_and_strings() {
+    char const* bv_decls =
+        "(declare-const x (_ BitVec 4))"
+        "(declare-const y (_ BitVec 4))";
+    char const* str_int =
+        "(declare-const s String)"
+        "(declare-const i Int)"
+        "(assert (str.contains s \"1\"))";
+    struct test_case {
+        char const* declarations;
+        char const* assertion;
+        char const* tactic;
+    };
+    for (auto const& test : {
+             test_case{bv_decls, "(assert (bvsmulo x y))", "sls-smt"},
+             test_case{bv_decls, "(assert (bvsmulo x y))", "qfbv-sls"},
+             test_case{bv_decls, "(assert (bvumulo x y))", "qfbv-sls"},
+             test_case{str_int, "(assert (= s (str.from_int i)))", "sls-smt"},
+             test_case{str_int, "(assert (= s (str.from_code i)))", "sls-smt"},
+             test_case{"(declare-const s1 String)(declare-const s2 String)",
+                       "(assert (str.< s1 s2))(assert (str.contains s1 \"a\"))", "sls-smt"},
+             test_case{"(declare-const s1 String)(declare-const s2 String)"
+                       "(assert (= (str.len s1) 1))(assert (= (str.len s2) 1))",
+                       "(assert (str.< s1 s2))(assert (str.contains s1 \"a\"))", "sls-smt"},
+         }) {
+        Z3_context ctx = Z3_mk_context(nullptr);
+        std::string spec = "(set-option :rlimit 50000)(set-option :model_validate true)";
+        spec += test.declarations;
+        spec += test.assertion;
+        spec += "(check-sat-using ";
+        spec += test.tactic;
+        spec += ")";
+        std::string response = Z3_eval_smtlib2_string(ctx, spec.c_str());
+        Z3_del_context(ctx);
+        bool ok = response.find("error") == std::string::npos &&
+                  (response == "sat\n" || response.ends_with("\nsat\n"));
+        if (!ok)
+            std::cout << spec << "\n" << response << "\n";
+        ENSURE(ok);
+    }
+
+    ast_manager m;
+    reg_decl_plugins(m);
+    bv_util util(m);
+    bv::sls_test validator(m);
+    for (unsigned width : { 1u, 4u, 65u }) {
+        rational half = rational::power_of_two(width - 1);
+        expr_ref min(util.mk_numeral(half, width), m);
+        expr_ref max(util.mk_numeral(half - 1, width), m);
+        expr_ref neg1(util.mk_numeral(2 * half - 1, width), m);
+        validator.check_eval(util.mk_bvsmul_no_ovfl(min, neg1));
+        validator.check_eval(util.mk_bvsmul_no_udfl(min, max));
+        validator.check_eval(util.mk_bvsmul_ovfl(min, neg1));
+        validator.check_eval(util.mk_bvsmul_ovfl(max, max));
+    }
+}
+
 void tst_sls_test() {
 #ifndef SINGLE_THREAD
     test_best_phase();
 #endif
     test_restart_base_zero();
+    test_smt_sls_assumptions();
+    test_sls_overflow_and_strings();
     //test_eval1();
     //test_repair1();
 

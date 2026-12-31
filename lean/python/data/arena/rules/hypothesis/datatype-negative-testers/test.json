@@ -1,0 +1,5 @@
+{
+ "rule": "hypothesis",
+ "description": "Assume negative constructor recognizers in a datatype exhaustiveness proof, with a constructor equality also learned.",
+ "expect": {}
+}

@@ -1,0 +1,5 @@
+{
+ "rule": "th-lemma arith lp-linear",
+ "description": "A signed tableau row needs an upper witness for x and a lower witness for y.",
+ "expect": {"scripts": {"Bool, empty": "ACCEPT"}}
+}

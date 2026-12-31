@@ -618,6 +618,7 @@ private:
 
         void convert(app * t, expr_ref & r, bool pos, bool root) {            
             constraint_kind k;
+            bool strict = false;
             expr * lhs, * rhs;
             if (m.is_eq(t, lhs, rhs)) {
                 if (is_uninterp_const(lhs) && is_uninterp_const(rhs)) {
@@ -636,20 +637,32 @@ private:
             else if (m_arith_util.is_ge(t, lhs, rhs)) {
                 k = GE;
             }
+            else if (m_arith_util.is_lt(t, lhs, rhs)) {
+                k = LE;
+                strict = true;
+            }
+            else if (m_arith_util.is_gt(t, lhs, rhs)) {
+                k = GE;
+                strict = true;
+            }
             else {
                 throw_non_pb(t);
             }            
 
             numeral c; bool is_int;
-            if (m_arith_util.is_numeral(lhs, c)) {
+            if (m_arith_util.is_numeral(lhs, c) && !strict) {
                 adjust(pos, k, c);
                 if (is_uninterp_const(rhs)) {
                     add_bounds_dependencies(rhs);
 
                     if (k == EQ) {
-                        bool sign = c.is_zero();
-                        if (!pos) sign = !sign;                        
-                        r = mk_unit(rhs, sign);
+                        if (!c.is_zero() && !c.is_one())
+                            r = pos ? m.mk_false() : m.mk_true();
+                        else {
+                            bool sign = c.is_zero();
+                            if (!pos) sign = !sign;
+                            r = mk_unit(rhs, sign);
+                        }
                     }
                     else if ((c.is_zero() && k == LE) ||
                              (c.is_one() && k == GE)) {
@@ -670,8 +683,19 @@ private:
                 }
                 throw_non_pb(t);
             }
+            if (strict && m_arith_util.is_numeral(lhs, c)) {
+                // Normalize a strict relation with a numeral on the left to
+                // the equivalent relation with the variable on the left.
+                expr* tmp = lhs;
+                lhs = rhs;
+                rhs = tmp;
+                k = k == LE ? GE : LE;
+            }
             if (!m_arith_util.is_numeral(rhs, c, is_int) || !is_int)
                 throw_non_pb(t);
+
+            if (strict)
+                c += k == GE ? numeral(1) : numeral(-1);
         
             adjust(pos, k, c);
         
@@ -843,7 +867,9 @@ private:
         }
 
         bool is_constraint_core(expr * n) {
-            return (m.is_eq(n) && m_arith_util.is_int(to_app(n)->get_arg(0))) || m_arith_util.is_le(n) || m_arith_util.is_ge(n);
+            return (m.is_eq(n) && m_arith_util.is_int(to_app(n)->get_arg(0))) ||
+                   m_arith_util.is_le(n) || m_arith_util.is_ge(n) ||
+                   m_arith_util.is_lt(n) || m_arith_util.is_gt(n);
         }
 
         bool is_constraint(expr * n, expr * & atom, bool & pos) {

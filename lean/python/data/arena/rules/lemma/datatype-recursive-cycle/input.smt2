@@ -1,0 +1,8 @@
+(declare-datatype L ((nil) (cons (hd Int) (tl L))))
+(declare-const x L) (declare-const y L) (declare-const z L)
+(declare-const g Bool)
+(assert (or g (= x (cons 0 y))))
+(assert (or g (= y (cons 1 x))))
+(assert (or (not g) (= y (cons 2 z))))
+(assert (or (not g) (= z (cons 3 y))))
+(check-sat)

@@ -394,6 +394,52 @@ class CheckerBoolArgumentTests(unittest.TestCase):
         self.assertEqual(sorted(certificates), sorted(ONE_VALUE),
                          "inputs with a congruence over Bool arguments of one truth value are not certified")
 
+    def test_ite_guard_swap_requires_the_same_branches_and_a_backward_guard(self):
+        nodes = ["bv p", "bv q", "bv r", "! 0", "bv s", "ite 3 1 2", "ite 0 2 1",
+                 "fi 0 5 ; f", "fi 0 6 ; f", "= 7 8"]
+        certificate = step_certificate(nodes, [], 9)
+        accepted, summary = z3check(certificate)
+        self.assertTrue(accepted, summary)
+        self.assertTrue(reference(certificate))
+        with self.subTest("negation without a branch swap"):
+            mutant = nodes.copy()
+            mutant[6] = "ite 0 1 2"  # p and q true, r false
+            self.refuses(step_certificate(mutant, [], 9), "negation without a branch swap")
+        with self.subTest("negation of a forward reference"):
+            mutant = nodes.copy()
+            mutant[3] = "! 4"  # reads as true, even when s is true
+            mutant[6] = "ite 4 2 1"  # s and q true, r false
+            self.refuses(step_certificate(mutant, [], 9), "negation of a forward reference")
+
+    def test_ite_branch_double_negation_preserves_the_full_value(self):
+        nodes = ["bv p", "bv q", "bv r", "! 2", "bv s", "! 3", "ite 0 1 2", "ite 0 1 5",
+                 "fi 0 6 ; f", "fi 0 7 ; f", "= 8 9"]
+        certificate = step_certificate(nodes, [], 10)
+        accepted, summary = z3check(certificate)
+        self.assertTrue(accepted, summary)
+        self.assertTrue(reference(certificate))
+        for what, changes in [
+                ("different Boolean branch", {6: "ite 0 1 4"}),
+                ("numeric branch", {2: "iv x"}),
+                ("forward reference inside double negation", {3: "! 4", 6: "ite 0 1 4"}),
+        ]:
+            with self.subTest(what=what):
+                mutant = nodes.copy()
+                for i, line in changes.items():
+                    mutant[i] = line
+                self.assertIn("failed 2, obligations 0", self.refuses(step_certificate(mutant, [], 10), what))
+
+    def test_ite_branch_spelling_rejects_negative_node_references(self):
+        # A negative index names different Boolean variables in the two graph prefixes.
+        nodes = ["bv p", "bv q", "bv r", "! -1", "! 3", "bv s", "! -1", "! 6",
+                 "ite 0 1 4", "ite 0 1 7", "fi 0 8 ; f", "fi 0 9 ; f", "= 10 11"]
+        certificate = step_certificate(nodes, [], 12)
+        accepted, summary = z3check(certificate)
+        self.assertFalse(accepted, summary)
+        self.assertIn("not a natural number: -1", summary)
+        with self.assertRaisesRegex(ValueError, "not a natural number: -1"):
+            reference(certificate)
+
     def test_lemmas_that_end_with_a_linear_step(self):
         certificates = self.certified_inputs(WITH_A_LINEAR_STEP, commuted=False)
         self.assertEqual(sorted(certificates), sorted(WITH_A_LINEAR_STEP),

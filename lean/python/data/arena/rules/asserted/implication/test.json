@@ -5,6 +5,13 @@
   "scripts": {
    "=>": "ACCEPT",
    "atom over Bool": "ACCEPT"
+  },
+  "verified": {
+   "=>": "ACCEPT",
+   "atom over Bool": "ACCEPT"
   }
- }
+ },
+ "verified_instances": [
+  "(=> p q)"
+ ]
 }

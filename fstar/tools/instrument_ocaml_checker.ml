@@ -3,29 +3,29 @@ open Parsetree
 open Ast_helper
 
 let timed = [
-  "Z3DocumentPreparation.prepare_entry_using";
-  "Z3DocumentPreparation.prepare_document_using"; "Z3DefinitionSyntax.memoized_expand";
-  "Z3UnifiedProofSyntax.fast_arguments_match";
-  "Z3BooleanRewriteSyntax.boolean_equiv"; "Z3BooleanRewriteSyntax.boolean_search";
-  "Z3ArraySyntax.equivalent"; "Z3ArithmeticSyntax.equivalent";
-  "Z3ConditionalRewriteSyntax.equivalent"; "Z3IntegerRewriteSyntax.equivalent";
-  "Z3QuantifierVacuitySyntax.equivalent";
-  "Z3LinearArithmeticAst.check";
-  "Z3NativeProof.marshal";
-  "Z3SortedProof.check_node"; "Z3SortedProof.check_node_cached"; "Z3SortedProof.direct_consequence";
-  "Z3SortedProof.equal"; "Z3SortedDatatype.boolean_consequence_at";
-  "Z3SortedDatatype.formula";
+  "Z3_Document_Preparation.prepare_entry_using";
+  "Z3_Document_Preparation.prepare_document_using"; "Z3_Definition_Syntax.memoized_expand";
+  "Z3_Proof_Syntax.fast_arguments_match";
+  "Z3_Bool_Rewrite.boolean_equiv"; "Z3_Bool_Rewrite.boolean_search";
+  "Z3_Array_Syntax.equivalent"; "Z3_Arith_Syntax.equivalent";
+  "Z3_Proof_ConditionalRewrite.equivalent"; "Z3_Arith_Integer_Rewrite.equivalent";
+  "Z3_Quantifier_Vacuity.equivalent";
+  "Z3_Arith_Linear_Syntax.check";
+  "Z3_Native_Proof.marshal";
+  "Z3_Proof_Checker.check_node"; "Z3_Proof_Checker.check_node_cached"; "Z3_Proof_Checker.direct_consequence";
+  "Z3_Proof_Checker.equal"; "Z3_Datatype_Soundness.boolean_consequence_at";
+  "Z3_Datatype_Soundness.formula";
 ]
 
 let counted = [
-  "Z3BooleanRewriteSyntax.boolean_height"; "Z3BooleanRewriteSyntax.boolean_cut";
-  "Z3BooleanNormalForm.normalize"; "Z3BooleanNormalForm.shannon";
-  "Z3DefinitionSyntax.scoped"; "Z3DefinitionSyntax.expand"; "Z3DefinitionRecognition.tautology";
-  "Z3DefinitionSyntax.expand_cached"; "Z3DefinitionSyntax.expand_args_cached";
-  "Z3DefinitionSyntax.find_expansion";
-  "Z3LinearArithmeticAst.linearize"; "Z3UnifiedProofSyntax.extend_reachable";
-  "Z3UnifiedProofSyntax.arguments_match";
-  "Z3SortedDatatype.normalize"; "Z3SortedSemantics.cut_with_boundaries";
+  "Z3_Bool_Rewrite.boolean_height"; "Z3_Bool_Rewrite.boolean_cut";
+  "Z3_Bool_NormalForm.normalize"; "Z3_Bool_NormalForm.shannon";
+  "Z3_Definition_Syntax.scoped"; "Z3_Definition_Syntax.expand"; "Z3_Definition_Recognition.tautology";
+  "Z3_Definition_Syntax.expand_cached"; "Z3_Definition_Syntax.expand_args_cached";
+  "Z3_Definition_Syntax.find_expansion";
+  "Z3_Arith_Linear_Syntax.linearize"; "Z3_Proof_Syntax.extend_reachable";
+  "Z3_Proof_Syntax.arguments_match";
+  "Z3_Datatype_Soundness.normalize"; "Z3_Semantics_Core.cut_with_boundaries";
 ]
 
 let expression text = Parse.expression (Lexing.from_string text)
@@ -54,8 +54,8 @@ let instrument module_name structure =
                 | Pexp_function (parameters, constraint_, Pfunction_body _) ->
                     Exp.mk (Pexp_function (parameters, constraint_, Pfunction_body body))
                 | _ -> assert false in
-              apply "Z3Profile.measure" [label; thunk]
-            else Exp.sequence (apply "Z3Profile.visit" [label]) body in
+              apply "Z3_Util_Profile.measure" [label; thunk]
+            else Exp.sequence (apply "Z3_Util_Profile.visit" [label]) body in
           let rec function_body expr =
             match expr.pexp_desc with
             | Pexp_function (parameters, constraint_, Pfunction_body body) ->

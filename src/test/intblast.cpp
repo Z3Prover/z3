@@ -8,22 +8,32 @@ Module Name:
 Abstract:
 
     Regression tests for the bit-vector to integer translation (smt.bv.solver=2)
-    in the legacy core (theory_intblast) and the SAT core (intblast_solver).
+    in the SMT core (theory_intblast) and the SAT core (intblast_solver).
 
     - bvlshr by a variable amount divided the unreduced dividend: for
       (bvlshr (bvsub #x7f u) u) the dividend is 127 + 255 * u, and
       (127 + 255 * u) div 2^u is not (127 - u) mod 256 div 2^u.
-      The legacy core answered sat on an unsat input; the SAT core aborted.
-    - The int side of an intblast binding must stay in int vocabulary: the
-      rewriter rule that turns (= (ubv_to_int b) 0) into (= b #x00) makes the
-      binding (= b #x00) <=> (= b #x00) and drops the link between the bit-vector
-      atom and the integer that represents b. intblast now rewrites with
-      rewriter.bv_int2bv=false.
+      The SMT core answered sat on an unsat input; the SAT core aborted.
+    - To arithmetic, ubv2int(e) is a variable whose name is the term e, and the
+      rewriter must treat it as one (rewriter.opaque_ubv2int). Otherwise it loses
+      variables: (= (ubv_to_int b) 0) became (= b #x00), and simplifying the
+      argument of f in ubv2int(f(int2bv(n))) replaced a variable with bounds by one
+      without. The results were wrong sat and invalid models.
+    - Arithmetic tells the other theories that x & y = z through ubv2int(x & y) and
+      ubv2int(z). These did not exist for operations below functions and arrays
+      with a result that is not a bit-vector: wrong sat, and aborts in the SAT core.
+    - The SAT core did not tell arithmetic about bit-vectors that the e-graph found to be
+      equal without an equality atom, for example by array axioms: wrong sat.
+    - The SAT core built the model value of f(c) from ubv2int(f(c)), which need not
+      exist, and of a bit-vector operation from arguments without a value yet.
     - if_eq folded only bit-vector numerals, never the integer ones it is
       called with, so a shift by a constant became a chain of ite.
-    - The legacy core read arithmetic values for intblast from the LP solver
+    - The SMT core read arithmetic values for intblast from the LP solver
       even when nlsat had certified the model, so the bit-vector model did not
       match the integer one (theory_lra::get_value ignored use_nra_model).
+    - Plain (check-sat) dropped smt.bv.solver=2 for bit-vector goals: the default
+      tactic, the tactics for QF_BV, QF_ABV, QF_AUFBV and QF_UFBV, and the
+      incremental solver for QF_BV sent them to the SAT solver.
     - Known answers for band and shifts, whose operands are no longer wrapped in
       mod 2^sz when they are already in range.
 
@@ -36,6 +46,7 @@ Abstract:
 #include "ast/rewriter/bv2int_translator.h"
 #include "ast/rewriter/expr_safe_replace.h"
 #include "ast/rewriter/th_rewriter.h"
+#include "params/theory_bv_params.h"
 #include "util/debug.h"
 #include <iostream>
 #include <string>
@@ -54,7 +65,7 @@ namespace {
         return r;
     }
 
-    // Runs an SMT-LIB script with intblast, in the legacy core or the SAT core,
+    // Runs an SMT-LIB script with intblast, in the SMT core or the SAT core,
     // and with model validation on.
     std::string run(char const* script, bool sat_core, char const* seed = nullptr) {
         Z3_global_param_reset_all();
@@ -75,16 +86,16 @@ namespace {
         return r;
     }
 
-    // All cases run in the legacy core before any runs in the SAT core: the
+    // All cases run in the SMT core before any runs in the SAT core: the
     // SAT core checks its own models and exits the process on an invalid one
     // (euf::solver::validate_model), so a SAT-core failure ends the test
-    // without the report that a legacy-core failure prints.
+    // without the report that an SMT-core failure prints.
     bool g_sat_core = false;
 
     void check(char const* script, char const* expected) {
         std::string r = run(script, g_sat_core);
         if (r != expected)
-            std::cerr << (g_sat_core ? "sat core" : "legacy core") << ": expected\n" << expected
+            std::cerr << (g_sat_core ? "sat core" : "SMT core") << ": expected\n" << expected
                       << "got\n" << r << "on\n" << script << "\n";
         ENSURE(r == expected);
     }
@@ -132,13 +143,15 @@ namespace {
 
     void test_binding_stays_int() {
         // The rewriter folds (= (ubv_to_int b) 0) to (= b #x00) by default,
-        // and keeps it with bv_int2bv=false.
+        // and keeps it if ubv_to_int is opaque. Terms below ubv_to_int stay as they are.
         if (!g_sat_core)
             check_bitblast(R"(
             (declare-const b (_ BitVec 8))
             (simplify (= (ubv_to_int b) 0))
-            (simplify (= (ubv_to_int b) 0) :bv_int2bv false)
-        )", "(= b #x00)\n(= (ubv_to_int b) 0)\n");
+            (simplify (= (ubv_to_int b) 0) :opaque_ubv2int true)
+            (simplify (+ 1 (ubv_to_int (bvadd b #x00)) 1))
+            (simplify (+ 1 (ubv_to_int (bvadd b #x00)) 1) :opaque_ubv2int true)
+        )", "(= b #x00)\n(= (ubv_to_int b) 0)\n(+ 2 (ubv_to_int b))\n(+ 2 (ubv_to_int (bvadd b #x00)))\n");
         // Unsat only if the atom (= b #x00) is tied to the integer value of b.
         check_both(R"(
             (declare-const b (_ BitVec 8))
@@ -215,7 +228,7 @@ namespace {
         for (char const* seed : { "0", "1", "2", "3", "4", "5", "6", "7" }) {
             std::string r = run(script, g_sat_core, seed);
             if (r != "sat\ntrue\n")
-                std::cerr << (g_sat_core ? "sat core" : "legacy core") << " seed " << seed << ": got\n" << r;
+                std::cerr << (g_sat_core ? "sat core" : "SMT core") << " seed " << seed << ": got\n" << r;
             ENSURE(r == "sat\ntrue\n");
         }
     }
@@ -339,9 +352,200 @@ namespace {
             }
         }
     }
+
+    // Functions and arrays: the arguments of a translated application are int2bv terms.
+    void test_functions_and_arrays() {
+        char const* decls = "(declare-const a (_ BitVec 3))(declare-const b (_ BitVec 3))(declare-const c (_ BitVec 3))"
+            "(declare-fun f ((_ BitVec 3)) (_ BitVec 3))(declare-const m (Array (_ BitVec 3) (_ BitVec 3)))";
+        struct { char const* fmls; char const* expected; } const goals[] = {
+            // SMT core: sat
+            { "(assert (bvule (bvshl (bvshl a b) (f #b100)) (bvudiv c c)))"
+              "(assert (bvslt (bvshl (bvlshr c a) (f b)) (f b)))"
+              "(assert (bvult (f (f b)) (bvlshr #b000 b)))"
+              "(assert (bvsle (bvor (bvlshr a a) (bvxor b c)) (bvadd #b010 c)))", "unsat" },
+            // SMT core: invalid model
+            { "(assert (bvule (f c) a))(push)", "sat" },
+            // SMT core: invalid model, from a numeral argument
+            { "(assert (bvule (bvadd (bvshl #b000 a) (f b)) (bvmul a #b100)))"
+              "(assert (bvslt (f (bvxor a a)) (f a)))"
+              "(assert (bvsle (bvudiv (f #b000) (f b)) (bvadd #b111 #b010)))", "sat" },
+            // SAT core: no ubv2int term for a class
+            { "(assert (bvule (f (bvurem c c)) (f c)))"
+              "(assert (distinct (bvmul (bvudiv a b) (f a)) (bvadd a b)))", "sat" },
+            // SAT core: an argument without a value
+            { "(assert (= (bvadd (bvashr b b) (select m #b000)) (bvand b #b101)))"
+              "(assert (= (bvadd (bvsub b #b010) (select m #b101)) (select m a)))", "sat" },
+            // SMT core: invalid model, two integer variables for the same select term
+            { "(assert (bvsle (select m (bvand #b110 b)) (bvand c a)))"
+              "(assert (bvslt (bvmul (bvurem b a) (select m #b110)) (bvmul a #b100)))", "sat" },
+            // SMT core: sat, the rewriter renamed the integer variable of f(t) to one without bounds
+            { "(define-fun t () (_ BitVec 3) (concat #b0 (bvmul #b10 ((_ extract 1 0) a))))"
+              "(assert (bvult (bvadd (f t) #b001) (f t)))(assert (distinct (f t) #b111))", "unsat" },
+            { "(declare-const w (_ BitVec 2))(define-fun t () (_ BitVec 3) ((_ zero_extend 1) (bvadd w w)))"
+              "(assert (bvult (bvadd (f t) #b001) (f t)))(assert (distinct (f t) #b111))", "unsat" },
+            // Shared terms without an integer variable. SMT core: sat, SAT core: abort.
+            { "(declare-fun g ((_ BitVec 3)) Int)"
+              "(assert (< (g (bvand a b)) (g (bvsub (bvadd a b) (bvor a b)))))", "unsat" },
+            { "(declare-fun g ((_ BitVec 3)) Bool)(assert (bvule c (bvand a b)))(assert (bvule (bvand a b) c))"
+              "(assert (g c))(assert (not (g (bvand a b))))", "unsat" },
+            { "(declare-sort S 0)(declare-fun g ((_ BitVec 3)) S)"
+              "(assert (distinct (g (bvand a b)) (g (bvsub (bvadd a b) (bvor a b)))))", "unsat" },
+            { "(declare-const n (Array (_ BitVec 3) Int))"
+              "(assert (< (select n (bvand a b)) (select n (bvsub (bvadd a b) (bvor a b)))))", "unsat" },
+            // SAT core: abort, a was not registered with intblast
+            { "(declare-fun p ((_ BitVec 3)) Bool)(assert (p a))", "sat" },
+            // SMT core: invalid model, ubv2int(bvurem c a) has its value from an equal integer term
+            { "(declare-fun g ((_ BitVec 3)) Int)(assert (distinct a #b000))"
+              "(assert (< (g #b000) (g (bvurem c a))))", "sat" },
+            // SAT core: sat, arithmetic was not told about equalities found by the e-graph
+            { "(push)(assert (= (store m c (bvadd a #b001)) (store m c a)))", "unsat" },
+            // SAT core: sat, unless new_eq_eh raises a conflict when mk_eq returns false for a + 1 = a
+            { "(push)(declare-fun fa (Int) (Array Int (_ BitVec 3)))(declare-const k Int)"
+              "(declare-const m1 (Array Int (_ BitVec 3)))(declare-const m2 (Array Int (_ BitVec 3)))"
+              "(assert (= (fa 0) (store m1 k (bvadd a #b001))))(assert (= (fa 0) (store m2 k a)))", "unsat" },
+            // the same in the other order: the e-graph reports the pair differently
+            { "(push)(declare-fun fa (Int) (Array Int (_ BitVec 3)))(declare-const k Int)"
+              "(declare-const m1 (Array Int (_ BitVec 3)))(declare-const m2 (Array Int (_ BitVec 3)))"
+              "(assert (= (fa 0) (store m1 k a)))(assert (= (fa 0) (store m2 k (bvadd a #b001))))", "unsat" },
+            // SMT core: sat, the axioms that define bvshl were not relevant
+            { "(push)(assert (not (bvsle b (bvshl a c))))(assert (bvslt b #b000))(assert (bvslt c #b000))", "unsat" },
+            // and the same without a conflict
+            { "(declare-fun g ((_ BitVec 3)) Int)(assert (< (g (bvand a b)) (g (bvor a b))))", "sat" } };
+        for (auto const& [fmls, expected] : goals) {
+            std::string script = std::string(decls) + fmls + "(check-sat)";
+            for (bool sat_core : { false, true }) {
+                std::string r = run(script.c_str(), sat_core);
+                if (r != std::string(expected) + "\n")
+                    std::cerr << (sat_core ? "SAT core" : "SMT core") << ": " << fmls << "\nexpected " << expected << ", got " << r << "\n";
+                ENSURE(r == std::string(expected) + "\n");
+            }
+        }
+    }
+
+    // The axioms that define bvor and shifts were not relevant, and final check repeated them.
+    void test_bv_axioms_are_relevant() {
+        std::string r = run(
+            "(declare-const a (_ BitVec 3))"
+            "(declare-const b (_ BitVec 3))"
+            "(declare-const c (_ BitVec 3))"
+            "(declare-fun f ((_ BitVec 3)) (_ BitVec 3))"
+            "(declare-fun g ((_ BitVec 3)) Int)"
+            "(declare-fun h (Int) (_ BitVec 3))"
+            "(declare-fun p ((_ BitVec 3)) Bool)"
+            "(declare-const m (Array (_ BitVec 3) (_ BitVec 3)))"
+            "(declare-const mi (Array Int (_ BitVec 3)))"
+            "(declare-const i Int)"
+            "(declare-const j Int)"
+            "(declare-const q Bool)"
+            "(assert (= (select m a) ((_ rotate_left 1) c)))"
+            "(assert (forall ((x (_ BitVec 3))) (= (h i) (bvor c x))))"
+            "(check-sat)", false);
+        ENSURE(r == "sat\n");
+    }
+
+    // The class of a term can contain an argument of the term, so that computing model values
+    // from the arguments of classes does not terminate. Guards get_value_plugin.
+    void test_cyclic_classes() {
+        std::string r = run(
+            "(declare-const a (_ BitVec 8))"
+            "(declare-const b (_ BitVec 8))"
+            "(declare-const c (_ BitVec 8))"
+            "(declare-const u0 (_ BitVec 8))"
+            "(declare-const u1 (_ BitVec 8))"
+            "(declare-const u2 (_ BitVec 8))"
+            "(declare-const p Bool)"
+            "(declare-const q Bool)"
+            "(assert (= (bvurem (concat ((_ extract 6 0) u2) #b1) (bvudiv u0 b)) c))"
+            "(assert (or p (bvsge (bvsmod (bvand b u1) #x01) (bvmul #x03 #x58))))"
+            "(assert (= (bvshl (concat ((_ extract 6 0) a) #b0) (concat ((_ extract 6 0) #x80) #b0)) (bvashr (bvmul #x02 u0) (bvsub u1 u2))))"
+            "(check-sat)", true);
+        ENSURE(r == "sat\n");
+    }
+
+    // Checks a satisfiable bit-vector goal and returns whether the arithmetic solver
+    // got bounds, which is the case for intblast and not for bit-blasting.
+    bool uses_intblast(char const* logic, char const* decls, bool incremental, bool sat_core, char const* bv_solver) {
+        Z3_global_param_reset_all();
+        Z3_global_param_set("sat.smt", sat_core ? "true" : "false");
+        Z3_global_param_set("smt.bv.solver", bv_solver);
+        Z3_config cfg = Z3_mk_config();
+        Z3_context ctx = Z3_mk_context(cfg);
+        Z3_del_config(cfg);
+        Z3_solver s = logic ? Z3_mk_solver_for_logic(ctx, Z3_mk_string_symbol(ctx, logic)) : Z3_mk_solver(ctx);
+        Z3_solver_inc_ref(ctx, s);
+        Z3_solver_from_string(ctx, s, decls);
+        ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+        if (incremental)
+            Z3_solver_push(ctx, s);
+        ENSURE(Z3_solver_check(ctx, s) == Z3_L_TRUE);
+        Z3_stats st = Z3_solver_get_statistics(ctx, s);
+        Z3_stats_inc_ref(ctx, st);
+        bool found = false;
+        for (unsigned i = 0; i < Z3_stats_size(ctx, st); ++i)
+            found |= std::string(Z3_stats_get_key(ctx, st, i)) == "arith-lower";
+        Z3_stats_dec_ref(ctx, st);
+        Z3_solver_dec_ref(ctx, s);
+        Z3_del_context(ctx);
+        Z3_global_param_reset_all();
+        return found;
+    }
+
+    void test_dispatch() {
+        char const* bv =
+            "(declare-const a (_ BitVec 8))(declare-const b (_ BitVec 8))"
+            "(assert (bvugt (bvmul a b) #x45))(assert (bvult (bvadd a b) #x20))(assert (bvult a b))";
+        // the function and the array can be eliminated by ackermannization
+        std::string uf = std::string(bv) + "(declare-fun f ((_ BitVec 8)) (_ BitVec 8))(assert (bvult (f a) (f b)))";
+        std::string arr = std::string(bv) + "(declare-const m (Array (_ BitVec 8) (_ BitVec 8)))"
+            "(assert (bvult (select m a) (select m b)))";
+        struct { char const* logic; char const* decls; } const goals[] = {
+            { nullptr, bv }, { "QF_BV", bv }, { "QF_UFBV", uf.c_str() }, { "QF_ABV", arr.c_str() },
+            { "QF_AUFBV", arr.c_str() }, { nullptr, arr.c_str() } };
+        bool all_ok = true;
+        for (auto const& [logic, decls] : goals)
+            for (bool incremental : { false, true })
+                for (bool sat_core : { false, true })
+                    for (char const* bv_solver : { "0", "2" }) {
+                        bool intblast = bv_solver[0] == '2';
+                        if (uses_intblast(logic, decls, incremental, sat_core, bv_solver) == intblast)
+                            continue;
+                        all_ok = false;
+                        std::cerr << "dispatch: logic " << (logic ? logic : "none") << " incremental " << incremental
+                                  << " sat_core " << sat_core << " bv.solver " << bv_solver << "\n";
+                    }
+        ENSURE(all_ok);
+    }
+
+    // intblast keeps an unsigned bound whole, unless the user asks for bv_le2extract.
+    void test_intblast_rewriter_defaults() {
+        ast_manager m;
+        reg_decl_plugins(m);
+        bv_util bv(m);
+        expr_ref x(m.mk_const("x", bv.mk_sort(8)), m);
+        expr_ref le(bv.mk_ule(x, bv.mk_numeral(4, 8)), m);
+        auto is_kept = [&](params_ref const& p) {
+            th_rewriter rw(m, p);
+            expr_ref r(le);
+            rw(r);
+            return r == le;
+        };
+        params_ref p;
+        ENSURE(!is_kept(p));
+        theory_bv_params::set_intblast_defaults(p);
+        ENSURE(is_kept(p));
+        params_ref user;
+        user.set_bool("bv_le2extract", true);
+        theory_bv_params::set_intblast_defaults(user);
+        ENSURE(!is_kept(user));
+    }
 }
 
 void tst_intblast() {
+    test_functions_and_arrays();
+    test_bv_axioms_are_relevant();
+    test_cyclic_classes();
+    test_intblast_rewriter_defaults();
+    test_dispatch();
     test_if_eq_folds_int_numerals();
     test_all_operators();
     for (bool sat_core : { false, true }) {

@@ -1,0 +1,5 @@
+{
+ "rule": "log bit2eq",
+ "description": "The equality hint cites Boolean equivalence gates with the polarity of bvxor outputs.",
+ "expect": {}
+}

@@ -1,0 +1,5 @@
+{
+ "rule": "der",
+ "description": "Topologically order two dependent definitions and compose their substitutions in one pass.",
+ "expect": {}
+}

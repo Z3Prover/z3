@@ -1,0 +1,7 @@
+(declare-datatype D ((nil) (box (value Int))))
+(declare-const a D)
+(declare-const b D)
+(declare-fun p (Bool) Bool)
+(assert (p (= a b)))
+(assert (not (p (= b a))))
+(check-sat)

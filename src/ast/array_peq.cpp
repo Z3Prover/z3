@@ -19,17 +19,6 @@ Revision History:
 --*/
 #include "ast/array_peq.h"
 
-#define PARTIAL_EQ "!partial_eq"
-bool is_partial_eq(const func_decl *f) {
-    SASSERT(f);
-    return f->get_name() == PARTIAL_EQ;
-}
-
-bool is_partial_eq(const expr *a) {
-    SASSERT(a);
-    return is_app(a) && is_partial_eq(to_app(a)->get_decl());
-}
-
 app_ref mk_peq(expr *e0, expr *e1, vector<expr_ref_vector> const &indices,
                ast_manager &m) {
     peq p(e0, e1, indices, m);
@@ -64,7 +53,7 @@ app_ref peq::mk_peq() {
         for (auto const &v : m_diff_indices) {
             args.append(v.size(), v.data());
         }
-        m_peq = m.mk_app(m_decl, args.size(), args.data());
+        m_peq = m_arr_u.mk_peq(args.size(), args.data());
     }
     return m_peq;
 }
@@ -72,27 +61,18 @@ app_ref peq::mk_peq() {
 peq::peq(expr *lhs, expr *rhs, vector<expr_ref_vector> const &diff_indices,
          ast_manager &m)
     : m(m), m_lhs(lhs, m), m_rhs(rhs, m), m_diff_indices(diff_indices),
-      m_decl(m), m_peq(m), m_eq(m), m_arr_u(m) {
+      m_peq(m), m_eq(m), m_arr_u(m) {
     SASSERT(m_arr_u.is_array(lhs));
     SASSERT(m_arr_u.is_array(rhs));
     SASSERT(lhs->get_sort() == rhs->get_sort());
-    ptr_vector<sort> sorts;
-    sorts.push_back(m_lhs->get_sort());
-    sorts.push_back(m_rhs->get_sort());
-
-    for (auto const &v : diff_indices) {
+    for (auto const &v : diff_indices)
         SASSERT(v.size() == get_array_arity(m_lhs->get_sort()));
-        for (expr *e : v) sorts.push_back(e->get_sort());
-    }
-    m_decl = m.mk_func_decl(symbol(PARTIAL_EQ), sorts.size(), sorts.data(),
-                            m.mk_bool_sort());
 }
 
 peq::peq(app *p, ast_manager &m)
     : m(m), m_lhs(p->get_arg(0), m), m_rhs(p->get_arg(1), m),
-      m_decl(p->get_decl(), m), m_peq(p, m), m_eq(m), m_arr_u(m),
-      m_name(symbol(PARTIAL_EQ)) {
-    SASSERT(is_partial_eq(p));
+      m_peq(p, m), m_eq(m), m_arr_u(m) {
+    SASSERT(m_arr_u.is_peq(p));
 
     SASSERT(m_arr_u.is_array(m_lhs));
     SASSERT(m_arr_u.is_array(m_rhs));

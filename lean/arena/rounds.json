@@ -416,5 +416,467 @@
    "UNSOUND": 0
   },
   "note": "the normalizer reads the input by raw z3 handles (from_z3 over z3core); every outcome is that of round 180"
+ },
+ {
+  "round": "182",
+  "timestamp": "2026-12-23T07:04:42.447931+00:00",
+  "revision": "bbf0171ee059ce7ca0adf13a47859a640ef6d4ce",
+  "counts": {
+   "ACCEPT": 32,
+   "PARTIAL": 7,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 17,
+   "PARTIAL": 0,
+   "FAIL": 1,
+   "UNSUPPORTED": 6,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "verified route: an input clause that Z3 simplified with a unit is the clause with the left-out literals put back, resolved against the units; the arena cuts such a clause out with assertions that imply it together and have a model"
+ },
+ {
+  "round": "183",
+  "timestamp": "2026-12-23T10:52:54.022943+00:00",
+  "revision": "205af137c9bcecfbdb795c0a2f33cb40da7734c3",
+  "counts": {
+   "ACCEPT": 32,
+   "PARTIAL": 7,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 18,
+   "PARTIAL": 0,
+   "FAIL": 0,
+   "UNSUPPORTED": 6,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "products of Int terms are nodes of the verified checker (prod), with a step for an equality multiplied by a term (m): log nla / Int, binary"
+ },
+ {
+  "round": "184",
+  "timestamp": "2026-12-23T13:55:37.837268+00:00",
+  "revision": "9321da5ec900a8181c7a30761f0c40606bc04570",
+  "counts": {
+   "ACCEPT": 32,
+   "PARTIAL": 7,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 18,
+   "PARTIAL": 0,
+   "FAIL": 0,
+   "UNSUPPORTED": 6,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "The normalizer finds the assertion of an input clause by marking keys upward from the clause's own instead of walking every candidate assertion (scale: sokoban.3.prop1 normalizer 3.35 -> 0.73 s; no outcome of a step or mutant changed)"
+ },
+ {
+  "round": "185",
+  "timestamp": "2026-12-23T18:30:16.182781+00:00",
+  "revision": "eec8fd6cec992605bac0e974ad68252fa46257b9",
+  "counts": {
+   "ACCEPT": 31,
+   "PARTIAL": 8,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 18,
+   "PARTIAL": 0,
+   "FAIL": 0,
+   "UNSUPPORTED": 6,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "The verified route reads array extensionality: ((_ array-ext I) a b) is a builtin function of the array sort, and the normalizer asserts the instance of the lemma for two array terms of the input (log array: Bool unit and Bool binary are new classes)"
+ },
+ {
+  "round": "186",
+  "timestamp": "2026-12-23T22:53:39.057600+00:00",
+  "revision": "f1e831b88a9fd25caff66b647fc57161d8954d42",
+  "counts": {
+   "ACCEPT": 31,
+   "PARTIAL": 8,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 18,
+   "PARTIAL": 0,
+   "FAIL": 0,
+   "UNSUPPORTED": 6,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "The verified route derives Z3's congruence of two equality atoms, (not (= a b)) or (= (= c a) (= c b)), from two linear lemmas, two tautologies and unit propagation, also when Z3 logged it without a premise that is true at level 0 (log euf cc: three new tests)"
+ },
+ {
+  "round": "187",
+  "timestamp": "2026-12-27T18:18:19.848358+00:00",
+  "revision": "942e6d77bf87c70eb070d2083e4906fad574f0f6",
+  "counts": {
+   "ACCEPT": 31,
+   "PARTIAL": 8,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 18,
+   "PARTIAL": 0,
+   "FAIL": 0,
+   "UNSUPPORTED": 6,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "Lemmas of difference logic are justified by a negative cycle of their bounds, without a z3 solver each (the normalizer of the verified route; no change to z3check)"
+ },
+ {
+  "round": "188",
+  "timestamp": "2026-12-27T22:40:02.587487+00:00",
+  "revision": "cea27935bd08aee81ee9b2897f06a3541b915fd3",
+  "counts": {
+   "ACCEPT": 31,
+   "PARTIAL": 8,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 18,
+   "PARTIAL": 0,
+   "FAIL": 0,
+   "UNSUPPORTED": 6,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "The verified route reads an application that Z3's log spells another way ((f (+ 1 y)) for (f (+ y 1))) as the input's, and makes two spellings of one application in the input equal by a congruence step (log assume, the classes with applications: three new tests)"
+ },
+ {
+  "round": "189",
+  "timestamp": "2026-12-28T01:52:06.307310+00:00",
+  "revision": "a03ef3a65d6fd62f6bdef9d5539dd750e004b510",
+  "counts": {
+   "ACCEPT": 31,
+   "PARTIAL": 8,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 18,
+   "PARTIAL": 0,
+   "FAIL": 0,
+   "UNSUPPORTED": 6,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "Recover logged assumptions simplified by read-over-write with checked array and congruence steps"
+ },
+ {
+  "round": "191",
+  "timestamp": "2026-12-28T06:26:12.132006+00:00",
+  "revision": "5b35967a8897fd3a967858b87e12c561ea68be31",
+  "counts": {
+   "ACCEPT": 31,
+   "PARTIAL": 8,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 18,
+   "PARTIAL": 0,
+   "FAIL": 0,
+   "UNSUPPORTED": 6,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "Verify assumptions with swapped Boolean ite arguments"
+ },
+ {
+  "round": "192",
+  "timestamp": "2026-12-28T17:14:51.060196+00:00",
+  "revision": "ce27fb28a554ccc23f1615577978885715978e1e",
+  "counts": {
+   "ACCEPT": 31,
+   "PARTIAL": 8,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 18,
+   "PARTIAL": 0,
+   "FAIL": 0,
+   "UNSUPPORTED": 6,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "Verify double-negated formula branches in logged ite arguments"
+ },
+ {
+  "round": "194",
+  "timestamp": "2026-12-29T01:45:43.265370+00:00",
+  "revision": "5ba718b6d0ee227b2d1d24d5ec530acf37eed8c1",
+  "counts": {
+   "ACCEPT": 31,
+   "PARTIAL": 8,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 19,
+   "PARTIAL": 0,
+   "FAIL": 0,
+   "UNSUPPORTED": 5,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "Verify one-bit equality by lowering to Boolean equivalence"
+ },
+ {
+  "round": "195",
+  "timestamp": "2026-12-29T02:56:00.824363+00:00",
+  "revision": "991e01c9280e4a90225ed6f6cf1e3aed62c700a5",
+  "counts": {
+   "ACCEPT": 31,
+   "PARTIAL": 8,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 20,
+   "PARTIAL": 0,
+   "FAIL": 0,
+   "UNSUPPORTED": 4,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "Verify native two-bit bit2eq clauses"
+ },
+ {
+  "round": "197",
+  "timestamp": "2026-12-29T18:52:09.394026+00:00",
+  "revision": "e18258c7f3ed778e646c2ddee3057cdce81b9338",
+  "counts": {
+   "ACCEPT": 31,
+   "PARTIAL": 8,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 21,
+   "PARTIAL": 0,
+   "FAIL": 0,
+   "UNSUPPORTED": 4,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "Verify propositional legacy asserted cut-outs from the proof DAG"
+ },
+ {
+  "round": "198",
+  "timestamp": "2026-12-29T21:15:47.623295+00:00",
+  "revision": "f3b4c5536d823e26b5d91fe40c326cdd2985c8c1",
+  "counts": {
+   "ACCEPT": 31,
+   "PARTIAL": 8,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 21,
+   "PARTIAL": 0,
+   "FAIL": 0,
+   "UNSUPPORTED": 4,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "Expand legacy nnf-pos, nnf-neg, and sk fixtures; pin native proof shapes without changing checker coverage"
+ },
+ {
+  "round": "200",
+  "timestamp": "2026-12-30T17:45:22.604117+00:00",
+  "revision": "25db19e4883b15faf158e57c3ba6b4e430abbc3e",
+  "counts": {
+   "ACCEPT": 31,
+   "PARTIAL": 8,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 22,
+   "PARTIAL": 0,
+   "FAIL": 0,
+   "UNSUPPORTED": 4,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "Verify propositional legacy unit resolution to a nonempty clause with one or two units."
+ },
+ {
+  "round": "201",
+  "timestamp": "2026-12-30T20:42:37.005756+00:00",
+  "revision": "35219d2aef20ce510f019332ef225cc409ad7d71",
+  "counts": {
+   "ACCEPT": 29,
+   "PARTIAL": 10,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 22,
+   "PARTIAL": 0,
+   "FAIL": 0,
+   "UNSUPPORTED": 4,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "Expand legacy hypothesis, lemma, and proof-bind Arena suites by ten aimed fixtures each; checker support is unchanged."
+ },
+ {
+  "round": "203",
+  "timestamp": "2026-12-31T00:58:29.305166+00:00",
+  "revision": "fc46323486341c973c1c6d4fb2b79b5fd92a9329",
+  "counts": {
+   "ACCEPT": 29,
+   "PARTIAL": 10,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 22,
+   "PARTIAL": 0,
+   "FAIL": 0,
+   "UNSUPPORTED": 4,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "Verify both polarities of legacy Boolean implication and conjunction assertions."
+ },
+ {
+  "round": "204",
+  "timestamp": "2026-12-31T03:18:12.836549+00:00",
+  "revision": "260995bfcd47370d8bdc4119a4888443474c5ebc",
+  "counts": {
+   "ACCEPT": 27,
+   "PARTIAL": 12,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 22,
+   "PARTIAL": 0,
+   "FAIL": 0,
+   "UNSUPPORTED": 4,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "Expand legacy LP linear, commutativity, and DER fixtures; check native branch shapes without checker changes."
+ },
+ {
+  "round": "206",
+  "timestamp": "2026-12-31T09:19:02.614345+00:00",
+  "revision": "a246e7862c79dd09e6a0fa533e40c6cade4e4964",
+  "counts": {
+   "ACCEPT": 27,
+   "PARTIAL": 12,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 22,
+   "PARTIAL": 0,
+   "FAIL": 0,
+   "UNSUPPORTED": 4,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "Verify both polarities of legacy Boolean equivalence and conditional assertions"
+ },
+ {
+  "round": "207",
+  "timestamp": "2026-12-31T11:36:12.719311+00:00",
+  "revision": "630be731bd019caac2ddfa5c60c7abed7f3cf64e",
+  "counts": {
+   "ACCEPT": 27,
+   "PARTIAL": 12,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 20,
+   "PARTIAL": 2,
+   "FAIL": 0,
+   "UNSUPPORTED": 4,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "Expand binder elimination, bit equality, and arithmetic bound suites"
+ },
+ {
+  "round": "209",
+  "timestamp": "2026-12-31T15:14:29.965158+00:00",
+  "revision": "de3738232229b61392e8a30748401815ab8fe573",
+  "counts": {
+   "ACCEPT": 27,
+   "PARTIAL": 12,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 21,
+   "PARTIAL": 1,
+   "FAIL": 0,
+   "UNSUPPORTED": 4,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "Verify mixed Int/Real bound propagation by lowering to_real to the same numeric value"
  }
 ]

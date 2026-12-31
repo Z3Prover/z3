@@ -1,0 +1,6 @@
+(declare-const a (Array Bool Int))
+(declare-const b (Array Bool Int))
+(assert (= (select a true) (select b true)))
+(assert (= (select a false) (select b false)))
+(assert (distinct a b))
+(check-sat)

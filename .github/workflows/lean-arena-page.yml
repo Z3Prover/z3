@@ -1,0 +1,72 @@
+name: Lean Arena page
+
+# Publishes https://z3prover.github.io/coz3/lean-arena.html from the results recorded in
+# lean/arena/results.json and benchmarks.json, after a merge that changes them or the page's renderer. The results come
+# with the merged change (lean/python/lean_arena.py run); nothing is built or measured here.
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - 'lean/arena/results.json'
+      - 'lean/arena/benchmarks.json'
+      - 'scripts/lean_arena_page.py'
+      - 'scripts/lean_arena_graph.js'
+      - 'scripts/lean_proof_summary.py'
+      - '.github/workflows/lean-arena-page.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # One at a time, so that an older merge cannot overwrite the page of a newer one.
+  group: lean-arena-page
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: "Publish lean-arena.html"
+    if: ${{ github.repository == 'Z3Prover/z3' && github.ref == 'refs/heads/master' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: master  # a rerun of an old run also publishes the current results
+
+      - name: Setup Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.x'
+
+      - name: Render the page
+        run: |
+          python3 scripts/lean_arena_page.py lean/arena/results.json \
+            --benchmarks lean/arena/benchmarks.json --revision "$(git rev-parse HEAD)" > "$RUNNER_TEMP/lean-arena.html"
+
+      - name: Mint CoZ3 Pages token
+        id: pages-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.Z3_CI_APP_CLIENT_ID }}
+          private-key: ${{ secrets.Z3_CI_APP_PRIVATE_KEY }}
+          owner: Z3Prover
+          repositories: coz3
+          permission-contents: write
+
+      - name: Update the CoZ3 Pages report
+        env:
+          GH_TOKEN: ${{ steps.pages-token.outputs.token }}
+        run: |
+          sha=$(gh api repos/Z3Prover/coz3/git/trees/main --jq '.tree[] | select(.path == "lean-arena.html") | .sha')
+          args=()
+          if [[ -n "$sha" ]]; then
+            args+=(-f "sha=$sha")
+          fi
+          base64 < "$RUNNER_TEMP/lean-arena.html" | tr -d '\n' > "$RUNNER_TEMP/lean-arena.b64"
+          gh api --method PUT repos/Z3Prover/coz3/contents/lean-arena.html \
+            -f branch=main -f "message=Update Lean Arena from Z3 $(git rev-parse --short=12 HEAD)" \
+            -F "content=@$RUNNER_TEMP/lean-arena.b64" "${args[@]}" --jq '.commit.sha'
+          printf '[lean-arena.html](https://z3prover.github.io/coz3/lean-arena.html)\n' >> "$GITHUB_STEP_SUMMARY"

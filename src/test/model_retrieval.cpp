@@ -125,6 +125,39 @@ static void test_irrelevant_datatype_value() {
     ENSURE(md);
 }
 
+static void test_string_comparison_values() {
+    Z3_config cfg = Z3_mk_config();
+    Z3_context ctx = Z3_mk_context(cfg);
+    Z3_del_config(cfg);
+    std::string response = Z3_eval_smtlib2_string(ctx, R"(
+        (check-sat)
+        (get-value ((str.< "" "a")))
+        (eval (str.< "" "a"))
+        (declare-const x String)
+        (simplify (= (str.< "" x) (not (= "" x))))
+        (push)
+        (assert (= x "a"))
+        (check-sat)
+        (eval (str.< "" x))
+        (eval (str.< "" ""))
+        (eval (str.< "a" ""))
+        (eval (str.< "a" "ab"))
+        (eval (str.< "b" "a"))
+        (eval (str.<= "" "a"))
+        (eval (str.<= "a" ""))
+        (pop)
+        (assert (= x ""))
+        (check-sat)
+        (eval (str.< "" x))
+    )");
+    std::string expected =
+        "sat\n(((str.< \"\" \"a\") true))\ntrue\ntrue\nsat\ntrue\nfalse\nfalse\ntrue\nfalse\ntrue\nfalse\nsat\nfalse\n";
+    if (response != expected)
+        std::cout << "expected:\n" << expected << "\nresponse:\n" << response << "\n";
+    ENSURE(response == expected);
+    Z3_del_context(ctx);
+}
+
 // x must get a value other than (mk 0). With smt.arith.solver=2 the model used to give x the value (mk 0):
 // the fresh value for x was built before the value 0 was known to the arithmetic value factory.
 static void test_fresh_datatype_value_old_arith(char const* field_sort, char const* value) {
@@ -367,14 +400,65 @@ static void test_array_default_in_datatype() {
     }
 }
 
+// Issue #12364. Model evaluation must ignore array defaults after stores cover
+// every value of a finite index sort.
+static void test_array_equality_finite_index() {
+    auto eval = [](char const* input) {
+        Z3_config cfg = Z3_mk_config();
+        Z3_context ctx = Z3_mk_context(cfg);
+        Z3_del_config(cfg);
+        Z3_set_error_handler(ctx, nullptr);
+        std::string response = Z3_eval_smtlib2_string(ctx, input);
+        Z3_del_context(ctx);
+        return response;
+    };
+    std::string finite = R"(
+(set-logic ALL)
+(set-option :produce-models true)
+(declare-const a (Array RoundingMode Bool))
+(declare-const b (Array RoundingMode Bool))
+(assert (distinct (select a RNE) (select b RNE)))
+(define-fun fill ((x (Array RoundingMode Bool))) (Array RoundingMode Bool)
+  (store (store (store (store (store x RNE true)
+                                       RNA true)
+                                RTP true)
+                         RTN true)
+                  RTZ true))
+(check-sat)
+(get-value ((= (fill a) (fill b))))
+(assert (distinct (fill a) (fill b)))
+(check-sat)
+)";
+    ENSURE(eval(finite.c_str()) == "sat\n(((= (fill a) (fill b)) true))\nunsat\n");
+
+    std::string singleton = R"(
+(set-logic ALL)
+(set-option :produce-models true)
+(declare-sort S 0)
+(declare-const x S)
+(assert (forall ((y S)) (= x y)))
+(declare-const a (Array S Int))
+(declare-const b (Array S Int))
+(assert (= (select a x) 1))
+(assert (= (select b x) 0))
+(check-sat)
+(get-value ((= a (store b x 1))))
+(assert (distinct a (store b x 1)))
+(check-sat)
+)";
+    ENSURE(eval(singleton.c_str()) == "sat\n(((= a (store b x 1)) true))\nunsat\n");
+}
+
 void tst_model_retrieval()
 {          
     memory::initialize(0);
     test_array_datatype_model();
     test_irrelevant_datatype_value();
+    test_string_comparison_values();
     test_fresh_datatype_value_old_arith("Int", "0");
     test_fresh_datatype_value_old_arith("Real", "0.0");
     test_array_default_in_datatype();
+    test_array_equality_finite_index();
     smt_params params;
     params.m_model = true;
 

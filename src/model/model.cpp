@@ -44,8 +44,11 @@ Revision History:
 #include "model/finite_set_factory.h"
 
 
-model::model(ast_manager & m):
-    model_core(m),
+model::model(ast_manager & m): model(m, model_params().partial()) {
+}
+
+model::model(ast_manager & m, bool partial):
+    model_core(m, partial),
     m_mev(*this),
     m_cleaned(false),
     m_inline(false) {
@@ -82,7 +85,7 @@ void model::copy_usort_interps(model const & source) {
 }
 
 model * model::copy() const {
-    model * mdl = alloc(model, m);
+    model * mdl = alloc(model, m, is_partial());
     mdl->copy_const_interps(*this);
     mdl->copy_func_interps(*this);
     mdl->copy_usort_interps(*this);
@@ -177,7 +180,7 @@ void model::register_usort(sort * s, unsigned usize, expr * const * universe) {
 }
 
 model * model::translate(ast_translation & translator) const {
-    model * res = alloc(model, translator.to());
+    model * res = alloc(model, translator.to(), is_partial());
 
     // Translate const interps
     for (auto const& kv : m_interp) {

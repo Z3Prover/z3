@@ -154,11 +154,8 @@ namespace {
         }
 
         void collect_param_descrs(param_descrs & r) override {
+            solver::collect_param_descrs(r);
             m_context.collect_param_descrs(r);
-            insert_timeout(r);
-            insert_rlimit(r);
-            insert_max_memory(r);
-            insert_ctrl_c(r);
         }
 
         void collect_statistics_core(statistics & st) const override {
@@ -462,6 +459,11 @@ namespace {
 
         expr_ref_vector cube(expr_ref_vector& vars, unsigned cutoff) override {
             ast_manager& m = get_manager();
+            if (cutoff == 0) {
+                // start a new enumeration
+                dealloc(m_cuber);
+                m_cuber = nullptr;
+            }
             if (!m_cuber) {
                 m_cuber = alloc(cuber, *this);
                 // force propagation
