@@ -23421,3 +23421,28 @@ lost set solved  68023498 |##################################      | 242
 ```
 
 Examples: Distrib64 timeout -> 0.03 s (legacy 0.19 s); brummayerbiere4 unconstrained01/02 timeout -> 0.2 s. Remaining: Noetzli identities, brummayerbiere3 min/max, spear inn/samba sat instances, Sydr extra divider. Validation: test-arena five arena suites, test-z3 elim_uncnstr, qfbv_default_params pass.
+## hoist_mul, product flattening, bvashr kept, bvlshr/bvnot-neg rules: 2026-12-31
+
+Source: f1b923e82 + this push. Host: local Windows arm64, Ninja Release, 6 workers, `-T:5`, 15 s kill. The machine was 75-100% loaded by unrelated processes, so binaries were compared side by side in one batch (each file runs all binaries back to back).
+
+Changes in arena_bv_rewriter:
+- `hoist_mul` (legacy poly_rewriter hoist_multiplication): summands sharing a factor merge once per pass, c1*x*y + c2*x*z --> x*(c1*y + c2*z). Enabled by the QF_BV preamble's second simplify.
+- Products flatten shared nested products when at most 8 factors result.
+- `(bvlshr x x)` --> 0; `(bvnot (bvneg x))` --> `x + -1`.
+- `(bvashr x k)` with numeral k and unknown sign bit is kept (nested shifts merge), as legacy; the previous concat-of-sign-copies expansion is available with `arena_bv_ashr_expand=true`. On sage/app11 bench_55 the expansion cost 0.15 s of bvashr rewriting and 48k concat calls.
+
+Step attribution on the 260 run-1573 slow files (legacy / arena seconds): pre-blast simplify 12 / 62, post-blast simplify 38 / 112, bit-blast 50 / 69; post-blast arena-simplify on Boolean circuits is the main remaining cost (basic or ~360 ms, rebuild ~430 ms on spear inn vc25427).
+
+| set (side-by-side batch) | arena f1b923e8 | expand bvashr | this push |
+|---|---|---|---|
+| run-1573 lost+slow non-Sage2 (583) | 409 / 1885 s | 415 / 1832 s | 422 / 1809 s |
+
+| random QF_BV sample (1,000) | legacy 906 / 721 s | arena f1b923e8 906 / 775 s | this push 910 / 749 s |
+|---|---|---|---|
+
+```
+lost+slow solved  f1b923e8 |###################################### | 409
+                  this     |#######################################| 422
+```
+
+Noetzli distributivity/shift identities (1223, 1303, 872, 497, 503, 1159, 1220, 1294) now decide in < 0.6 s. Validation: test-arena five arena suites (new checks in `test_bv_som_distributes`), test-z3 elim_uncnstr, qfbv_default_params pass.

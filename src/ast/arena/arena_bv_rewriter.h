@@ -23,7 +23,7 @@ class bv_rewriter : public rewriter_plugin {
     cached_params<bool_rewriter_params> m_bool_params;
     bool_rewriter_params const& bool_params() const { return m_bool_params.get(*this); }
     struct options {
-        bool bit2bool = false, bv_extract_prop = false, bv_not_simpl = false, bv_sort_ac = false, elim_sign_ext = false, hi_div0 = false, mul2concat = false, split_concat_eq = false, flat = false, offset_sum = true, som = false;
+        bool bit2bool = false, bv_extract_prop = false, bv_not_simpl = false, bv_sort_ac = false, elim_sign_ext = false, hi_div0 = false, mul2concat = false, split_concat_eq = false, flat = false, offset_sum = true, som = false, hoist_mul = false, ashr_expand = false;
         unsigned lookahead_max_nodes = 0, som_blowup = 10;
     };
     mutable options m_options;
@@ -44,7 +44,9 @@ class bv_rewriter : public rewriter_plugin {
             // Like legacy poly_rewriter: sum-of-monomials form requires flattening.
             m_options.som = poly.som() && m_options.flat;
             m_options.som_blowup = poly.som_blowup();
+            m_options.hoist_mul = poly.hoist_mul() && !m_options.som;
             m_options.offset_sum = m_params->get_bool("arena_bv_offset_sum", true);
+            m_options.ashr_expand = m_params->get_bool("arena_bv_ashr_expand", false);
             m_options.lookahead_max_nodes = m_arena_params->lookahead_max_nodes();
         }
         return m_options;
@@ -77,6 +79,7 @@ class bv_rewriter : public rewriter_plugin {
     node_id render(vector<monomial> const& terms, unsigned w);
     node_id polynomial(decl_kind kind, argument_view args, unsigned w);
     bool sum_of_monomials(monomial const& product, unsigned arity, unsigned w, node_id& result);
+    bool hoist_multiplication(vector<monomial>& terms, unsigned w);
     br_status normalize_eq(node_id lhs, node_id rhs, node_id& result);
     unsigned low_zeros(node_id n, unsigned depth) const;
     unsigned low_zeros(monomial const& term, unsigned w) const;

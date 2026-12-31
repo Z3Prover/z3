@@ -6509,6 +6509,19 @@ static void test_bv_som_distributes() {
     arena_rewriter plain(m, params_ref());
     plain(rhs, result);
     ENSURE(bv.is_bv_mul(result));
+    // (bvlshr a a) --> 0 and ~(-a) --> a - 1, as legacy.
+    plain(m.mk_eq(bv.mk_bv_lshr(a, a), bv.mk_numeral(rational(0), 17)), result);
+    ENSURE(m.is_true(result));
+    plain(m.mk_eq(bv.mk_bv_not(bv.mk_bv_neg(a)), bv.mk_bv_sub(a, bv.mk_numeral(rational(1), 17))), result);
+    if (!m.is_true(result)) std::cerr << "not-neg: " << mk_pp(result, m) << "\n";
+    ENSURE(m.is_true(result));
+    // hoist_mul: a*b + a*c --> a*(b + c).
+    params_ref hp;
+    hp.set_bool("hoist_mul", true);
+    arena_rewriter hoist(m, hp);
+    hoist(lhs, result);
+    if (!bv.is_bv_mul(result)) std::cerr << "hoist_mul: " << mk_pp(result, m) << "\n";
+    ENSURE(bv.is_bv_mul(result));
 }
 
 // A shared sum stays opaque to collect; like legacy flattening, its summands still cancel

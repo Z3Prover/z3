@@ -1536,6 +1536,8 @@ void arena_rewriter::get_param_descrs(param_descrs& r) {
              "and/or: apply the two-level AIG rules of aig.cpp (strengthen an operand by a sibling literal, absorb, binary resolution); smaller operands are rebuilt only when single-use", "true");
     r.insert("arena_bv_offset_sum", CPK_BOOL,
              "a bit-vector sum of distinct plain terms and one nonzero numeral is unchanged (a2t27)", "true");
+    r.insert("arena_bv_ashr_expand", CPK_BOOL,
+             "rewrite (bvashr x k) with numeral k and unknown sign bit to a concat of sign copies and an extract; legacy keeps the shift", "false");
     r.insert("arena_defer_bv_chain", CPK_BOOL,
              "with arena_defer_linear, leave a bit-vector sum or difference under a bit-vector sum or difference to the parent (a2t26)", "true");
     r.insert("arena_revisit_reads", CPK_BOOL,

@@ -610,6 +610,26 @@ bool bv_rewriter::sum_changes(argument_view args) const {
 node_id bv_rewriter::polynomial(decl_kind kind, argument_view args, unsigned w) {
     if (kind == OP_BMUL) {
         auto product = monomial_of(args, rational(1), w);
+        // Legacy flattens nested products; collect keeps a shared product opaque. Flatten it
+        // when the product stays small, so (* (* s t) (* s t)) and (* s s t t) agree.
+        {
+            constexpr unsigned max_factors = 8;
+            unsigned total = 0;
+            bool nested = false;
+            for (auto f : product.factors) {
+                if (b.is_bv(f, OP_BMUL)) { nested = true; total += b.a.num_args(f); }
+                else ++total;
+            }
+            if (nested && total <= max_factors) {
+                vector<node_id> flat;
+                for (auto f : product.factors) {
+                    if (b.is_bv(f, OP_BMUL)) for (auto c : b.args_view(f)) flat.push_back(c);
+                    else flat.push_back(f);
+                }
+                auto coefficient = product.coefficient;
+                product = monomial_of(flat, coefficient, w);
+            }
+        }
         node_id expanded;
         if (opt().som && sum_of_monomials(product, args.size(), w, expanded)) return expanded;
         // Like legacy mk_mul_hoist: (* x (bvshl z u)) --> (bvshl (* x z) u), so products that
@@ -628,7 +648,55 @@ node_id bv_rewriter::polynomial(decl_kind kind, argument_view args, unsigned w) 
     vector<monomial> terms;
     collect(args, kind, w, terms);
     expand_shared(terms, w);
+    if (opt().hoist_mul && hoist_multiplication(terms, w)) {
+        vector<node_id> summands;
+        for (auto const& t : terms) if (!t.coefficient.is_zero()) summands.push_back(render(t, w));
+        if (summands.empty()) return b.bv_number(rational(0), w);
+        return summands.size() == 1 ? summands[0] : b.mk_bv(OP_BADD, summands);
+    }
     return render(terms, w);
+}
+
+// Legacy poly_rewriter hoist_multiplication: two summands sharing a factor merge,
+// c1*x*y + c2*x*z --> x*(c1*y + c2*z), each summand merging at most once per pass.
+bool bv_rewriter::hoist_multiplication(vector<monomial>& terms, unsigned w) {
+    constexpr unsigned max_terms = 64;
+    if (terms.size() < 2 || terms.size() > max_terms) return false;
+    bool_vector valid(terms.size(), true);
+    bool change = false;
+    for (unsigned k = 0; k < terms.size(); ++k) {
+        if (terms[k].coefficient.is_zero()) continue;
+        for (unsigned j = 0; j < k && valid[k]; ++j) {
+            if (!valid[j] || terms[j].coefficient.is_zero()) continue;
+            bool shares = false;
+            for (auto x : terms[j].factors) {
+                for (auto y : terms[k].factors)
+                    if (b.equal(x, y)) { shares = true; break; }
+                if (shares) break;
+            }
+            if (!shares) continue;
+            monomial rest_j, rest_k, merged;
+            rest_j.coefficient = terms[j].coefficient;
+            rest_k.coefficient = terms[k].coefficient;
+            bool_vector used(terms[k].factors.size(), false);
+            for (auto x : terms[j].factors) {
+                bool found = false;
+                for (unsigned i = 0; i < terms[k].factors.size() && !found; ++i)
+                    if (!used[i] && b.equal(x, terms[k].factors[i])) used[i] = found = true;
+                (found ? merged.factors : rest_j.factors).push_back(x);
+            }
+            for (unsigned i = 0; i < terms[k].factors.size(); ++i)
+                if (!used[i]) rest_k.factors.push_back(terms[k].factors[i]);
+            node_id inner = b.mk_bv(OP_BADD, {render(rest_j, w), render(rest_k, w)});
+            merged.coefficient = rational(1);
+            merged.factors.push_back(inner);
+            terms[j] = std::move(merged);
+            terms[k].coefficient = rational(0);
+            valid[j] = valid[k] = false;
+            change = true;
+        }
+    }
+    return change;
 }
 
 // Legacy poly_rewriter with som: (* (+ a b) c) --> (+ (* a c) (* b c)), giving up when the
@@ -1333,6 +1401,8 @@ std::pair<br_status, symbol> bv_rewriter::reduce(node_id n, node_id& result) {
     case OP_BNOT:
         if (b.bv_numeral(args[0], x)) result = b.bv_number(bitwise_not(width(n), x), width(n));
         else if (b.is_bv(args[0], OP_BNOT)) result = b.a.arg(args[0], 0);
+        // ~(-x) = x - 1 (legacy bv_not_simpl: ~(-1 * x) --> x + -1); never larger.
+        else if (b.is_bv(args[0], OP_BNEG)) result = b.mk_bv(OP_BADD, {b.a.arg(args[0], 0), b.bv_number(rational(-1), width(n))});
         else if (opt().bv_not_simpl && b.is_bv(args[0], OP_CONCAT)) {
             vector<node_id> pieces;
             for (auto child : b.args_view(args[0])) pieces.push_back(b.mk_bv(OP_BNOT, {child}));
@@ -1360,6 +1430,7 @@ std::pair<br_status, symbol> bv_rewriter::reduce(node_id n, node_id& result) {
         bool nx = b.bv_numeral(args[0], x), ny = b.bv_numeral(args[1], y);
         if (ny && y.is_zero()) result = args[0];
         else if (nx && x.is_zero()) result = args[0];
+        else if (kind == OP_BLSHR && b.equal(args[0], args[1])) result = b.bv_number(rational(0), w);
         else if (ny && y >= rational(w)) {
             if (kind != OP_BASHR) result = b.bv_number(rational(0), w);
             else { auto sign = bit(args[0], w - 1); result = b.mk_basic(OP_ITE, {sign, b.bv_number(rational(-1), w), b.bv_number(rational(0), w)}); }
@@ -1375,10 +1446,26 @@ std::pair<br_status, symbol> bv_rewriter::reduce(node_id n, node_id& result) {
         else if (ny && kind == OP_BASHR) {
             unsigned amount = y.get_unsigned();
             auto sign = extract(w - 1, w - 1, args[0]);
-            parameter count(amount);
-            auto fill = amount == 1 ? sign : b.mk_bv(OP_REPEAT, {sign}, 1, &count);
-            auto upper = extract(w - 1, amount, args[0]);
-            result = concat({fill, upper});
+            rational s;
+            bool known = b.bv_numeral(sign, s);
+            node_id inner = b.is_bv(args[0], OP_BASHR) ? args[0] : node_id{};
+            rational r1;
+            // Like legacy: keep (bvashr x k) unless its sign bit is known; merge nested shifts.
+            if (!known && !opt().ashr_expand) {
+                if (inner != node_id{} && b.bv_numeral(b.a.arg(inner, 1), r1)) {
+                    r1 += y;
+                    if (r1 > rational(w)) r1 = rational(w);
+                    result = b.mk_bv(OP_BASHR, {b.a.arg(inner, 0), b.bv_number(r1, w)});
+                }
+                else return {BR_FAILED, symbol::null};
+            }
+            else {
+                parameter count(amount);
+                auto fill = known ? b.bv_number(s.is_zero() ? rational(0) : pow2(amount) - rational(1), amount)
+                                  : amount == 1 ? sign : b.mk_bv(OP_REPEAT, {sign}, 1, &count);
+                auto upper = extract(w - 1, amount, args[0]);
+                result = concat({fill, upper});
+            }
         }
         else return {BR_FAILED, symbol::null};
         break;
