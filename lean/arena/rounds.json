@@ -768,5 +768,27 @@
    "UNSOUND": 0
   },
   "note": "Expand legacy hypothesis, lemma, and proof-bind Arena suites by ten aimed fixtures each; checker support is unchanged."
+ },
+ {
+  "round": "203",
+  "timestamp": "2026-12-31T00:58:29.305166+00:00",
+  "revision": "fc46323486341c973c1c6d4fb2b79b5fd92a9329",
+  "counts": {
+   "ACCEPT": 29,
+   "PARTIAL": 10,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 22,
+   "PARTIAL": 0,
+   "FAIL": 0,
+   "UNSUPPORTED": 4,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "Verify both polarities of legacy Boolean implication and conjunction assertions."
  }
 ]
