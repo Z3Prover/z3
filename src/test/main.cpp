@@ -168,6 +168,7 @@
     X(sat_ddfw) \
     X(sat_unsat_core) \
     X(sat_euf_recfun_assumptions) \
+    X(sat_simplifier) \
     X(sat_stale_lowest) \
     X(sat_allocator) \
     X(sat_smt_proof_reinit) \
