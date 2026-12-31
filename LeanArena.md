@@ -133,7 +133,7 @@ parallel campaign, run by id it checks only that test's input.
 
 <!-- lean-rules:start -->
 
-Measured 2026-12-31 03:18 UTC on revision `260995bfc` with Z3 5.5.0 and Lean 4.34.0.
+Measured 2026-12-31 09:19 UTC on revision `a246e7862` with Z3 5.5.0 and Lean 4.34.0.
 
 [![Z3 proof rules checked in Lean](doc/lean-arena/progress.svg)](https://z3prover.github.io/coz3/lean-arena.html)
 
@@ -153,7 +153,7 @@ Each rule's unit tests are directories of their own, `lean/python/data/arena/rul
 
 Status: **ACCEPT**: every unit test of the rule checks and every mutant is rejected. **PARTIAL**: some unit tests check. **FAIL**: the route rejects them. **UNSUPPORTED**: the route does not handle the formulas or the rule yet (for example quantifiers, or bit-vectors and constant arrays in the verified checker). **NO CASE**: no test makes Z3 use the rule yet, a gap of the catalog. **UNSOUND**: a mutant was accepted. The verified checker reads clause logs and selected legacy proof steps. Verified statuses count only the instances sent to that route.
 
-Coverage of the catalog: 57 of 78 inference rules have a unit test (287 tests: 251 aimed at their rule, 36 with an input shared by several rules); the scripts accept 27 of the rules, the verified checker 22 of the 36 applicable rules.
+Coverage of the catalog: 57 of 78 inference rules have a unit test (289 tests: 253 aimed at their rule, 36 with an input shared by several rules); the scripts accept 27 of the rules, the verified checker 22 of the 36 applicable rules.
 
 Rules without a unit test (add one to `lean/python/data/arena/rules/SLUG/TEST/`): `goal` (`goal`), `iff-true` (`iff-true`), `iff-false` (`iff-false`), `distributivity` (`distributivity`), `intro-def` (`intro-def`), `apply-def` (`apply-def`), `hyper-res` (`hyper-res`), `rewrite*` (`rewrite-star`), `iff~` (`iff-oeq`), `pull-quant` (`pull-quant`), `push-quant` (`push-quant`), `log tseitin =>` (`log-tseitin-implies`), `log tseitin xor` (`log-tseitin-xor`), `log alldiff` (`log-alldiff`), `log bit2ne` (`log-bit2ne`), `log ne2bit` (`log-ne2bit`), `log bv2int` (`log-bv2int`), `log ff-pac` (`log-ff-pac`), `log smt` (`log-smt`), `log res` (`log-res`), `log cnf` (`log-cnf`).
 
@@ -163,7 +163,7 @@ Unit tests that do not meet their `test.json`: none.
 
 | Rule | What it proves | Classes accepted | Scripts | Verified checker | Unit tests, scripts | Unit tests, verified | Tests |
 |---|---|---:|---|---|---|---|---|
-| `asserted` | an assertion of the input | 10/12 | PARTIAL | ACCEPT | 31/33 (mutants rejected 31/31) | 22/22 (mutants rejected 22/22) | bool-iff, bool-ite, bool-or, bool-xor, distinct-pair, exists-forall, implication, int-equality, negated-and, negated-implication, or-against-negated-prefix, positive-and, real-equality |
+| `asserted` | an assertion of the input | 10/12 | PARTIAL | ACCEPT | 37/39 (mutants rejected 37/37) | 30/30 (mutants rejected 30/30) | bool-iff, bool-ite, bool-or, bool-xor, distinct-pair, exists-forall, implication, int-equality, negated-and, negated-iff, negated-implication, negated-ite, or-against-negated-prefix, positive-and, real-equality |
 | `hypothesis` | a local hypothesis; checked inside the subproofs of the lemma row | 0/3 | PARTIAL | N/A | 10/24 (mutants rejected 11/11) | - | binary-clauses, bit-vector-comparator-gates, bit-vector-integer-conversion, congruence-equality-and-disequality, datatype-negative-testers, integer-parity-assumptions, negated-integer-bound, predicate-truth-under-equality, quantifier-and-negated-instance, read-at-equal-index, ternary-clauses, transitive-equality-decision |
 | `lemma` | discharges the hypotheses of a refutation; the unit test keeps its subproof | 2/3 | PARTIAL | N/A | 8/15 (mutants rejected 9/9) | - | array-extensionality-finite-index, array-read-at-other-index, binary-clauses, datatype-disjoint-constructors, datatype-injective-constructor, datatype-recursive-cycle, integer-tightening-discharge, negated-existential-guard, nonlinear-product-discharge, positive-transitive-equality, real-bounds-force-equality, ternary-clauses |
 | `true-axiom` | proves true | 1/1 | ACCEPT | N/A | 1/1 (mutants rejected 1/1) | - | div-pinned |
@@ -176,14 +176,14 @@ Unit tests that do not meet their `test.json`: none.
 |---|---|---|---|---:|---|
 | `asserted` | => | ACCEPT | ACCEPT | 2 | implication, negated-implication |
 | `asserted` | and | ACCEPT | ACCEPT | 2 | negated-and, positive-and |
-| `asserted` | atom over Bool | ACCEPT | ACCEPT | 14 | bool-iff, bool-ite, bool-or, bool-xor, implication, negated-and, or-against-negated-prefix, positive-and |
+| `asserted` | atom over Bool | ACCEPT | ACCEPT | 18 | bool-iff, bool-ite, bool-or, bool-xor, implication, negated-and, negated-iff, negated-ite, or-against-negated-prefix, positive-and |
 | `asserted` | atom over Int | ACCEPT | N/A | 3 | distinct-pair, int-equality |
 | `asserted` | atom over Real | ACCEPT | N/A | 2 | real-equality |
 | `asserted` | distinct | ACCEPT | N/A | 1 | distinct-pair |
 | `asserted` | exists | UNSUPPORTED | N/A | 1 | exists-forall |
 | `asserted` | forall | UNSUPPORTED | N/A | 1 | exists-forall |
-| `asserted` | iff | ACCEPT | N/A | 1 | bool-iff |
-| `asserted` | ite | ACCEPT | N/A | 1 | bool-ite |
+| `asserted` | iff | ACCEPT | ACCEPT | 2 | bool-iff, negated-iff |
+| `asserted` | ite | ACCEPT | ACCEPT | 2 | bool-ite, negated-ite |
 | `asserted` | or | ACCEPT | ACCEPT | 4 | bool-or, negated-implication, or-against-negated-prefix |
 | `asserted` | xor | ACCEPT | N/A | 1 | bool-xor |
 | `hypothesis` | 1 hypothesis | PARTIAL | N/A | 10 | binary-clauses, bit-vector-comparator-gates, congruence-equality-and-disequality, datatype-negative-testers, integer-parity-assumptions, negated-integer-bound, predicate-truth-under-equality, quantifier-and-negated-instance, read-at-equal-index, transitive-equality-decision |
@@ -522,14 +522,14 @@ Unit tests that do not meet their `test.json`: none.
 </details>
 
 <details>
-<summary>287 unit tests</summary>
+<summary>289 unit tests</summary>
 
 One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of the rule's steps in the test's input that reach ACCEPT, of those observed. `test.json`: the classes it expects, and whether the test meets them.
 
 | Test | Rule | What it exercises | Input | Scripts | Verified checker | `test.json` |
 |---|---|---|---|---|---|---|
-| `asserted/bool-iff` | `asserted` | a Boolean equivalence asserted with one side true and the other false | shared with 2 | 2/2 | 1/1 | 3 classes, meets |
-| `asserted/bool-ite` | `asserted` | a Boolean ite asserted with both branches false | shared with 1 | 2/2 | 1/1 | 3 classes, meets |
+| `asserted/bool-iff` | `asserted` | a Boolean equivalence asserted with one side true and the other false | shared with 2 | 2/2 | 2/2 | 4 classes, meets |
+| `asserted/bool-ite` | `asserted` | a Boolean ite asserted with both branches false | shared with 1 | 2/2 | 2/2 | 4 classes, meets |
 | `asserted/bool-or` | `asserted` | a binary disjunction asserted with both disjuncts false | shared with 1 | 2/2 | 2/2 | 4 classes, meets |
 | `asserted/bool-xor` | `asserted` | an exclusive or asserted with both sides true | shared with 1 | 2/2 | 1/1 | 3 classes, meets |
 | `asserted/distinct-pair` | `asserted` | a distinct of two Int constants asserted with their equality | aimed | 2/2 | - | 2 classes, meets |
@@ -537,7 +537,9 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 | `asserted/implication` | `asserted` | an implication asserted with its premise and the negated conclusion | shared with 2 | 2/2 | 2/2 | 4 classes, meets |
 | `asserted/int-equality` | `asserted` | an equality and its negation over Int | shared with 1 | 1/1 | - | 1 classes, meets |
 | `asserted/negated-and` | `asserted` | a negated conjunction refuted by both conjuncts | aimed | 2/2 | 2/2 | 4 classes, meets |
+| `asserted/negated-iff` | `asserted` | a negated Boolean equivalence refuted by both sides being true | aimed | 2/2 | 2/2 | 4 classes, meets |
 | `asserted/negated-implication` | `asserted` | a negated implication refuted by its equivalent positive disjunction | aimed | 2/2 | 2/2 | 4 classes, meets |
+| `asserted/negated-ite` | `asserted` | a negated Boolean conditional refuted by both branches being true | aimed | 2/2 | 2/2 | 4 classes, meets |
 | `asserted/or-against-negated-prefix` | `asserted` | a ternary disjunction refuted by a negated binary prefix and a negative Boolean unit | aimed | 2/2 | 2/2 | 4 classes, meets |
 | `asserted/positive-and` | `asserted` | a conjunction refuted by the negation of one conjunct | aimed | 2/2 | 2/2 | 4 classes, meets |
 | `asserted/real-equality` | `asserted` | an equality and its negation over Real | aimed | 1/1 | - | 1 classes, meets |
@@ -903,5 +905,6 @@ Rules Z3 used that no row lists: `th-lemma arith lp-integer-lattice` (2), `th-le
 | 201 | 2026-12-30 | `35219d2ae` | 29 | 10 | 1 | 17 | 21 | 22 | 0 | Expand legacy hypothesis, lemma, and proof-bind Arena suites by ten aimed fixtures each; checker support is unchanged. |
 | 203 | 2026-12-31 | `fc4632348` | 29 | 10 | 1 | 17 | 21 | 22 | 0 | Verify both polarities of legacy Boolean implication and conjunction assertions. |
 | 204 | 2026-12-31 | `260995bfc` | 27 | 12 | 1 | 17 | 21 | 22 | 0 | Expand legacy LP linear, commutativity, and DER fixtures; check native branch shapes without checker changes. |
+| 206 | 2026-12-31 | `a246e7862` | 27 | 12 | 1 | 17 | 21 | 22 | 0 | Verify both polarities of legacy Boolean equivalence and conditional assertions |
 
 <!-- lean-rules:end -->

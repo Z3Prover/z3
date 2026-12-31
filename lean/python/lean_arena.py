@@ -1070,8 +1070,11 @@ def plan(row, candidates):
                     jobs.append(entry)
             continue
         _, step = step
-        verified = (row["kind"] == z3.Z3_OP_PR_ASSERTED and kind in ("atom over Bool", "or", "=>", "and")) or (
-            row["kind"] == z3.Z3_OP_PR_UNIT_RESOLUTION and kind in ("1 unit, to a clause", "2 units, to a clause"))
+        verified = (
+            row["kind"] == z3.Z3_OP_PR_ASSERTED and kind in ("atom over Bool", "or", "=>", "and", "iff", "ite")
+        ) or (
+            row["kind"] == z3.Z3_OP_PR_UNIT_RESOLUTION and kind in ("1 unit, to a clause", "2 units, to a clause")
+        )
         explanation = _explain_step(step, keep)
         for mutant in (False, True):
             entry = dict(row=row["key"], index=index, test=case,

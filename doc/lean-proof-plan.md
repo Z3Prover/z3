@@ -8503,6 +8503,13 @@ building term trees. Retained term and hint aliases share one parse for
 reference discovery and preamble rendering. Dependency order and the
 certificate checker are unchanged.
 
+## 2026-12-30: verified legacy Boolean equivalence and conditional assertions
+
+The Lean Arena routes propositional `asserted / iff` and `asserted / ite`
+cut-outs to `z3check` using the existing source-backed assumptions and
+closing RUP step. This does not add support for equivalence or conditional
+rewrite steps in whole legacy proofs.
+
 ## Completed first-milestone evidence
 
 - CMake/Ninja Release build with local Python bindings; full native build

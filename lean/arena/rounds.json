@@ -812,5 +812,27 @@
    "UNSOUND": 0
   },
   "note": "Expand legacy LP linear, commutativity, and DER fixtures; check native branch shapes without checker changes."
+ },
+ {
+  "round": "206",
+  "timestamp": "2026-12-31T09:19:02.614345+00:00",
+  "revision": "a246e7862c79dd09e6a0fa533e40c6cade4e4964",
+  "counts": {
+   "ACCEPT": 27,
+   "PARTIAL": 12,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 22,
+   "PARTIAL": 0,
+   "FAIL": 0,
+   "UNSUPPORTED": 4,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "Verify both polarities of legacy Boolean equivalence and conditional assertions"
  }
 ]
