@@ -539,6 +539,31 @@ static void check_const_array_store_chain(bool sat_smt) {
     ENSURE(out.str() == "unsat\n");
 }
 
+static void check_as_array_late_select() {
+    // The read-over-write axiom creates (select (_ as-array f) i) after the
+    // as-array term was registered. It is equal to (f i), so the formula is unsat.
+    ast_manager m;
+    reg_decl_plugins(m);
+    cmd_context cmd(false, &m);
+    cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+    std::ostringstream out;
+    cmd.set_regular_stream(out);
+    std::istringstream is(R"(
+        (set-option :model_validate true)
+        (declare-const i (_ BitVec 1))
+        (declare-const a (Array (_ BitVec 1) Int))
+        (declare-fun f ((_ BitVec 1)) Int)
+        (assert (distinct
+          (select (_ as-array f) i)
+          (select (store a i
+            (select (store (_ as-array f) (_ bv1 1) (select (_ as-array f) (_ bv1 1))) i)) i)))
+        (assert (= 0 (select (_ as-array f) (_ bv1 1))))
+        (check-sat)
+    )");
+    ENSURE(parse_smt2_commands(cmd, is));
+    ENSURE(out.str() == "unsat\n");
+}
+
 // Running into the unfolding budget is slow in debug builds. Use a small budget.
 struct scoped_recfun_unfold_limit : scoped_set_gparam {
     scoped_recfun_unfold_limit(char const* limit): scoped_set_gparam("rewriter.max_recfun_unfoldings", limit) {}
@@ -4514,6 +4539,7 @@ void tst_smt_context()
     check_nseq_bounded_replace_search();
     check_const_array_store_chain(false);
     check_const_array_store_chain(true);
+    check_as_array_late_select();
     check_elim_predicates_named_assertions();
     check_nseq_incremental_length_model();
     check_nseq_fresh_value_model();
