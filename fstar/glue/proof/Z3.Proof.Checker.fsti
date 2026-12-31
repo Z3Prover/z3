@@ -2908,12 +2908,59 @@ let rec epsilon_entries (s:S.checked_schema) (ds:list (E.definition s)) (entries
   | e :: rest ->
     (if epsilon_entry s ds e then { e with P.rule = U.Asserted } else e) :: epsilon_entries s ds rest
 
+(* epsilon_equations and epsilon_entries specify the elaboration by structural
+   recursion over every proof entry; documents have tens of thousands of entries,
+   so the executable elaboration runs these tail-recursive loops over the
+   reversed entries instead, proved equal to the specifications. *)
+let epsilon_step (s:S.checked_schema) (ds:list (E.definition s)) (e:P.entry) (acc:list expr)
+  : list expr =
+  let tail =
+    match nnf_certificate e with
+    | Some c -> inner_equations s ds c.U.binder_entries acc
+    | None -> acc in
+  if epsilon_entry s ds e then
+    match U.classify_fact e.formula with
+    | Some j -> proposition j :: tail
+    | None -> tail
+  else tail
+
+let rec epsilon_equations_loop (s:S.checked_schema) (ds:list (E.definition s))
+                               (reversed:list P.entry) (acc:list expr)
+  : Tot (list expr) (decreases reversed) =
+  match reversed with
+  | [] -> acc
+  | e :: rest -> epsilon_equations_loop s ds rest (epsilon_step s ds e acc)
+
+let rec epsilon_entries_loop (s:S.checked_schema) (ds:list (E.definition s))
+                             (reversed:list P.entry) (acc:list P.entry)
+  : Tot (list P.entry) (decreases reversed) =
+  match reversed with
+  | [] -> acc
+  | e :: rest ->
+    epsilon_entries_loop s ds rest ((if epsilon_entry s ds e then { e with P.rule = U.Asserted } else e) :: acc)
+
+val lemma_epsilon_equations_loop (s:S.checked_schema) (ds:list (E.definition s)) (entries:list P.entry)
+  : Lemma (epsilon_equations_loop s ds (L.rev entries) [] == epsilon_equations s ds entries)
+
+val lemma_epsilon_entries_loop (s:S.checked_schema) (ds:list (E.definition s)) (entries:list P.entry)
+  : Lemma (epsilon_entries_loop s ds (L.rev entries) [] == epsilon_entries s ds entries)
+
+let epsilon_equations_tail (s:S.checked_schema) (ds:list (E.definition s)) (entries:list P.entry)
+  : r:list expr{r == epsilon_equations s ds entries} =
+  lemma_epsilon_equations_loop s ds entries;
+  epsilon_equations_loop s ds (L.rev entries) []
+
+let epsilon_entries_tail (s:S.checked_schema) (ds:list (E.definition s)) (entries:list P.entry)
+  : r:list P.entry{r == epsilon_entries s ds entries} =
+  lemma_epsilon_entries_loop s ds entries;
+  epsilon_entries_loop s ds (L.rev entries) []
+
 (* Only choice equations proved in a fresh, typed model extension become
    assumptions of the unchanged kernel; they are not original inputs. *)
 let elaborate_epsilon (s:S.checked_schema) (ds:list (E.definition s)) (doc:P.document) : P.document =
   if ds = [] then doc
-  else { doc with P.assertions = doc.assertions @ epsilon_equations s ds doc.entries;
-                  P.entries = epsilon_entries s ds doc.entries }
+  else { doc with P.assertions = doc.assertions @ epsilon_equations_tail s ds doc.entries;
+                  P.entries = epsilon_entries_tail s ds doc.entries }
 
 (* Source-node alignment, which both native frontends' readable reports rely
    on (they render the elaborated diagnostic against the ORIGINAL entries):

@@ -4,8 +4,10 @@ import argparse
 import hashlib
 import heapq
 import json
+import os
 from pathlib import Path, PurePosixPath
 import re
+import shutil
 import subprocess
 import tarfile
 import tempfile
@@ -111,7 +113,30 @@ def sample_archive(path, entry, count, seed):
                 return sample_members(archive, entry["logic"], count, seed)
 
 
-def prepare_sample(manifest, output, seed, download_timeout, skip_logics=()):
+def cached_archive(cache, entry, directory, timeout):
+    """A verified archive: reused from the content-addressed cache or downloaded once into it."""
+    if cache is None:
+        path = Path(directory) / f"{entry['logic']}.tar.zst"
+        download_archive(path, entry, timeout)
+        return path
+    cache.mkdir(parents=True, exist_ok=True)
+    path = cache / f"{entry['sha256']}.tar.zst"
+    if path.is_file():
+        try:
+            verify_archive(path, entry)
+            return path
+        except ValueError:
+            path.unlink()
+    partial = Path(directory) / f"{entry['logic']}.tar.zst"
+    download_archive(partial, entry, timeout)
+    verify_archive(partial, entry)
+    staged = cache / f".{entry['sha256']}.{os.getpid()}.partial"
+    shutil.copyfile(partial, staged)
+    os.replace(staged, path)
+    return path
+
+
+def prepare_sample(manifest, output, seed, download_timeout, skip_logics=(), archive_cache=None):
     if not seed or "\0" in seed:
         raise ValueError("Sample seed must be nonempty and contain no NUL")
     document = json.loads(manifest.read_text(encoding="utf-8"))
@@ -129,8 +154,7 @@ def prepare_sample(manifest, output, seed, download_timeout, skip_logics=()):
         logic = entry["logic"]
         print(f"Sampling {count} {logic} inputs (seed {seed})", flush=True)
         with tempfile.TemporaryDirectory(prefix="checker-smtlib-") as directory:
-            path = Path(directory) / f"{logic}.tar.zst"
-            download_archive(path, entry, download_timeout)
+            path = cached_archive(archive_cache, entry, directory, download_timeout)
             selected, eligible = sample_archive(path, entry, count, seed)
         archives.append({**entry, "eligible_unsat": eligible})
         for relative, member, content in selected:
@@ -165,9 +189,11 @@ def main():
     parser.add_argument("--skip-logic", action="append", default=[],
                         help="Logic archive to omit before downloading (repeatable)")
     parser.add_argument("--download-timeout-seconds", type=positive_float, default=600)
+    parser.add_argument("--archive-cache", type=Path,
+                        help="Directory reusing verified archives by SHA-256 across runs")
     args = parser.parse_args()
     prepare_sample(args.manifest, args.output, args.seed, args.download_timeout_seconds,
-                   args.skip_logic)
+                   args.skip_logic, args.archive_cache)
 
 
 if __name__ == "__main__":

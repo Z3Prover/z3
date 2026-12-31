@@ -223,6 +223,36 @@ class CheckerSamplingTests(unittest.TestCase):
                 runner.report(output)
             self.assertIn("Benchmark sampling: **failure**", (output / "report.md").read_text())
 
+    def test_archive_cache_downloads_once_and_replaces_corrupt_entries(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path, entry = self.archive(directory, [("non-incremental/QF_DT/a.smt2", UNSAT)])
+            manifest = Path(directory) / "source.json"
+            manifest.write_text(json.dumps({
+                "schema_version": 1, "source": "https://zenodo.org/records/16740866",
+                "per_logic": 1, "archives": [entry]}))
+            cache = Path(directory) / "cache"
+
+            def download(destination, spec, timeout):
+                shutil.copyfile(path, destination)
+
+            def sample(name):
+                with patch.object(sampler, "download_archive", side_effect=download) as fetch, \
+                        contextlib.redirect_stdout(io.StringIO()):
+                    sampler.prepare_sample(manifest, Path(directory) / name, "seed", 60,
+                                           archive_cache=cache)
+                return fetch.call_count
+
+            self.assertEqual(sample("first"), 1)
+            cached = cache / f"{entry['sha256']}.tar.zst"
+            self.assertEqual(sampler.file_sha256(cached), entry["sha256"])
+            self.assertEqual(sample("second"), 0)
+            cached.write_bytes(b"corrupt")
+            self.assertEqual(sample("third"), 1)
+            self.assertEqual(sampler.file_sha256(cached), entry["sha256"])
+            self.assertEqual([p.name for p in cache.iterdir()], [cached.name])
+            self.assertEqual((Path(directory) / "first" / "manifest.json").read_text(),
+                             (Path(directory) / "third" / "manifest.json").read_text())
+
     def test_archive_configuration_rejects_unpinned_or_nonzenodo_sources(self):
         with tempfile.TemporaryDirectory() as directory:
             _, entry = self.archive(directory, [("non-incremental/QF_DT/a.smt2", UNSAT)])
