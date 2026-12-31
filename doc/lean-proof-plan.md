@@ -8510,6 +8510,17 @@ cut-outs to `z3check` using the existing source-backed assumptions and
 closing RUP step. This does not add support for equivalence or conditional
 rewrite steps in whole legacy proofs.
 
+## 2026-12-31: stream clause-log parsing in the compiled route
+
+The normalizer reads one top-level S-expression at a time, retaining
+definitions needed by later steps rather than every command's syntax tree.
+It still checks the syntax after the empty clause and starts each retry
+from the original log text. On `gensys_brn805`, normalization peak RSS
+fell from 240.3 MB to 195.6 MB with the same certificate size and checker
+verdict. The log text remains in memory; the checker is unchanged.
+`test_proof_to_lean_checker_log_reading_memory.py` covers the startup
+memory bound and parsing across command lines and after the empty clause.
+
 ## Completed first-milestone evidence
 
 - CMake/Ninja Release build with local Python bindings; full native build

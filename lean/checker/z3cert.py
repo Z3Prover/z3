@@ -616,8 +616,8 @@ class _QuotedSymbol(str):
     pass
 
 
-def sexpressions(text):
-    stack = [[]]
+def iter_sexpressions(text):
+    stack = []
     i, n = 0, len(text)
     while i < n:
         c = text[i]
@@ -629,14 +629,32 @@ def sexpressions(text):
         elif c == "(":
             stack.append([]); i += 1
         elif c == ")":
-            done = stack.pop(); stack[-1].append(done); i += 1
-        elif c == "|":
-            j = text.index("|", i + 1)
-            stack[-1].append(_QuotedSymbol(text[i + 1:j])); i = j + 1
+            if not stack:
+                raise ValueError("unexpected ')' in the log at character %d" % i)
+            done = stack.pop(); i += 1
+            if stack:
+                stack[-1].append(done)
+            else:
+                yield done
         else:
-            token = _BARE_LOG_TOKEN.match(text, i)
-            stack[-1].append(token[0]); i = token.end()
-    return stack[0]
+            if c == "|":
+                j = text.find("|", i + 1)
+                if j < 0:
+                    raise ValueError("unterminated quoted symbol in the log at character %d" % i)
+                atom = _QuotedSymbol(text[i + 1:j]); i = j + 1
+            else:
+                token = _BARE_LOG_TOKEN.match(text, i)
+                atom = token[0]; i = token.end()
+            if stack:
+                stack[-1].append(atom)
+            else:
+                yield atom
+    if stack:
+        raise ValueError("unterminated expression in the log")
+
+
+def sexpressions(text):
+    return list(iter_sexpressions(text))
 
 
 _LOG_KINDS = {"not": "!", "and": "&", "or": "|", "=>": "=>", "xor": "xor", "ite": "ite", "<=": "<=", "<": "<",
@@ -651,7 +669,7 @@ class Log:
         self.argument = lambda node, divisor: node
         # the node to take for an application that the log spells (Normalizer.representative)
         self.spelled = lambda node: node
-        self.commands = sexpressions(text)
+        self.commands = iter_sexpressions(text)
 
     def bits(self, s):
         node = self.names.get(s) if isinstance(s, str) else None
@@ -815,7 +833,7 @@ class Log:
         return self.term(s) + 1  # signed node id + 1, so node 0 has a sign
 
     def steps(self):
-        """Yield (command, literals, hint, dependencies) for assume and infer."""
+        """Consume this log's single-pass reader, yielding assume and infer steps."""
         for c in self.commands:
             head = c[0]
             if head == "declare-sort":
@@ -3278,6 +3296,9 @@ def normalized(source, log_text, unit_resolution, reading=True):
     norm = Normalizer(graph, assertions, log)
     norm.unit_resolution, norm.reading = unit_resolution, reading
     done = norm.run()
+    # Replay stops at the empty clause; still parse the suffix for syntax errors.
+    for _ in log.commands:
+        pass
     lines = certificate_header(graph, assertions)
     lines.extend(norm.out)
     stats = {}
