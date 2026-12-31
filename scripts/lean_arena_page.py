@@ -186,6 +186,66 @@ def coverage_graphic(records, revision):
             + "\n".join(rule_graphic(rule, revision) for rule in records) + "\n</ul></figure>")
 
 
+RECENT = 10  # pull requests shown at once; the older ones are folded
+
+
+def progress_section(history):
+    """A strip of the accepted and other unit tests after each pull request, newest first."""
+    if not history:
+        return ""
+    longest = max(entry["total"] for entry in history)
+
+    def count(number, noun):
+        return f"{number} {noun}" + ("" if number == 1 else "s")
+
+    def rules(keys):
+        return ", ".join(f"<code>{escape(key)}</code>" for key in keys)
+
+    def change(entry):
+        if "change" not in entry:
+            return "Start of the record"
+        made, parts = entry["change"], []
+        if made["lost"]:
+            parts.append(f'<strong class="lost">no longer accepted: {escape(", ".join(made["lost"]))}</strong>')
+        if made["newly_accepted"]:
+            parts.append(f'{count(made["newly_accepted"], "older test")} now accepted')
+        if made["added"]:
+            parts.append(f'{count(made["added"], "test")} added, {made["added_accepted"]} accepted')
+        if made["removed"]:
+            parts.append(f'{count(made["removed"], "test")} removed')
+        if made["rules_gained"]:
+            parts.append(f'verified checker now accepts {rules(made["rules_gained"])}')
+        if made["rules_lost"]:
+            parts.append(f'verified checker now accepts only some steps of {rules(made["rules_lost"])}'
+                         + (", counting the added tests" if made["added"] and not made["lost"] else ""))
+        return "; ".join(parts) or "No change in the unit tests"
+
+    def item(entry):
+        number, accepted = entry["pr"], entry["accepted"]
+        other = entry["total"] - accepted
+        segments = "".join(
+            f'<span class="{kind}" style="flex-grow:{tests}" title="#{number}: {tests} {label}">{tests}</span>'
+            for tests, kind, label in ((accepted, "accepted", "accepted"), (other, "other", "not fully accepted")) if tests)
+        date = datetime.fromisoformat(entry["date"]).strftime("%b %d, %Y").replace(" 0", " ")
+        return f"""<li><a href="https://github.com/Z3Prover/z3/pull/{number}">#{number}</a> <span class="note">{date}</span> {escape(entry["title"])}
+<div class="strip" style="width:{45 * entry["total"] / longest:.1f}%" role="img" aria-label="{accepted} accepted, {other} not fully accepted">{segments}</div>
+<div class="note">{change(entry)}</div></li>"""
+
+    items = [item(entry) for entry in reversed(history)]
+    older = "\n".join(items[RECENT:])
+    older = f"<details><summary>{count(len(items) - RECENT, 'older pull request')}</summary><ul>\n{older}\n</ul></details>" if older else ""
+    return f"""<h2 id="progress">Progress by upstream PR</h2>
+<p>Unit tests after each merged pull request, newest first; a longer strip means more tests. New tests often record what
+Lean cannot check yet, so the purple part can grow without anything getting worse.</p>
+<div class="progress">
+<p class="legend"><span><i class="swatch accepted"></i>accepted</span> <span><i class="swatch other"></i>not fully accepted</span></p>
+<ul>
+{chr(10).join(items[:RECENT])}
+</ul>{older}
+</div>
+"""
+
+
 def benchmark_section(benchmarks, records, revision):
     """The graphs of benchmarks.json: the rules in the verified proofs of whole benchmarks."""
     if not benchmarks:
@@ -218,9 +278,9 @@ of the families with a dashed border. Click a family for its benchmarks, a rule 
 """
 
 
-def page(data, revision, benchmarks=None):
+def page(data, revision, benchmarks=None, history=None):
     """The page of data, the contents of results.json at the Z3 commit revision, and of benchmarks,
-    those of benchmarks.json."""
+    those of benchmarks.json. history is the output of lean_arena_history.py."""
     records = data["rows"]
     if not records:
         raise ValueError("the Lean Arena results have no rules")
@@ -267,6 +327,19 @@ def page(data, revision, benchmarks=None):
   .missed {{ background: #b91c1c; color: white; padding: 1rem; margin: 0 0 1rem; border-radius: .5rem; }}
   .missed a {{ color: inherit; }}
   .missed ul {{ margin: .5rem 0 0; }}
+  .progress {{ background: #111827; color: #e5e7eb; padding: 1rem; border-radius: .5rem; }}
+  .progress a {{ color: inherit; }}
+  .progress ul {{ list-style: none; margin: 0; padding: 0; }}
+  .progress li {{ padding: .7rem 0; border-top: 1px solid #374151; }}
+  .progress .legend {{ margin: 0 0 .75rem; }}
+  .progress .note {{ color: #9ca3af; font-size: .875rem; }}
+  .progress .lost {{ color: #fca5a5; }}
+  .progress .accepted {{ background: #047857; }}
+  .progress .other {{ background: #9333ea; }}
+  .strip {{ display: flex; gap: 2px; margin: .35rem 0; border-radius: 4px; overflow: hidden; }}
+  .strip span {{ flex-basis: 0; min-width: 2rem; box-sizing: border-box; padding: 0 .5rem; color: white;
+    font-size: .8rem; font-weight: 600; line-height: 1.15rem; }}
+  .strip .other {{ text-align: right; }}
   .graph {{ width: 100%; height: auto; background: #111827; border-radius: .5rem; }}
   .graph text {{ font: 13px ui-monospace, monospace; fill: #e5e7eb; text-anchor: middle; pointer-events: none; }}
   .graph .family text {{ font-weight: 700; fill: #111827; }}
@@ -288,7 +361,7 @@ def page(data, revision, benchmarks=None):
 {accepted["none"]} not at all. The cases are unit tests of {len(tested)} of the {len(records)} inference rules.</p>
 <p>{passed}/{cases} cases as expected: a case may record that Lean does not support its rule yet.</p>
 {'<p>See also the <a href="#benchmarks">whole benchmarks</a> that Lean verifies.</p>' if benchmarks else ""}
-{gap_table(records, revision)}
+{progress_section(history)}{gap_table(records, revision)}
 <p>Each disk is one inference rule with unit tests: Lean scripts on the left, verified checker on the right.
 Dots show observed case results.{" A red ring marks a case that missed its expectations." if passed < cases else ""}
 {"A dashed disk means no rule step was observed. " if "stroke-dasharray" in graphic else ""}Hover over a disk or dot for its status; click a disk for
@@ -315,10 +388,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("results", type=Path, help="lean/arena/results.json")
     parser.add_argument("--revision", required=True, help="the Z3 commit that has these results")
+    parser.add_argument("--history", type=Path, help="output of lean_arena_history.py")
     parser.add_argument("--benchmarks", type=Path, help="lean/arena/benchmarks.json")
     args = parser.parse_args()
     benchmarks = json.loads(args.benchmarks.read_text(encoding="utf-8")) if args.benchmarks else None
-    print(page(json.loads(args.results.read_text(encoding="utf-8")), args.revision, benchmarks), end="")
+    history = json.loads(args.history.read_text(encoding="utf-8")) if args.history else None
+    print(page(json.loads(args.results.read_text(encoding="utf-8")), args.revision, benchmarks, history), end="")
 
 
 if __name__ == "__main__":

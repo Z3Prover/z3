@@ -15,6 +15,7 @@ import unittest
 _ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(_ROOT / "scripts"))
 import lean_proof_summary  # noqa: E402
+from lean_arena_history import changes  # noqa: E402
 from lean_arena_page import gaps, page, rule_graphic, ONE_ROUTE, REJECTED, UNTESTED  # noqa: E402
 
 _UNITTEST_LOG = """\
@@ -229,6 +230,28 @@ class TestLeanProofSummary(unittest.TestCase):
         self.assertIn("A red ring marks", missed)
         self.assertEqual(missed.count('stroke="#ef4444"'), 1)
         self.assertLess(missed.index('class="missed"'), missed.index('class="coverage"'))
+
+    def test_public_page_shows_the_progress_by_pull_request(self):
+        def results(verified, **tests):
+            return {"timestamp": "2026-12-17T02:00:00+00:00", "rows": [
+                dict(key="mp", slug="mp", group="Legacy", status="PARTIAL", verified=verified, tests=[
+                    dict(name=name, problems=[], observed=dict(scripts={"a": status})) for name, status in tests.items()])]}
+
+        versions = [("Start (#1)", "2026-12-18", results("PARTIAL", a="ACCEPT", b="FAIL")),
+                    ("direct push", "2026-12-19", results("PARTIAL", a="ACCEPT", b="FAIL", c="ACCEPT")),
+                    ("Improve <b> (#2)", "2026-12-20", results("ACCEPT", a="FAIL", b="ACCEPT", c="ACCEPT", d="FAIL"))]
+        history = changes(versions)
+        self.assertEqual([(entry["pr"], entry["accepted"], entry["total"]) for entry in history], [(1, 1, 2), (2, 2, 4)])
+        self.assertEqual(history[1]["change"], dict(newly_accepted=1, lost=["mp: a"], added=2, added_accepted=1,
+                                                    removed=0, rules_gained=["mp"], rules_lost=[]))
+        html = page(versions[-1][2], "abc123", history=history)
+        self.assertLess(html.index("/pull/2"), html.index("/pull/1"))
+        self.assertIn("Improve &lt;b&gt;", html)
+        self.assertIn("no longer accepted: mp: a", html)
+        self.assertIn('aria-label="2 accepted, 2 not fully accepted"', html)
+        self.assertNotIn("<details>", html)
+        self.assertIn("2 older pull requests</summary>", page(versions[-1][2], "abc123", history=history * 6))
+        self.assertNotIn('id="progress"', page(versions[-1][2], "abc123"))
 
     def test_public_page_draws_the_verified_benchmarks(self):
         family = dict(total=2, verified=1, rules={"log rup": 1}, benchmarks=[
