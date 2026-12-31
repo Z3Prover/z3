@@ -1,0 +1,5 @@
+{
+ "rule": "elim-unused",
+ "description": "Removing an outer binder from an existential changes a Boolean term argument, with the equality lifted by congruence.",
+ "expect": {}
+}

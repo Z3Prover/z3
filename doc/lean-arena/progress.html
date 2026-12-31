@@ -12,9 +12,9 @@
 <rect width="100%" height="100%" fill="#111827"/>
 <g font-family="sans-serif">
 <text x="24" y="34" font-size="24" fill="#e5e7eb">Lean Arena: Z3 inference rules checked in Lean</text>
-<text x="24" y="62" font-size="15" fill="#e5e7eb">Round 206: 78 inference rules, 57 with a unit test; 289 unit tests, 253 aimed at their rule, 36 with an input shared by several rules.</text>
+<text x="24" y="62" font-size="15" fill="#e5e7eb">Round 207: 78 inference rules, 57 with a unit test; 317 unit tests, 281 aimed at their rule, 36 with an input shared by several rules.</text>
 <text x="24" y="84" font-size="15" fill="#e5e7eb">Rules on the scripts route: 27 accept, 12 partial, 1 fail, 17 unsupported, 21 no case.</text>
-<text x="24" y="106" font-size="15" fill="#e5e7eb">Rules on the verified checker: 22 accept, 4 unsupported, 10 no case.</text>
+<text x="24" y="106" font-size="15" fill="#e5e7eb">Rules on the verified checker: 20 accept, 2 partial, 4 unsupported, 10 no case.</text>
 <g data-rule="rule"><title>rule: 
 Group: 
 Scripts: ACCEPT; verified checker: PARTIAL
@@ -1653,7 +1653,7 @@ Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
     step 1 == Store(A, i, 1)[i]: unsupported, mutant rejected
       th-lemma without a replayable theory hint: array</title><circle cx="638.5" cy="660.0" r="3.50" fill="#111827" fill-opacity="0"/><circle cx="638.5" cy="660.0" r="1.9" fill="#c084fc"/></g></a>
 <text x="864" y="542" font-size="17" fill="#e5e7eb">Quantifiers</text>
-<text x="864" y="562" font-size="12" fill="#94a3b8">12 rules (9 tested), 69 tests (61 aimed); accept: scripts 0, verified n/a</text>
+<text x="864" y="562" font-size="12" fill="#94a3b8">12 rules (9 tested), 78 tests (70 aimed); accept: scripts 0, verified n/a</text>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/nnf-pos" target="_blank" aria-label="nnf-pos: scripts UNSUPPORTED, verified checker N/A"><g data-rule="nnf-pos"><title>nnf-pos: negation normal form of a formula
 Group: Quantifiers
 Scripts: UNSUPPORTED; verified checker: N/A
@@ -2253,11 +2253,23 @@ No unit test makes Z3 use this rule yet: add one to lean/python/data/arena/rules
 Group: Quantifiers
 Scripts: UNSUPPORTED; verified checker: N/A
 Classes of its steps (scripts / verified, steps):
+  exists, 1 variable: UNSUPPORTED / N/A, 2
+  exists, 2 variables: UNSUPPORTED / N/A, 3
   forall, 1 variable: UNSUPPORTED / N/A, 1
-  forall, 2 variables: UNSUPPORTED / N/A, 1
+  forall, 2 variables: UNSUPPORTED / N/A, 4
+  forall, 3 variables: UNSUPPORTED / N/A, 1
 Unit tests (scripts / verified):
   elim-unused/bool-body: UNSUPPORTED / -; input shared with 1 other rules
-  elim-unused/bool-body-two-variables: UNSUPPORTED / -</title><rect x="864.0" y="707.0" width="84" height="62" fill="#111827" fill-opacity="0"/><path d="M906.0 715.0a11 11 0 0 0 0 22 Z" fill="#c084fc"/><path d="M906.0 715.0a11 11 0 0 1 0 22 Z" fill="#374151"/><circle cx="906.0" cy="726.0" r="11" fill="none" stroke="#94a3b8" stroke-width="0.6"/><line x1="906.0" y1="715.0" x2="906.0" y2="737.0" stroke="#111827" stroke-width="0.8"/><text x="906.0" y="751.0" font-size="10" text-anchor="middle" fill="#e5e7eb">elim-unused</text></g></a>
+  elim-unused/bool-body-two-variables: UNSUPPORTED / -
+  elim-unused/der-drops-all-binders: UNSUPPORTED / -
+  elim-unused/der-retains-live-binder: UNSUPPORTED / -
+  elim-unused/exists-body-rewrites-to-false: UNSUPPORTED / -
+  elim-unused/exists-der-boolean-guard: UNSUPPORTED / -
+  elim-unused/exists-under-bool-argument: UNSUPPORTED / -
+  elim-unused/exists-vacuous-bool: UNSUPPORTED / -
+  elim-unused/forall-drop-outer-binder: UNSUPPORTED / -
+  elim-unused/forall-pull-then-drop-middle: UNSUPPORTED / -
+  elim-unused/negated-exists-drop-inner-binder: UNSUPPORTED / -</title><rect x="864.0" y="707.0" width="84" height="62" fill="#111827" fill-opacity="0"/><path d="M906.0 715.0a11 11 0 0 0 0 22 Z" fill="#c084fc"/><path d="M906.0 715.0a11 11 0 0 1 0 22 Z" fill="#374151"/><circle cx="906.0" cy="726.0" r="11" fill="none" stroke="#94a3b8" stroke-width="0.6"/><line x1="906.0" y1="715.0" x2="906.0" y2="737.0" stroke="#111827" stroke-width="0.8"/><text x="906.0" y="751.0" font-size="10" text-anchor="middle" fill="#e5e7eb">elim-unused</text></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/elim-unused/bool-body" target="_blank" aria-label="elim-unused/bool-body, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="elim-unused/bool-body scripts"><title>Unit test elim-unused/bool-body (rule elim-unused)
 Input: lean/python/data/arena/rules/elim-unused/bool-body/input.smt2
 Exercises: A universal over one variable with a body not mentioning it.
@@ -2265,14 +2277,77 @@ Shared input, not aimed at this rule: also mp/elim-unused-forall
 Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
   forall, 1 variable: UNSUPPORTED
     step (ForAll(x, p)) == p: unsupported, mutant unsupported
-      quantified formulas: the Lean checker states quantifier-free formulas only</title><circle cx="895.0" cy="715.0" r="3.50" fill="#111827" fill-opacity="0"/><circle cx="895.0" cy="715.0" r="1.9" fill="#c084fc"/></g></a>
+      quantified formulas: the Lean checker states quantifier-free formulas only</title><circle cx="903.8" cy="710.7" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="903.8" cy="710.7" r="1.9" fill="#c084fc"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/elim-unused/bool-body-two-variables" target="_blank" aria-label="elim-unused/bool-body-two-variables, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="elim-unused/bool-body-two-variables scripts"><title>Unit test elim-unused/bool-body-two-variables (rule elim-unused)
 Input: lean/python/data/arena/rules/elim-unused/bool-body-two-variables/input.smt2
 Exercises: A universal over two variables with a body mentioning neither.
 Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
   forall, 2 variables: UNSUPPORTED
     step (ForAll([x, y], p)) == p: unsupported, mutant unsupported
-      quantified formulas: the Lean checker states quantifier-free formulas only</title><circle cx="895.0" cy="737.0" r="3.50" fill="#111827" fill-opacity="0"/><circle cx="895.0" cy="737.0" r="1.9" fill="#c084fc"/></g></a>
+      quantified formulas: the Lean checker states quantifier-free formulas only</title><circle cx="899.6" cy="711.9" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="899.6" cy="711.9" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/elim-unused/der-drops-all-binders" target="_blank" aria-label="elim-unused/der-drops-all-binders, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="elim-unused/der-drops-all-binders scripts"><title>Unit test elim-unused/der-drops-all-binders (rule elim-unused)
+Input: lean/python/data/arena/rules/elim-unused/der-drops-all-binders/input.smt2
+Exercises: Destructive equality resolution consumes the only guard and eliminates both binders from the result.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  forall, 2 variables: UNSUPPORTED
+    step (ForAll([x, y], p)) == p: unsupported, mutant unsupported
+      quantified formulas: the Lean checker states quantifier-free formulas only</title><circle cx="895.8" cy="714.3" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="895.8" cy="714.3" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/elim-unused/der-retains-live-binder" target="_blank" aria-label="elim-unused/der-retains-live-binder, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="elim-unused/der-retains-live-binder scripts"><title>Unit test elim-unused/der-retains-live-binder (rule elim-unused)
+Input: lean/python/data/arena/rules/elim-unused/der-retains-live-binder/input.smt2
+Exercises: Destructive equality resolution substitutes y for x, then removes only the newly unused x.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  forall, 2 variables: UNSUPPORTED
+    step (ForAll([x, y], P(y))) == (ForAll(y, P(y))): unsupported, mutant unsupported
+      quantified formulas: the Lean checker states quantifier-free formulas only</title><circle cx="893.0" cy="717.6" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="893.0" cy="717.6" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/elim-unused/exists-body-rewrites-to-false" target="_blank" aria-label="elim-unused/exists-body-rewrites-to-false, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="elim-unused/exists-body-rewrites-to-false scripts"><title>Unit test elim-unused/exists-body-rewrites-to-false (rule elim-unused)
+Input: lean/python/data/arena/rules/elim-unused/exists-body-rewrites-to-false/input.smt2
+Exercises: Body simplification first makes a used binder vacuous, so the existential reduces to false.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  exists, 1 variable: UNSUPPORTED
+    step (Exists(x, False)) == False: unsupported, mutant unsupported
+      quantified formulas: the Lean checker states quantifier-free formulas only</title><circle cx="891.1" cy="721.6" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="891.1" cy="721.6" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/elim-unused/exists-der-boolean-guard" target="_blank" aria-label="elim-unused/exists-der-boolean-guard, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="elim-unused/exists-der-boolean-guard scripts"><title>Unit test elim-unused/exists-der-boolean-guard (rule elim-unused)
+Input: lean/python/data/arena/rules/elim-unused/exists-der-boolean-guard/input.smt2
+Exercises: Existential DER substitutes through a positive Boolean equality guard, then drops the Boolean binder and shifts the surviving integer binder.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  exists, 2 variables: UNSUPPORTED
+    step (Exists([x, b], B(P(x)))) == (Exists(x, B(P(x)))): unsupported, mutant unsupported
+      quantified formulas: the Lean checker states quantifier-free formulas only</title><circle cx="890.5" cy="726.0" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="890.5" cy="726.0" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/elim-unused/exists-under-bool-argument" target="_blank" aria-label="elim-unused/exists-under-bool-argument, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="elim-unused/exists-under-bool-argument scripts"><title>Unit test elim-unused/exists-under-bool-argument (rule elim-unused)
+Input: lean/python/data/arena/rules/elim-unused/exists-under-bool-argument/input.smt2
+Exercises: Removing an outer binder from an existential changes a Boolean term argument, with the equality lifted by congruence.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  exists, 2 variables: UNSUPPORTED
+    step (Exists([unused, x], P(x))) == (Exists(x, P(x))): unsupported, mutant unsupported
+      quantified formulas: the Lean checker states quantifier-free formulas only</title><circle cx="891.1" cy="730.4" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="891.1" cy="730.4" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/elim-unused/exists-vacuous-bool" target="_blank" aria-label="elim-unused/exists-vacuous-bool, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="elim-unused/exists-vacuous-bool scripts"><title>Unit test elim-unused/exists-vacuous-bool (rule elim-unused)
+Input: lean/python/data/arena/rules/elim-unused/exists-vacuous-bool/input.smt2
+Exercises: A positive existential drops its only binder, of Boolean sort.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  exists, 1 variable: UNSUPPORTED
+    step (Exists(unused, p)) == p: unsupported, mutant unsupported
+      quantified formulas: the Lean checker states quantifier-free formulas only</title><circle cx="893.0" cy="734.4" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="893.0" cy="734.4" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/elim-unused/forall-drop-outer-binder" target="_blank" aria-label="elim-unused/forall-drop-outer-binder, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="elim-unused/forall-drop-outer-binder scripts"><title>Unit test elim-unused/forall-drop-outer-binder (rule elim-unused)
+Input: lean/python/data/arena/rules/elim-unused/forall-drop-outer-binder/input.smt2
+Exercises: A universal drops its outer binder while the remaining variable keeps de Bruijn index zero.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  forall, 2 variables: UNSUPPORTED
+    step (ForAll([unused, x], P(x))) == (ForAll(x, P(x))): unsupported, mutant unsupported
+      quantified formulas: the Lean checker states quantifier-free formulas only</title><circle cx="895.8" cy="737.7" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="895.8" cy="737.7" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/elim-unused/forall-pull-then-drop-middle" target="_blank" aria-label="elim-unused/forall-pull-then-drop-middle, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="elim-unused/forall-pull-then-drop-middle scripts"><title>Unit test elim-unused/forall-pull-then-drop-middle (rule elim-unused)
+Input: lean/python/data/arena/rules/elim-unused/forall-pull-then-drop-middle/input.smt2
+Exercises: Nested universals merge before dropping the middle binder; only one of the two live indices moves.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  forall, 3 variables: UNSUPPORTED
+    step (ForAll([x, unused, y], R(x, y))) == (ForAll([x, y], R(x, y))): unsupported, mutant unsupported
+      quantified formulas: the Lean checker states quantifier-free formulas only</title><circle cx="899.6" cy="740.1" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="899.6" cy="740.1" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/elim-unused/negated-exists-drop-inner-binder" target="_blank" aria-label="elim-unused/negated-exists-drop-inner-binder, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="elim-unused/negated-exists-drop-inner-binder scripts"><title>Unit test elim-unused/negated-exists-drop-inner-binder (rule elim-unused)
+Input: lean/python/data/arena/rules/elim-unused/negated-exists-drop-inner-binder/input.smt2
+Exercises: Under negation, existential binder removal shifts the surviving variable to index zero.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  exists, 2 variables: UNSUPPORTED
+    step (Exists([x, unused], P(x))) == (Exists(x, P(x))): unsupported, mutant unsupported
+      quantified formulas: the Lean checker states quantifier-free formulas only</title><circle cx="903.8" cy="741.3" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="903.8" cy="741.3" r="1.9" fill="#c084fc"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/der" target="_blank" aria-label="der: scripts UNSUPPORTED, verified checker N/A"><g data-rule="der"><title>der: destructive equality resolution
 Group: Quantifiers
 Scripts: UNSUPPORTED; verified checker: N/A
@@ -2388,7 +2463,7 @@ Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
     step (ForAll([x, y], Or(Not(x == y), Not(x == a), p(x, y)))) == (ForAll([x, y], Or(p(y, y), Not(y == a)))): unsupported, mutant unsupported
       quantified formulas: the Lean checker states quantifier-free formulas only</title><circle cx="988.1" cy="741.4" r="1.87" fill="#111827" fill-opacity="0"/><circle cx="988.1" cy="741.4" r="1.9" fill="#c084fc"/></g></a>
 <text x="24" y="806" font-size="17" fill="#e5e7eb">Clause log (sat.smt)</text>
-<text x="24" y="826" font-size="12" fill="#94a3b8">34 rules (24 tested), 81 tests (80 aimed); accept: scripts 16, verified 20/34</text>
+<text x="24" y="826" font-size="12" fill="#94a3b8">34 rules (24 tested), 100 tests (99 aimed); accept: scripts 16, verified 18/34</text>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-assume" target="_blank" aria-label="log assume: scripts ACCEPT, verified checker ACCEPT"><g data-rule="log assume"><title>log assume: an input clause, implied by an assertion
 Group: Clause log (sat.smt)
 Scripts: ACCEPT; verified checker: ACCEPT
@@ -3082,14 +3157,88 @@ Route: verified checker (z3check): ACCEPT
     step Or(Not(f(x) &gt;= 2), Not(f(x) &lt;= 1)): accepted, mutant rejected
   Real, unit: ACCEPT (expects ACCEPT)
     step Not(y &gt;= 2): accepted, mutant rejected</title><circle cx="908.4" cy="873.3" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="908.4" cy="873.3" r="1.9" fill="#34d399"/></g></a>
-<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bound" target="_blank" aria-label="log bound: scripts ACCEPT, verified checker ACCEPT"><g data-rule="log bound"><title>log bound: a bound implied by other bounds
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bound" target="_blank" aria-label="log bound: scripts ACCEPT, verified checker PARTIAL"><g data-rule="log bound"><title>log bound: a bound implied by other bounds
 Group: Clause log (sat.smt)
-Scripts: ACCEPT; verified checker: ACCEPT
+Scripts: ACCEPT; verified checker: PARTIAL
 Classes of its steps (scripts / verified, steps):
   Int, binary: ACCEPT / ACCEPT, 2
-  Int, unit: ACCEPT / ACCEPT, 2
+  Int, ternary: ACCEPT / ACCEPT, 2
+  Int, unit: ACCEPT / ACCEPT, 8
+  Real, unit: ACCEPT / PARTIAL, 10
 Unit tests (scripts / verified):
-  log-bound/sum-with-disjunctive-bounds: ACCEPT / ACCEPT</title><rect x="948.0" y="839.0" width="84" height="62" fill="#111827" fill-opacity="0"/><path d="M990.0 847.0a11 11 0 0 0 0 22 Z" fill="#34d399"/><path d="M990.0 847.0a11 11 0 0 1 0 22 Z" fill="#34d399"/><circle cx="990.0" cy="858.0" r="11" fill="none" stroke="#94a3b8" stroke-width="0.6"/><line x1="990.0" y1="847.0" x2="990.0" y2="869.0" stroke="#111827" stroke-width="0.8"/><text x="990.0" y="883.0" font-size="10" text-anchor="middle" fill="#e5e7eb">bound</text></g></a>
+  log-bound/equality-row-refutes-lower: ACCEPT / ACCEPT
+  log-bound/int-difference-refutes-upper: ACCEPT / ACCEPT
+  log-bound/int-implies-upper: ACCEPT / ACCEPT
+  log-bound/int-nonunit-pivot: ACCEPT / ACCEPT
+  log-bound/mixed-row-real-target: ACCEPT / UNSUPPORTED
+  log-bound/real-implies-lower: ACCEPT / ACCEPT
+  log-bound/real-open-lower-refutes-upper: ACCEPT / ACCEPT
+  log-bound/real-open-upper-refutes-lower: ACCEPT / ACCEPT
+  log-bound/real-three-summand-bound: ACCEPT / ACCEPT
+  log-bound/sum-with-disjunctive-bounds: ACCEPT / ACCEPT</title><rect x="948.0" y="839.0" width="84" height="62" fill="#111827" fill-opacity="0"/><path d="M990.0 847.0a11 11 0 0 0 0 22 Z" fill="#34d399"/><path d="M990.0 847.0a11 11 0 0 1 0 22 Z" fill="#fb923c"/><circle cx="990.0" cy="858.0" r="11" fill="none" stroke="#94a3b8" stroke-width="0.6"/><line x1="990.0" y1="847.0" x2="990.0" y2="869.0" stroke="#111827" stroke-width="0.8"/><text x="990.0" y="883.0" font-size="10" text-anchor="middle" fill="#e5e7eb">bound</text></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bound/equality-row-refutes-lower" target="_blank" aria-label="log-bound/equality-row-refutes-lower, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="log-bound/equality-row-refutes-lower scripts"><title>Unit test log-bound/equality-row-refutes-lower (rule log bound)
+Input: lean/python/data/arena/rules/log-bound/equality-row-refutes-lower/input.smt2
+Exercises: The row explanation uses an equality premise as well as an inequality to refute lower bounds.
+Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
+  Int, ternary: ACCEPT (expects ACCEPT)
+    step Or(Not(y &gt;= 1), Not(x &gt;= 0), Not(x + y == 0)): accepted, mutant rejected
+    step Or(Not(y &gt;= 1), Not(x &gt;= 1), Not(x + y == 0)): accepted, mutant rejected</title><circle cx="987.6" cy="842.7" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="987.6" cy="842.7" r="1.9" fill="#34d399"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bound/int-difference-refutes-upper" target="_blank" aria-label="log-bound/int-difference-refutes-upper, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="log-bound/int-difference-refutes-upper scripts"><title>Unit test log-bound/int-difference-refutes-upper (rule log bound)
+Input: lean/python/data/arena/rules/log-bound/int-difference-refutes-upper/input.smt2
+Exercises: A lower bound on a difference uses a lower bound on the subtracted variable to refute upper bounds on x.
+Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
+  Int, unit: ACCEPT (expects ACCEPT)
+    step Not(x &lt;= 1): accepted, mutant rejected
+    step Not(x &lt;= 2): accepted, mutant rejected</title><circle cx="983.0" cy="844.2" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="983.0" cy="844.2" r="1.9" fill="#34d399"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bound/int-implies-upper" target="_blank" aria-label="log-bound/int-implies-upper, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="log-bound/int-implies-upper scripts"><title>Unit test log-bound/int-implies-upper (rule log bound)
+Input: lean/python/data/arena/rules/log-bound/int-implies-upper/input.smt2
+Exercises: An integer row&#x27;s upper bound propagates positive weaker upper-bound atoms.
+Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
+  Int, unit: ACCEPT (expects ACCEPT)
+    step x &lt;= 0: accepted, mutant rejected
+    step x &lt;= 1: accepted, mutant rejected</title><circle cx="979.0" cy="847.0" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="979.0" cy="847.0" r="1.9" fill="#34d399"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bound/int-nonunit-pivot" target="_blank" aria-label="log-bound/int-nonunit-pivot, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="log-bound/int-nonunit-pivot scripts"><title>Unit test log-bound/int-nonunit-pivot (rule log bound)
+Input: lean/python/data/arena/rules/log-bound/int-nonunit-pivot/input.smt2
+Exercises: Solving a row for an integer variable with coefficient two gives a nonunit explanation multiplier.
+Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
+  Int, unit: ACCEPT (expects ACCEPT)
+    step Not(x &gt;= 1): accepted, mutant rejected
+    step Not(x &gt;= 2): accepted, mutant rejected</title><circle cx="976.2" cy="851.0" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="976.2" cy="851.0" r="1.9" fill="#34d399"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bound/mixed-row-real-target" target="_blank" aria-label="log-bound/mixed-row-real-target, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="log-bound/mixed-row-real-target scripts"><title>Unit test log-bound/mixed-row-real-target (rule log bound)
+Input: lean/python/data/arena/rules/log-bound/mixed-row-real-target/input.smt2
+Exercises: A mixed row propagates a real bound from a fractional threshold and an integer premise through to_real.
+Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
+  Real, unit: ACCEPT (expects ACCEPT)
+    step Not(y &gt;= 1): accepted, mutant rejected
+    step Not(y &gt;= 2): accepted, mutant rejected</title><circle cx="974.7" cy="855.6" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="974.7" cy="855.6" r="1.9" fill="#34d399"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bound/real-implies-lower" target="_blank" aria-label="log-bound/real-implies-lower, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="log-bound/real-implies-lower scripts"><title>Unit test log-bound/real-implies-lower (rule log bound)
+Input: lean/python/data/arena/rules/log-bound/real-implies-lower/input.smt2
+Exercises: A non-strict real lower bound propagates positive weaker lower-bound atoms.
+Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
+  Real, unit: ACCEPT (expects ACCEPT)
+    step x &gt;= 0: accepted, mutant rejected
+    step x &gt;= -1: accepted, mutant rejected</title><circle cx="974.7" cy="860.4" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="974.7" cy="860.4" r="1.9" fill="#34d399"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bound/real-open-lower-refutes-upper" target="_blank" aria-label="log-bound/real-open-lower-refutes-upper, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="log-bound/real-open-lower-refutes-upper scripts"><title>Unit test log-bound/real-open-lower-refutes-upper (rule log bound)
+Input: lean/python/data/arena/rules/log-bound/real-open-lower-refutes-upper/input.smt2
+Exercises: An open bound on a row summand yields a strict real lower bound that refutes a closed upper bound at its endpoint.
+Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
+  Real, unit: ACCEPT (expects ACCEPT)
+    step Not(x &lt;= 0): accepted, mutant rejected
+    step Not(x &lt;= -1): accepted, mutant rejected</title><circle cx="976.2" cy="865.0" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="976.2" cy="865.0" r="1.9" fill="#34d399"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bound/real-open-upper-refutes-lower" target="_blank" aria-label="log-bound/real-open-upper-refutes-lower, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="log-bound/real-open-upper-refutes-lower scripts"><title>Unit test log-bound/real-open-upper-refutes-lower (rule log bound)
+Input: lean/python/data/arena/rules/log-bound/real-open-upper-refutes-lower/input.smt2
+Exercises: A strict real upper bound refutes a closed lower bound at the same endpoint.
+Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
+  Real, unit: ACCEPT (expects ACCEPT)
+    step Not(x &gt;= 0): accepted, mutant rejected
+    step Not(x &gt;= 1): accepted, mutant rejected</title><circle cx="979.0" cy="869.0" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="979.0" cy="869.0" r="1.9" fill="#34d399"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bound/real-three-summand-bound" target="_blank" aria-label="log-bound/real-three-summand-bound, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="log-bound/real-three-summand-bound scripts"><title>Unit test log-bound/real-three-summand-bound (rule log bound)
+Input: lean/python/data/arena/rules/log-bound/real-three-summand-bound/input.smt2
+Exercises: Three separate upper-bound premises propagate a bound on the whole real sum.
+Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
+  Real, unit: ACCEPT (expects ACCEPT)
+    step Not(x + y + z &gt;= 4): accepted, mutant rejected
+    step Not(x + y + z &gt;= 5): accepted, mutant rejected</title><circle cx="983.0" cy="871.8" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="983.0" cy="871.8" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bound/sum-with-disjunctive-bounds" target="_blank" aria-label="log-bound/sum-with-disjunctive-bounds, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="log-bound/sum-with-disjunctive-bounds scripts"><title>Unit test log-bound/sum-with-disjunctive-bounds (rule log bound)
 Input: lean/python/data/arena/rules/log-bound/sum-with-disjunctive-bounds/input.smt2
 Exercises: a lower bound on x + y rules out disjunctive upper bounds on x and y
@@ -3099,7 +3248,72 @@ Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
     step Or(Not(x &lt;= 0), Not(y &lt;= 1)): accepted, mutant rejected
   Int, unit: ACCEPT (expects ACCEPT)
     step Not(y &lt;= 1): accepted, mutant rejected
-    step Not(y &lt;= 0): accepted, mutant rejected</title><circle cx="974.5" cy="858.0" r="3.50" fill="#111827" fill-opacity="0"/><circle cx="974.5" cy="858.0" r="1.9" fill="#34d399"/></g></a>
+    step Not(y &lt;= 0): accepted, mutant rejected</title><circle cx="987.6" cy="873.3" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="987.6" cy="873.3" r="1.9" fill="#34d399"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bound/equality-row-refutes-lower" target="_blank" aria-label="log-bound/equality-row-refutes-lower, verified checker (z3check): ACCEPT"><g data-rule="log-bound/equality-row-refutes-lower verified"><title>Unit test log-bound/equality-row-refutes-lower (rule log bound)
+Input: lean/python/data/arena/rules/log-bound/equality-row-refutes-lower/input.smt2
+Exercises: The row explanation uses an equality premise as well as an inequality to refute lower bounds.
+Route: verified checker (z3check): ACCEPT
+  Int, ternary: ACCEPT (expects ACCEPT)
+    step Or(Not(y &gt;= 1), Not(x &gt;= 0), Not(x + y == 0)): accepted, mutant rejected
+    step Or(Not(y &gt;= 1), Not(x &gt;= 1), Not(x + y == 0)): accepted, mutant rejected</title><circle cx="992.4" cy="842.7" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="992.4" cy="842.7" r="1.9" fill="#34d399"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bound/int-difference-refutes-upper" target="_blank" aria-label="log-bound/int-difference-refutes-upper, verified checker (z3check): ACCEPT"><g data-rule="log-bound/int-difference-refutes-upper verified"><title>Unit test log-bound/int-difference-refutes-upper (rule log bound)
+Input: lean/python/data/arena/rules/log-bound/int-difference-refutes-upper/input.smt2
+Exercises: A lower bound on a difference uses a lower bound on the subtracted variable to refute upper bounds on x.
+Route: verified checker (z3check): ACCEPT
+  Int, unit: ACCEPT (expects ACCEPT)
+    step Not(x &lt;= 1): accepted, mutant rejected
+    step Not(x &lt;= 2): accepted, mutant rejected</title><circle cx="997.0" cy="844.2" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="997.0" cy="844.2" r="1.9" fill="#34d399"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bound/int-implies-upper" target="_blank" aria-label="log-bound/int-implies-upper, verified checker (z3check): ACCEPT"><g data-rule="log-bound/int-implies-upper verified"><title>Unit test log-bound/int-implies-upper (rule log bound)
+Input: lean/python/data/arena/rules/log-bound/int-implies-upper/input.smt2
+Exercises: An integer row&#x27;s upper bound propagates positive weaker upper-bound atoms.
+Route: verified checker (z3check): ACCEPT
+  Int, unit: ACCEPT (expects ACCEPT)
+    step x &lt;= 0: accepted, mutant rejected
+    step x &lt;= 1: accepted, mutant rejected</title><circle cx="1001.0" cy="847.0" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="1001.0" cy="847.0" r="1.9" fill="#34d399"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bound/int-nonunit-pivot" target="_blank" aria-label="log-bound/int-nonunit-pivot, verified checker (z3check): ACCEPT"><g data-rule="log-bound/int-nonunit-pivot verified"><title>Unit test log-bound/int-nonunit-pivot (rule log bound)
+Input: lean/python/data/arena/rules/log-bound/int-nonunit-pivot/input.smt2
+Exercises: Solving a row for an integer variable with coefficient two gives a nonunit explanation multiplier.
+Route: verified checker (z3check): ACCEPT
+  Int, unit: ACCEPT (expects ACCEPT)
+    step Not(x &gt;= 1): accepted, mutant rejected
+    step Not(x &gt;= 2): accepted, mutant rejected</title><circle cx="1003.8" cy="851.0" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="1003.8" cy="851.0" r="1.9" fill="#34d399"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bound/mixed-row-real-target" target="_blank" aria-label="log-bound/mixed-row-real-target, verified checker (z3check): UNSUPPORTED"><g data-rule="log-bound/mixed-row-real-target verified"><title>Unit test log-bound/mixed-row-real-target (rule log bound)
+Input: lean/python/data/arena/rules/log-bound/mixed-row-real-target/input.smt2
+Exercises: A mixed row propagates a real bound from a fractional threshold and an integer premise through to_real.
+Route: verified checker (z3check): UNSUPPORTED
+  Real, unit: UNSUPPORTED
+    step Not(y &gt;= 1): unsupported, mutant rejected
+      unsupported operator: ToReal
+    step Not(y &gt;= 2): unsupported, mutant rejected
+      unsupported operator: ToReal</title><circle cx="1005.3" cy="855.6" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="1005.3" cy="855.6" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bound/real-implies-lower" target="_blank" aria-label="log-bound/real-implies-lower, verified checker (z3check): ACCEPT"><g data-rule="log-bound/real-implies-lower verified"><title>Unit test log-bound/real-implies-lower (rule log bound)
+Input: lean/python/data/arena/rules/log-bound/real-implies-lower/input.smt2
+Exercises: A non-strict real lower bound propagates positive weaker lower-bound atoms.
+Route: verified checker (z3check): ACCEPT
+  Real, unit: ACCEPT (expects ACCEPT)
+    step x &gt;= 0: accepted, mutant rejected
+    step x &gt;= -1: accepted, mutant rejected</title><circle cx="1005.3" cy="860.4" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="1005.3" cy="860.4" r="1.9" fill="#34d399"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bound/real-open-lower-refutes-upper" target="_blank" aria-label="log-bound/real-open-lower-refutes-upper, verified checker (z3check): ACCEPT"><g data-rule="log-bound/real-open-lower-refutes-upper verified"><title>Unit test log-bound/real-open-lower-refutes-upper (rule log bound)
+Input: lean/python/data/arena/rules/log-bound/real-open-lower-refutes-upper/input.smt2
+Exercises: An open bound on a row summand yields a strict real lower bound that refutes a closed upper bound at its endpoint.
+Route: verified checker (z3check): ACCEPT
+  Real, unit: ACCEPT (expects ACCEPT)
+    step Not(x &lt;= 0): accepted, mutant rejected
+    step Not(x &lt;= -1): accepted, mutant rejected</title><circle cx="1003.8" cy="865.0" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="1003.8" cy="865.0" r="1.9" fill="#34d399"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bound/real-open-upper-refutes-lower" target="_blank" aria-label="log-bound/real-open-upper-refutes-lower, verified checker (z3check): ACCEPT"><g data-rule="log-bound/real-open-upper-refutes-lower verified"><title>Unit test log-bound/real-open-upper-refutes-lower (rule log bound)
+Input: lean/python/data/arena/rules/log-bound/real-open-upper-refutes-lower/input.smt2
+Exercises: A strict real upper bound refutes a closed lower bound at the same endpoint.
+Route: verified checker (z3check): ACCEPT
+  Real, unit: ACCEPT (expects ACCEPT)
+    step Not(x &gt;= 0): accepted, mutant rejected
+    step Not(x &gt;= 1): accepted, mutant rejected</title><circle cx="1001.0" cy="869.0" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="1001.0" cy="869.0" r="1.9" fill="#34d399"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bound/real-three-summand-bound" target="_blank" aria-label="log-bound/real-three-summand-bound, verified checker (z3check): ACCEPT"><g data-rule="log-bound/real-three-summand-bound verified"><title>Unit test log-bound/real-three-summand-bound (rule log bound)
+Input: lean/python/data/arena/rules/log-bound/real-three-summand-bound/input.smt2
+Exercises: Three separate upper-bound premises propagate a bound on the whole real sum.
+Route: verified checker (z3check): ACCEPT
+  Real, unit: ACCEPT (expects ACCEPT)
+    step Not(x + y + z &gt;= 4): accepted, mutant rejected
+    step Not(x + y + z &gt;= 5): accepted, mutant rejected</title><circle cx="997.0" cy="871.8" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="997.0" cy="871.8" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bound/sum-with-disjunctive-bounds" target="_blank" aria-label="log-bound/sum-with-disjunctive-bounds, verified checker (z3check): ACCEPT"><g data-rule="log-bound/sum-with-disjunctive-bounds verified"><title>Unit test log-bound/sum-with-disjunctive-bounds (rule log bound)
 Input: lean/python/data/arena/rules/log-bound/sum-with-disjunctive-bounds/input.smt2
 Exercises: a lower bound on x + y rules out disjunctive upper bounds on x and y
@@ -3109,7 +3323,7 @@ Route: verified checker (z3check): ACCEPT
     step Or(Not(x &lt;= 0), Not(y &lt;= 1)): accepted, mutant rejected
   Int, unit: ACCEPT (expects ACCEPT)
     step Not(y &lt;= 1): accepted, mutant rejected
-    step Not(y &lt;= 0): accepted, mutant rejected</title><circle cx="1005.5" cy="858.0" r="3.50" fill="#111827" fill-opacity="0"/><circle cx="1005.5" cy="858.0" r="1.9" fill="#34d399"/></g></a>
+    step Not(y &lt;= 0): accepted, mutant rejected</title><circle cx="992.4" cy="873.3" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="992.4" cy="873.3" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-implied-eq" target="_blank" aria-label="log implied-eq: scripts ACCEPT, verified checker ACCEPT"><g data-rule="log implied-eq"><title>log implied-eq: an equality implied by arithmetic
 Group: Clause log (sat.smt)
 Scripts: ACCEPT; verified checker: ACCEPT
@@ -3808,13 +4022,32 @@ Route: verified checker (z3check): ACCEPT
   Bool, ternary: ACCEPT (expects ACCEPT)
     step Or(bit2bool(a), bit2bool(b), a == b): accepted, mutant rejected
     step Or(Not(bit2bool(a)), bit2bool(b), Not(a == b)): accepted, mutant rejected</title><circle cx="585.5" cy="924.0" r="3.50" fill="#111827" fill-opacity="0"/><circle cx="585.5" cy="924.0" r="1.9" fill="#34d399"/></g></a>
-<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bit2eq" target="_blank" aria-label="log bit2eq: scripts UNSUPPORTED, verified checker ACCEPT"><g data-rule="log bit2eq"><title>log bit2eq: equal bits give equal bit-vectors
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bit2eq" target="_blank" aria-label="log bit2eq: scripts UNSUPPORTED, verified checker PARTIAL"><g data-rule="log bit2eq"><title>log bit2eq: equal bits give equal bit-vectors
 Group: Clause log (sat.smt)
-Scripts: UNSUPPORTED; verified checker: ACCEPT
+Scripts: UNSUPPORTED; verified checker: PARTIAL
 Classes of its steps (scripts / verified, steps):
-  Bool, wide: UNSUPPORTED / ACCEPT, 2
+  Bool, wide: UNSUPPORTED / PARTIAL, 22
 Unit tests (scripts / verified):
-  log-bit2eq/bitwise-equal-pair: UNSUPPORTED / ACCEPT</title><rect x="612.0" y="905.0" width="84" height="62" fill="#111827" fill-opacity="0"/><path d="M654.0 913.0a11 11 0 0 0 0 22 Z" fill="#c084fc"/><path d="M654.0 913.0a11 11 0 0 1 0 22 Z" fill="#34d399"/><circle cx="654.0" cy="924.0" r="11" fill="none" stroke="#94a3b8" stroke-width="0.6"/><line x1="654.0" y1="913.0" x2="654.0" y2="935.0" stroke="#111827" stroke-width="0.8"/><text x="654.0" y="949.0" font-size="10" text-anchor="middle" fill="#e5e7eb">bit2eq</text></g></a>
+  log-bit2eq/addition-carry-bit: UNSUPPORTED / UNSUPPORTED
+  log-bit2eq/bitwise-equal-pair: UNSUPPORTED / ACCEPT
+  log-bit2eq/complement-polarity: UNSUPPORTED / UNSUPPORTED
+  log-bit2eq/concat-shared-literals: UNSUPPORTED / UNSUPPORTED
+  log-bit2eq/direct-disequality: UNSUPPORTED / ACCEPT
+  log-bit2eq/disjunctive-output-bits: UNSUPPORTED / UNSUPPORTED
+  log-bit2eq/fixed-and-slice-premises: UNSUPPORTED / UNSUPPORTED
+  log-bit2eq/multi-bit-slice-premises: UNSUPPORTED / UNSUPPORTED
+  log-bit2eq/sign-extension-repeated-literals: UNSUPPORTED / UNSUPPORTED
+  log-bit2eq/symbolic-shift-output-bits: UNSUPPORTED / UNSUPPORTED
+  log-bit2eq/xor-output-bits: UNSUPPORTED / UNSUPPORTED</title><rect x="612.0" y="905.0" width="84" height="62" fill="#111827" fill-opacity="0"/><path d="M654.0 913.0a11 11 0 0 0 0 22 Z" fill="#c084fc"/><path d="M654.0 913.0a11 11 0 0 1 0 22 Z" fill="#fb923c"/><circle cx="654.0" cy="924.0" r="11" fill="none" stroke="#94a3b8" stroke-width="0.6"/><line x1="654.0" y1="913.0" x2="654.0" y2="935.0" stroke="#111827" stroke-width="0.8"/><text x="654.0" y="949.0" font-size="10" text-anchor="middle" fill="#e5e7eb">bit2eq</text></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bit2eq/addition-carry-bit" target="_blank" aria-label="log-bit2eq/addition-carry-bit, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="log-bit2eq/addition-carry-bit scripts"><title>Unit test log-bit2eq/addition-carry-bit (rule log bit2eq)
+Input: lean/python/data/arena/rules/log-bit2eq/addition-carry-bit/input.smt2
+Exercises: Fixed sum equality cites a high-bit gate that depends on a carry from the low bit.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  Bool, wide: UNSUPPORTED
+    step Or((bit2bool(a) == bit2bool(offset)) == And(bit2bool(a), bit2bool(offset)), (bit2bool(b) == bit2bool(offset)) : unsupported, mutant skipped
+      unsupported sort: BitVec(2)
+    step Or((bit2bool(a) == bit2bool(offset)) == And(bit2bool(a), bit2bool(offset)), (bit2bool(b) == bit2bool(offset)) : unsupported, mutant skipped
+      unsupported sort: BitVec(2)</title><circle cx="651.8" cy="908.7" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="651.8" cy="908.7" r="1.9" fill="#c084fc"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bit2eq/bitwise-equal-pair" target="_blank" aria-label="log-bit2eq/bitwise-equal-pair, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="log-bit2eq/bitwise-equal-pair scripts"><title>Unit test log-bit2eq/bitwise-equal-pair (rule log bit2eq)
 Input: lean/python/data/arena/rules/log-bit2eq/bitwise-equal-pair/input.smt2
 Exercises: two 2-bit vectors agree bit by bit but an uninterpreted function separates them
@@ -3823,14 +4056,183 @@ Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
     step Or(bit2bool(a), bit2bool(b), bit2bool(a), bit2bool(b), a == b): unsupported, mutant skipped
       unsupported sort: BitVec(2)
     step Or(bit2bool(a), bit2bool(b), Not(bit2bool(a)), Not(bit2bool(b)), a == b): unsupported, mutant skipped
-      unsupported sort: BitVec(2)</title><circle cx="638.5" cy="924.0" r="3.50" fill="#111827" fill-opacity="0"/><circle cx="638.5" cy="924.0" r="1.9" fill="#c084fc"/></g></a>
+      unsupported sort: BitVec(2)</title><circle cx="647.6" cy="909.9" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="647.6" cy="909.9" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bit2eq/complement-polarity" target="_blank" aria-label="log-bit2eq/complement-polarity, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="log-bit2eq/complement-polarity scripts"><title>Unit test log-bit2eq/complement-polarity (rule log bit2eq)
+Input: lean/python/data/arena/rules/log-bit2eq/complement-polarity/input.smt2
+Exercises: Negated literals from bvnot match the opposite underlying bit assignments on the other vector.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  Bool, wide: UNSUPPORTED
+    step Or(bit2bool(b), Not(bit2bool(a)), bit2bool(b), Not(bit2bool(a)), b == ~a): unsupported, mutant skipped
+      unsupported sort: BitVec(2)
+    step Or(Not(bit2bool(b)), Not(Not(bit2bool(a))), bit2bool(b), Not(bit2bool(a)), b == ~a): unsupported, mutant skipped
+      unsupported sort: BitVec(2)</title><circle cx="643.8" cy="912.3" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="643.8" cy="912.3" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bit2eq/concat-shared-literals" target="_blank" aria-label="log-bit2eq/concat-shared-literals, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="log-bit2eq/concat-shared-literals scripts"><title>Unit test log-bit2eq/concat-shared-literals (rule log bit2eq)
+Input: lean/python/data/arena/rules/log-bit2eq/concat-shared-literals/input.smt2
+Exercises: Equal concatenations omit the identical SAT literals for their shared symbolic prefix from the hint.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  Bool, wide: UNSUPPORTED
+    step Or(bit2bool(a), bit2bool(b), bit2bool(a), bit2bool(b), Concat(prefix, a) == Concat(prefix, b)): unsupported, mutant skipped
+      unsupported sort: BitVec(4)
+    step Or(bit2bool(a), bit2bool(b), Not(bit2bool(a)), Not(bit2bool(b)), Concat(prefix, a) == Concat(prefix, b)): unsupported, mutant skipped
+      unsupported sort: BitVec(4)</title><circle cx="641.0" cy="915.6" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="641.0" cy="915.6" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bit2eq/direct-disequality" target="_blank" aria-label="log-bit2eq/direct-disequality, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="log-bit2eq/direct-disequality scripts"><title>Unit test log-bit2eq/direct-disequality (rule log bit2eq)
+Input: lean/python/data/arena/rules/log-bit2eq/direct-disequality/input.smt2
+Exercises: The fixed equality conflicts with a direct vector disequality instead of an EUF application equality.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  Bool, wide: UNSUPPORTED
+    step Or(bit2bool(a), bit2bool(b), bit2bool(a), bit2bool(b), a == b): unsupported, mutant skipped
+      unsupported sort: BitVec(2)
+    step Or(bit2bool(a), bit2bool(b), Not(bit2bool(a)), Not(bit2bool(b)), a == b): unsupported, mutant skipped
+      unsupported sort: BitVec(2)</title><circle cx="639.1" cy="919.6" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="639.1" cy="919.6" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bit2eq/disjunctive-output-bits" target="_blank" aria-label="log-bit2eq/disjunctive-output-bits, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="log-bit2eq/disjunctive-output-bits scripts"><title>Unit test log-bit2eq/disjunctive-output-bits (rule log bit2eq)
+Input: lean/python/data/arena/rules/log-bit2eq/disjunctive-output-bits/input.smt2
+Exercises: The equality hint cites Boolean disjunction gates for output bits of bvor.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  Bool, wide: UNSUPPORTED
+    step Or(Or(bit2bool(a), bit2bool(mask)), Or(bit2bool(b), bit2bool(mask)), Or(bit2bool(a), bit2bool(mask)), Or(bit2b: unsupported, mutant skipped
+      unsupported sort: BitVec(2)
+    step Or(Or(bit2bool(a), bit2bool(mask)), Or(bit2bool(b), bit2bool(mask)), Not(Or(bit2bool(a), bit2bool(mask))), Not: unsupported, mutant skipped
+      unsupported sort: BitVec(2)</title><circle cx="638.5" cy="924.0" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="638.5" cy="924.0" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bit2eq/fixed-and-slice-premises" target="_blank" aria-label="log-bit2eq/fixed-and-slice-premises, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="log-bit2eq/fixed-and-slice-premises scripts"><title>Unit test log-bit2eq/fixed-and-slice-premises (rule log bit2eq)
+Input: lean/python/data/arena/rules/log-bit2eq/fixed-and-slice-premises/input.smt2
+Exercises: Unit assignments fix the high bits before the agreeing low slices finish fixing both vectors.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  Bool, wide: UNSUPPORTED
+    step Or(Not(bit2bool(a)), Not(bit2bool(b)), bit2bool(a), bit2bool(b), bit2bool(a), bit2bool(b), a == b): unsupported, mutant skipped
+      unsupported sort: BitVec(3)
+    step Or(Not(bit2bool(a)), Not(bit2bool(b)), bit2bool(a), bit2bool(b), Not(bit2bool(a)), Not(bit2bool(b)), a == b): unsupported, mutant skipped
+      unsupported sort: BitVec(3)</title><circle cx="639.1" cy="928.4" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="639.1" cy="928.4" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bit2eq/multi-bit-slice-premises" target="_blank" aria-label="log-bit2eq/multi-bit-slice-premises, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="log-bit2eq/multi-bit-slice-premises scripts"><title>Unit test log-bit2eq/multi-bit-slice-premises (rule log bit2eq)
+Input: lean/python/data/arena/rules/log-bit2eq/multi-bit-slice-premises/input.smt2
+Exercises: Multi-bit slice equalities provide bit agreement through eq2bit instead of single-bit slice equalities.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  Bool, wide: UNSUPPORTED
+    step Or(bit2bool(a), bit2bool(b), bit2bool(a), bit2bool(b), bit2bool(a), bit2bool(b), bit2bool(a), bit2bool(b), a =: unsupported, mutant skipped
+      unsupported sort: BitVec(4)
+    step Or(bit2bool(a), bit2bool(b), bit2bool(a), bit2bool(b), bit2bool(a), bit2bool(b), Not(bit2bool(a)), Not(bit2boo: unsupported, mutant skipped
+      unsupported sort: BitVec(4)</title><circle cx="641.0" cy="932.4" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="641.0" cy="932.4" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bit2eq/sign-extension-repeated-literals" target="_blank" aria-label="log-bit2eq/sign-extension-repeated-literals, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="log-bit2eq/sign-extension-repeated-literals scripts"><title>Unit test log-bit2eq/sign-extension-repeated-literals (rule log bit2eq)
+Input: lean/python/data/arena/rules/log-bit2eq/sign-extension-repeated-literals/input.smt2
+Exercises: The sign-extension equality hint repeats the distinct sign-bit pair for two positions.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  Bool, wide: UNSUPPORTED
+    step Or(bit2bool(a), bit2bool(b), bit2bool(a), bit2bool(b), bit2bool(a), bit2bool(b), Concat(Extract(1, 1, a), a) =: unsupported, mutant skipped
+      unsupported sort: BitVec(3)
+    step Or(bit2bool(a), bit2bool(b), bit2bool(a), bit2bool(b), Not(bit2bool(a)), Not(bit2bool(b)), Concat(Extract(1, 1: unsupported, mutant skipped
+      unsupported sort: BitVec(3)</title><circle cx="643.8" cy="935.7" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="643.8" cy="935.7" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bit2eq/symbolic-shift-output-bits" target="_blank" aria-label="log-bit2eq/symbolic-shift-output-bits, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="log-bit2eq/symbolic-shift-output-bits scripts"><title>Unit test log-bit2eq/symbolic-shift-output-bits (rule log bit2eq)
+Input: lean/python/data/arena/rules/log-bit2eq/symbolic-shift-output-bits/input.smt2
+Exercises: A shared symbolic shift amount yields nested AND and ITE gates in the output-bit equality explanation.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  Bool, wide: UNSUPPORTED
+    step Or(And(Not(bit2bool(m)), If(bit2bool(m), bit2bool(a), bit2bool(a))), And(Not(bit2bool(m)), If(bit2bool(m), bit: unsupported, mutant skipped
+      unsupported sort: BitVec(2)
+    step Or(Not(And(Not(bit2bool(m)), If(bit2bool(m), bit2bool(a), bit2bool(a)))), Not(And(Not(bit2bool(m)), If(bit2boo: unsupported, mutant skipped
+      unsupported sort: BitVec(2)</title><circle cx="647.6" cy="938.1" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="647.6" cy="938.1" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bit2eq/xor-output-bits" target="_blank" aria-label="log-bit2eq/xor-output-bits, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="log-bit2eq/xor-output-bits scripts"><title>Unit test log-bit2eq/xor-output-bits (rule log bit2eq)
+Input: lean/python/data/arena/rules/log-bit2eq/xor-output-bits/input.smt2
+Exercises: The equality hint cites Boolean equivalence gates with the polarity of bvxor outputs.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  Bool, wide: UNSUPPORTED
+    step Or(Not(bit2bool(a) == bit2bool(mask)), Not(bit2bool(b) == bit2bool(mask)), Not(bit2bool(a) == bit2bool(mask)),: unsupported, mutant skipped
+      unsupported sort: BitVec(2)
+    step Or(Not(bit2bool(a) == bit2bool(mask)), Not(bit2bool(b) == bit2bool(mask)), Not(Not(bit2bool(a) == bit2bool(mas: unsupported, mutant skipped
+      unsupported sort: BitVec(2)</title><circle cx="651.8" cy="939.3" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="651.8" cy="939.3" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bit2eq/addition-carry-bit" target="_blank" aria-label="log-bit2eq/addition-carry-bit, verified checker (z3check): UNSUPPORTED"><g data-rule="log-bit2eq/addition-carry-bit verified"><title>Unit test log-bit2eq/addition-carry-bit (rule log bit2eq)
+Input: lean/python/data/arena/rules/log-bit2eq/addition-carry-bit/input.smt2
+Exercises: Fixed sum equality cites a high-bit gate that depends on a carry from the low bit.
+Route: verified checker (z3check): UNSUPPORTED
+  Bool, wide: UNSUPPORTED
+    step Or((bit2bool(a) == bit2bool(offset)) == And(bit2bool(a), bit2bool(offset)), (bit2bool(b) == bit2bool(offset)) : unsupported, mutant skipped
+      unsupported operator: +
+    step Or((bit2bool(a) == bit2bool(offset)) == And(bit2bool(a), bit2bool(offset)), (bit2bool(b) == bit2bool(offset)) : unsupported, mutant skipped
+      unsupported operator: +</title><circle cx="656.2" cy="908.7" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="656.2" cy="908.7" r="1.9" fill="#c084fc"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bit2eq/bitwise-equal-pair" target="_blank" aria-label="log-bit2eq/bitwise-equal-pair, verified checker (z3check): ACCEPT"><g data-rule="log-bit2eq/bitwise-equal-pair verified"><title>Unit test log-bit2eq/bitwise-equal-pair (rule log bit2eq)
 Input: lean/python/data/arena/rules/log-bit2eq/bitwise-equal-pair/input.smt2
 Exercises: two 2-bit vectors agree bit by bit but an uninterpreted function separates them
 Route: verified checker (z3check): ACCEPT
   Bool, wide: ACCEPT (expects ACCEPT)
     step Or(bit2bool(a), bit2bool(b), bit2bool(a), bit2bool(b), a == b): accepted, mutant skipped
-    step Or(bit2bool(a), bit2bool(b), Not(bit2bool(a)), Not(bit2bool(b)), a == b): accepted, mutant skipped</title><circle cx="669.5" cy="924.0" r="3.50" fill="#111827" fill-opacity="0"/><circle cx="669.5" cy="924.0" r="1.9" fill="#34d399"/></g></a>
+    step Or(bit2bool(a), bit2bool(b), Not(bit2bool(a)), Not(bit2bool(b)), a == b): accepted, mutant skipped</title><circle cx="660.4" cy="909.9" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="660.4" cy="909.9" r="1.9" fill="#34d399"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bit2eq/complement-polarity" target="_blank" aria-label="log-bit2eq/complement-polarity, verified checker (z3check): UNSUPPORTED"><g data-rule="log-bit2eq/complement-polarity verified"><title>Unit test log-bit2eq/complement-polarity (rule log bit2eq)
+Input: lean/python/data/arena/rules/log-bit2eq/complement-polarity/input.smt2
+Exercises: Negated literals from bvnot match the opposite underlying bit assignments on the other vector.
+Route: verified checker (z3check): UNSUPPORTED
+  Bool, wide: UNSUPPORTED
+    step Or(bit2bool(b), Not(bit2bool(a)), bit2bool(b), Not(bit2bool(a)), b == ~a): unsupported, mutant skipped
+      unsupported operator: ~
+    step Or(Not(bit2bool(b)), Not(Not(bit2bool(a))), bit2bool(b), Not(bit2bool(a)), b == ~a): unsupported, mutant skipped
+      unsupported operator: ~</title><circle cx="664.2" cy="912.3" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="664.2" cy="912.3" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bit2eq/concat-shared-literals" target="_blank" aria-label="log-bit2eq/concat-shared-literals, verified checker (z3check): UNSUPPORTED"><g data-rule="log-bit2eq/concat-shared-literals verified"><title>Unit test log-bit2eq/concat-shared-literals (rule log bit2eq)
+Input: lean/python/data/arena/rules/log-bit2eq/concat-shared-literals/input.smt2
+Exercises: Equal concatenations omit the identical SAT literals for their shared symbolic prefix from the hint.
+Route: verified checker (z3check): UNSUPPORTED
+  Bool, wide: UNSUPPORTED
+    step Or(bit2bool(a), bit2bool(b), bit2bool(a), bit2bool(b), Concat(prefix, a) == Concat(prefix, b)): unsupported, mutant skipped
+      unsupported sort: BitVec(4)
+    step Or(bit2bool(a), bit2bool(b), Not(bit2bool(a)), Not(bit2bool(b)), Concat(prefix, a) == Concat(prefix, b)): unsupported, mutant skipped
+      unsupported sort: BitVec(4)</title><circle cx="667.0" cy="915.6" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="667.0" cy="915.6" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bit2eq/direct-disequality" target="_blank" aria-label="log-bit2eq/direct-disequality, verified checker (z3check): ACCEPT"><g data-rule="log-bit2eq/direct-disequality verified"><title>Unit test log-bit2eq/direct-disequality (rule log bit2eq)
+Input: lean/python/data/arena/rules/log-bit2eq/direct-disequality/input.smt2
+Exercises: The fixed equality conflicts with a direct vector disequality instead of an EUF application equality.
+Route: verified checker (z3check): ACCEPT
+  Bool, wide: ACCEPT (expects ACCEPT)
+    step Or(bit2bool(a), bit2bool(b), bit2bool(a), bit2bool(b), a == b): accepted, mutant skipped
+    step Or(bit2bool(a), bit2bool(b), Not(bit2bool(a)), Not(bit2bool(b)), a == b): accepted, mutant skipped</title><circle cx="668.9" cy="919.6" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="668.9" cy="919.6" r="1.9" fill="#34d399"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bit2eq/disjunctive-output-bits" target="_blank" aria-label="log-bit2eq/disjunctive-output-bits, verified checker (z3check): UNSUPPORTED"><g data-rule="log-bit2eq/disjunctive-output-bits verified"><title>Unit test log-bit2eq/disjunctive-output-bits (rule log bit2eq)
+Input: lean/python/data/arena/rules/log-bit2eq/disjunctive-output-bits/input.smt2
+Exercises: The equality hint cites Boolean disjunction gates for output bits of bvor.
+Route: verified checker (z3check): UNSUPPORTED
+  Bool, wide: UNSUPPORTED
+    step Or(Or(bit2bool(a), bit2bool(mask)), Or(bit2bool(b), bit2bool(mask)), Or(bit2bool(a), bit2bool(mask)), Or(bit2b: unsupported, mutant skipped
+      unsupported operator: |
+    step Or(Or(bit2bool(a), bit2bool(mask)), Or(bit2bool(b), bit2bool(mask)), Not(Or(bit2bool(a), bit2bool(mask))), Not: unsupported, mutant skipped
+      unsupported operator: |</title><circle cx="669.5" cy="924.0" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="669.5" cy="924.0" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bit2eq/fixed-and-slice-premises" target="_blank" aria-label="log-bit2eq/fixed-and-slice-premises, verified checker (z3check): UNSUPPORTED"><g data-rule="log-bit2eq/fixed-and-slice-premises verified"><title>Unit test log-bit2eq/fixed-and-slice-premises (rule log bit2eq)
+Input: lean/python/data/arena/rules/log-bit2eq/fixed-and-slice-premises/input.smt2
+Exercises: Unit assignments fix the high bits before the agreeing low slices finish fixing both vectors.
+Route: verified checker (z3check): UNSUPPORTED
+  Bool, wide: UNSUPPORTED
+    step Or(Not(bit2bool(a)), Not(bit2bool(b)), bit2bool(a), bit2bool(b), bit2bool(a), bit2bool(b), a == b): unsupported, mutant skipped
+      unsupported sort: BitVec(3)
+    step Or(Not(bit2bool(a)), Not(bit2bool(b)), bit2bool(a), bit2bool(b), Not(bit2bool(a)), Not(bit2bool(b)), a == b): unsupported, mutant skipped
+      unsupported sort: BitVec(3)</title><circle cx="668.9" cy="928.4" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="668.9" cy="928.4" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bit2eq/multi-bit-slice-premises" target="_blank" aria-label="log-bit2eq/multi-bit-slice-premises, verified checker (z3check): UNSUPPORTED"><g data-rule="log-bit2eq/multi-bit-slice-premises verified"><title>Unit test log-bit2eq/multi-bit-slice-premises (rule log bit2eq)
+Input: lean/python/data/arena/rules/log-bit2eq/multi-bit-slice-premises/input.smt2
+Exercises: Multi-bit slice equalities provide bit agreement through eq2bit instead of single-bit slice equalities.
+Route: verified checker (z3check): UNSUPPORTED
+  Bool, wide: UNSUPPORTED
+    step Or(bit2bool(a), bit2bool(b), bit2bool(a), bit2bool(b), bit2bool(a), bit2bool(b), bit2bool(a), bit2bool(b), a =: unsupported, mutant skipped
+      unsupported sort: BitVec(4)
+    step Or(bit2bool(a), bit2bool(b), bit2bool(a), bit2bool(b), bit2bool(a), bit2bool(b), Not(bit2bool(a)), Not(bit2boo: unsupported, mutant skipped
+      unsupported sort: BitVec(4)</title><circle cx="667.0" cy="932.4" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="667.0" cy="932.4" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bit2eq/sign-extension-repeated-literals" target="_blank" aria-label="log-bit2eq/sign-extension-repeated-literals, verified checker (z3check): UNSUPPORTED"><g data-rule="log-bit2eq/sign-extension-repeated-literals verified"><title>Unit test log-bit2eq/sign-extension-repeated-literals (rule log bit2eq)
+Input: lean/python/data/arena/rules/log-bit2eq/sign-extension-repeated-literals/input.smt2
+Exercises: The sign-extension equality hint repeats the distinct sign-bit pair for two positions.
+Route: verified checker (z3check): UNSUPPORTED
+  Bool, wide: UNSUPPORTED
+    step Or(bit2bool(a), bit2bool(b), bit2bool(a), bit2bool(b), bit2bool(a), bit2bool(b), Concat(Extract(1, 1, a), a) =: unsupported, mutant skipped
+      unsupported operator: Extract
+    step Or(bit2bool(a), bit2bool(b), bit2bool(a), bit2bool(b), Not(bit2bool(a)), Not(bit2bool(b)), Concat(Extract(1, 1: unsupported, mutant skipped
+      unsupported operator: Extract</title><circle cx="664.2" cy="935.7" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="664.2" cy="935.7" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bit2eq/symbolic-shift-output-bits" target="_blank" aria-label="log-bit2eq/symbolic-shift-output-bits, verified checker (z3check): UNSUPPORTED"><g data-rule="log-bit2eq/symbolic-shift-output-bits verified"><title>Unit test log-bit2eq/symbolic-shift-output-bits (rule log bit2eq)
+Input: lean/python/data/arena/rules/log-bit2eq/symbolic-shift-output-bits/input.smt2
+Exercises: A shared symbolic shift amount yields nested AND and ITE gates in the output-bit equality explanation.
+Route: verified checker (z3check): UNSUPPORTED
+  Bool, wide: UNSUPPORTED
+    step Or(And(Not(bit2bool(m)), If(bit2bool(m), bit2bool(a), bit2bool(a))), And(Not(bit2bool(m)), If(bit2bool(m), bit: unsupported, mutant skipped
+      unsupported operator: &lt;&lt;
+    step Or(Not(And(Not(bit2bool(m)), If(bit2bool(m), bit2bool(a), bit2bool(a)))), Not(And(Not(bit2bool(m)), If(bit2boo: unsupported, mutant skipped
+      unsupported operator: &lt;&lt;</title><circle cx="660.4" cy="938.1" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="660.4" cy="938.1" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bit2eq/xor-output-bits" target="_blank" aria-label="log-bit2eq/xor-output-bits, verified checker (z3check): UNSUPPORTED"><g data-rule="log-bit2eq/xor-output-bits verified"><title>Unit test log-bit2eq/xor-output-bits (rule log bit2eq)
+Input: lean/python/data/arena/rules/log-bit2eq/xor-output-bits/input.smt2
+Exercises: The equality hint cites Boolean equivalence gates with the polarity of bvxor outputs.
+Route: verified checker (z3check): UNSUPPORTED
+  Bool, wide: UNSUPPORTED
+    step Or(Not(bit2bool(a) == bit2bool(mask)), Not(bit2bool(b) == bit2bool(mask)), Not(bit2bool(a) == bit2bool(mask)),: unsupported, mutant skipped
+      unsupported operator: ^
+    step Or(Not(bit2bool(a) == bit2bool(mask)), Not(bit2bool(b) == bit2bool(mask)), Not(Not(bit2bool(a) == bit2bool(mas: unsupported, mutant skipped
+      unsupported operator: ^</title><circle cx="656.2" cy="939.3" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="656.2" cy="939.3" r="1.9" fill="#c084fc"/></g></a>
 <g data-rule="log bit2ne"><title>log bit2ne: a differing bit gives different bit-vectors
 Group: Clause log (sat.smt)
 Scripts: NO CASE; verified checker: NO CASE
@@ -3987,7 +4389,7 @@ No unit test makes Z3 use this rule yet: add one to lean/python/data/arena/rules
 <tr><td><code>quant-inst</code></td><td>Quantifiers</td><td>instantiates a universal formula</td><td><span class="s" style="background:#c084fc"></span>UNSUPPORTED</td><td><span class="s" style="background:#374151"></span>N/A</td><td>0/2</td><td>2: <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/quant-inst/forall-instance" target="_blank"><code class="shared" title="input shared with mp-oeq/forall-instance, nnf-pos/forall-instance, proof-bind/forall-instance, quant-intro/forall-instance">forall-instance</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/quant-inst/forall-two-variables" target="_blank"><code>forall-two-variables</code></a></td></tr>
 <tr><td><code>pull-quant</code></td><td>Quantifiers</td><td>pulls a quantifier out of a connective</td><td><span class="s" style="border:1px dashed #64748b;box-sizing:border-box"></span>NO CASE</td><td><span class="s" style="background:#374151"></span>N/A</td><td>-</td><td>none yet (<code>lean/python/data/arena/rules/pull-quant/TEST/</code>)</td></tr>
 <tr><td><code>push-quant</code></td><td>Quantifiers</td><td>pushes a quantifier into a conjunction</td><td><span class="s" style="border:1px dashed #64748b;box-sizing:border-box"></span>NO CASE</td><td><span class="s" style="background:#374151"></span>N/A</td><td>-</td><td>none yet (<code>lean/python/data/arena/rules/push-quant/TEST/</code>)</td></tr>
-<tr><td><code>elim-unused</code></td><td>Quantifiers</td><td>drops unused bound variables</td><td><span class="s" style="background:#c084fc"></span>UNSUPPORTED</td><td><span class="s" style="background:#374151"></span>N/A</td><td>0/2</td><td>2: <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/elim-unused/bool-body" target="_blank"><code class="shared" title="input shared with mp/elim-unused-forall">bool-body</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/elim-unused/bool-body-two-variables" target="_blank"><code>bool-body-two-variables</code></a></td></tr>
+<tr><td><code>elim-unused</code></td><td>Quantifiers</td><td>drops unused bound variables</td><td><span class="s" style="background:#c084fc"></span>UNSUPPORTED</td><td><span class="s" style="background:#374151"></span>N/A</td><td>0/5</td><td>11: <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/elim-unused/bool-body" target="_blank"><code class="shared" title="input shared with mp/elim-unused-forall">bool-body</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/elim-unused/bool-body-two-variables" target="_blank"><code>bool-body-two-variables</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/elim-unused/der-drops-all-binders" target="_blank"><code>der-drops-all-binders</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/elim-unused/der-retains-live-binder" target="_blank"><code>der-retains-live-binder</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/elim-unused/exists-body-rewrites-to-false" target="_blank"><code>exists-body-rewrites-to-false</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/elim-unused/exists-der-boolean-guard" target="_blank"><code>exists-der-boolean-guard</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/elim-unused/exists-under-bool-argument" target="_blank"><code>exists-under-bool-argument</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/elim-unused/exists-vacuous-bool" target="_blank"><code>exists-vacuous-bool</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/elim-unused/forall-drop-outer-binder" target="_blank"><code>forall-drop-outer-binder</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/elim-unused/forall-pull-then-drop-middle" target="_blank"><code>forall-pull-then-drop-middle</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/elim-unused/negated-exists-drop-inner-binder" target="_blank"><code>negated-exists-drop-inner-binder</code></a></td></tr>
 <tr><td><code>der</code></td><td>Quantifiers</td><td>destructive equality resolution</td><td><span class="s" style="background:#c084fc"></span>UNSUPPORTED</td><td><span class="s" style="background:#374151"></span>N/A</td><td>0/3</td><td>13: <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/der/cyclic-definitions" target="_blank"><code>cyclic-definitions</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/der/dependent-definition-chain" target="_blank"><code>dependent-definition-chain</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/der/equality-guard" target="_blank"><code>equality-guard</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/der/exists-conjunctive-equality" target="_blank"><code>exists-conjunctive-equality</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/der/exists-negative-bool-guard" target="_blank"><code>exists-negative-bool-guard</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/der/exists-positive-bool-guard" target="_blank"><code>exists-positive-bool-guard</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/der/exists-unit-equality" target="_blank"><code>exists-unit-equality</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/der/forall-iff-guard" target="_blank"><code>forall-iff-guard</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/der/forall-negative-bool-guard" target="_blank"><code>forall-negative-bool-guard</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/der/forall-positive-bool-guard" target="_blank"><code>forall-positive-bool-guard</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/der/forall-unit-disequality" target="_blank"><code>forall-unit-disequality</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/der/retain-live-binder" target="_blank"><code>retain-live-binder</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/der/retry-after-duplicate-definition" target="_blank"><code>retry-after-duplicate-definition</code></a></td></tr>
 <tr><td><code>log assume</code></td><td>Clause log (sat.smt)</td><td>an input clause, implied by an assertion</td><td><span class="s" style="background:#34d399"></span>ACCEPT</td><td><span class="s" style="background:#34d399"></span>ACCEPT</td><td>11/11 / 11/11</td><td>15: <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-assume/application-unit-resolved-disjunct" target="_blank"><code>application-unit-resolved-disjunct</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-assume/argument-spelled-two-ways" target="_blank"><code>argument-spelled-two-ways</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-assume/bool-or" target="_blank"><code class="shared" title="input shared with asserted/bool-or">bool-or</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-assume/double-negated-ite-branch" target="_blank"><code>double-negated-ite-branch</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-assume/int-application" target="_blank"><code>int-application</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-assume/int-or" target="_blank"><code>int-or</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-assume/negated-ite-argument" target="_blank"><code>negated-ite-argument</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-assume/or-of-and" target="_blank"><code>or-of-and</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-assume/read-at-unwritten-index" target="_blank"><code>read-at-unwritten-index</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-assume/read-at-written-index" target="_blank"><code>read-at-written-index</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-assume/real-application" target="_blank"><code>real-application</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-assume/real-or" target="_blank"><code>real-or</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-assume/respelled-argument" target="_blank"><code>respelled-argument</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-assume/respelled-real-argument" target="_blank"><code>respelled-real-argument</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-assume/unit-resolved-disjunct" target="_blank"><code>unit-resolved-disjunct</code></a></td></tr>
 <tr><td><code>log rup</code></td><td>Clause log (sat.smt)</td><td>a clause that follows by unit propagation from earlier clauses</td><td><span class="s" style="background:#34d399"></span>ACCEPT</td><td><span class="s" style="background:#34d399"></span>ACCEPT</td><td>5/5 / 5/5</td><td>5: <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-rup/application-cases" target="_blank"><code>application-cases</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-rup/bool-cases" target="_blank"><code>bool-cases</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-rup/int-cases" target="_blank"><code>int-cases</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-rup/int-cube" target="_blank"><code>int-cube</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-rup/real-cases" target="_blank"><code>real-cases</code></a></td></tr>
@@ -4000,7 +4402,7 @@ No unit test makes Z3 use this rule yet: add one to lean/python/data/arena/rules
 <tr><td><code>log tseitin ite</code></td><td>Clause log (sat.smt)</td><td>a Tseitin clause of a Boolean if-then-else</td><td><span class="s" style="background:#34d399"></span>ACCEPT</td><td><span class="s" style="background:#34d399"></span>ACCEPT</td><td>2/2 / 2/2</td><td>1: <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-tseitin-ite/under-predicate" target="_blank"><code>under-predicate</code></a></td></tr>
 <tr><td><code>log tseitin ite-term</code></td><td>Clause log (sat.smt)</td><td>a Tseitin clause of a term if-then-else: (= (ite c a b) t)</td><td><span class="s" style="background:#34d399"></span>ACCEPT</td><td><span class="s" style="background:#34d399"></span>ACCEPT</td><td>1/1 / 1/1</td><td>1: <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-tseitin-ite-term/ite-equals-constant" target="_blank"><code>ite-equals-constant</code></a></td></tr>
 <tr><td><code>log farkas</code></td><td>Clause log (sat.smt)</td><td>a linear arithmetic lemma with Farkas coefficients</td><td><span class="s" style="background:#34d399"></span>ACCEPT</td><td><span class="s" style="background:#34d399"></span>ACCEPT</td><td>9/9 / 9/9</td><td>10: <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-farkas/int-bound-split" target="_blank"><code>int-bound-split</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-farkas/int-division" target="_blank"><code>int-division</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-farkas/int-equal-opposite-bounds" target="_blank"><code>int-equal-opposite-bounds</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-farkas/int-excluded-bound" target="_blank"><code>int-excluded-bound</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-farkas/int-pairwise-sum" target="_blank"><code>int-pairwise-sum</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-farkas/int-uf-bound-split" target="_blank"><code>int-uf-bound-split</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-farkas/real-bound-split" target="_blank"><code>real-bound-split</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-farkas/real-equal-opposite-bounds" target="_blank"><code>real-equal-opposite-bounds</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-farkas/real-excluded-bound" target="_blank"><code>real-excluded-bound</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-farkas/real-uf-bound-split" target="_blank"><code>real-uf-bound-split</code></a></td></tr>
-<tr><td><code>log bound</code></td><td>Clause log (sat.smt)</td><td>a bound implied by other bounds</td><td><span class="s" style="background:#34d399"></span>ACCEPT</td><td><span class="s" style="background:#34d399"></span>ACCEPT</td><td>2/2 / 2/2</td><td>1: <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bound/sum-with-disjunctive-bounds" target="_blank"><code>sum-with-disjunctive-bounds</code></a></td></tr>
+<tr><td><code>log bound</code></td><td>Clause log (sat.smt)</td><td>a bound implied by other bounds</td><td><span class="s" style="background:#34d399"></span>ACCEPT</td><td><span class="s" style="background:#fb923c"></span>PARTIAL</td><td>4/4 / 3/4</td><td>10: <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bound/equality-row-refutes-lower" target="_blank"><code>equality-row-refutes-lower</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bound/int-difference-refutes-upper" target="_blank"><code>int-difference-refutes-upper</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bound/int-implies-upper" target="_blank"><code>int-implies-upper</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bound/int-nonunit-pivot" target="_blank"><code>int-nonunit-pivot</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bound/mixed-row-real-target" target="_blank"><code>mixed-row-real-target</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bound/real-implies-lower" target="_blank"><code>real-implies-lower</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bound/real-open-lower-refutes-upper" target="_blank"><code>real-open-lower-refutes-upper</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bound/real-open-upper-refutes-lower" target="_blank"><code>real-open-upper-refutes-lower</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bound/real-three-summand-bound" target="_blank"><code>real-three-summand-bound</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bound/sum-with-disjunctive-bounds" target="_blank"><code>sum-with-disjunctive-bounds</code></a></td></tr>
 <tr><td><code>log implied-eq</code></td><td>Clause log (sat.smt)</td><td>an equality implied by arithmetic</td><td><span class="s" style="background:#34d399"></span>ACCEPT</td><td><span class="s" style="background:#34d399"></span>ACCEPT</td><td>2/2 / 2/2</td><td>2: <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-implied-eq/antisymmetric-bounds" target="_blank"><code>antisymmetric-bounds</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-implied-eq/uf-antisymmetric-bounds" target="_blank"><code>uf-antisymmetric-bounds</code></a></td></tr>
 <tr><td><code>log cut</code></td><td>Clause log (sat.smt)</td><td>an integer cut</td><td><span class="s" style="background:#34d399"></span>ACCEPT</td><td><span class="s" style="background:#34d399"></span>ACCEPT</td><td>4/4 / 4/4</td><td>8: <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-cut/doubled-difference-cycle" target="_blank"><code>doubled-difference-cycle</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-cut/equality-and-loose-bounds" target="_blank"><code>equality-and-loose-bounds</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-cut/even-term-equals-odd-application" target="_blank"><code>even-term-equals-odd-application</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-cut/multiple-of-three" target="_blank"><code>multiple-of-three</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-cut/odd-equals-even" target="_blank"><code>odd-equals-even</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-cut/odd-even-sum" target="_blank"><code>odd-even-sum</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-cut/sum-of-equalities" target="_blank"><code>sum-of-equalities</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-cut/sum-of-strict-bounds" target="_blank"><code>sum-of-strict-bounds</code></a></td></tr>
 <tr><td><code>log nla</code></td><td>Clause log (sat.smt)</td><td>a nonlinear arithmetic lemma</td><td><span class="s" style="background:#f87171"></span>FAIL</td><td><span class="s" style="background:#34d399"></span>ACCEPT</td><td>0/2 / 2/2</td><td>3: <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-nla/application-factor" target="_blank"><code>application-factor</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-nla/prime-product" target="_blank"><code>prime-product</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-nla/square-seven" target="_blank"><code>square-seven</code></a></td></tr>
@@ -4013,7 +4415,7 @@ No unit test makes Z3 use this rule yet: add one to lean/python/data/arena/rules
 <tr><td><code>log datatype</code></td><td>Clause log (sat.smt)</td><td>a datatype axiom: constructors, accessors, acyclicity</td><td><span class="s" style="background:#c084fc"></span>UNSUPPORTED</td><td><span class="s" style="background:#c084fc"></span>UNSUPPORTED</td><td>0/2 / 0/2</td><td>2: <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-datatype/cyclic-list" target="_blank"><code>cyclic-list</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-datatype/tester-and-constructor" target="_blank"><code>tester-and-constructor</code></a></td></tr>
 <tr><td><code>log inst</code></td><td>Clause log (sat.smt)</td><td>an instance of a universal formula</td><td><span class="s" style="background:#c084fc"></span>UNSUPPORTED</td><td><span class="s" style="background:#c084fc"></span>UNSUPPORTED</td><td>0/1 / 0/1</td><td>1: <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-inst/one-instance" target="_blank"><code>one-instance</code></a></td></tr>
 <tr><td><code>log bv</code></td><td>Clause log (sat.smt)</td><td>a bit-vector lemma without a named hint</td><td><span class="s" style="background:#c084fc"></span>UNSUPPORTED</td><td><span class="s" style="background:#34d399"></span>ACCEPT</td><td>0/1 / 1/1</td><td>1: <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bv/one-bit-slices" target="_blank"><code>one-bit-slices</code></a></td></tr>
-<tr><td><code>log bit2eq</code></td><td>Clause log (sat.smt)</td><td>equal bits give equal bit-vectors</td><td><span class="s" style="background:#c084fc"></span>UNSUPPORTED</td><td><span class="s" style="background:#34d399"></span>ACCEPT</td><td>0/1 / 1/1</td><td>1: <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bit2eq/bitwise-equal-pair" target="_blank"><code>bitwise-equal-pair</code></a></td></tr>
+<tr><td><code>log bit2eq</code></td><td>Clause log (sat.smt)</td><td>equal bits give equal bit-vectors</td><td><span class="s" style="background:#c084fc"></span>UNSUPPORTED</td><td><span class="s" style="background:#fb923c"></span>PARTIAL</td><td>0/1 / 0/1</td><td>11: <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bit2eq/addition-carry-bit" target="_blank"><code>addition-carry-bit</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bit2eq/bitwise-equal-pair" target="_blank"><code>bitwise-equal-pair</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bit2eq/complement-polarity" target="_blank"><code>complement-polarity</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bit2eq/concat-shared-literals" target="_blank"><code>concat-shared-literals</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bit2eq/direct-disequality" target="_blank"><code>direct-disequality</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bit2eq/disjunctive-output-bits" target="_blank"><code>disjunctive-output-bits</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bit2eq/fixed-and-slice-premises" target="_blank"><code>fixed-and-slice-premises</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bit2eq/multi-bit-slice-premises" target="_blank"><code>multi-bit-slice-premises</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bit2eq/sign-extension-repeated-literals" target="_blank"><code>sign-extension-repeated-literals</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bit2eq/symbolic-shift-output-bits" target="_blank"><code>symbolic-shift-output-bits</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bit2eq/xor-output-bits" target="_blank"><code>xor-output-bits</code></a></td></tr>
 <tr><td><code>log bit2ne</code></td><td>Clause log (sat.smt)</td><td>a differing bit gives different bit-vectors</td><td><span class="s" style="border:1px dashed #64748b;box-sizing:border-box"></span>NO CASE</td><td><span class="s" style="border:1px dashed #64748b;box-sizing:border-box"></span>NO CASE</td><td>-</td><td>none yet (<code>lean/python/data/arena/rules/log-bit2ne/TEST/</code>)</td></tr>
 <tr><td><code>log eq2bit</code></td><td>Clause log (sat.smt)</td><td>equal bit-vectors have equal bits</td><td><span class="s" style="background:#c084fc"></span>UNSUPPORTED</td><td><span class="s" style="background:#c084fc"></span>UNSUPPORTED</td><td>0/1 / 0/1</td><td>1: <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-eq2bit/overlapping-slices" target="_blank"><code>overlapping-slices</code></a></td></tr>
 <tr><td><code>log ne2bit</code></td><td>Clause log (sat.smt)</td><td>different bit-vectors differ in a bit</td><td><span class="s" style="border:1px dashed #64748b;box-sizing:border-box"></span>NO CASE</td><td><span class="s" style="border:1px dashed #64748b;box-sizing:border-box"></span>NO CASE</td><td>-</td><td>none yet (<code>lean/python/data/arena/rules/log-ne2bit/TEST/</code>)</td></tr>

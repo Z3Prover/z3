@@ -1,0 +1,9 @@
+{
+ "rule": "log bound",
+ "description": "A mixed row propagates a real bound from a fractional threshold and an integer premise through to_real.",
+ "expect": {
+  "scripts": {
+   "Real, unit": "ACCEPT"
+  }
+ }
+}

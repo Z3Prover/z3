@@ -1,0 +1,5 @@
+{
+ "rule": "log bit2eq",
+ "description": "Unit assignments fix the high bits before the agreeing low slices finish fixing both vectors.",
+ "expect": {}
+}
