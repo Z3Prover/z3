@@ -415,7 +415,7 @@ two pending obligations to zero. This was an instrumented diagnostic, not a
 root certification or a checker change. A larger-budget route must preserve
 the original route's verdicts and prove its own choice-extension soundness;
 simply raising the shared cap could change context selection and coverage.
-`theories/quantifier/Z3.Quantifier.SkolemReplay.fsti/.fst` now provides a separate 8,192-node
+`theories/quantifier/Z3.Quantifier.SkolemReplay.fsti/.fst` now provides a separate larger (originally 8,192, now 131,072-node; see [NNF_RULES.md](../NNF_RULES.md))
 closed-Skolem collection and elaboration, with the same ordering and
 freshness checks and a proof that its generated equations hold in the
 corresponding choice-context model. `Z3.Quantifier.SkolemModel` proves the
@@ -2742,6 +2742,13 @@ guard passes; most of its units are the characters of the marshalled
 `sort!<id>:<name>` sort names, charged at every sort comparison); none at a
 local NNF rule, a scope or premise mismatch, or a malformed certificate. See
 [the native validation](OCAML_CHECKER_REPORT.md#native-validation-and-the-fstar-build-replay-b3c1e0bac-producer).
+
+Cherry now applies the definition, NNF and Skolem replay
+(`Z3.Checker.DefinitionFallback`, i.e. `Z3.Checker.Main.check_definition`) to
+pending proofs with a pending NNF, `sk`, `quant-intro` or definition step. The
+larger closed Skolem route (`Z3.Quantifier.SkolemReplay.max_formula`) admits
+formulas of up to 131,072 unfolded nodes. Reduced reproducers, root causes and
+before/after counts are in [NNF_RULES.md](../NNF_RULES.md).
 
 **Model and trust.** `Z3.Quantifier.NnfReplay.lemma_replay` proves, for every entry and
 every scope the guard assigned to it, that its judgment holds in the Sorted

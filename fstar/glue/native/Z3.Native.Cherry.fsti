@@ -20,23 +20,33 @@ let marshal ([@@@FStar.Attributes.cherry_borrowed] assertions:list Z3.Native.Api
   let doc, schema = Z3.Native.Proof.marshal_with_datatypes assertions proof in
   { document = doc; schema = schema }
 
-(* A pending sorted verdict is certified when finite-field replay root-certifies
-   the document (Z3.Checker.FieldFallback). *)
-let check (_force_sorted:bool) ([@@@FStar.Attributes.cherry_borrowed] m:marshaled)
-  : option nat =
-  match Z3.Proof.Checker.check_document_epsilon m.schema m.document with
-  | Some n ->
-    if n > 0 && Z3.Checker.FieldFallback.certified m.schema m.document then Some 0 else Some n
-  | None -> None
+(* A pending sorted verdict is certified when finite-field replay
+   (Z3.Checker.FieldFallback) root-certifies the document, or, when some
+   pending obligation is an NNF/quantifier, Skolem or definition step,
+   when definition, NNF and Skolem replay (Z3.Checker.DefinitionFallback)
+   does. The gate keeps the costly replay off proofs it cannot help. *)
+let replayable (o:P.unmet_obligation) : bool =
+  match o.P.obligation_rule with
+  | Skolemization | QuantifierIntroduction _ | DefinitionIntroduction | ApplyDefinition -> true
+  | _ -> false
+
+let pending_certified (m:marshaled) (obligations:list P.unmet_obligation) : bool =
+  Z3.Checker.FieldFallback.certified m.schema m.document ||
+  (FStar.List.Tot.existsb replayable obligations &&
+   Z3.Checker.DefinitionFallback.certified m.schema m.document)
 
 let diagnose (_force_sorted:bool) ([@@@FStar.Attributes.cherry_borrowed] m:marshaled)
   : P.document_diagnostic =
   match Z3.Proof.Checker.diagnose_document_epsilon m.schema m.document with
   | P.DocumentChecked n obligations ->
-    if n > 0 && Z3.Checker.FieldFallback.certified m.schema m.document
+    if n > 0 && pending_certified m obligations
     then P.DocumentChecked 0 []
     else P.DocumentChecked n obligations
   | diagnostic -> diagnostic
+
+let check (force_sorted:bool) ([@@@FStar.Attributes.cherry_borrowed] m:marshaled)
+  : option nat =
+  Z3.Proof.Checker.diagnostic_result (diagnose force_sorted m)
 
 (* A diagnosed document needs no second check. *)
 val lemma_diagnose_is_check (force_sorted:bool) (m:marshaled)
