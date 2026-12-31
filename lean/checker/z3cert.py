@@ -744,17 +744,17 @@ class Log:
         cast = head == "to_real" and not isinstance(head, _QuotedSymbol)
         if cast and sorts == ["Int"]:
             return args[0], "Real"
+        signature = self.signature(head, sorts, declared)
+        if signature is not None:
+            node = self.spelled(g.application(head, *signature, args))
+            return node, signature[1]
+        if cast:
+            raise ValueError("unsupported to_real in the log: expected one Int argument")
         spelling = None
         if head == "/":
             spelling = "Real"
         elif head in ("-", "+", "*"):
             spelling = "Real" if "Real" in sorts else "Int"
-        signature = self.signature(head, sorts, declared)
-        if signature is not None:
-            node = self.spelled(g.application(head, *signature, args))
-            return node, spelling or g.sorts[node]
-        if cast:
-            raise ValueError("unsupported to_real in the log: expected one Int argument")
         if head == "/":
             return div_node(g, args), spelling
         if spelling is not None:

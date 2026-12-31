@@ -516,6 +516,24 @@ class QualifiedConstantLogTests(unittest.TestCase):
         outer = log.term(["f", ["to_real", "x"]])
         self.assertEqual(graph.nodes[outer][1][0], graph.function("f", ["Real"], "Int"))
 
+    def test_declared_arithmetic_names_keep_the_result_sort(self):
+        from z3cert import Graph, Log
+
+        for name, result in (("+", "Real"), ("-", "Real"), ("*", "Real"), ("/", "Int")):
+            with self.subTest(name=name):
+                graph = Graph()
+                log = Log(graph, """
+                    (declare-fun p () Bool)
+                    (declare-fun |%s| (Bool) %s)
+                    (declare-fun f (Int) Int)
+                    (declare-fun f (Real) Int)
+                    (define-const $1 Int (f (|%s| p)))
+                """ % (name, result, name))
+                self.assertEqual(list(log.steps()), [])
+                kind, (function, arg) = graph.nodes[log.term("$1")]
+                self.assertEqual((kind, function), ("fi", graph.function("f", [result], "Int")))
+                self.assertEqual(arg, graph.application(name, ["Bool"], result, [log.term("p")]))
+
 
 class CheckerSortTests(unittest.TestCase):
     def test_log_distinguishes_sorted_constants_from_a_function_named_as(self):
