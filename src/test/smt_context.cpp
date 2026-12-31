@@ -4294,6 +4294,30 @@ static void check_bv1_blast_undecomposed_terms() {
         "(check-sat-using (then bv1-blast smt))\n") == "sat\n");
 }
 
+// Regression for #12347: pure-literal elimination must not assign theory atoms
+// when the SAT EUF extension is responsible for constraining them.
+static void check_pb_euf_pure_literal() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    cmd_context cmd(false, &m);
+    cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+    std::ostringstream out;
+    cmd.set_regular_stream(out);
+    std::istringstream is(R"(
+(set-option :tactic.default_tactic smt)
+(set-option :sat.euf true)
+(set-option :sat.enable_pre_simplify true)
+(declare-const y Int)
+(declare-const a Bool)
+(declare-const b Bool)
+(assert ((_ at-least 2) a b (= y 2)))
+(assert ((_ at-least 2) a b (= y 3)))
+(check-sat)
+)");
+    ENSURE(parse_smt2_commands(cmd, is));
+    ENSURE(out.str() == "sat\n");
+}
+
 void tst_smt_context_long() {
     check_ematching_parent_rlimit();
     check_intblast_signed_mod();
@@ -4445,6 +4469,7 @@ static void check_bounded_string_preprocessing() {
 
 void tst_smt_context()
 {
+    check_pb_euf_pure_literal();
     check_pb2bv_regressions();
     check_bv_roundtrip_propagation();
     check_regex_precheck_with_word_constraints();
