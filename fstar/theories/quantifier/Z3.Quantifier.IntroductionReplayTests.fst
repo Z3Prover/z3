@@ -278,7 +278,7 @@ let prior_core (bounded_context:bool) (f:B.skeleton) : bool =
   else if (not bounded_context || Some? (DT.context_budget 256 f)) &&
           N.equivalent f (B.Bool true) then true
   else
-    let atoms = B.unique (B.support simplified) in
+    let atoms = B.atoms simplified in
     L.length atoms <= 12 && B.check_rows atoms (fun _ -> false) simplified (B.Bool true)
 
 let a5_guard_unchanged (bounded_context:bool) (f:B.skeleton)
@@ -293,21 +293,21 @@ let a5_f : B.skeleton = B.Eq (T.cut 64 a5_l) (T.cut 64 a5_r)
 let a4_f : B.skeleton = B.Eq (T.cut 64 a4_l) (T.cut 64 a4_r)
 
 let a5_twelve_atoms ()
-  : Lemma (L.length (B.unique (B.support (N.normalize false a5_f))) = 12 /\
+  : Lemma (L.length (B.atoms (N.normalize false a5_f)) = 12 /\
            not (DT.shape_equivalence a5_f) /\ not (N.clause_tautology (N.normalize false a5_f)) /\
            not (N.equivalent a5_f (B.Bool true)) /\
            DT.bounded_propositional a5_f /\ NR.propositional_at 64 a5_l a5_r) =
-  assert_norm (L.length (B.unique (B.support (N.normalize false a5_f))) = 12);
+  assert_norm (L.length (B.atoms (N.normalize false a5_f)) = 12);
   assert_norm (not (DT.shape_equivalence a5_f) /\ not (N.clause_tautology (N.normalize false a5_f)));
   assert_norm (not (N.equivalent a5_f (B.Bool true)));
   assert_norm (DT.bounded_propositional a5_f)
 
 let a5_thirteen_atoms ()
-  : Lemma (L.length (B.unique (B.support (N.normalize false a4_f))) = 13 /\
+  : Lemma (L.length (B.atoms (N.normalize false a4_f)) = 13 /\
            not (DT.shape_equivalence a4_f) /\ not (N.clause_tautology (N.normalize false a4_f)) /\
            not (N.equivalent a4_f (B.Bool true)) /\
            not (DT.bounded_propositional a4_f)) =
-  assert_norm (L.length (B.unique (B.support (N.normalize false a4_f))) = 13);
+  assert_norm (L.length (B.atoms (N.normalize false a4_f)) = 13);
   assert_norm (not (N.normalize false a4_f = B.Bool true));
   assert_norm (not (DT.shape_equivalence a4_f) /\ not (N.clause_tautology (N.normalize false a4_f)));
   assert_norm (not (N.equivalent a4_f (B.Bool true)));

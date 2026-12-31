@@ -438,7 +438,7 @@ let propositional_core (bounded_context:bool) (f:B.skeleton) : bool =
   else if (not bounded_context || Some? (context_budget 256 f)) &&
           N.equivalent f (B.Bool true) then true
   else
-    let atoms = B.unique (B.support simplified) in
+    let atoms = B.atoms simplified in
     (* `if`, not `&&`: F*'s normalizer reduces both operands of `&&`, so a
        normalized check of a formula over more than 12 atoms would still
        enumerate all its rows; the executable result is the same. *)
