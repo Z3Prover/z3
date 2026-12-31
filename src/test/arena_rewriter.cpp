@@ -4988,7 +4988,10 @@ static void arena_linear_forms() {
                 ENSURE(result.completion == linear::status::over_cap);
             }
             else {
-                ENSURE(result.completion == linear::status::accepted);
+                // A subtraction chain blasts to one subtracter per link, which is cheaper than the
+                // linear form; the gate comparison must keep it.
+                ENSURE(result.completion == linear::status::rejected);
+                ENSURE(result.gates_before < result.gates_after);
             }
             ENSURE(a.query_nodes().size() <= 8 * count);
             ENSURE(core.peak_nodes <= 10 * count);

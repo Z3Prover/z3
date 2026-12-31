@@ -23491,3 +23491,36 @@ disagreements: 0
 Validation: test-arena rewrite_arena, arena_rewriter, arena_bv_sharing, arena_seq_rewriter,
 arena_theory_plugins; test-z3 bit_blaster, elim_uncnstr, qfbv_default_params (all pass).
 Build: incremental ninja (shell, test-z3, test-arena) only; no F*/proof inputs changed.
+## 2026-12-28 - bit-blast the remaining non-normal bv operators directly
+
+Source: arena after ca539f9c; changes in `bit_blaster_rewriter.cpp`, test expectation in `src/test/arena_rewriter.cpp`.
+
+Follow-up to the `OP_BNEG` fix. Arena-simplify keeps bvsub, bvult/ugt/uge/slt/sgt/sge, zero_extend,
+rotate_left/right, repeat, bvnand/nor/xnor and bvcomp; legacy normalizes them before bit-blasting. The
+blaster had no cases for them, so its th_rewriter fallback re-simplified the already blasted operand
+circuits. Micro test (operand = 64-bit bvsdiv_i), bit-blast num-exprs:
+
+| op | before | after |
+|---|---|---|
+| bvult / bvslt | 76,622 | 57,276 |
+| bvsub | 76,996 | 57,530 |
+| zero_extend | 76,187 | 56,841 |
+| rotate_left | 76,059 | 56,713 |
+| bvnand | 76,251 | 56,905 |
+
+All 16 new cases checked equivalent to reference encodings with bit-blast + sat (unsat).
+
+Side effect: `bv::shared_circuit_gates` (arena linear cost model) also uses this blaster. A 16-link
+bvsub chain now counts 656 gates instead of 1,508, so the linear form (1,448 gates) is correctly
+rejected; the `arena_linear_forms` expectation changes from accepted to rejected.
+
+Local A/B (gap76 991 files + random 300, -T:5, 6 workers, shared/loaded host; v20 = ca539f9c):
+
+```
+v20: 1214 solved / 1764 s
+v21: 1216 solved / 1732 s   (-1.8%; gains in float, calypto, bmc; 0 disagreements)
+```
+
+Validation: test-arena rewrite_arena, arena_rewriter, arena_bv_sharing, arena_seq_rewriter,
+arena_theory_plugins; test-z3 bit_blaster, elim_uncnstr, qfbv_default_params, tactic_unused_params.
+Build: incremental ninja; no proof inputs changed.

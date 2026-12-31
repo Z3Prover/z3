@@ -293,6 +293,10 @@ void OP(expr * arg1, expr * arg2, expr_ref & result) {                  \
     MK_BIN_REDUCE(reduce_smod, mk_smod);
     MK_BIN_REDUCE(reduce_ext_rotate_left, mk_ext_rotate_left);
     MK_BIN_REDUCE(reduce_ext_rotate_right, mk_ext_rotate_right);
+    MK_BIN_REDUCE(reduce_nand, mk_nand);
+    MK_BIN_REDUCE(reduce_nor, mk_nor);
+    MK_BIN_REDUCE(reduce_xnor, mk_xnor);
+    MK_BIN_REDUCE(reduce_comp, mk_comp);
     END_DISABLE_WARNING;
 
 #define MK_BIN_AC_REDUCE(OP, BIN_OP, BB_OP)                             \
@@ -345,6 +349,9 @@ void OP(expr * arg, unsigned n, expr_ref & result) {            \
 
 START_DISABLE_EXTRA_SEMI_WARNING;
 MK_PARAMETRIC_UNARY_REDUCE(reduce_sign_extend, mk_sign_extend);
+MK_PARAMETRIC_UNARY_REDUCE(reduce_zero_extend, mk_zero_extend);
+MK_PARAMETRIC_UNARY_REDUCE(reduce_rotate_left, mk_rotate_left);
+MK_PARAMETRIC_UNARY_REDUCE(reduce_rotate_right, mk_rotate_right);
 END_DISABLE_WARNING;
 
     void reduce_ite(expr * arg1, expr * arg2, expr * arg3, expr_ref & result) {
@@ -355,6 +362,40 @@ END_DISABLE_WARNING;
         m_out.reset();
         m_blaster.mk_multiplexer(arg1, m_in1.size(), m_in1.data(), m_in2.data(), m_out);
         result = mk_mkbv(m_out);
+    }
+
+    void reduce_sub(expr * arg1, expr * arg2, expr_ref & result) {
+        m_in1.reset(); m_in2.reset();
+        get_bits(arg1, m_in1);
+        get_bits(arg2, m_in2);
+        m_out.reset();
+        expr_ref cout(m());
+        m_blaster.mk_subtracter(m_in1.size(), m_in1.data(), m_in2.data(), m_out, cout);
+        result = mk_mkbv(m_out);
+    }
+
+    void reduce_repeat(expr * arg, unsigned n, expr_ref & result) {
+        m_in1.reset();
+        get_bits(arg, m_in1);
+        m_out.reset();
+        for (unsigned i = 0; i < n; ++i)
+            m_out.append(m_in1.size(), m_in1.data());
+        result = mk_mkbv(m_out);
+    }
+
+    // strict/reversed comparisons as (negated) ule/sle over the blasted operands
+    void reduce_cmp(bool is_signed, bool swap, bool negate, expr * arg1, expr * arg2, expr_ref & result) {
+        if (swap)
+            std::swap(arg1, arg2);
+        if (is_signed)
+            reduce_sle(arg1, arg2, result);
+        else
+            reduce_ule(arg1, arg2, result);
+        if (negate) {
+            expr_ref r(m());
+            m_blaster.mk_not(result, r);
+            result = r;
+        }
     }
 
     void reduce_concat(unsigned num_args, expr * const * args, expr_ref & result) {
@@ -591,6 +632,65 @@ END_DISABLE_WARNING;
                     return BR_DONE;
                 }
                 return BR_FAILED;
+            case OP_BSUB:
+                if (!m_blast_add || num != 2)
+                    return BR_FAILED;
+                reduce_sub(args[0], args[1], result);
+                return BR_DONE;
+            case OP_BNAND:
+                SASSERT(num == 2);
+                reduce_nand(args[0], args[1], result);
+                return BR_DONE;
+            case OP_BNOR:
+                SASSERT(num == 2);
+                reduce_nor(args[0], args[1], result);
+                return BR_DONE;
+            case OP_BXNOR:
+                SASSERT(num >= 2);
+                reduce_xnor(args[0], args[1], result);
+                for (unsigned i = 2; i < num; ++i) {
+                    expr_ref r(result, m());
+                    reduce_xnor(r, args[i], result);
+                }
+                return BR_DONE;
+            case OP_BCOMP:
+                SASSERT(num == 2);
+                reduce_comp(args[0], args[1], result);
+                return BR_DONE;
+            case OP_ULT:
+                reduce_cmp(false, true, true, args[0], args[1], result);
+                return BR_DONE;
+            case OP_UGT:
+                reduce_cmp(false, false, true, args[0], args[1], result);
+                return BR_DONE;
+            case OP_UGEQ:
+                reduce_cmp(false, true, false, args[0], args[1], result);
+                return BR_DONE;
+            case OP_SLT:
+                reduce_cmp(true, true, true, args[0], args[1], result);
+                return BR_DONE;
+            case OP_SGT:
+                reduce_cmp(true, false, true, args[0], args[1], result);
+                return BR_DONE;
+            case OP_SGEQ:
+                reduce_cmp(true, true, false, args[0], args[1], result);
+                return BR_DONE;
+            case OP_ZERO_EXT:
+                SASSERT(num == 1);
+                reduce_zero_extend(args[0], f->get_parameter(0).get_int(), result);
+                return BR_DONE;
+            case OP_ROTATE_LEFT:
+                SASSERT(num == 1);
+                reduce_rotate_left(args[0], f->get_parameter(0).get_int(), result);
+                return BR_DONE;
+            case OP_ROTATE_RIGHT:
+                SASSERT(num == 1);
+                reduce_rotate_right(args[0], f->get_parameter(0).get_int(), result);
+                return BR_DONE;
+            case OP_REPEAT:
+                SASSERT(num == 1);
+                reduce_repeat(args[0], f->get_parameter(0).get_int(), result);
+                return BR_DONE;
             case OP_MKBV:
             case OP_INT2BV:
             case OP_UBV2INT:
