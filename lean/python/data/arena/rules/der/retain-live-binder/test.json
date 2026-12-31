@@ -1,0 +1,5 @@
+{
+ "rule": "der",
+ "description": "Eliminate the defined variable while retaining the live variable used in its replacement.",
+ "expect": {}
+}

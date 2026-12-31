@@ -1,0 +1,5 @@
+{
+ "rule": "lemma",
+ "description": "Discharge a guard over a two-edge recursive datatype cycle, without a constructor clash.",
+ "expect": {}
+}

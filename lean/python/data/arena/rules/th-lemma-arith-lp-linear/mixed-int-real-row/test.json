@@ -1,0 +1,5 @@
+{
+ "rule": "th-lemma arith lp-linear",
+ "description": "A Real tableau row combines an Int lower bound through to_real with a Real lower bound.",
+ "expect": {"scripts": {"Bool, empty": "ACCEPT"}}
+}

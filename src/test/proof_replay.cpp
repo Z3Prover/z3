@@ -978,6 +978,51 @@ static void tst_trim_duplicate_binary_keeps_implied_literal() {
         ENSURE(dep < 6);
 }
 
+static void tst_trim_reintroduced_clause_uses_first_proof() {
+    for (bool binary : {false, true}) {
+        params_ref params;
+        reslimit limit;
+        sat::proof_trim trim(params, limit);
+        sat::literal p(trim.mk_var(), false), q(trim.mk_var(), false),
+            r(trim.mk_var(), false), x(trim.mk_var(), false);
+        auto clause = [&](std::initializer_list<sat::literal> literals) {
+            trim.init_clause();
+            for (auto lit : literals)
+                trim.add_literal(lit.var(), lit.sign());
+        };
+        auto copy = [&](std::initializer_list<sat::literal> tail) {
+            clause({~p, q});
+            if (!binary)
+                trim.add_literal(r.var(), r.sign());
+            for (auto lit : tail)
+                trim.add_literal(lit.var(), lit.sign());
+        };
+        copy({x}); trim.assume(0);
+        copy({~x}); trim.assume(1);
+        copy({}); trim.infer(2);       // RUP from 0 and 1
+        copy({}); trim.del();
+        copy({x}); trim.del();
+        copy({~x}); trim.del();
+        copy({}); trim.assume(3);      // only this copy is attached at conflict
+        clause({p}); trim.assume(4);
+        if (!binary) {
+            clause({~r}); trim.assume(5);
+        }
+        clause({~q}); trim.assume(6);
+        clause({}); trim.infer(7);
+        auto core = trim.trim();
+        ENSURE(core.size() == (binary ? 6u : 7u));
+        ENSURE(core[0].first == 0 && core[1].first == 1 && core[2].first == 2);
+        ENSURE(core[2].second.size() == 2 && core[2].second.contains(0) && core[2].second.contains(1));
+        ENSURE(core.back().first == 7 && core.back().second.contains(2));
+        for (auto const& [id, deps] : core) {
+            ENSURE(id != 3);
+            for (unsigned dep : deps)
+                ENSURE(dep < id && dep != 3);
+        }
+    }
+}
+
 // An inference that unit propagation over the preceding clauses cannot derive
 // is an error, not a step with made-up dependencies.
 static void tst_trim_rejects_underivable_inference() {
@@ -1296,6 +1341,7 @@ void tst_proof_replay() {
     tst_trim_watches_literals_that_are_not_false();
     tst_trim_assumed_empty_clauses();
     tst_trim_duplicate_binary_keeps_implied_literal();
+    tst_trim_reintroduced_clause_uses_first_proof();
     tst_trim_rejects_underivable_inference();
     tst_trim_ignores_deletions_of_clauses_never_added();
     tst_is_extended_numeral();

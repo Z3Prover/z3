@@ -20,7 +20,9 @@ Revision History:
 #include "ast/ast_pp.h"
 #include "ast/ast_ll_pp.h"
 #include "ast/reg_decl_plugins.h"
+#include "ast/bv_decl_plugin.h"
 #include "ast/rewriter/bit_blaster/bit_blaster.h"
+#include "ast/rewriter/bit_blaster/bit_blaster_rewriter.h"
 #include "model/model.h"
 #include "model/model_evaluator.h"
 
@@ -227,6 +229,22 @@ void tst_sh(ast_manager & m, unsigned sz) {
 //     TRACE(bit_blaster, tout << "ashr " << c.size() << "\n"; display(tout, c, false););
 }
 
+// A bit of a blasted term is the Boolean for that bit, not an atom over mkbv.
+static void tst_bit2bool(ast_manager & m) {
+    bv_util bv(m);
+    bit_blaster_rewriter rw(m, params_ref());
+    app_ref a(m.mk_const("a", bv.mk_sort(3)), m);
+    expr_ref blasted(m), bit(m);
+    proof_ref pr(m);
+    rw.start_rewrite();
+    rw(a, blasted, pr);
+    ENSURE(bv.is_mkbv(blasted));
+    for (unsigned i = 0; i < 3; ++i) {
+        rw(bv.mk_bit2bool(a, i), bit, pr);
+        ENSURE(bit == to_app(blasted)->get_arg(i));
+    }
+}
+
 void tst_bit_blaster() {
     ast_manager m;
     reg_decl_plugins(m);
@@ -238,4 +256,5 @@ void tst_bit_blaster() {
     tst_le(m, 4);
     tst_eqs(m, 8);
     tst_sh(m, 4);
+    tst_bit2bool(m);
 }

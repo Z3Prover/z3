@@ -45,7 +45,6 @@ class proto_model : public model_core {
     model_evaluator               m_eval;
     th_rewriter                   m_rewrite;
 
-    bool                          m_model_partial;
 
     expr * mk_some_interp_for(func_decl * d);
 

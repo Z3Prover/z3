@@ -1,0 +1,5 @@
+{
+ "rule": "lemma",
+ "description": "Discharge a branch after nonlinear interval propagation makes its product bound inconsistent.",
+ "expect": {}
+}

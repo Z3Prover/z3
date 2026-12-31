@@ -28,6 +28,7 @@ extern "C" {
         Z3_TRY;
         LOG_Z3_mk_bv_sort(c, sz);
         RESET_ERROR_CODE();
+        CHECK_INT_PARAM(sz, nullptr);
         parameter p(sz);
         Z3_sort r = of_sort(mk_c(c)->m().mk_sort(mk_c(c)->get_bv_fid(), BV_SORT, 1, &p));
         RETURN_Z3(r);
@@ -83,6 +84,8 @@ extern "C" {
         Z3_TRY;
         LOG_Z3_mk_extract(c, high, low, n);
         RESET_ERROR_CODE();
+        CHECK_INT_PARAM(high, nullptr);
+        CHECK_INT_PARAM(low, nullptr);
         Z3_ast r = mk_extract_core(c, high, low, n);
         RETURN_Z3(r);
         Z3_CATCH_RETURN(nullptr);
@@ -93,6 +96,7 @@ Z3_ast Z3_API NAME(Z3_context c, unsigned i, Z3_ast n) {                \
     Z3_TRY;                                                             \
     LOG_ ## NAME(c, i, n);                                              \
     RESET_ERROR_CODE();                                                 \
+    CHECK_INT_PARAM(i, nullptr);                                        \
     expr * _n = to_expr(n);                                             \
     parameter p(i);                                                     \
     ast* a = mk_c(c)->m().mk_app(mk_c(c)->get_bv_fid(), OP, 1, &p, 1, &_n); \

@@ -462,6 +462,11 @@ namespace smt {
         m_var_data_full.push_back(alloc(var_data_full));
         var_data_full * d = m_var_data_full.back();
         if (is_map(n)) {
+            // The axiom makes the map relevant, and relevant_eh needs the variables of the arguments.
+            // An if-then-else does not get one when it is internalized.
+            for (enode* arg : enode::args(n))
+                if (!is_attached_to_var(arg))
+                    mk_var(arg);
             instantiate_default_map_axiom(n);
             d->m_maps.push_back(n);
         }
@@ -627,6 +632,11 @@ namespace smt {
         for (enode * map : d_full->m_maps) {
             SASSERT(is_map(map));
             instantiate_select_map_axiom(s, map);
+        }
+        // A select can be created after the as-array term was registered,
+        // for example by the read-over-write axiom.
+        for (enode * arr : d_full->m_as_arrays) {
+            instantiate_select_as_array_axiom(s, arr);
         }
         if (!m_params.m_array_delay_exp_axiom && d->m_prop_upward) {
             for (enode * map : d_full->m_parent_maps) {
@@ -808,10 +818,9 @@ namespace smt {
     }
 
     bool theory_array_full::instantiate_default_lambda_def_axiom(enode* arr) {
-        rational sz;
         // On large domains, defaults are preserved by stores, so evaluating
         // every lambda at a fixed index is incompatible with a store at that index.
-        if (has_large_domain(arr->get_expr()->get_sort(), sz))
+        if (has_large_domain(arr->get_expr()->get_sort()))
             return false;
         if (!ctx.add_fingerprint(this, m_default_lambda_fingerprint, 1, &arr))
             return false;
@@ -946,7 +955,6 @@ namespace smt {
         def2 = mk_default(store_app->get_arg(0));
 
         bool is_new = false;
-        rational sz;
         bool unknown_domain = false;
         for (unsigned i = 0; i < get_array_arity(store_app->get_sort()); ++i) {
             sort* s = get_array_domain(store_app->get_sort(), i);
@@ -961,7 +969,7 @@ namespace smt {
         if (has_unitary_domain(store_app)) {
             def2 = store_app->get_arg(num_args - 1);
         }        
-        else if (unknown_domain || !has_large_domain(store_app->get_sort(), sz)) {
+        else if (unknown_domain || !has_large_domain(store_app->get_sort())) {
             //
             // let A = store(B, i, v)
             // 
@@ -1008,15 +1016,17 @@ namespace smt {
     }
 
     std::pair<app *, func_decl *> theory_array_full::mk_epsilon(sort *s) {
+        // Keep the symbols when the search backtracks. With fresh symbols for each scope, the lemmas about
+        // the old ones do not constrain the new ones, and the search can create new terms forever.
         app *eps = nullptr;
         func_decl *diag = nullptr;
         if (!m_sort2epsilon.find(s, eps)) {
             eps = m.mk_fresh_const("epsilon", s);
-            m_trail_stack.push(ast2ast_trail<sort, app>(m_sort2epsilon, s, eps));
+            m_sort2epsilon.insert(s, eps);
         }
         if (!m_sort2diag.find(s, diag)) {
             diag = m.mk_fresh_func_decl("diag", 1, &s, s);
-            m_trail_stack.push(ast2ast_trail<sort, func_decl>(m_sort2diag, s, diag));
+            m_sort2diag.insert(s, diag);
         }
         return {eps, diag};
     }
@@ -1124,8 +1134,7 @@ namespace smt {
         // Otherwise an observed default cannot be reconstructed soundly here.
         obj_hashtable<enode> visited;
         for (enode* n : m_lambdas) {
-            rational sz;
-            if (!ctx.is_relevant(n) || !has_large_domain(n->get_sort(), sz) ||
+            if (!ctx.is_relevant(n) || !has_large_domain(n->get_sort()) ||
                 visited.contains(n->get_root()))
                 continue;
             ptr_vector<enode> todo;

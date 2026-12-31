@@ -1,0 +1,5 @@
+{
+ "rule": "commutativity",
+ "description": "One changed argument requires unary-premise congruence before the swap.",
+ "expect": {"scripts": {"= over Bool": "ACCEPT"}}
+}

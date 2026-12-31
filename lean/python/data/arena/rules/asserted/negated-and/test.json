@@ -1,10 +1,17 @@
 {
  "rule": "asserted",
- "description": "an assertion of the input",
+ "description": "a negated conjunction refuted by both conjuncts",
  "expect": {
   "scripts": {
    "and": "ACCEPT",
    "atom over Bool": "ACCEPT"
+  },
+  "verified": {
+   "and": "ACCEPT",
+   "atom over Bool": "ACCEPT"
   }
- }
+ },
+ "verified_instances": [
+  "(not (and p q))"
+ ]
 }

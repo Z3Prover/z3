@@ -33,6 +33,7 @@ namespace sat {
         literal_vector m_clause, m_clause2, m_conflict, m_watched;
         bool           m_has_conflict = false;
         uint_set       m_in_deps;
+        uint_set       m_needed;
         uint_set       m_in_clause;
         uint_set       m_in_coi;
         clause*        m_conflict_clause = nullptr;
@@ -53,8 +54,7 @@ namespace sat {
         
         struct clause_info {
             clause_vector m_clauses;
-            unsigned      m_id = 0;
-            bool          m_in_core = false;
+            unsigned      m_first_id;
         };
 
         
@@ -70,7 +70,6 @@ namespace sat {
         void add_dependency(justification j);
         void add_core(bool_var v);
         void add_core(literal l, justification j);
-        bool in_core(literal_vector const& cl) const;
         void revive(literal_vector const& cl, clause* cp);        
         bool detach(literal_vector const& cl, clause*& cp);
         void normalize_clause();

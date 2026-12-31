@@ -1,4 +1,5 @@
 name: Nightly Build
+run-name: ${{ github.event_name == 'workflow_dispatch' && !inputs.publish_release && 'Nightly Build (artifacts only)' || 'Nightly Build' }}
 
 on:
   schedule:
@@ -10,8 +11,12 @@ on:
         description: 'Force nightly build'
         required: false
         default: 'true'
+      publish_release:
+        description: 'Replace the public Nightly release and tag'
+        type: boolean
+        default: false
       publish_test_pypi:
-        description: 'Publish to Test PyPI'
+        description: 'Publish to Test PyPI (requires publish_release)'
         required: false
         type: boolean
         default: false
@@ -21,7 +26,7 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  contents: write
+  contents: read
 
 env:
   MAJOR: '5'
@@ -880,8 +885,6 @@ jobs:
     permissions:
       contents: read
     uses: ./.github/workflows/lean-proofs.yml
-    secrets:
-      Z3_CI_APP_PRIVATE_KEY: ${{ secrets.Z3_CI_APP_PRIVATE_KEY }}
 
   # ============================================================================
   # DEPLOYMENT STAGE
@@ -889,6 +892,7 @@ jobs:
   
   deploy-nightly:
     name: "Deploy to GitHub Releases"
+    if: ${{ github.event_name == 'schedule' || inputs.publish_release }}
     needs: [
       windows-build-x86,
       windows-build-x64,
@@ -1005,7 +1009,7 @@ jobs:
 
   publish-test-pypi:
     name: "Publish to test.PyPI"
-    if: ${{ github.event.inputs.publish_test_pypi == 'true' }}
+    if: ${{ inputs.publish_release && inputs.publish_test_pypi }}
     needs: [python-package]
     runs-on: ubuntu-latest
     environment: pypi

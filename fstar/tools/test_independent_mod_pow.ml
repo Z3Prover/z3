@@ -1,4 +1,4 @@
-module Pow = Z3IndependentModPow
+module Pow = Z3_Arith_Integer_ModPow
 
 let check a e p =
   let actual = Pow.pow_mod a e p in

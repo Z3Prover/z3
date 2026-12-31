@@ -1,0 +1,6 @@
+(declare-sort U 0)
+(declare-const a U)
+(declare-fun p (U U) Bool)
+(assert (forall ((x U) (y U)) (or (not (= x y)) (not (= x a)) (p x y))))
+(assert (not (p a a)))
+(check-sat)

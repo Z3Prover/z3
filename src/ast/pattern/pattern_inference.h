@@ -69,6 +69,7 @@ class pattern_inference_cfg :  public default_rewriter_cfg {
     bool                       m_nested_arith_only;
     bool                       m_block_loop_patterns;
     bool                       m_decompose_patterns;
+    bool                       m_force_avoid_skolems = false;
 
     struct info {
         uint_set m_free_vars;
@@ -189,6 +190,7 @@ class pattern_inference_cfg :  public default_rewriter_cfg {
 
     ptr_buffer<app> m_args;
     app* mk_pattern(app* candidate);
+    bool is_looping_partial_application(app* p);
 
     void candidates2unary_patterns(ptr_vector<app> const & candidate_patterns,
                                    ptr_vector<app> & remaining_candidate_patterns,
@@ -246,6 +248,10 @@ public:
     }
 
     bool is_forbidden(app * n) const;
+
+    bool is_skolem_witness_pattern(app * p) const;
+
+    bool selects_on_outer_var(app * p, unsigned num_inner) const;
 };
 
 class pattern_inference_rw : public rewriter_tpl<pattern_inference_cfg> {

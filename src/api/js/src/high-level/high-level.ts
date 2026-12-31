@@ -131,6 +131,7 @@ import {
   FiniteSetCreation,
 } from './types';
 import { allSatisfy, assert, assertExhaustive } from './utils';
+import { threadsTerminated } from '../kill-threads';
 
 const FALLBACK_PRECISION = 17;
 
@@ -158,6 +159,7 @@ export function createApi(Z3: Z3Core, em?: any): Z3HighLevel {
   //               Don't capture `this`
   //
   function runFinalizer(callback: () => void) {
+    if (em?.[threadsTerminated]) return;
     try {
       callback();
     } catch (e) {
@@ -186,9 +188,12 @@ export function createApi(Z3: Z3Core, em?: any): Z3HighLevel {
   const asyncMutex = new Mutex();
   function runAsync<T>(fn: () => Promise<T>): Promise<T> {
     return asyncMutex.runExclusive(async () => {
+      if (em?.[threadsTerminated]) throw new Error('Z3 threads were terminated');
       asyncCallsInFlight++;
       try {
-        return await fn();
+        const result = await fn();
+        if (em?.[threadsTerminated]) throw new Error('Z3 threads were terminated');
+        return result;
       } finally {
         asyncCallsInFlight--;
         flushPendingFinalizers();

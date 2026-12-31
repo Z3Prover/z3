@@ -47,11 +47,11 @@ public:
     void push() override {
         init_solver();
         m_solver->push();
-        m_trail.pop_scope(1);
+        m_trail.push_scope();
     }
 
     void pop(unsigned n) override {
-        m_trail.push_scope();
+        m_trail.pop_scope(n);
         SASSERT(m_solver.get());
         m_solver->pop(n);
     }

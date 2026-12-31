@@ -30,10 +30,6 @@ class smt_renaming {
     symbol2symbol  m_rev_translate;
 
     symbol fix_symbol(symbol s, int k);
-    bool is_legal(char c);
-    bool is_special(char const* s);
-    bool is_numerical(char const* s);
-    bool all_is_legal(char const* s);
 public:
     smt_renaming();
     symbol get_symbol(symbol s0, bool is_skolem = false);

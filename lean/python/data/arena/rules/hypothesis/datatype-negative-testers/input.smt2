@@ -1,0 +1,8 @@
+(declare-datatype L ((nil) (cons (head Int) (tail L))))
+(declare-const x L)
+(declare-const y L)
+(assert (or ((_ is nil) x) ((_ is nil) y)))
+(assert (or ((_ is cons) x) ((_ is cons) y)))
+(assert (or ((_ is nil) x) ((_ is cons) y)))
+(assert (or ((_ is cons) x) ((_ is nil) y)))
+(check-sat)

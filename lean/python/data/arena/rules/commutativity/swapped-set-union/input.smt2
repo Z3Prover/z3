@@ -1,0 +1,6 @@
+(declare-const a (Set Int))
+(declare-const b (Set Int))
+(declare-fun p ((Set Int)) Bool)
+(assert (p (union a b)))
+(assert (not (p (union b a))))
+(check-sat)

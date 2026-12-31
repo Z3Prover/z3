@@ -375,9 +375,12 @@ namespace smt {
         // seq.nth(s, i) is rewritten to ite(0 <= i < len(s), nth_i(s, i), nth_u(s, i)).
         // The nth_u branch is not relevant while i is within bounds, but it can
         // be the only term that an inferred pattern mentions. E-matching ignores
-        // terms that are not relevant, so keep nth_u relevant, as theory_seq did.
-        if (m_seq.str.is_nth_u(term))
-            ctx.mark_as_relevant(en);
+        // terms that are not relevant, so propagate() marks nth_u if there are quantifiers.
+        // It is too early here: the theory of the elements has no variable for the term yet.
+        if (m_seq.str.is_nth_u(term)) {
+            m_nth_u.push_back(en);
+            ctx.push_trail(push_back_vector(m_nth_u));
+        }
         // If we disable relevancy propagation we do not axoimatize anything since we miss the callback
         if (!ctx.relevancy())
             relevant_eh(term);
@@ -528,6 +531,12 @@ namespace smt {
             }
             return pr;
         };
+
+        if (is_length_guard(e)) {
+            if (is_true && e == m_length_guard)
+                assign_proposed_bounds(lit);
+            return;
+        }
 
         // Any unrelated assignment invalidates the pending SAT snapshot.
         if (!any_of(m_pending_assumptions, [&](literal l) { return l.var() == v; }))
@@ -912,6 +921,7 @@ namespace smt {
 
     bool theory_nseq::can_propagate() {
         return m_axioms_head < m_axioms.size() ||
+               (m_nth_u_head < m_nth_u.size() && ctx.has_quantifiers()) ||
                (m_word_dirty && ctx.has_quantifiers() && !m.proofs_enabled() &&
                 m_pending_assumptions.empty());
     }
@@ -922,6 +932,11 @@ namespace smt {
             dequeue_axiom(e);
             ctx.push_trail(value_trail<unsigned>(m_axioms_head));
             ++m_axioms_head;
+        }
+        if (m_nth_u_head < m_nth_u.size() && ctx.has_quantifiers()) {
+            ctx.push_trail(value_trail<unsigned>(m_nth_u_head));
+            while (m_nth_u_head < m_nth_u.size())
+                ctx.mark_as_relevant(m_nth_u[m_nth_u_head++]);
         }
         if (m_word_dirty && ctx.has_quantifiers() && !m.proofs_enabled() &&
             m_pending_assumptions.empty() && !ctx.inconsistent()) {
@@ -977,7 +992,8 @@ namespace smt {
         SASSERT(ctx.get_assignment(lit) == l_true);
         expr* atom = ctx.bool_var2expr(lit.var());
         // The outer context instantiates quantifiers; this backend only needs ground facts.
-        if (has_quantifiers(atom) || is_seq_theory_atom(m_seq, m_sk, atom))
+        if (has_quantifiers(atom) || is_seq_theory_atom(m_seq, m_sk, atom) || is_length_guard(atom) ||
+            is_withdrawn_bound(atom))
             return false;
         expr_ref e(lit.sign() ? m.mk_not(atom) : atom, m);
         unsigned idx = mk_dep(assumption(lit));
@@ -1017,6 +1033,254 @@ namespace smt {
         if (m.is_eq(t, x, y) ? m.is_bool(x) : to_app(t)->get_family_id() == m.get_basic_family_id())
             return;
         add_root_literal(~lit);
+    }
+
+    static char const* const length_guard = "seq.length.guard";
+    static char const* const length_zero = "seq.length.zero";
+
+    bool theory_nseq::is_length_guard(expr* e) const {
+        return m_seq.is_skolem(e) && m_sk.is_skolem(symbol(length_guard), e);
+    }
+
+    // Every bound of a proposal contains the constant of this proposal. No
+    // other atom does, so this never holds for a fact from somewhere else.
+    bool theory_nseq::is_withdrawn_bound(expr* atom) {
+        if (m_num_length_guards == 0)
+            return false;
+        for (expr* t : subterms::ground(expr_ref(atom, m)))
+            if (m_seq.is_skolem(t) && m_sk.is_skolem(symbol(length_zero), t))
+                return t != m_length_zero || !has_length_guard();
+        return false;
+    }
+
+    bool theory_nseq::has_length_guard() {
+        return m_length_guard && ctx.b_internalized(m_length_guard) &&
+               ctx.get_assignment(ctx.get_literal(m_length_guard)) == l_true;
+    }
+
+    // The proposal fails. Go back to the assignment before the guard, for
+    // which the kept leaf was found. The clause holds because the guard occurs
+    // nowhere else.
+    void theory_nseq::withdraw_leaf_lengths() {
+        m_pending_assumptions.reset();
+        literal guard = ctx.get_literal(m_length_guard);
+        unsigned lvl = ctx.get_assign_level(guard);
+        literal_vector clause;
+        clause.push_back(~guard);
+        if (lvl > ctx.get_base_level() + 1)
+            clause.push_back(~ctx.assigned_literals()[ctx.get_decision_literal_pos(lvl - 1)]);
+        ctx.mk_th_axiom(get_id(), clause.size(), clause.data());
+    }
+
+    // The atoms for the bounds are created only now, so that they are gone
+    // again without the guard.
+    void theory_nseq::assign_proposed_bounds(literal guard) {
+        ctx.push_trail(restore_vector<literal_vector>(m_pending_assumptions, 0));
+        for (expr* b : m_proposed_bounds) {
+            literal lit = mk_literal(b);
+            ctx.mark_as_relevant(lit);
+            literal clause[] = { ~guard, lit };
+            ctx.mk_th_axiom(get_id(), 2, clause);
+            m_pending_assumptions.push_back(lit);
+        }
+    }
+
+    expr_ref theory_nseq::leaf_fact(assumption const& a) {
+        if (a.lit != null_literal) {
+            expr* atom = ctx.bool_var2expr(a.lit.var());
+            return expr_ref(a.lit.sign() ? m.mk_not(atom) : atom, m);
+        }
+        expr_ref eq(m.mk_eq(a.n1->get_expr(), a.n2->get_expr()), m);
+        return a.is_diseq ? expr_ref(m.mk_not(eq), m) : eq;
+    }
+
+    // What the search has to respect besides the facts in m_assumptions.
+    unsigned theory_nseq::num_obligations() {
+        return m_ambient->power_facet(*m_root).powers().size() + m_ambient->replace_all_facet(*m_root).obligations().size() +
+               m_ambient->stoi_facet(*m_root).terms().size() + m_ambient->ho_facet(*m_root).terms().size();
+    }
+
+    void theory_nseq::keep_leaf() {
+        m_leaf_is_kept = true;
+        m_num_leaf_obligations = num_obligations();
+        m_kept_leaf = nullptr;
+        m_leaf_facts.reset();
+        m_leaf_fact_refs.reset();
+        for (assumption const& a : m_assumptions) {
+            expr_ref fact = leaf_fact(a);
+            m_leaf_facts.insert(fact);
+            m_leaf_fact_refs.push_back(fact);
+        }
+    }
+
+    // A leaf for more facts is also one for the present ones.
+    bool theory_nseq::accept_kept_leaf() {
+        SASSERT(m_leaf_is_kept && !has_length_guard());
+        if (num_obligations() > m_num_leaf_obligations ||
+            !all_of(m_assumptions, [&](assumption const& a) { return m_leaf_facts.contains(leaf_fact(a)); })) {
+            m_leaf_is_kept = false;
+            m_kept_leaf = nullptr;
+            return false;
+        }
+        if (m_kept_leaf)
+            m_tree.set_sat_snapshot(m_kept_leaf.detach());
+        m_ambient->solver_facet(const_cast<seq::eq_tree::node&>(*m_tree.sat_snapshot())).reset_set_lengths();
+        return true;
+    }
+
+    // The terms that mk_value has to give a value of their own, without a
+    // length from the leaf.
+    void theory_nseq::get_open_terms(expr_ref_vector& lengths, ptr_vector<enode>& classes) {
+        auto& node = const_cast<seq::eq_tree::node&>(*m_tree.sat_snapshot());
+        expr_ref_vector tokens(m);
+        rational len;
+        for (unsigned v = 0; v < get_num_vars(); ++v) {
+            enode* n = get_enode(v)->get_root();
+            expr* e = get_expr(v);
+            if (!m_seq.is_seq(e) || n->get_th_var(get_id()) != static_cast<theory_var>(v) || !ctx.is_relevant(n))
+                continue;
+            tokens.reset();
+            m_ambient->eq_facet(node).eliminate(e, tokens);
+            for (expr* t : tokens) {
+                if (m.is_value(t) || m_seq.str.is_unit(t) || !ctx.e_internalized(t) || ctx.get_enode(t)->get_root() != n)
+                    continue;
+                expr_ref len_t(m_seq.str.mk_length(t), m);
+                m_th_rewriter(len_t);
+                if (!m_ambient->solver_facet(node).value(len_t, len)) {
+                    lengths.push_back(len_t);
+                    classes.push_back(n);
+                }
+            }
+        }
+    }
+
+    // The lengths that the leaf and arithmetic have in common. A proposal
+    // contains them, too, or arithmetic could move them when it takes others.
+    void theory_nseq::add_common_lengths(vector<std::pair<expr*, rational>>& proposal) {
+        auto& node = const_cast<seq::eq_tree::node&>(*m_tree.sat_snapshot());
+        auto& sf = m_ambient->solver_facet(node);
+        expr_ref_vector tokens(m);
+        for (unsigned v = 0; v < get_num_vars(); ++v) {
+            enode* n = get_enode(v)->get_root();
+            expr* e = get_expr(v);
+            if (!m_seq.is_seq(e) || m.is_value(e) || n->get_th_var(get_id()) != static_cast<theory_var>(v) || !ctx.is_relevant(n))
+                continue;
+            expr_ref len_e(m_seq.str.mk_length(e), m);
+            rational arith_len, leaf_len, len;
+            if (!ctx.e_internalized(len_e) || !get_num_value(len_e, arith_len))
+                continue;
+            tokens.reset();
+            m_ambient->eq_facet(node).eliminate(e, tokens);
+            bool known = true;
+            for (expr* t : tokens) {
+                expr_ref len_t(m_seq.str.mk_length(t), m);
+                m_th_rewriter(len_t);
+                known = known && (sf.value(len_t, len) || sf.leaf_lengths()->find(len_t, len));
+                leaf_len += len;
+            }
+            if (known && leaf_len == arith_len)
+                proposal.push_back({ ctx.get_enode(len_e)->get_expr(), arith_len });
+        }
+    }
+
+    // The axioms of str.substr and str.at define the length from other values.
+    bool theory_nseq::is_defined_length(expr* len) const {
+        expr* s = nullptr;
+        return m_seq.str.is_length(len, s) && (m_seq.str.is_extract(s) || m_seq.str.is_at(s));
+    }
+
+    // The leaf can depend on lengths that value() does not have, such as the
+    // length of a datatype field (|x| < |y| for x != y). If arithmetic has
+    // the same lengths, the model can use them. Otherwise propose them.
+    // Terms of the sequence theory are not proposed: their axioms relate the
+    // length to other values, which the leaf does not know.
+    bool theory_nseq::propose_leaf_lengths() {
+        unsigned const max_proposals = 8;
+        // The lengths of a leaf would pull arithmetic back from the value that
+        // it has found for an objective.
+        if (!m_tree.sat_snapshot() || m.proofs_enabled() || ctx.clause_proof_active() || ctx.get_fparams().m_has_objective)
+            return false;
+        auto& sf = m_ambient->solver_facet(const_cast<seq::eq_tree::node&>(*m_tree.sat_snapshot()));
+        auto const* lengths = sf.leaf_lengths();
+        if (!lengths || lengths->empty())
+            return false;
+        bool agree = true;
+        vector<std::pair<expr*, rational>> proposal;
+        rational val;
+        for (auto const& [t, len] : *lengths) {
+            app* s = to_app(to_app(t)->get_arg(0));
+            if (s->get_family_id() == m_seq.get_family_id() || !ctx.e_internalized(t) || !ctx.is_relevant(s))
+                continue;
+            agree &= get_num_value(t, val) && val == len;
+            proposal.push_back({ t, len });
+        }
+        // Folds and maps are unfolded for the lengths that arithmetic has.
+        if (!agree && (m_num_length_proposals >= max_proposals || !m_ambient->ho_facet(*m_root).terms().empty()))
+            return false;
+        expr_ref_vector open(m);
+        ptr_vector<enode> classes;
+        get_open_terms(open, classes);
+        if (open.empty())
+            return false;
+        if (agree) {
+            // Any other open term keeps a fresh value, which differs from all others.
+            rational leaf_len, lo, hi;
+            for (unsigned i = 0; i < open.size(); ++i) {
+                if (!get_num_value(open.get(i), val)) {
+                    if (lengths->find(open.get(i), leaf_len))
+                        sf.set_length(open.get(i), leaf_len);
+                    continue;
+                }
+                if (val.is_neg())
+                    continue;
+                if (lower_bound(open.get(i), lo) && upper_bound(open.get(i), hi) && lo == hi) {
+                    sf.set_length(open.get(i), val);
+                    continue;
+                }
+                for (enode* s : *classes[i]) {
+                    expr_ref len_s(m_seq.str.mk_length(s->get_expr()), m);
+                    if ((lengths->find(len_s, leaf_len) && leaf_len == val) ||
+                        (ctx.is_relevant(s) && is_defined_length(len_s))) {
+                        sf.set_length(open.get(i), val);
+                        break;
+                    }
+                }
+            }
+            return false;
+        }
+        if (has_length_guard()) {
+            withdraw_leaf_lengths();
+            return true;
+        }
+        ++m_num_length_proposals;
+        m_num_guarded_searches = 0;
+        add_common_lengths(proposal);
+        keep_leaf();
+        expr_ref id(m_autil.mk_int(m_num_length_guards++), m);
+        m_length_guard = m_sk.mk(symbol(length_guard), id, nullptr, nullptr, nullptr, m.mk_bool_sort());
+        m_length_zero = m_sk.mk(symbol(length_zero), id, nullptr, nullptr, nullptr, m_autil.mk_int());
+        m_proposed_bounds.reset();
+        auto propose = [&](expr* t, rational const& v) {
+            m_proposed_bounds.push_back(m_autil.mk_le(t, m_autil.mk_int(v)));
+            m_proposed_bounds.push_back(m_autil.mk_ge(t, m_autil.mk_int(v)));
+        };
+        propose(m_length_zero, rational::zero());
+        for (auto const& [t, len] : proposal)
+            propose(m_autil.mk_add(t, m_length_zero), len);
+        literal guard = mk_literal(m_length_guard);
+        ctx.mark_as_relevant(guard);
+        ctx.force_phase(guard);
+        ctx.set_true_first_flag(guard.var());
+        m_pending_assumptions.reset();
+        m_pending_assumptions.push_back(guard);
+        ctx.push_trail(restore_vector<literal_vector>(m_pending_assumptions, 0));
+        return true;
+    }
+
+    final_check_status theory_nseq::accept_leaf() {
+        if (m_num_unhandled || !m_ambient->ho_facet(*m_root).is_satisfied())
+            return FC_GIVEUP;
+        return propose_leaf_lengths() ? FC_CONTINUE : FC_DONE;
     }
 
     bool theory_nseq::is_shared(theory_var v) const {
@@ -1426,7 +1690,7 @@ namespace smt {
                 if (check_stoi_coherence()) {
                     if (branch_stoi_digit())
                         return FC_CONTINUE;
-                    return m_num_unhandled || !hf.is_satisfied() ? FC_GIVEUP : FC_DONE;
+                    return accept_leaf();
                 }
                 m_pending_assumptions.reset();
                 return FC_CONTINUE;
@@ -1439,6 +1703,17 @@ namespace smt {
         }
 
         flush_assigned_literals();
+        if (m_leaf_is_kept) {
+            if (has_length_guard()) {
+                if (!m_kept_leaf)
+                    m_kept_leaf = m_tree.detach_sat_snapshot();
+            }
+            else if (accept_kept_leaf()) {
+                if (!check_stoi_coherence() || branch_stoi_digit())
+                    return FC_CONTINUE;
+                return m_num_unhandled || !hf.is_satisfied() ? FC_GIVEUP : FC_DONE;
+            }
+        }
         seq::eq_tree::dep_tracker letter_dep = nullptr;
         if (!m.proofs_enabled() && m_ambient->mem_facet(*m_root).check_letter_conflict(m_ambient->eq_facet(*m_root), letter_dep)) {
             ++m_num_letter_refuted;
@@ -1479,11 +1754,19 @@ namespace smt {
         }
         // Keep the head start cumulative across final checks; conversion coherence takes precedence.
         unsigned const search_start = m_tree.get_stats().m_num_dfs_nodes;
-        if (!conversions && search_start - m_num_equal_search_nodes >= fixed_length_head_start && check_fixed_lengths())
+        bool guarded = has_length_guard();
+        if (!guarded && !conversions && search_start - m_num_equal_search_nodes >= fixed_length_head_start && check_fixed_lengths())
             return FC_CONTINUE;
         // Skip depth bounds that cannot cover the freshly flushed work.
         m_tree.set_min_search_depth(m_lits_qhead);
         bool fixed_lengths = !conversions && check_fixed_lengths(false);
+        if (guarded) {
+            conversions = fixed_lengths = false;
+            if (++m_num_guarded_searches > 4) {
+                withdraw_leaf_lengths();
+                return FC_CONTINUE;
+            }
+        }
         stx::search_result res;
         m_proof_context.reset();
         try {
@@ -1491,6 +1774,10 @@ namespace smt {
                 m_tree.set_max_nodes(conversions || !m_fixed_length_guards.empty() ?
                                      m_tree.get_stats().m_num_dfs_nodes + 128 :
                                      fixed_length_head_start + m_num_equal_search_nodes);
+            else if (guarded)
+                // Lengths that the leaf only happened to have make some words
+                // hard to find. Do not spend much on them.
+                m_tree.set_max_nodes(search_start + 256);
             res = m_tree.solve();
             m_tree.set_max_nodes(0);
             if (fixed_lengths &&
@@ -1531,6 +1818,13 @@ namespace smt {
             }
         }
 #endif
+        if (guarded) {
+            m_num_equal_search_nodes += m_tree.get_stats().m_num_dfs_nodes - search_start;
+            if (res != stx::search_result::sat && !m.limit().is_canceled()) {
+                withdraw_leaf_lengths();
+                return FC_CONTINUE;
+            }
+        }
         bool second_search = false;
         if (res != stx::search_result::sat && res != stx::search_result::unsat) {
             // Reconcile digits only after word search stalls, not at its preliminary node budget.
@@ -1620,7 +1914,7 @@ namespace smt {
             // Refute word/regex constraints before unfolding numeric conversions.
             if (!check_stoi_coherence())
                 return FC_CONTINUE;
-            return m_num_unhandled || !hf.is_satisfied() ? FC_GIVEUP : FC_DONE;
+            return accept_leaf();
         }
 
         case stx::search_result::unsat: {
@@ -1741,6 +2035,9 @@ namespace smt {
 
     void theory_nseq::init_search_eh() {
         m_stoi_sat_head_start = m_tree.get_stats().m_num_sat;
+        m_num_length_proposals = 0;
+        m_leaf_is_kept = false;
+        m_kept_leaf = nullptr;
     }
 
     void theory_nseq::push_scope_eh() {
@@ -1755,7 +2052,9 @@ namespace smt {
     }
 
     theory* theory_nseq::mk_fresh(context* new_ctx) {
-        return alloc(theory_nseq, *new_ctx);
+        auto* th = alloc(theory_nseq, *new_ctx);
+        th->m_num_length_guards = m_num_length_guards; // a copy can have clauses with the old guards
+        return th;
     }
 
     void theory_nseq::display(std::ostream& out) const {

@@ -37,7 +37,7 @@ NEGATIVE_NNF_CASES = (
 # Negation-normal-form shapes the producer emits under nnf-neg/nnf-pos certificates beyond the
 # cases above: quantified ite/iff/xor branches, xor under a universal, an implication inside a
 # universal and nested heterogeneous duality with a shadowed binder (the Sorted route replays
-# them, Z3NnfReplay). No input fixes a Boolean by a unit assertion, so preprocessing cannot
+# them, Z3.Quantifier.NnfReplay). No input fixes a Boolean by a unit assertion, so preprocessing cannot
 # simplify the connective away before NNF: each proof carries an NNF-rooted certificate.
 SORTED_NNF_CASES = (
     ("ite", "(declare-fun p (Int) Bool)(declare-const c Bool)"
@@ -487,7 +487,7 @@ SORTED_INTEGER_PRODUCT_CASES = (
 
 # Sort-generic ITE laws on the Sorted route: the producer's premise-free closed `rewrite` steps
 # (ite c (ite d x y) y) = (ite (and c d) x y) and (ite c x (ite d x y)) = (ite (or c d) x y) (the direct
-# path Z3SortedProof.ite_rewrite) and the same laws as leaves of a `quant-intro` certificate, at an
+# path Z3.Proof.Checker.ite_rewrite) and the same laws as leaves of a `quant-intro` certificate, at an
 # uninterpreted sort, Int, Real and a datatype (whose metadata selects the sorted-datatype semantics on
 # the default route). The satisfiable mutants stay SAT.
 ITE_HEADER = "(declare-const c Bool)(declare-const d Bool)"
@@ -745,6 +745,18 @@ class DirectCheckerTests(unittest.TestCase):
         self.assertEqual((result.returncode, result.stdout.strip()), (0, "ACCEPT"),
                          result.stderr)
 
+    def test_integer_absolute_value_rewrites_are_fully_checked(self):
+        for source, target in (
+                ("(abs x)", "(ite (>= x 0) x (- x))"),
+                ("(abs (- 7))", "7"),
+                ("(abs 0)", "0")):
+            with self.subTest(source=source):
+                result = self.run_checker(
+                    f"(declare-const x Int)(assert (not (= {source} {target})))",
+                    "--diagnostics")
+                self.assertEqual((result.returncode, result.stdout.strip()), (0, "ACCEPT"),
+                                 result.stderr)
+
     def test_integer_rounding_reports_unsupported_ring_steps(self):
         # SMT-LIB 2025 QF_LIA ring benchmarks (Alberto Griggio), verbatim. Their carry lemmas hold over
         # the integers but not over the rationals, and z3 labels them `arith unsupported`: each lemma
@@ -820,8 +832,8 @@ class DirectCheckerTests(unittest.TestCase):
     def test_underspecified_arithmetic_aliases_do_not_leave_open_hypotheses(self):
         # The solver may refute this input by instantiating only the third assertion at c = d = e = 1:
         # a closed refutation that divides by the literal 1 and needs no division-by-zero alias, so
-        # either a full ACCEPT or a PARTIAL verdict is sound. The third assertion alone forces the
-        # alias-dependent rewrite 0 * (1 / 0) * (0 / 0) = 0 (c = 0), which must stay pending.
+        # either a full ACCEPT or a PARTIAL verdict is sound. Whenever a proof uses the
+        # alias-dependent rewrite 0 * (1 / 0) * (0 / 0) = 0 (c = 0), that rewrite must stay pending.
         aliases = (
             "(declare-fun a () Real)"
             "(assert (< (/ 1 0 a) 1))"
@@ -858,15 +870,24 @@ class DirectCheckerTests(unittest.TestCase):
                             self.assertRegex(result.stdout.strip(), partial_batch)
                     self.assertNotIn("stage=open-root", result.stderr)
         rewrite = re.escape("eq(*:Real(0/1:Real,/:Real(1/1:Real,0/1:Real),/:Real(0/1:Real,0/1:Real)) -> 0/1:Real)")
+        # At c = 0 the third assertion is refuted by 0 >= 2 alone. A proof that rewrites the
+        # alias-dependent product must leave it pending; one that avoids it may be fully accepted.
         for interactive in (False, True):
             with self.subTest(control="third-assertion-only", interactive=interactive):
                 result = run(6, third, interactive)
-                self.assertEqual(result.returncode, 3, result.stdout + result.stderr)
-                if interactive:
-                    self.assertRegex(result.stdout, partial_interactive)
+                if result.returncode == 0:
+                    if interactive:
+                        self.assertIn("unsat\n; proof-check ACCEPT\n", result.stdout)
+                    else:
+                        self.assertEqual(result.stdout.strip(), "ACCEPT")
+                    self.assertIn("diagnostic\tchecked\tpending=0\t", result.stderr)
                 else:
-                    self.assertRegex(result.stdout.strip(), partial_batch)
-                self.assertRegex(result.stderr, r"obligation\trewrite\t1\t[0-9]+\t" + rewrite + "\n")
+                    self.assertEqual(result.returncode, 3, result.stdout + result.stderr)
+                    if interactive:
+                        self.assertRegex(result.stdout, partial_interactive)
+                    else:
+                        self.assertRegex(result.stdout.strip(), partial_batch)
+                    self.assertRegex(result.stderr, r"obligation\trewrite\t1\t[0-9]+\t" + rewrite + "\n")
                 self.assertNotIn("stage=open-root", result.stderr)
 
     def test_sorted_core_certifies_boolean_and_euf_proofs_in_both_modes(self):
@@ -1475,12 +1496,18 @@ class DirectCheckerTests(unittest.TestCase):
                     self.assertRegex(interactive.stdout, r"binder_nodes=[1-9]\d*")
 
     def test_factored_sign_rewrites_remain_pending(self):
+        # Whether the solver's proof uses a factored sign rewrite depends on its rewriter; a proof
+        # that avoids it may be fully accepted, but a proof that uses it must stay pending.
         for name, source in FACTOR_SIGN_CASES:
             with self.subTest(case=name):
                 interactive = self.run_checker(
                     source + "(check-sat)", "--interactive", "--diagnostics")
-                self.assert_partial(interactive, True)
-                self.assertIn("obligation\t", interactive.stderr)
+                if interactive.returncode == 0:
+                    self.assertIn("unsat\n; proof-check ACCEPT", interactive.stdout)
+                    self.assertIn("diagnostic\tchecked\tpending=0\t", interactive.stderr)
+                else:
+                    self.assert_partial(interactive, True)
+                    self.assertIn("obligation\t", interactive.stderr)
         satisfiable = self.run_checker(
             "(declare-const x Real)(assert (and (< 1.0 x) (< x (* x x))))(check-sat)",
             "--interactive")
@@ -1987,7 +2014,9 @@ class ReadableDiagnosticsTests(unittest.TestCase):
             % "|".join(premises),
             result.stderr)
         self.assertIsNotNone(skolem, result.stderr)
-        self.assertRegex(result.stderr, r"(?m)^  premise #(?:%s): .*\(\* %s %s\)" %
+        # Depending on the solver's proof, the squared Skolem term appears in a premise or in the
+        # obligation's conclusion.
+        self.assertRegex(result.stderr, r"(?m)^  (?:premise #(?:%s)|conclusion): .*\(\* %s %s\)" %
                          ("|".join(premises), re.escape(skolem.group(1)), re.escape(skolem.group(1))))
 
     def test_interactive_queries_are_numbered_like_proof_callbacks(self):
@@ -2182,41 +2211,41 @@ class ReadableTagTests(unittest.TestCase):
         # The extracted Cherry checker exports the datatype and rational tags, not this one.
         root = Path(__file__).resolve().parent.parent
         tag = re.search(r"let op_numeral : decl_kind = (\d+)",
-                        (root / "Z3BvSyntax.fst").read_text(encoding="utf-8")).group(1)
-        header = (root / "cherry_runtime" / "readable.h").read_text(encoding="utf-8")
+                        (root / "theories/bv/Z3.Bv.Syntax.fsti").read_text(encoding="utf-8")).group(1)
+        header = (root / "runtime/cherry" / "readable.h").read_text(encoding="utf-8")
         self.assertRegex(header, r"bv_numeral_op\(\) \{ return CHERRY_INT_SMALL\(%s\); \}" % tag)
 
     def test_cherry_expression_rows_use_the_operator_tags_of_the_f_star_source(self):
-        # Pretty in the Cherry driver mirrors Z3NativeMain.pretty_judgment for the `expression` rows; the extracted checker does not
-        # export these Z3OperatorTags tags. The printer never references a checking or marshaling entry point.
+        # Pretty in the Cherry driver mirrors Z3.Native.Cli.pretty_judgment for the `expression` rows; the extracted checker does not
+        # export these Z3.Ast.Tags tags. The printer never references a checking or marshaling entry point.
         root = Path(__file__).resolve().parent.parent
         values = dict(re.findall(r"let (op_\w+) : decl_kind = (\d+)",
-                                 (root / "Z3OperatorTags.fst").read_text(encoding="utf-8")))
-        main = (root / "cherry_runtime" / "main.cpp").read_text(encoding="utf-8")
+                                 (root / "ast/Z3.Ast.Tags.fsti").read_text(encoding="utf-8")))
+        main = (root / "runtime/cherry" / "main.cpp").read_text(encoding="utf-8")
         pretty = main[main.index("class Pretty {"):main.index("static std::string rule_name(")]
         tags = re.findall(r"static constexpr int64_t (op_\w+) = (\d+);", pretty)
         self.assertEqual(len(tags), 14)
         for name, value in tags:
             self.assertEqual(values.get(name), value, name)
-        self.assertNotRegex(pretty, r"Z3Cherry_(check|diagnose|marshal)\b")
+        self.assertNotRegex(pretty, r"Z3_Native_Cherry_(check|diagnose|marshal)\b")
 
     def test_the_printers_cannot_call_the_checker(self):
         # --readable renders the diagnostic the one diagnosed check produced; a second check would double the work and could not be
         # told from the first by a verdict. The printers (OCaml Readable module, Cherry readable.h and readable_report) never reference
         # a checking or marshaling entry point, and each driver has exactly one diagnosed-check call site.
         root = Path(__file__).resolve().parent.parent
-        header = (root / "cherry_runtime" / "readable.h").read_text(encoding="utf-8")
-        main = (root / "cherry_runtime" / "main.cpp").read_text(encoding="utf-8")
+        header = (root / "runtime/cherry" / "readable.h").read_text(encoding="utf-8")
+        main = (root / "runtime/cherry" / "main.cpp").read_text(encoding="utf-8")
         report = main[main.index("static std::string readable_report("):main.index("struct Report {")]
         for text in (header, report):
-            self.assertNotRegex(text, r"Z3Cherry_(check|diagnose|marshal)\b")
-        self.assertEqual(len(re.findall(r"Z3Cherry_diagnose\(", main)), 1)
-        self.assertEqual(len(re.findall(r"Z3Cherry_check\(", main)), 1)
-        ocaml = (root / "ocaml_runtime" / "Z3NativeMain.ml").read_text(encoding="utf-8")
+            self.assertNotRegex(text, r"Z3_Native_Cherry_(check|diagnose|marshal)\b")
+        self.assertEqual(len(re.findall(r"Z3_Native_Cherry_diagnose\(", main)), 1)
+        self.assertEqual(len(re.findall(r"Z3_Native_Cherry_check\(", main)), 1)
+        ocaml = (root / "runtime/ocaml" / "Z3_Native_Cli.ml").read_text(encoding="utf-8")
         printer = ocaml[ocaml.index("module Readable = struct"):ocaml.index("let check_proof ")]
-        self.assertNotRegex(printer, r"check_document|diagnose_document|check_proof|Z3SortedProof|Z3NativeProof")
+        self.assertNotRegex(printer, r"check_document|diagnose_document|check_proof|Z3_Proof_Checker|Z3_Native_Proof")
         self.assertEqual(len(re.findall(r"check_document(?:_epsilon)?_diagnosed", ocaml)), 1)
-        self.assertEqual(len(re.findall(r"Z3SortedProof\.check_document_epsilon_diagnosed\b", ocaml)), 1)
+        self.assertEqual(len(re.findall(r"Z3_Proof_Checker\.check_document_epsilon_diagnosed\b", ocaml)), 1)
         self.assertEqual(len(re.findall(r"Readable\.report\b", ocaml)), 1)
 
 

@@ -749,12 +749,10 @@ namespace seq {
             n.set_conflict(stx::br_plugin_base, sf.conflict_dep());
             return stx::simplify_result::conflict;
         }
-        // Every active single-variable membership is registered with
-        // `f.vw()` as it is added. Check their joint feasibility here,
-        // before the structural checks below. Disabling
-        // `smt.seq.regex_precheck` only skips this early check.
+        // Check joint feasibility once all active memberships can be handled
+        // together. Leave mixed word constraints to structural propagation.
         bool feasible_views = false;
-        if (ac.fparams().m_seq_regex_precheck) {
+        if (ac.fparams().m_seq_regex_precheck && f.is_structurally_satisfied()) {
             view_witness& vw = f.vw();
             f.reset_vw_budget();
             lbool r = vw.check();

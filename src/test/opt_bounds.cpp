@@ -1098,6 +1098,62 @@ struct scoped_auto_config {
     ~scoped_auto_config() { gparams::set("auto_config", saved.c_str()); }
 };
 
+static void tst_ufidl_offset_objective() {
+    cmd_context cmd;
+    std::ostringstream output;
+    cmd.set_regular_stream(output);
+    install_opt_cmds(cmd);
+    std::istringstream input(R"(
+(set-logic QF_UFIDL)
+(declare-const x Int)
+(assert (or (= x 0) (= x 1) (= x 2) (= x 3) (= x 4)
+            (= x 5) (= x 6) (= x 7) (= x 8) (= x 9)))
+(minimize (+ x 5))
+(check-sat)
+(get-objectives)
+(get-value (x))
+)");
+    ENSURE(parse_smt2_commands(cmd, input));
+    ENSURE(output.str() == "sat\n(objectives\n ((+ x 5) 5)\n)\n((x 0))\n");
+}
+
+static void tst_ufidl_scaled_objective() {
+    scoped_auto_config restore_auto_config;
+    struct scoped_arith_solver {
+        std::string saved = gparams::get_value("smt.arith.solver");
+        ~scoped_arith_solver() { gparams::set("smt.arith.solver", saved.c_str()); }
+    } restore_arith_solver;
+    char const* script = R"(
+(set-logic QF_UFIDL)
+(declare-const x Int)
+(assert (or (and (>= x 0) (<= x 1))
+            (and (>= x 2) (<= x 3))
+            (and (>= x 4) (<= x 5))
+            (and (>= x 6) (<= x 7))
+            (and (>= x 8) (<= x 9))))
+(maximize (* 2 x))
+(check-sat)
+(get-objectives)
+(get-value (x))
+)";
+    auto check = [&]() {
+        cmd_context cmd;
+        std::ostringstream output;
+        cmd.set_regular_stream(output);
+        install_opt_cmds(cmd);
+        std::istringstream input(script);
+        ENSURE(parse_smt2_commands(cmd, input));
+        ENSURE(output.str() == "sat\n(objectives\n ((* 2 x) 18)\n)\n((x 9))\n");
+    };
+    gparams::set("auto_config", "true");
+    check();
+    gparams::set("auto_config", "false");
+    for (char const* solver : {"1", "3"}) {
+        gparams::set("smt.arith.solver", solver);
+        check();
+    }
+}
+
 static void tst_labels_after_maximize() {
     scoped_auto_config restore_auto_config;
     // The search cannot improve on the model of the initial check here, so
@@ -1927,6 +1983,34 @@ static void ensure_symbolic_bounds(opt_fixture& f, unsigned h, int infinity, int
     }
 }
 
+// The strict optimum of x with |x| > x is 0 - epsilon / 2. The bound that validates it does not imply x >= 0,
+// so x <= 0 must not fix x to 0 in a check with an assumption.
+static void tst_strict_optimum_with_assumption() {
+    for (unsigned seed = 0; seed < 4; ++seed) {
+        opt_fixture f;
+        Z3_params p = Z3_mk_params(f.ctx);
+        Z3_params_inc_ref(f.ctx, p);
+        Z3_params_set_uint(f.ctx, p, f.symbol("smt.random_seed"), seed);
+        Z3_optimize_set_params(f.ctx, f.opt, p);
+        ENSURE(Z3_get_error_code(f.ctx) == Z3_OK);
+        Z3_params_dec_ref(f.ctx, p);
+
+        Z3_ast x = f.real("x"), zero = f.num(0);
+        Z3_ast g = Z3_mk_const(f.ctx, f.symbol("g"), Z3_mk_bool_sort(f.ctx));
+        Z3_ast abs_x = Z3_mk_ite(f.ctx, Z3_mk_le(f.ctx, x, zero), Z3_mk_unary_minus(f.ctx, x), x);
+        f.add(Z3_mk_gt(f.ctx, abs_x, x));
+        f.objective(x);
+        ENSURE(Z3_optimize_check(f.ctx, f.opt, 1, &g) == Z3_L_TRUE);
+        Z3_model m = Z3_optimize_get_model(f.ctx, f.opt);
+        ENSURE(m);
+        Z3_model_inc_ref(f.ctx, m);
+        Z3_ast value = nullptr;
+        ENSURE(Z3_model_eval(f.ctx, m, x, true, &value));
+        ENSURE(Z3_algebraic_is_neg(f.ctx, value));
+        Z3_model_dec_ref(f.ctx, m);
+    }
+}
+
 // Unconstrained max/min must yield +/-oo. Strict bounds x<1 and x>1 must
 // yield 1-epsilon and 1+epsilon, with matching scalar/vector encodings.
 static void tst_infinity_and_epsilon() {
@@ -1980,6 +2064,38 @@ static void tst_lex_epsilon_bounds() {
             ensure_finite_bounds(f, second, f.num(1), Z3_INT_SORT);
         else
             ensure_symbolic_bounds(f, second, -1, 0, 0);
+    }
+}
+
+// The optimum r - epsilon is validated with a lower bound that replaces the weaker lower bounds of the objective.
+// The number that the model takes for epsilon must satisfy the replaced bounds as well.
+static void tst_strict_bound_models() {
+    for (bool maximize : {false, true})
+    for (bool guarded : {false, true})
+    for (bool sum : {false, true})
+    for (unsigned arith_solver : {2u, 6u}) {
+        opt_fixture f;
+        Z3_params p = Z3_mk_params(f.ctx);
+        Z3_params_inc_ref(f.ctx, p);
+        Z3_params_set_bool(f.ctx, p, f.symbol("smt.auto_config"), false);
+        Z3_params_set_uint(f.ctx, p, f.symbol("smt.arith.solver"), arith_solver);
+        Z3_optimize_set_params(f.ctx, f.opt, p);
+        Z3_params_dec_ref(f.ctx, p);
+        Z3_ast t = sum ? f.sum(f.real("x"), f.real("y")) : f.real("x");
+        Z3_ast above = Z3_mk_gt(f.ctx, t, f.num(7, 2));
+        if (guarded) {
+            Z3_ast b = Z3_mk_const(f.ctx, f.symbol("b"), Z3_mk_bool_sort(f.ctx));
+            f.add(Z3_mk_implies(f.ctx, b, above));
+            f.add(Z3_mk_implies(f.ctx, Z3_mk_not(f.ctx, b), Z3_mk_gt(f.ctx, t, f.num(15, 4))));
+        }
+        else
+            f.add(above);
+        f.add(Z3_mk_lt(f.ctx, t, f.num(4)));
+        unsigned h = f.objective(maximize ? t : Z3_mk_unary_minus(f.ctx, t), maximize);
+        ENSURE(f.check() == Z3_L_TRUE);
+        ensure_symbolic_bounds(f, h, 0, maximize ? 4 : -4, maximize ? -1 : 1);
+        // every assertion holds in the model, also the bound that the guard selects, and the optimum is not attained
+        ensure_open_model(f, t, f.num(4), true);
     }
 }
 
@@ -2477,6 +2593,144 @@ static void tst_bounded_integer_ite() {
     }
 }
 
+// The model of a check has the value that is reported as the optimum of its objective,
+// also when the search improves this value several times.
+static void tst_model_reaches_optimum() {
+    for (unsigned seed = 0; seed < 6; ++seed) {
+        auto set_seed = [&](opt_fixture& f) {
+            Z3_params p = Z3_mk_params(f.ctx);
+            Z3_params_inc_ref(f.ctx, p);
+            Z3_params_set_uint(f.ctx, p, f.symbol("smt.random_seed"), seed);
+            Z3_optimize_set_params(f.ctx, f.opt, p);
+            ENSURE(Z3_get_error_code(f.ctx) == Z3_OK);
+            Z3_params_dec_ref(f.ctx, p);
+        };
+        {
+            // Lexicographic: the least square of 3 <= y <= 7 is 9.
+            opt_fixture f;
+            set_seed(f);
+            Z3_sort ints = Z3_mk_int_sort(f.ctx);
+            auto num = [&](int n) { return Z3_mk_int(f.ctx, n, ints); };
+            Z3_ast y = Z3_mk_const(f.ctx, f.symbol("y"), ints);
+            Z3_ast v = Z3_mk_const(f.ctx, f.symbol("v"), ints);
+            Z3_ast v_mod_4 = Z3_mk_mod(f.ctx, v, num(4));
+            Z3_ast y_squared = f.square(y);
+            Z3_ast distinct[] = {y, v};
+            f.add(Z3_mk_le(f.ctx, num(1), v));
+            f.add(Z3_mk_le(f.ctx, v, num(7)));
+            unsigned first = f.objective(v_mod_4, false);
+            unsigned second = f.objective(y_squared, false);
+            f.add(Z3_mk_distinct(f.ctx, 2, distinct));
+            f.add(Z3_mk_le(f.ctx, num(3), y));
+            f.add(Z3_mk_le(f.ctx, y, num(7)));
+            ENSURE(f.check() == Z3_L_TRUE);
+            ensure_finite_bounds(f, first, f.num(0), Z3_INT_SORT);
+            ensure_finite_bounds(f, second, f.num(9), Z3_INT_SORT);
+            ensure_model_value(f, v_mod_4, num(0));
+            ensure_model_value(f, y_squared, num(9));
+        }
+        {
+            // Box: the second check returns the model of the second objective.
+            opt_fixture f("box");
+            set_seed(f);
+            Z3_sort ints = Z3_mk_int_sort(f.ctx);
+            auto num = [&](int n) { return Z3_mk_int(f.ctx, n, ints); };
+            Z3_ast y = Z3_mk_const(f.ctx, f.symbol("y"), ints);
+            Z3_ast v = Z3_mk_const(f.ctx, f.symbol("v"), ints);
+            Z3_ast factors[] = {Z3_mk_mod(f.ctx, num(1), y), y};
+            Z3_ast product = Z3_mk_mul(f.ctx, 2, factors);
+            f.add(Z3_mk_le(f.ctx, num(0), v));
+            f.add(Z3_mk_le(f.ctx, v, num(10)));
+            f.objective(product, false);
+            f.add(Z3_mk_le(f.ctx, num(-3), y));
+            f.add(Z3_mk_le(f.ctx, y, num(-2)));
+            f.objective(product, true);
+            ENSURE(f.check() == Z3_L_TRUE);
+            ensure_model_value(f, product, num(-3));
+            ENSURE(f.check() == Z3_L_TRUE);
+            ensure_model_value(f, product, num(-2));
+        }
+    }
+}
+
+// An initial value is a hint. It must not move a variable out of its bounds, and a
+// feasible one must become the value of the variable, not be added to its value.
+static void tst_initial_value() {
+    for (unsigned arith_solver : {2u, 6u})
+    for (int hint : {7, 0, 20}) {
+        // The maximum of x with 7 <= x <= 11 and 4*x <= 31 is 31/4.
+        opt_fixture f;
+        Z3_params p = Z3_mk_params(f.ctx);
+        Z3_params_inc_ref(f.ctx, p);
+        Z3_params_set_uint(f.ctx, p, f.symbol("smt.arith.solver"), arith_solver);
+        Z3_optimize_set_params(f.ctx, f.opt, p);
+        ENSURE(Z3_get_error_code(f.ctx) == Z3_OK);
+        Z3_params_dec_ref(f.ctx, p);
+        Z3_ast x = f.real("x");
+        Z3_ast product[] = {f.num(4), x};
+        f.add(Z3_mk_ge(f.ctx, x, f.num(7)));
+        f.add(Z3_mk_le(f.ctx, x, f.num(11)));
+        f.add(Z3_mk_le(f.ctx, Z3_mk_mul(f.ctx, 2, product), f.num(31)));
+        unsigned h = f.objective(x, true);
+        Z3_optimize_set_initial_value(f.ctx, f.opt, x, f.num(hint));
+        ENSURE(Z3_get_error_code(f.ctx) == Z3_OK);
+        ENSURE(f.check() == Z3_L_TRUE);
+        ensure_finite_bounds(f, h, f.num(31, 4));
+        ensure_model_value(f, x, f.num(31, 4));
+    }
+}
+
+// An initial value can move basic variables out of their bounds. It must not
+// change the answer, and the model must satisfy the assertions.
+static void tst_initial_value_basic_bounds() {
+    auto eval = [](char const* script) {
+        Z3_config cfg = Z3_mk_config();
+        Z3_context ctx = Z3_mk_context(cfg);
+        Z3_del_config(cfg);
+        std::string result = Z3_eval_smtlib2_string(ctx, script);
+        Z3_del_context(ctx);
+        return result;
+    };
+    ENSURE(eval(R"(
+        (set-logic QF_LIA)
+        (declare-const x6 Int)
+        (declare-const x Int)
+        (assert (< x6 6039487805))
+        (assert (< (+ (* 13 x) (* x6 (- 1))) x6))
+        (maximize (+ x x6))
+        (maximize x6)
+        (set-initial-value x 0)
+        (check-sat)
+        (eval (and (< x6 6039487805) (< (+ (* 13 x) (* x6 (- 1))) x6)))
+        (eval x6)
+    )") == "sat\ntrue\n6039487804\n");
+    ENSURE(eval(R"(
+        (set-logic QF_LIA)
+        (declare-const x Int)
+        (declare-const y Int)
+        (declare-const k Int)
+        (assert (= y (+ (* 11 k) 5)))
+        (assert (<= (+ (* 2 x) (* 11 y)) (- 93)))
+        (assert (>= y (- 192)))
+        (maximize (+ (* 11 x) (* 7 y)))
+        (set-initial-value k 5)
+        (check-sat)
+        (eval (and (= y (+ (* 11 k) 5)) (<= (+ (* 2 x) (* 11 y)) (- 93)) (>= y (- 192))))
+        (eval (+ (* 11 x) (* 7 y)))
+    )") == "sat\ntrue\n9220\n");
+    ENSURE(eval(R"(
+        (set-logic QF_LRA)
+        (declare-const x Real)
+        (declare-const y Real)
+        (assert (<= (+ x y) 1))
+        (set-initial-value x 5.0)
+        (check-sat)
+        (push)
+        (check-sat)
+        (eval (<= (+ x y) 1))
+    )") == "sat\nsat\ntrue\n");
+}
+
 static void tst_min_max_ite_sums() {
     struct test_case {
         char const* constraints;
@@ -2571,6 +2825,48 @@ static void tst_min_max_ite_sums() {
     }
 }
 
+// MaxLex asserts the soft constraints that hold in the model of the last check.
+// The solver drops this model then, so MaxLex must keep it as the result.
+static void tst_maxlex_model() {
+    {
+        // x and y are optimized before n.
+        opt_fixture f;
+        Z3_sort ints = Z3_mk_int_sort(f.ctx);
+        Z3_ast x = Z3_mk_const(f.ctx, f.symbol("x"), ints);
+        Z3_ast y = Z3_mk_const(f.ctx, f.symbol("y"), ints);
+        Z3_ast n = Z3_mk_const(f.ctx, f.symbol("n"), ints);
+        f.add(Z3_mk_ge(f.ctx, x, Z3_mk_int(f.ctx, 50, ints)));
+        f.add(Z3_mk_ge(f.ctx, y, Z3_mk_int(f.ctx, 2, ints)));
+        f.add(Z3_mk_ge(f.ctx, n, Z3_mk_int(f.ctx, 0, ints)));
+        f.add(Z3_mk_le(f.ctx, n, Z3_mk_int(f.ctx, 5, ints)));
+        f.objective(x, false);
+        f.objective(y, false);
+        unsigned h = f.objective(n);
+        Z3_optimize_assert_soft(f.ctx, f.opt, Z3_mk_le(f.ctx, x, Z3_mk_int(f.ctx, 100, ints)), "1", nullptr);
+        ENSURE(f.check() == Z3_L_TRUE);
+        ensure_finite_bounds(f, h, f.num(5), Z3_INT_SORT);
+        ensure_model_value(f, n, f.num(5));
+    }
+    // a and b are not both true. The first group costs 1, and in the second
+    // group a can hold; with refuted, its other constraint cannot.
+    for (bool refuted : {false, true}) {
+        opt_fixture f;
+        Z3_sort bools = Z3_mk_bool_sort(f.ctx);
+        Z3_ast a = Z3_mk_const(f.ctx, f.symbol("a"), bools);
+        Z3_ast b = Z3_mk_const(f.ctx, f.symbol("b"), bools);
+        Z3_ast both[] = {a, b};
+        Z3_ast one_false[] = {Z3_mk_not(f.ctx, a), Z3_mk_not(f.ctx, b)};
+        f.add(Z3_mk_or(f.ctx, 2, one_false));
+        Z3_optimize_assert_soft(f.ctx, f.opt, Z3_mk_and(f.ctx, 2, both), "1", f.symbol("first"));
+        unsigned second = Z3_optimize_assert_soft(f.ctx, f.opt, a, "2", f.symbol("second"));
+        if (refuted)
+            Z3_optimize_assert_soft(f.ctx, f.opt, Z3_mk_and(f.ctx, 2, both), "1", f.symbol("second"));
+        ENSURE(f.check() == Z3_L_TRUE);
+        ensure_finite_bounds(f, second, f.num(refuted), Z3_INT_SORT);
+        ensure_model_value(f, Z3_mk_ite(f.ctx, a, f.num(1), f.num(0)), f.num(1));
+    }
+}
+
 // A cardinality constraint over the soft literals has an integral linear
 // relaxation, so the relaxation bound n - k meets the first rounded
 // assignment. A vertex cover of K4 has relaxation bound 2 and optimum 3, so
@@ -2614,6 +2910,30 @@ static void tst_maxsmt_lp_relaxation() {
             ENSURE(f.check() == Z3_L_TRUE);
             ensure_finite_bounds(f, cost, f.num(3), Z3_INT_SORT);
         }
+    }
+}
+
+// Three constants of a type with two values are not pairwise distinct. Only the
+// soft constraints use the type, so the solver must learn about its theory from them.
+static void tst_soft_equalities() {
+    for (bool record : {false, true}) {
+        opt_fixture f;
+        Z3_symbol names[] = {f.symbol("red"), f.symbol("green")};
+        Z3_func_decl values[2], testers[2], mk, get;
+        Z3_sort bools = Z3_mk_bool_sort(f.ctx);
+        Z3_sort s = record ? Z3_mk_tuple_sort(f.ctx, f.symbol("box"), 1, names, &bools, &mk, &get)
+                           : Z3_mk_enumeration_sort(f.ctx, f.symbol("color"), 2, names, values, testers);
+        Z3_ast a = Z3_mk_const(f.ctx, f.symbol("a"), s);
+        Z3_ast b = Z3_mk_const(f.ctx, f.symbol("b"), s);
+        Z3_ast c = Z3_mk_const(f.ctx, f.symbol("c"), s);
+        Z3_ast x = f.real("x");
+        f.add(Z3_mk_le(f.ctx, x, f.num(3)));
+        f.objective(x);
+        unsigned cost = 0;
+        for (Z3_ast e : {Z3_mk_eq(f.ctx, a, b), Z3_mk_eq(f.ctx, a, c), Z3_mk_eq(f.ctx, b, c)})
+            cost = Z3_optimize_assert_soft(f.ctx, f.opt, Z3_mk_not(f.ctx, e), "1", f.symbol("cost"));
+        ENSURE(f.check() == Z3_L_TRUE);
+        ensure_finite_bounds(f, cost, f.num(1), Z3_INT_SORT);
     }
 }
 
@@ -2736,6 +3056,74 @@ static void tst_bitvector_bounds() {
     }
 }
 
+// Only (a,b,c,d) = (1,0,4,2) is feasible. The model gives 2*5 + 252,
+// but a missed BV round-trip merge used to give an optimum of 260.
+static void tst_bv_roundtrip_bound() {
+    std::istringstream input(R"(
+(set-logic ALL)
+(define-fun f ((x Int) (y Int) (z Int)) Int
+  (let ((a ((_ int2bv 8) x)) (b ((_ int2bv 8) y)) (c ((_ int2bv 8) z)))
+    (let ((d (bvadd (bvor a b) c)))
+      (let ((q (bvsmod (bvnot (bvadd a b)) (ite (= d #x00) #x01 d))))
+        (bv2nat (bvadd (bvor q c) (bvnot a)))))))
+
+(declare-const a Int)
+(declare-const b Int)
+(declare-const c Int) (assert (<= 0 c 5))
+(declare-const d Int)
+(declare-const u Int) (assert (<= 0 u 5))
+(declare-const v Int) (assert (<= 0 v 255))
+(assert (exists ((k Int)) (and (or (= k 1) (= k 2)) (= (+ a k) d))))
+(assert (= u (f a b c)))
+(assert (= v (f c d a)))
+
+(define-fun row ((a Int) (b Int) (c Int) (x Int) (y Int) (z Int)) Bool
+  (and (= a x) (= b y) (= c z)))
+(assert (or (row a b c 0 0 0) (row a b c 0 1 2) (row a b c 1 0 4) (row a b c 2 0 2)
+            (row a b c 3 3 2) (row a b c 4 0 3) (row a b c 4 2 1) (row a b c 4 4 4)))
+(assert (or (row c d a 0 0 0) (row c d a 0 1 2) (row c d a 3 3 2)
+            (row c d a 4 0 3) (row c d a 4 2 1) (row c d a 4 4 4)))
+
+(declare-const obj Int)
+(assert (= obj (+ u u v)))
+(minimize obj)
+(check-sat)
+)");
+    std::ostringstream output;
+    cmd_context cmd(false);
+    cmd.set_regular_stream(output);
+    // Match the SMT-LIB shell's solver setup to reproduce the missed merge.
+    cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+    install_opt_cmds(cmd);
+    ENSURE(parse_smt2_commands(cmd, input));
+    auto* result = cmd.get_check_sat_result();
+    ENSURE(result && result->status() == l_true);
+    auto& opt = dynamic_cast<opt::context&>(*cmd.get_opt());
+    expr_ref expected(arith_util(cmd.m()).mk_int(262), cmd.m());
+    model_ref mdl;
+    result->get_model(mdl);
+    ENSURE(mdl && (*mdl)(opt.get_objective(0)) == expected);
+    ENSURE(opt.get_lower(0) == expected);
+    ENSURE(opt.get_upper(0) == expected);
+
+}
+// The initial value of a bit-vector is passed on to its bits. Several constants and values make the list of values grow.
+static void tst_bitvector_initial_values() {
+    for (unsigned size : {1u, 4u, 32u}) {
+        opt_fixture f;
+        Z3_sort bv = Z3_mk_bv_sort(f.ctx, size);
+        for (char const* name : {"x", "y", "z", "w"}) {
+            Z3_ast x = Z3_mk_const(f.ctx, f.symbol(name), bv);
+            f.add(Z3_mk_bvugt(f.ctx, x, Z3_mk_unsigned_int(f.ctx, 0, bv)));
+            Z3_optimize_set_initial_value(f.ctx, f.opt, x, Z3_mk_unsigned_int(f.ctx, 1, bv));
+            ENSURE(Z3_get_error_code(f.ctx) == Z3_OK);
+        }
+        ENSURE(f.check() == Z3_L_TRUE);
+        f.add(Z3_mk_eq(f.ctx, Z3_mk_const(f.ctx, f.symbol("x"), bv), Z3_mk_unsigned_int(f.ctx, 0, bv)));
+        ENSURE(f.check() == Z3_L_FALSE);
+    }
+}
+
 }
 
 // Run all the optimization tests defined above.
@@ -2759,6 +3147,8 @@ void tst_opt_bounds() {
     tst_geometric_step();
     std::cout << "opt_bounds: signed algebraic optima and offsets\n";
     tst_signed_offsets();
+    tst_ufidl_offset_objective();
+    tst_ufidl_scaled_objective();
     std::cout << "opt_bounds: lexicographic and box handles\n";
     tst_multiobjective(false);
     tst_multiobjective(true);
@@ -2776,9 +3166,15 @@ void tst_opt_bounds() {
     tst_bounded_product_curve();
     std::cout << "opt_bounds: linear relaxation bounds for MaxSMT\n";
     tst_maxsmt_lp_relaxation();
+    tst_maxlex_model();
     tst_bounded_integer_ite();
+    tst_soft_equalities();
     tst_maxsmt_mutex_existing_disjunction();
+    tst_initial_value();
+    tst_initial_value_basic_bounds();
     tst_min_max_ite_sums();
+    std::cout << "opt_bounds: models that reach the reported optimum\n";
+    tst_model_reaches_optimum();
     std::cout << "opt_bounds: finite open bounds and polynomial objectives\n";
     tst_open_bounds();
     tst_open_polynomial_objectives();
@@ -2803,8 +3199,12 @@ void tst_opt_bounds() {
     tst_nested_objective();
     tst_rational_bounds();
     tst_infinity_and_epsilon();
+    tst_strict_optimum_with_assumption();
     tst_lex_epsilon_bounds();
+    tst_strict_bound_models();
     tst_symba_bounds();
     tst_symba_boolean_equality_bounds();
     tst_bitvector_bounds();
+    tst_bv_roundtrip_bound();
+    tst_bitvector_initial_values();
 }

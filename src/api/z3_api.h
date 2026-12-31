@@ -5840,15 +5840,13 @@ extern "C" {
        If \c model_completion is \c true, then Z3 will assign an interpretation for any constant or function that does
        not have an interpretation in \c m. These constants and functions were essentially don't cares.
 
-       If \c model_completion is \c false, then Z3 will not assign interpretations to constants for functions that do
-       not have interpretations in \c m. Evaluation behaves as the identify function in this case.
+       If \c model_completion is \c false, then Z3 leaves uninterpreted constants and
+       functions without interpretations unchanged. With \ccode{model.partial=true},
+       evaluation also preserves undefined theory operations not interpreted by \c m.
 
        The evaluation may fail for the following reasons:
 
        - \c t contains a quantifier.
-
-       - the model \c m is partial, that is, it doesn't have a complete interpretation for uninterpreted functions.
-       That is, the option \ccode{MODEL_PARTIAL=true} was used.
 
        - \c t is type incorrect.
 
@@ -6633,8 +6631,14 @@ extern "C" {
 
     /**
        \brief Convert a model of the formulas of a goal to a model of an original goal.
-       The model may be null, in which case the returned model is valid if the goal was
-       established satisfiable.
+       The model may be null, in which case conversion starts from an empty model.
+       The goal must have model generation enabled; otherwise this function returns
+       null and sets the error code to \c Z3_INVALID_ARG. The \c produce-model
+       probe can be used to query whether model generation is enabled for a goal.
+       With \ccode{model.partial=true}, generic model converters leave missing
+       subgoal symbols unresolved. This can expose reconstruction expressions
+       before solving the subgoal, but the result is not necessarily a satisfying
+       model and describes only the reconstruction chosen by the tactic.
 
        When using this feature it is advisable to set the parameter \c model.compact to \c false.
        It is by default true, which erases variables created by the solver from models.
@@ -7759,7 +7763,8 @@ extern "C" {
        cuber (on a different solver object) for further recursive cubing. 
 
        The last argument is a backtracking level. It instructs the cube process to backtrack below
-       the indicated level for the next cube.
+       the indicated level for the next cube. The level 0 starts a new enumeration of cubes,
+       and \c UINT_MAX goes on with the next cube.
        
        def_API('Z3_solver_cube', AST_VECTOR, (_in(CONTEXT), _in(SOLVER), _in(AST_VECTOR), _in(UINT)))
     */

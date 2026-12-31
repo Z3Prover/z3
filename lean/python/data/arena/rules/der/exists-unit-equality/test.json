@@ -1,0 +1,5 @@
+{
+ "rule": "der",
+ "description": "A unit existential equality reduces directly to true under an outer negation.",
+ "expect": {}
+}

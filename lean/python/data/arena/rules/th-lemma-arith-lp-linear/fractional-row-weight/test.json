@@ -1,0 +1,5 @@
+{
+ "rule": "th-lemma arith lp-linear",
+ "description": "Real row variant: a nonintegral multiplier on an lp-input bound uses the same row-conflict path.",
+ "expect": {"scripts": {"Bool, empty": "ACCEPT"}}
+}

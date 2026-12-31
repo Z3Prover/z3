@@ -881,6 +881,34 @@ public:
             m_mpz_manager.del(x);
             m_mpz_manager.del(y);                
         }
+        else if (is_app_of(n, m_bv_util.get_fid(), OP_BUMUL_NO_OVFL) ||
+                 is_app_of(n, m_bv_util.get_fid(), OP_BUMUL_OVFL) ||
+                 is_app_of(n, m_bv_util.get_fid(), OP_BSMUL_NO_OVFL) ||
+                 is_app_of(n, m_bv_util.get_fid(), OP_BSMUL_NO_UDFL) ||
+                 is_app_of(n, m_bv_util.get_fid(), OP_BSMUL_OVFL)) {
+            if (m_mpz_manager.is_one(get_value(n)) != negated)
+                res = 1.0;
+            else {
+                app* a = to_app(n);
+                auto k = a->get_decl_kind();
+                bool overflow = k == OP_BUMUL_OVFL || k == OP_BSMUL_OVFL;
+                if (overflow != negated) {
+                    unsigned width = m_bv_util.get_bv_size(a->get_arg(0));
+                    rational modulus(m_powers(width));
+                    rational x(get_value(a->get_arg(0))), y(get_value(a->get_arg(1)));
+                    if (k != OP_BUMUL_OVFL && k != OP_BUMUL_NO_OVFL) {
+                        rational half(m_powers(width - 1));
+                        if (x >= half)
+                            x -= modulus;
+                        if (y >= half)
+                            y -= modulus;
+                    }
+                    // Offset both magnitudes to reward progress even when one operand is zero.
+                    rational progress = ((abs(x) + 1) / modulus) * ((abs(y) + 1) / modulus);
+                    res = 0.5 * progress.get_double();
+                }
+            }
+        }
         else if (m_manager.is_not(n)) {                
             app * a = to_app(n);
             SASSERT(a->get_num_args() == 1);

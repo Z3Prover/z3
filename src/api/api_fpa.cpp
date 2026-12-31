@@ -169,6 +169,8 @@ extern "C" {
             SET_ERROR_CODE(Z3_INVALID_ARG, "ebits should be at least 2, sbits at least 3");
             RETURN_Z3(nullptr);
         }
+        CHECK_INT_PARAM(ebits, nullptr);
+        CHECK_INT_PARAM(sbits, nullptr);
         api::context * ctx = mk_c(c);
         sort * s = ctx->fpautil().mk_float_sort(ebits, sbits);
         ctx->save_ast_trail(s);
@@ -828,6 +830,7 @@ extern "C" {
         Z3_TRY;
         LOG_Z3_mk_fpa_to_ubv(c, rm, t, sz);
         RESET_ERROR_CODE();
+        CHECK_INT_PARAM(sz, nullptr);
         if (!is_rm(c, rm) || !is_fp(c, t)) {
             SET_ERROR_CODE(Z3_INVALID_ARG, "rm and float sorts expected");
             RETURN_Z3(nullptr);
@@ -843,6 +846,7 @@ extern "C" {
         Z3_TRY;
         LOG_Z3_mk_fpa_to_sbv(c, rm, t, sz);
         RESET_ERROR_CODE();
+        CHECK_INT_PARAM(sz, nullptr);
         if (!is_rm(c, rm) || !is_fp(c, t)) {
             SET_ERROR_CODE(Z3_INVALID_ARG, "rm and float sorts expected");
             RETURN_Z3(nullptr);

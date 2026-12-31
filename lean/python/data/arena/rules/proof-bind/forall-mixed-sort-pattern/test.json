@@ -1,0 +1,5 @@
+{
+ "rule": "proof-bind",
+ "description": "Bind the reflexive pattern-inference proof over a mixed uninterpreted and Boolean binder list.",
+ "expect": {}
+}

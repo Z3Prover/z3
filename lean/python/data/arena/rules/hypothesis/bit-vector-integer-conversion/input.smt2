@@ -1,0 +1,5 @@
+(declare-const x (_ BitVec 2))
+(declare-const n Int)
+(assert (= n (ubv_to_int x)))
+(assert (or (< n 0) (>= n 4)))
+(check-sat)

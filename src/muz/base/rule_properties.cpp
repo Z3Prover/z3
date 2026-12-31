@@ -28,7 +28,7 @@ Notes:
 using namespace datalog;
 rule_properties::rule_properties(ast_manager & m, rule_manager& rm, context& ctx, i_expr_pred& p): 
     m(m), rm(rm), m_ctx(ctx), m_is_predicate(p), 
-    m_dt(m), m_dl(m), m_a(m), m_bv(m), m_ar(m), m_rec(m), 
+    m_dt(m), m_dl(m), m_a(m), m_bv(m), m_rec(m), 
     m_generate_proof(false), m_collected(false), m_is_monotone(true) {}
 
 void rule_properties::collect(rule_set const& rules) {
@@ -366,8 +366,7 @@ bool rule_properties::evaluates_to_numeral(expr * n, rational& val) {
 
 
 void rule_properties::check_sort(sort* s) {
-    sort_size sz = s->get_num_elements();
-    if (m_ar.is_array(s) || (!sz.is_finite() && !m_dl.is_rule_sort(s))) {
+    if (!m_dl.is_numeral_sort(s) && !m_dl.is_rule_sort(s)) {
         m_inf_sort.push_back(m_rule);
     }
 }

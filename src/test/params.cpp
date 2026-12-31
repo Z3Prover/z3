@@ -14,6 +14,10 @@ Abstract:
 #include "util/rational.h"
 #include "util/gparams.h"
 #include "util/debug.h"
+#include "ast/reg_decl_plugins.h"
+#include "cmd_context/cmd_context.h"
+#include "parsers/smt2/smt2parser.h"
+#include "api/z3.h"
 #include <cstring>
 #include <sstream>
 #include <string>
@@ -181,10 +185,59 @@ static void tst_copy_entry() {
     ENSURE(src.is_default("flat") && src.size() == 3);
 }
 
+// set-option in a cmd_context updates global parameters only while the context lives (see #12466).
+static void tst_cmd_context_restores_gparams() {
+    gparams::reset();
+    gparams::set("smt.random_seed", "7");
+    {
+        ast_manager m;
+        reg_decl_plugins(m);
+        cmd_context cmd(false, &m);
+        std::istringstream is(
+            "(set-option :sat.euf true)"
+            "(set-option :tactic.default_tactic smt)"
+            "(set-option :smt.random_seed 9)"
+            "(set-option :smt.random-seed 11)"
+            "(set-option :sat.restart.margin 1.1234567890123)");
+        ENSURE(parse_smt2_commands(cmd, is));
+        ENSURE(gparams::get_value("sat.euf") == "true");
+        ENSURE(gparams::get_value("smt.random_seed") == "11");
+        // a parameter the context set before is restored exactly by a nested context
+        {
+            cmd_context inner(false, &m);
+            std::istringstream is2("(set-option :sat.restart.margin 2.0)");
+            ENSURE(parse_smt2_commands(inner, is2));
+        }
+        std::string value;
+        ENSURE(gparams::get_explicit_value("sat.restart.margin", value));
+        ENSURE(std::stod(value) == 1.1234567890123);
+    }
+    std::string value;
+    // parameters that were not set before are unset again, not set to their defaults
+    ENSURE(!gparams::get_explicit_value("sat.euf", value));
+    ENSURE(!gparams::get_explicit_value("tactic.default_tactic", value));
+    ENSURE(!gparams::get_explicit_value("sat.restart.margin", value));
+    ENSURE(gparams::get_explicit_value("smt.random_seed", value) && value == "7");
+    // the same applies to the command context of Z3_eval_smtlib2_string
+    Z3_context ctx = Z3_mk_context(nullptr);
+    Z3_eval_smtlib2_string(ctx, "(set-option :sat.euf true)");
+    ENSURE(gparams::get_value("sat.euf") == "true");
+    Z3_del_context(ctx);
+    ENSURE(!gparams::get_explicit_value("sat.euf", value));
+    // options set by parsing into a solver keep applying after parsing
+    ctx = Z3_mk_context(nullptr);
+    Z3_ast_vector v = Z3_parse_smtlib2_string(ctx, "(set-option :sat.euf true)", 0, nullptr, nullptr, 0, nullptr, nullptr);
+    ENSURE(v != nullptr);
+    ENSURE(gparams::get_value("sat.euf") == "true");
+    Z3_del_context(ctx);
+    gparams::reset();
+}
+
 void tst_params() {
     tst_set_default();
     tst_append();
     tst_fallback();
     tst_copy_entry();
     tst_gparams_reset_keeps_modules();
+    tst_cmd_context_restores_gparams();
 }

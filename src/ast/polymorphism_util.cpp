@@ -50,7 +50,11 @@ namespace polymorphism {
             else
                 ps.push_back(p);
         }
-        sort_info si(s->get_family_id(), s->get_decl_kind(), n, ps.data(), s->private_parameters());
+        // The size depends on the new parameters, so the plugin has to compute it.
+        // Keep the name: the plugin calls (Seq Unicode) String, and match and unify compare names.
+        sort_ref t(m.mk_sort(s->get_family_id(), s->get_decl_kind(), n, ps.data()), m);
+        sort_size sz = t ? t->get_num_elements() : sort_size::mk_infinite();
+        sort_info si(s->get_family_id(), s->get_decl_kind(), sz, n, ps.data(), s->private_parameters());
         return sort_ref(m.mk_sort(s->get_name(), si), m);
     }
     

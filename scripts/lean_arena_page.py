@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
-"""Render the public Lean Arena page from a nightly run's merged rule records."""
+"""Render the public Lean Arena page, lean-arena.html, from the recorded lean/arena/results.json."""
 
 import argparse
+from collections import Counter
 from datetime import datetime, timezone
 from html import escape
+import json
 from math import cos, pi, sin
 from pathlib import Path
+import re
 
-from lean_proof_summary import ARENA_COLUMNS, arena_results, arena_rule_label, read_records
+from lean_proof_summary import ARENA_COLUMNS, arena_results
 
 
 COLORS = {
@@ -19,6 +22,15 @@ COLORS = {
     "NO CASE": "none",
     "N/A": "#4b5563",
 }
+
+
+def link(content, revision, rule, test=None, label=None):
+    """content as a link to a rule's directory of unit tests, or to one unit test's. label is the
+    accessible name of a link without text."""
+    path = "/".join([rule["slug"]] + ([test["name"]] if test else []))
+    url = f"https://github.com/Z3Prover/z3/tree/{revision}/lean/python/data/arena/rules/{path}"
+    name = f' aria-label="{escape(label)}"' if label else ""
+    return f'<a href="{escape(url)}"{name}>{content}</a>'
 
 
 def case_status(test, route):
@@ -34,62 +46,201 @@ def case_status(test, route):
     return None
 
 
-def rule_graphic(rule):
+def acceptance(test):
+    """How much of a case Lean accepts: "all" of its checked steps on every route that applies,
+    "some", or "none". Independent of what its test.json expects."""
+    states = {case_status(test, route) for route in ("scripts", "verified")} - {None}
+    if states == {"ACCEPT"}:
+        return "all"
+    return "some" if states & {"ACCEPT", "PARTIAL"} else "none"
+
+
+# What the messages of the refused steps mean. A message without an entry is shown as it is.
+GAPS = [
+    (r"^quantified formulas:", "Quantified formulas (\u2200, \u2203) cannot be stated in Lean yet"),
+    (r"^equisatisfiability \(~\):", "Steps that only preserve satisfiability (~), such as the introduction of "
+                                    "Skolem functions, cannot be stated in Lean yet"),
+    (r"^the entry lists no literals:", "The clause of a quantifier instance is only inside its hint, which is not read yet"),
+    (r"^unsupported sort: BitVec", "Steps over bit-vectors of this form are not supported"),
+    (r"^th-lemma without a replayable theory hint: array", "Array lemmas of the older proof format have no hint to replay"),
+    (r"^unsupported term congruence", "Congruence over this kind of term, such as an array read, is not supported"),
+    (r"^the cut-out step is not valid SMT-LIB:", "The step uses symbols internal to Z3, so it cannot be tested by itself"),
+]
+REJECTED = "A step of Z3 was rejected, not just unsupported: possibly a defect of the exporter or the checker"
+ONE_ROUTE = "Checked by the Lean scripts only: the verified checker does not read these steps of the older proof format yet"
+UNTESTED = "No case makes Z3 use the rule yet, so nothing is known"
+
+
+def gap(result):
+    """Why a route did not accept a step, in words."""
+    if result["outcome"] != "UNSUPPORTED":
+        return REJECTED
+    detail = result.get("detail") or "Unsupported, without a reason"
+    return next((text for pattern, text in GAPS if re.search(pattern, detail)), detail[:200])
+
+
+def gaps(records):
+    """[(gap, rules without any accepted step, rules with some)], the gaps of most rules first. A
+    step is a gap when no route accepts it; its reason is the verified checker's if that ran."""
+    found = {}
+    for rule in records:
+        reasons, accepted = set(), False
+        for step in rule.get("instances", ()):
+            routes = [route for route in (step.get("verified"), step) if route and route.get("outcome")]
+            if any(route["outcome"] == "ACCEPTED" for route in routes):
+                accepted = True
+            elif routes and routes[0]["outcome"] != "SKIPPED":
+                reasons.add(gap(routes[0]))
+        for reason in reasons:
+            found.setdefault(reason, ([], []))[accepted].append(rule)
+    rows = sorted(((reason, *rules) for reason, rules in found.items()),
+                  key=lambda row: (-len(row[1]) - len(row[2]), row[0]))
+    one_route = [rule for rule in records if rule["verified"] == "N/A" and rule["status"] in ("ACCEPT", "PARTIAL")]
+    untested = [rule for rule in records if not rule["tests"]]
+    return rows + [row for row in ((ONE_ROUTE, [], one_route), (UNTESTED, untested, [])) if row[1] or row[2]]
+
+
+def gap_table(records, revision):
+    def names(rules):
+        labels = [f'<code>{escape(rule["key"])}</code>' for rule in rules]
+        return ", ".join(link(label, revision, rule) if rule["tests"] else label
+                         for label, rule in zip(labels, rules)) or "-"
+
+    rows = [f'<tr><th scope="row">{escape(reason)}</th><td>{names(none)}</td><td>{names(some)}</td></tr>'
+            for reason, none, some in gaps(records)]
+    if not rows:
+        return ""
+    return f"""<h2>What Lean cannot check yet</h2>
+<p>Grouped by the reason recorded for each refused step. A rule can have more than one gap.</p>
+<div class="results">
+<table class="gaps">
+<thead><tr><th scope="col">Gap</th><th scope="col">Rules with no accepted step</th>
+<th scope="col">Rules with some accepted steps</th></tr></thead>
+<tbody>
+{chr(10).join(rows)}
+</tbody>
+</table>
+</div>
+<h2>Results by rule</h2>"""
+
+
+def missed_banner(records, revision):
+    """A banner that names the cases that missed their expectations, or nothing if there are none."""
+    missed = [(rule, test) for rule in records for test in rule["tests"] if test["problems"]]
+    if not missed:
+        return ""
+    names = "\n".join(f'<li>{link(escape(rule["key"] + ": " + test["name"]), revision, rule, test)}</li>'
+                      for rule, test in missed)
+    count = "1 case" if len(missed) == 1 else f"{len(missed)} cases"
+    return f"""<div class="missed">
+<strong>{count} missed expectations</strong>, marked with a red ring below:
+<ul>
+{names}
+</ul>
+</div>
+"""
+
+
+def rule_graphic(rule, revision):
     key = escape(rule["key"])
     scripts, verified = rule["status"], rule["verified"]
     label = f"{key}: Lean scripts {scripts}, verified checker {verified}"
+    core = []
     parts = [f'<li class="rule" data-rule="{key}"><svg width="64" height="62" viewBox="0 0 64 62" '
-             f'role="img" aria-label="{label}"><title>{label}</title>']
+             f'role="group" aria-label="{label}"><title>{label}</title>']
     if scripts == "NO CASE" and verified in ("NO CASE", "N/A"):
-        parts.append('<circle cx="32" cy="31" r="15" fill="none" stroke="#9ca3af" stroke-dasharray="3 3"/>')
+        core.append('<circle cx="32" cy="31" r="15" fill="none" stroke="#9ca3af" stroke-dasharray="3 3"/>')
     else:
-        parts.extend(
+        core.extend(
             f'<path d="M32 16a15 15 0 0 {sweep} 0 30Z" fill="{COLORS[status]}"/>'
             for sweep, status in enumerate((scripts, verified))
         )
-        parts.append('<circle cx="32" cy="31" r="15" fill="none" stroke="#9ca3af" stroke-width=".75"/>')
-        parts.append('<path d="M32 16v30" stroke="#111827"/>')
+        core.append('<circle cx="32" cy="31" r="15" fill="none" stroke="#9ca3af" stroke-width=".75"/>')
+        core.append('<path d="M32 16v30" stroke="#111827"/>')
+    core = "".join(core)
+    parts.append(link(core, revision, rule, label=f"Tests of {rule['key']}") if rule["tests"] else core)
     for route, side, name in (("scripts", -1, "Lean scripts"), ("verified", 1, "Verified checker")):
-        dots = [(i, status, test["problems"]) for i, test in enumerate(rule["tests"], 1)
+        dots = [(i, status, test) for i, test in enumerate(rule["tests"], 1)
                 if (status := case_status(test, route))]
-        for n, (i, status, problems) in enumerate(dots):
+        # A transparent target reaches at most halfway to the next dot.
+        target = min(4, 22 * sin(pi / (2 * len(dots)))) if dots else 0
+        for n, (i, status, test) in enumerate(dots):
             angle = pi * ((n + .5) / len(dots) - .5)
             x, y = 32 + side * 22 * cos(angle), 31 + 22 * sin(angle)
-            stroke = ' stroke="white"' if problems else ""
-            note = "; expectations not met" if problems else ""
-            parts.append(f'<circle cx="{x:.2f}" cy="{y:.2f}" r="2" fill="{COLORS[status]}"{stroke}>'
-                         f'<title>Case {i}, {name}: {status}{note}</title></circle>')
-    parts.append(f'</svg><code>{escape(arena_rule_label(rule["key"], rule["group"]))}</code></li>')
+            radius, ring = 2, ""
+            if test["problems"]:
+                radius = 3
+                ring = f'<circle cx="{x:.2f}" cy="{y:.2f}" r="5" fill="none" stroke="#ef4444" stroke-width="1.5"/>'
+            note = "; expectations not met" if test["problems"] else ""
+            case = f'Case {i} ({test["name"]}), {name}: {status}{note}'
+            parts.append(link(f'<g><title>{escape(case)}</title><circle cx="{x:.2f}" cy="{y:.2f}" r="{target:.2f}" fill-opacity="0"/>'
+                              f'<circle cx="{x:.2f}" cy="{y:.2f}" r="{radius}" fill="{COLORS[status]}"/>{ring}</g>',
+                              revision, rule, test, case))
+    label = f"<code>{key}</code>"
+    parts.append(f'</svg>{link(label, revision, rule) if rule["tests"] else label}</li>')
     return "".join(parts)
 
 
-def coverage_graphic(records):
-    groups = {}
-    for rule in records:
-        groups.setdefault(rule["group"], []).append(rule)
-    panels = []
-    for group, rules in groups.items():
-        wide = " wide" if len(rules) > 12 else ""
-        panels.append(f'<div class="rule-group{wide}"><h2>{escape(group)}</h2><ul>'
-                      + "".join(rule_graphic(rule) for rule in rules) + "</ul></div>")
-    return '<figure class="coverage" aria-label="Inference rule coverage graphic">\n' + "\n".join(panels) + "\n</figure>"
+def coverage_graphic(records, revision):
+    return ('<figure class="coverage" aria-label="Unit tests by inference rule"><ul>\n'
+            + "\n".join(rule_graphic(rule, revision) for rule in records) + "\n</ul></figure>")
 
 
-def page(records, revision, run_id, date):
-    results = arena_results(records)
-    if not results:
-        raise ValueError("the Lean Arena run has no per-rule results")
+def benchmark_section(benchmarks, records, revision):
+    """The graphs of benchmarks.json: the rules in the verified proofs of whole benchmarks."""
+    if not benchmarks:
+        return ""
+    tests = {rule["key"]: f"https://github.com/Z3Prover/z3/tree/{revision}/lean/python/data/arena/rules/{rule['slug']}"
+             for rule in records if rule["tests"]}
+    data = json.dumps(dict(formats=benchmarks["formats"], labels=benchmarks.get("labels", {}), tests=tests), ensure_ascii=False).replace("<", "\\u003c")
+    graphs = []
+    for proofs in benchmarks["formats"]:
+        families = proofs["families"].values()
+        verified, total = sum(f["verified"] for f in families), sum(f["total"] for f in families)
+        key, title = escape(proofs["key"]), escape(proofs["title"])
+        graphs.append(f"""<h3>{title}: {verified} of {total} benchmarks verified</h3>
+<svg class="graph" id="graph-{key}" role="group" aria-label="{title}"></svg>
+<div id="details-{key}" aria-live="polite"></div>""")
+    date = datetime.fromisoformat(benchmarks["timestamp"]).astimezone(timezone.utc).strftime("%Y-%m-%d")
+    script = (Path(__file__).parent / "lean_arena_graph.js").read_text(encoding="utf-8")
+    return f"""<h2 id="benchmarks">Whole benchmarks and the rules their verified proofs use</h2>
+<p>Unlike the unit tests, these are complete SMT-LIB and F* problems, checked on {date} with Z3 revision
+<code>{escape(benchmarks["revision"][:12])}</code>. A box is a family of benchmarks, colored from red (Lean verifies none) to green (all).
+Lines show the rules in the proofs that Lean verified: a rule is closer to a family, and its line thicker, the more of the
+family's verified proofs use it. Other rules may occur in proofs that Lean cannot check yet. Lean verifies no benchmark
+of the families with a dashed border. Click a family for its benchmarks, a rule for the families that use it.</p>
+{chr(10).join(graphs)}
+<script type="application/json" id="graph-data">{data}</script>
+<script>
+{script}</script>
+"""
+
+
+def page(data, revision, benchmarks=None):
+    """The page of data, the contents of results.json at the Z3 commit revision, and of benchmarks,
+    those of benchmarks.json."""
+    records = data["rows"]
+    if not records:
+        raise ValueError("the Lean Arena results have no rules")
+    # The page shows the unit tests: a rule without one is only named, among the gaps.
+    tested = sorted((rule for rule in records if rule["tests"]), key=lambda rule: rule["key"])
+    results = arena_results(tested)
+    graphic = coverage_graphic(tested, revision)
     cases = sum(row[3] for row in results)
     passed = sum(row[2] for row in results)
-    targeted = sum(bool(row[3]) for row in results)
-    headings = "".join(f'<th scope="col">{escape(column)}</th>' for column in ARENA_COLUMNS)
+    accepted = Counter(acceptance(test) for rule in tested for test in rule["tests"])
+    columns = [column for column in ARENA_COLUMNS if column != "Group"]
+    columns.insert(1, "Accepted by Lean")
+    headings = "".join(f'<th scope="col">{escape(column)}</th>' for column in columns)
     rows = []
-    for key, group, ok, total, scripts, verified in results:
-        cells = "".join(f"<td>{escape(text)}</td>" for text in (group, f"{ok}/{total}", scripts, verified))
-        label = escape(arena_rule_label(key, group))
-        rows.append(f'<tr><th scope="row" title="{escape(key)}"><code>{label}</code></th>{cells}</tr>')
-    run_link = (f' <a href="https://github.com/Z3Prover/z3/actions/runs/{run_id}">Nightly run and logs</a>.'
-                if run_id is not None else "")
+    for rule, (key, _, ok, total, scripts, verified) in zip(tested, results):
+        ratio = f"{ok}/{total}"
+        full = sum(acceptance(test) == "all" for test in rule["tests"])
+        cells = "".join(f"<td>{text}</td>" for text in (
+            f"{full}/{total}", link(ratio, revision, rule), escape(scripts), escape(verified)))
+        rows.append(f'<tr><th scope="row"><code>{escape(key)}</code></th>{cells}</tr>')
+    date = datetime.fromisoformat(data["timestamp"]).astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    recorded = f"https://github.com/Z3Prover/z3/blob/{revision}/lean/arena/results.json"
     legend = " ".join(
         f'<span><i class="swatch" style="background:{color}"></i>{status}</span>'
         for status, color in COLORS.items() if status != "NO CASE"
@@ -102,32 +253,47 @@ def page(records, revision, run_id, date):
 <style>
   :root {{ color-scheme: light dark; }}
   body {{ font: 1rem system-ui, sans-serif; max-width: 70rem; margin: auto; padding: 1rem; }}
-  .coverage {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr));
-    gap: 1rem; margin: 0 0 1.5rem; }}
-  .rule-group {{ background: #111827; color: #e5e7eb; padding: 1rem; border-radius: .5rem; }}
-  .rule-group.wide {{ grid-column: 1 / -1; }}
-  .rule-group h2 {{ margin: 0 0 .5rem; font-size: 1rem; }}
-  .rule-group ul {{ display: grid; grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));
+  .coverage {{ background: #111827; color: #e5e7eb; padding: 1rem; margin: 0 0 1.5rem; border-radius: .5rem; }}
+  .coverage ul {{ display: grid; grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
     gap: .5rem; padding: 0; margin: 0; list-style: none; }}
   .rule {{ display: flex; flex-direction: column; align-items: center; text-align: center;
     overflow-wrap: anywhere; font-size: .8rem; }}
+  .rule a {{ color: inherit; }}
   .legend {{ display: flex; flex-wrap: wrap; gap: .75rem; }}
   .swatch {{ display: inline-block; width: .75rem; height: .75rem; margin-right: .25rem;
     border-radius: 50%; border: 1px solid GrayText; }}
+  .missed {{ background: #b91c1c; color: white; padding: 1rem; margin: 0 0 1rem; border-radius: .5rem; }}
+  .missed a {{ color: inherit; }}
+  .missed ul {{ margin: .5rem 0 0; }}
+  .graph {{ width: 100%; height: auto; background: #111827; border-radius: .5rem; }}
+  .graph text {{ font: 13px ui-monospace, monospace; fill: #e5e7eb; text-anchor: middle; pointer-events: none; }}
+  .graph .family text {{ font-weight: 700; fill: #111827; }}
+  .graph .family .note {{ font: 11px system-ui, sans-serif; }}
+  .graph .node {{ cursor: pointer; }}
+  .graph .dim {{ opacity: .1; }}
   .results {{ overflow-x: auto; }}
   table {{ width: 100%; border-collapse: collapse; }}
+  .gaps th[scope=row] {{ width: 40%; font-weight: normal; }}
+  .gaps td, .gaps th {{ vertical-align: top; }}
   th, td {{ text-align: left; padding: .5rem; border-bottom: 1px solid GrayText; }}
 </style>
 <main>
-{coverage_graphic(records)}
+{missed_banner(records, revision)}{graphic}
 <h1>Lean Arena: Z3 inference rules</h1>
-<p>Measured {escape(date)} on Z3 revision <code>{escape(revision[:12])}</code>.{run_link}</p>
-<p><strong>{passed}/{cases} cases passed</strong>, targeting {targeted} of {len(results)} catalog rules.</p>
-<p>Each disk is one inference rule: Lean scripts on the left, verified checker on the right.
-Dots show observed case results. A white outline on a dot marks a case that missed its expectations.
-A dashed disk means no rule step was observed. Hover over a disk or dot for its status.</p>
+<p>Measured {date}; <a href="{escape(recorded)}">results</a> recorded in Z3 revision
+<code>{escape(revision[:12])}</code>.</p>
+<p><strong>{accepted["all"]} of {cases} cases fully accepted by Lean</strong>, {accepted["some"]} in part,
+{accepted["none"]} not at all. The cases are unit tests of {len(tested)} of the {len(records)} inference rules.</p>
+<p>{passed}/{cases} cases as expected: a case may record that Lean does not support its rule yet.</p>
+{'<p>See also the <a href="#benchmarks">whole benchmarks</a> that Lean verifies.</p>' if benchmarks else ""}
+{gap_table(records, revision)}
+<p>Each disk is one inference rule with unit tests: Lean scripts on the left, verified checker on the right.
+Dots show observed case results.{" A red ring marks a case that missed its expectations." if passed < cases else ""}
+{"A dashed disk means no rule step was observed. " if "stroke-dasharray" in graphic else ""}Hover over a disk or dot for its status; click a disk for
+the rule's unit tests on GitHub, a dot for one test: its formula and what it expects.</p>
 <p class="legend">{legend}</p>
-<p>The case count measures pinned expectations. The route columns show what the checkers accepted:
+<p>The case count measures pinned expectations, not support: a case that expects nothing yet records a
+gap, so a rule can have all its cases as expected and still be UNSUPPORTED. The route columns show what the checkers accepted:
 ACCEPT (all sampled steps), PARTIAL (some), FAIL or UNSUPPORTED (none), UNSOUND (a mutant accepted),
 NO CASE (no observed step), and N/A (verified checker not applicable).</p>
 <div class="results">
@@ -138,19 +304,19 @@ NO CASE (no observed step), and N/A (verified checker not applicable).</p>
 </tbody>
 </table>
 </div>
-</main>
+{benchmark_section(benchmarks, records, revision)}</main>
 </html>
 """
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("records", type=Path)
-    parser.add_argument("--revision", required=True)
-    parser.add_argument("--run-id", type=int, required=True)
+    parser.add_argument("results", type=Path, help="lean/arena/results.json")
+    parser.add_argument("--revision", required=True, help="the Z3 commit that has these results")
+    parser.add_argument("--benchmarks", type=Path, help="lean/arena/benchmarks.json")
     args = parser.parse_args()
-    date = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
-    print(page(read_records(args.records), args.revision, args.run_id, date), end="")
+    benchmarks = json.loads(args.benchmarks.read_text(encoding="utf-8")) if args.benchmarks else None
+    print(page(json.loads(args.results.read_text(encoding="utf-8")), args.revision, benchmarks), end="")
 
 
 if __name__ == "__main__":

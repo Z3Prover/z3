@@ -244,8 +244,11 @@ public:
         m_cached_model = nullptr;
         m_cached_mc    = nullptr;
         proof_ref pr(m);
-        if (a)
+        if (a) {
+            // s assumes a from here on, also when simplification drops t.
+            m_preprocess_state.freeze(a);
             s->assert_expr(m.mk_true(), a);
+        }
         if (m.proofs_enabled()) {
             if (a) {
                 proof_ref assumption(m.mk_asserted(a), m);
@@ -354,6 +357,8 @@ public:
     }
 
     solver* translate(ast_manager& m, params_ref const& p) override { 
+        if (get_scope_level() > 0)
+            throw default_exception("Cloning contexts within a user-scope is not allowed");
         ast_translation tr(get_manager(), m);
         solver* new_s = s->translate(m, p);
         SASSERT(s->get_num_assertions() == new_s->get_num_assertions());

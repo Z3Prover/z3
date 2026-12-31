@@ -133,6 +133,13 @@ class model_reconstruction_trail {
     }
 
     /**
+    * walk the names of tracked assertions, the dependencies of the formulas from qhead on.
+    * A solver assumes a name as it is, it cannot be replaced by a definition: the functions of
+    * a name are added to 'free_vars' and to 'param_vars'.
+    */
+    void add_names(unsigned qhead, dependent_expr_state& st, ast_mark& free_vars, ast_mark& param_vars);
+
+    /**
     * the definition of f as a formula, to assert it again.
     */
     expr_ref mk_definition(func_decl* f, expr* def);
