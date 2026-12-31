@@ -95,6 +95,28 @@ static void tst_map_distinct_indices() {
     ENSURE(mdl(ar.mk_select(value, zero)) == one);
     expr_ref minus_one(a.mk_int(-1), m);
     ENSURE(mdl(ar.mk_select(value, one)) == minus_one);
+    ENSURE(mdl(ar.mk_select(value, minus_one)) == zero);
+    ENSURE(mdl(ar.mk_select(term, one)) == minus_one);
+
+    // The outer write overrides the first one, even for tuple indices.
+    sort* domain[] = { a.mk_int(), a.mk_int() };
+    sort_ref pair(ar.mk_array_sort(2, domain, a.mk_int()), m);
+    expr_ref init(ar.mk_const_array(pair, one), m);
+    expr* update[] = { init, zero.get(), one.get(), zero.get() };
+    expr_ref first(ar.mk_store(4, update), m);
+    update[0] = first;
+    update[3] = minus_one;
+    expr_ref last(ar.mk_store(4, update), m);
+    expr* other[] = { init, one, zero, zero };
+    expr_ref right(ar.mk_store(4, other), m);
+    expr* inputs[] = { last, right };
+    expr_ref mapped(ar.mk_map(sub->get_decl(), 2, inputs), m);
+    expr_ref output(mdl(mapped), m);
+    ENSURE(m.is_value(output));
+    expr* index[] = { output, zero, one };
+    ENSURE(mdl(ar.mk_select(3, index)) == a.mk_int(-2));
+    index[0] = mapped;
+    ENSURE(mdl(ar.mk_select(3, index)) == a.mk_int(-2));
 }
 
 void tst_model_evaluator() {

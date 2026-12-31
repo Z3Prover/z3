@@ -329,30 +329,54 @@ struct evaluator_cfg : public default_rewriter_cfg {
     }
 
     // The array rewriter handles matching store indices. For concrete arrays
-    // with different indices, peel one store and recompute its entry pointwise.
+    // with different indices, combine their finite updates pointwise.
     br_status eval_array_map(func_decl* f, unsigned num, expr* const* args, expr_ref& result) {
-        unsigned pos = num;
+        bool has_store = false;
         for (unsigned i = 0; i < num; ++i) {
             if (!m.is_value(args[i]))
                 return BR_FAILED;
-            if (m_ar.is_store(args[i]))
-                pos = i;
+            has_store |= m_ar.is_store(args[i]);
         }
-        if (pos == num)
+        if (!has_store)
             return BR_FAILED;
-        app* store = to_app(args[pos]);
-        unsigned arity = store->get_num_args() - 2;
-        expr_ref_vector bases(m), values(m), indices(m);
-        bases.append(num, args);
-        bases[pos] = store->get_arg(0);
-        indices.append(arity + 1, store->get_args());
+        vector<vector<expr_ref_vector>> stores;
+        expr_ref_vector defaults(m);
+        stores.resize(num);
         for (unsigned i = 0; i < num; ++i) {
-            indices[0] = args[i];
-            values.push_back(i == pos ? store->get_arg(arity + 1) : m_ar.mk_select(indices.size(), indices.data()));
+            expr_ref def(m);
+            bool unique;
+            if (!extract_array_func_interp(args[i], stores[i], def, unique) || !unique)
+                return BR_FAILED;
+            defaults.push_back(def);
         }
-        indices[0] = m.mk_app(f, num, bases.data());
-        indices.push_back(m.mk_app(m_ar.get_map_func_decl(f), num, values.data()));
-        result = m_ar.mk_store(indices);
+
+        // Only unique indices can be compared by AST identity. Walk each
+        // chain from oldest to newest so the outermost store wins.
+        unsigned arity = get_array_arity(f->get_range());
+        map<expr* const*, unsigned, args_hash, args_eq> rows{args_hash(arity), args_eq(arity)};
+        vector<expr_ref_vector> values;
+        ptr_vector<expr* const> keys;
+        for (unsigned i = 0; i < num; ++i) {
+            for (unsigned j = stores[i].size(); j-- > 0; ) {
+                auto const& entry = stores[i][j];
+                unsigned row = rows.insert_if_not_there(entry.data(), values.size());
+                if (row == values.size()) {
+                    keys.push_back(entry.data());
+                    values.push_back(defaults);
+                }
+                values[row][i] = entry[arity];
+            }
+        }
+        func_decl* g = m_ar.get_map_func_decl(f);
+        expr_ref base(m.mk_app(g, num, defaults.data()), m);
+        result = m_ar.mk_const_array(f->get_range(), base);
+        for (unsigned i = 0; i < values.size(); ++i) {
+            expr_ref_vector update(m);
+            update.push_back(result);
+            update.append(arity, keys[i]);
+            update.push_back(m.mk_app(g, num, values[i].data()));
+            result = m_ar.mk_store(update);
+        }
         return BR_REWRITE_FULL;
     }
 
@@ -974,6 +998,15 @@ void model_evaluator::reset(model_core &model, params_ref const& p) {
 void model_evaluator::operator()(expr * t, expr_ref & result) {
     TRACE(model_evaluator, tout << mk_ismt2_pp(t, m()) << "\n";);
     m_imp->cfg().m_rec_rw.reset_unfolds();
+    // Push a point query through map before bottom-up evaluation builds
+    // the entire array. Use the array rewriter's select-map rule.
+    auto& cfg = m_imp->cfg();
+    expr_ref point(m());
+    if (cfg.m_ar.is_select(t) && cfg.m_ar.is_map(to_app(t)->get_arg(0))) {
+        app* a = to_app(t);
+        if (cfg.m_ar_rw.mk_app_core(a->get_decl(), a->get_num_args(), a->get_args(), point) != BR_FAILED)
+            t = point;
+    }
     m_imp->operator()(t, result);
     m_imp->expand_stores(result);
     TRACE(model_evaluator, tout << "eval: " << mk_ismt2_pp(t, m()) << " --> " << result << "\n";);
