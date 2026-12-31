@@ -239,6 +239,42 @@ class CheckerSamplingTests(unittest.TestCase):
         self.assertEqual(run.call_count, sampler.DOWNLOAD_ATTEMPTS)
         self.assertEqual(delays, [30, 60, 120, 240, 300])
 
+    def test_unavailable_archive_is_reported_and_remaining_logics_are_sampled(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path, entry = self.archive(directory, [
+                (f"non-incremental/QF_DT/{index}.smt2", UNSAT) for index in range(3)])
+            _, missing = self.archive(
+                directory, [("non-incremental/QF_BV/a.smt2", UNSAT)], logic="QF_BV")
+            manifest = Path(directory) / "source.json"
+            manifest.write_text(json.dumps({
+                "schema_version": 1, "source": "https://zenodo.org/records/16740866",
+                "per_logic": 2, "archives": [missing, entry]}))
+            output = Path(directory) / "sample"
+
+            def download(destination, spec, timeout):
+                if spec["logic"] == "QF_BV":
+                    raise subprocess.CalledProcessError(22, ["curl"])
+                shutil.copyfile(path, destination)
+
+            with patch.object(sampler, "download_archive", side_effect=download), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                sampler.prepare_sample(manifest, output, "seed", 60, skip_unavailable=True)
+            document = json.loads((output / "manifest.json").read_text())
+            self.assertEqual(document["per_logic"], {"QF_DT": 2})
+            self.assertEqual([row["logic"] for row in document["archives"]], ["QF_DT"])
+            self.assertEqual(document["unavailable"], [
+                {"logic": "QF_BV", "url": missing["url"], "reason": "download failed (exit 22)"}])
+            paths, discovered = runner.discover(output, ".", 0)
+            self.assertEqual(discovered, 2)
+            metadata = runner.verify_manifest(output, ".", output / "manifest.json", paths)
+            report = Path(directory) / "report"
+            report.mkdir()
+            (report / "selection.json").write_text(json.dumps({
+                "paths": [p.relative_to(output).as_posix() for p in paths], **metadata}))
+            runner.report(report)
+            self.assertIn("**Not evaluated:** QF_BV archive unavailable (download failed (exit 22)).",
+                          (report / "report.md").read_text())
+
     def test_archive_cache_downloads_once_and_replaces_corrupt_entries(self):
         with tempfile.TemporaryDirectory() as directory:
             path, entry = self.archive(directory, [("non-incremental/QF_DT/a.smt2", UNSAT)])
