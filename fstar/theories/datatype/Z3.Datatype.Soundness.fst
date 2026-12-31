@@ -445,8 +445,8 @@ let lemma_propositional_core (rho:expr -> bool) (bounded_context:bool) (f:B.skel
   else if N.clause_tautology simplified then N.lemma_clause_tautology_sound rho simplified
   else if N.equivalent f (B.Bool true) then N.lemma_equivalent_sound rho f (B.Bool true)
   else (
-    B.lemma_unique_mem (B.support simplified);
-    B.lemma_check_rows_sound (B.unique (B.support simplified)) (fun _ -> false)
+    B.lemma_atoms_mem simplified;
+    B.lemma_check_rows_sound (B.atoms simplified) (fun _ -> false)
       rho simplified (B.Bool true)))
 
 let lemma_propositional (rho:expr -> bool) (f:B.skeleton)
