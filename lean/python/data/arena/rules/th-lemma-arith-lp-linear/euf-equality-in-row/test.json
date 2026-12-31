@@ -1,0 +1,5 @@
+{
+ "rule": "th-lemma arith lp-linear",
+ "description": "Real row variant: triangle-eq first orients the EUF equality into an ordinary lp-input inequality.",
+ "expect": {"scripts": {"Bool, empty": "ACCEPT"}}
+}

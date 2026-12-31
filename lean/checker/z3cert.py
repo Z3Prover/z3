@@ -3307,7 +3307,7 @@ def certificate_header(graph, assertions):
 
 
 def legacy_certificate(source, proof):
-    """Lower a propositional asserted cut-out and its closing unit-resolution to a/r steps.
+    """Lower propositional assertions and a chain of unit resolutions to a/r steps.
 
     Only the source contributes assertions. Intern the proof's term DAG alongside
     an independently encoded source so that an asserted leaf must name the exact
@@ -3368,6 +3368,26 @@ def legacy_certificate(source, proof):
         atom, positive = strip(graph, node + 1)
         return atom + 1 if positive else -(atom + 1)
 
+    disjunction = builder.declaration(z3.Z3_OP_OR, "or", ["Bool", "Bool"], "Bool")
+
+    def clause(term):
+        if term is None:
+            raise ValueError("unsupported legacy clause conclusion")
+        if term == false:
+            return set()
+        pending, seen, result = [term], set(), set()
+        while pending:
+            i = pending.pop()
+            if i in seen:
+                continue
+            seen.add(i)
+            node = builder.nodes[i]
+            if node["declaration"] == disjunction and len(node["arguments"]) >= 2:
+                pending.extend(node["arguments"])
+            else:
+                result.add(i)
+        return result
+
     root = proof["proof"]
     decl, args = read(root)
     steps = []
@@ -3376,39 +3396,59 @@ def legacy_certificate(source, proof):
         if terms.get(args[0]) != false:
             raise ValueError("legacy asserted root does not conclude false")
         steps.append("a 0 %d" % a)
+        stats = {"a": 1}
     else:
-        if len(args) < 3:
-            raise ValueError("unsupported legacy refutation root: %s" % decl["name"])
-        first, *units, conclusion = step(root, z3.Z3_OP_PR_UNIT_RESOLUTION, "unit-resolution", len(args) - 1)
-        if terms.get(conclusion) != false:
+        chain, first = [], root
+        while decl["kind"] != z3.Z3_OP_PR_ASSERTED:
+            if len(args) < 3:
+                raise ValueError("unsupported legacy proof step: %s" % decl["name"])
+            first, *units, conclusion = step(first, z3.Z3_OP_PR_UNIT_RESOLUTION, "unit-resolution", len(args) - 1)
+            chain.append((units, terms.get(conclusion)))
+            decl, args = read(first)
+        if chain[0][1] != false:
             raise ValueError("legacy unit-resolution root does not conclude false")
         a = assumed(first)
         # Flatten only positive disjunctions of the main premise. A disjunction
         # supplied as a unit (e.g. to refute its negation) is one signed formula.
-        pending, lits, expected = [parsed[a]], {}, set()
+        pending, seen, residual = [parsed[a]], set(), {}
         while pending:
             formula = pending.pop()
+            i = formula.get_id()
+            if i in seen:
+                continue
+            seen.add(i)
             if z3.is_or(formula):
                 pending.extend(reversed(formula.children()))
             else:
-                lits[literal(memo[formula.get_id()])] = None
-                expected.add(formula.arg(0) if z3.is_not(formula) else z3.Not(formula))
+                complement = formula.arg(0) if z3.is_not(formula) else z3.Not(formula)
+                residual[builder.expression(formula)] = (literal(memo[i]),
+                                                         builder.expression(complement))
+        lits = dict.fromkeys(lit for lit, _ in residual.values())
         steps.append("a 0 %d %s" % (a, " ".join(map(str, lits))))
-        seen, matched = set(), set()
-        for unit in units:
-            a = assumed(unit)
-            if parsed[a] not in expected:
-                raise ValueError("legacy unit-resolution unit does not complement a main-clause literal")
-            matched.add(parsed[a])
-            lit = literal(assertions[a])
-            if lit not in seen:
-                steps.append("a %d %d %d" % (len(steps), a, lit))
-                seen.add(lit)
-        if matched != expected:
-            raise ValueError("legacy unit-resolution leaves a nonempty residual clause")
-        hints = list(range(1, len(steps))) + [0]
-        steps.append("r %d ; %s" % (len(steps), " ".join(map(str, hints))))
-    stats = {"a": len(steps) - 1, "r": 1} if len(steps) > 1 else {"a": 1}
+        main = 0
+        for units, conclusion in reversed(chain):
+            expected = {complement for _, complement in residual.values()}
+            hints, matched = {}, set()
+            for unit in units:
+                a = assumed(unit)
+                term = source_terms[a]
+                if term not in expected:
+                    raise ValueError("legacy unit-resolution unit does not complement a main-clause literal")
+                matched.add(term)
+                lit = literal(assertions[a])
+                if lit not in hints:
+                    hints[lit] = len(steps)
+                    steps.append("a %d %d %d" % (len(steps), a, lit))
+            residual = {term: pair for term, pair in residual.items() if pair[1] not in matched}
+            if clause(conclusion) != residual.keys():
+                if conclusion == false:
+                    raise ValueError("legacy unit-resolution leaves a nonempty residual clause")
+                raise ValueError("legacy unit-resolution conclusion does not match the residual clause")
+            lits = dict.fromkeys(lit for lit, _ in residual.values())
+            hint_ids = [*hints.values(), main]
+            main = len(steps)
+            steps.append("r %d %s ; %s" % (main, " ".join(map(str, lits)), " ".join(map(str, hint_ids))))
+        stats = {"a": len(steps) - len(chain), "r": len(chain)}
     return "\n".join(certificate_header(graph, assertions) + steps) + "\n", stats, True
 
 

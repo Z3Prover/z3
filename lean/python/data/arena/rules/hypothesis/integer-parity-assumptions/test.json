@@ -1,0 +1,9 @@
+{
+ "rule": "hypothesis",
+ "description": "Assume an odd-value equality in a conflict whose integer arithmetic evidence tightens an even linear form.",
+ "expect": {
+  "scripts": {
+   "1 hypothesis": "ACCEPT"
+  }
+ }
+}

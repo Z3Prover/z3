@@ -1,0 +1,5 @@
+{
+ "rule": "proof-bind",
+ "description": "Bind a transitivity proof that rewrites an existential body to false before Skolemization.",
+ "expect": {}
+}

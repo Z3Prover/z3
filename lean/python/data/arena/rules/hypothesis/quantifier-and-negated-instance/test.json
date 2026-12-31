@@ -1,0 +1,5 @@
+{
+ "rule": "hypothesis",
+ "description": "An instantiation conflict assumes a universal formula and a negative ground predicate.",
+ "expect": {}
+}

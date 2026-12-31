@@ -1,0 +1,6 @@
+(declare-const x (Array Int Int))
+(declare-const y (Array Int Int))
+(declare-fun p (Int) Bool)
+(assert (p ((_ array-ext 0) x y)))
+(assert (not (p ((_ array-ext 0) y x))))
+(check-sat)

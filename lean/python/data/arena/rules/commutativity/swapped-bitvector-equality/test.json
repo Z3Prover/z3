@@ -1,0 +1,5 @@
+{
+ "rule": "commutativity",
+ "description": "Swap equality between whole bit-vector operands.",
+ "expect": {}
+}

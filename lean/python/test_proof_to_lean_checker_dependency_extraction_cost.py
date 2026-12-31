@@ -2,10 +2,12 @@
 
 import tracemalloc
 import unittest
+from unittest import mock
 
 import lean_arena
 import proof_clause_log
 from test_proof_to_lean_checker_farkas_cost import checker_modules, z3check
+from test_proof_to_lean_checker_rup_cost import chain_with_dependencies
 
 
 def annotated_chain(width):
@@ -71,6 +73,44 @@ class DependencyExtractionCostTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         lean_arena.build_z3check()
+
+    def test_retained_native_dependencies_do_not_rebuild_token_trees_twice(self):
+        source, annotated = chain_with_dependencies(256)
+        parse = proof_clause_log._sexpressions
+        parsed_chars = 0
+
+        def count(text):
+            nonlocal parsed_chars
+            commands = parse(text)
+            for command in commands:
+                if command[:1] == ["define-const"] and command[2:3] == ["Proof"]:
+                    body = command[3]
+                    if isinstance(body, list) and body[:1] == ["deps"]:
+                        parsed_chars += len(proof_clause_log._text(command))
+            return commands
+
+        with mock.patch.object(proof_clause_log, "_sexpressions", count):
+            core = proof_clause_log._dependency_core(annotated)
+
+        z3cert, _ = checker_modules()
+
+        def dependency_bodies(text):
+            return [tuple(command[3]) for command in z3cert.sexpressions(text)
+                    if command[:1] == ["define-const"] and command[2:3] == ["Proof"]]
+
+        self.assertCountEqual(dependency_bodies(core), dependency_bodies(annotated))
+        certificate, stats, done = z3cert.certificate(source, core)
+        self.assertTrue(done, stats)
+        derived, failed, obligations, summary = z3check(certificate)
+        self.assertEqual((derived, failed, obligations), (True, 0, 0), summary)
+
+        # All annotations are in the core. One generic parse per annotation
+        # would read 10,031 characters; the base reads 20,062 after indexing.
+        original_chars = sum(len(line) for line in annotated.splitlines()
+                             if line.startswith("(define-const "))
+        self.assertLessEqual(parsed_chars, original_chars * 5 // 4,
+                             f"generic parser rebuilt {parsed_chars:,} characters of "
+                             f"dependency annotations for {original_chars:,} input characters")
 
     def test_discarded_clause_width_does_not_inflate_extraction_memory(self):
         z3cert, _ = checker_modules()

@@ -1,0 +1,5 @@
+{
+ "rule": "commutativity",
+ "description": "Swap the arrays of a set union lowered to a binary map of Boolean or.",
+ "expect": {}
+}

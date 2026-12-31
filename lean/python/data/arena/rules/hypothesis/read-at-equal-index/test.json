@@ -1,0 +1,5 @@
+{
+ "rule": "hypothesis",
+ "description": "A local guard activates a read-over-write contradiction after the read index merges with the write index.",
+ "expect": {}
+}
