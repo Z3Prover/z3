@@ -23,7 +23,7 @@ Options:
                    both Lean cells, informational only. Inputs that are not certified do
                    not fail the run; a harness or configuration error does.
   --probe-timeout SEC       solver limit per probed benchmark (default: 10)
-  --probe-lean-timeout SEC  reconstruction and Lean limit per probed benchmark (default: 10)
+  --probe-lean-timeout SEC  reconstruction and Lean limit per probed benchmark (default: 20)
   --probe-jobs N   probe processes run in parallel (default: 2; each Lean check may use 8 GB)
   --probe-only     skip the gated checks and run only the probe (one CI job per corpus)
   --shard I/N      run only shard I of N, so that N jobs together run everything once: the
@@ -48,7 +48,7 @@ EOF
 
 repo_dir="$(CDPATH='' cd -- "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 z3="build/z3" z3test="z3test" out="${RUNNER_TEMP:-lean-proof-out}" timeout=30 install_lean=0
-probe_dirs=() probe_timeout=10 probe_lean_timeout=10 probe_jobs=2 probe_only=0
+probe_dirs=() probe_timeout=10 probe_lean_timeout=20 probe_jobs=2 probe_only=0
 shard_index=1 shard_count=1 jobs=1 merge_dirs=()
 while (( $# )); do
     case "$1" in

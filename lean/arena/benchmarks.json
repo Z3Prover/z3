@@ -1,6 +1,7 @@
 {
  "timestamp": "2026-12-31T02:07:24+00:00",
  "revision": "5ba345829249b0738bf521db4ece1d45ac233052",
+ "lean_limit": 10,
  "labels": {
   "log nla-unsupported": [
    "nla (no evidence from Z3)",
