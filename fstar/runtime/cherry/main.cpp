@@ -10,6 +10,7 @@
 #include <iostream>
 #include <map>
 #include <optional>
+#include <pthread.h>
 #include <sstream>
 #include <utility>
 
@@ -1065,7 +1066,8 @@ static int run(int argc, char** argv) {
 }
 }
 
-int main(int argc, char** argv) {
+namespace {
+int guarded_run(int argc, char** argv) {
     try {
         return checker::run(argc, argv);
     }
@@ -1079,4 +1081,40 @@ int main(int argc, char** argv) {
         std::cerr << "ERROR native checker ran out of memory\n";
     }
     return 2;
+}
+
+// The extracted checker recurses structurally over proof-sized lists and formulas
+// (hundreds of thousands of frames on large SMT-LIB proofs), which overflows the
+// 8 MB main-thread stack; the OCaml checker grows its stack instead. Run on a
+// large explicit stack, kept well below the address-space limits used by the
+// regression harness.
+constexpr size_t checker_stack_bytes = size_t(512) << 20;
+
+struct Invocation {
+    int argc;
+    char** argv;
+    int status;
+};
+
+void* run_invocation(void* data) {
+    auto* invocation = static_cast<Invocation*>(data);
+    invocation->status = guarded_run(invocation->argc, invocation->argv);
+    return nullptr;
+}
+}
+
+int main(int argc, char** argv) {
+    Invocation invocation{argc, argv, 2};
+    pthread_attr_t attributes;
+    pthread_t thread;
+    bool started = pthread_attr_init(&attributes) == 0;
+    if (started) {
+        started = pthread_attr_setstacksize(&attributes, checker_stack_bytes) == 0 &&
+                  pthread_create(&thread, &attributes, run_invocation, &invocation) == 0;
+        pthread_attr_destroy(&attributes);
+    }
+    if (!started)
+        return guarded_run(argc, argv);
+    pthread_join(thread, nullptr);
+    return invocation.status;
 }
