@@ -23627,3 +23627,16 @@ models; per-family solved counts identical. convert-jpg2gif-query-1471: arena
 elim-unconstrained 0.01s / 357 eliminations vs legacy 0.05s / 355.
 Tests: test-arena elim_unconstrained_arena; test-z3 tactic_unused_params,
 qfbv_default_params, elim_uncnstr PASS.
+## 2026-12-31 — expr_inverter even-constant bvmul model fix (run-1585 invalid models)
+
+Source: parent 290390844; `src/ast/converters/expr_inverter.cpp`, test.
+run-1585 (arena_simplify + arena_elim_uncnstr, 290390844) had 21 `error-1` results
+(20 spear/cvs, 1 Goel): all "an invalid model was generated". Reduced repro:
+`(= (bvadd (bvmul #x02 a) (bvmul #xff b)) c)`, `c != b`. For `K*x` with even K
+the inverter replaces the product by `fresh[sz-sh-1:0] ++ 0^sh` but defined
+`x := J^-1 * (fresh[..] ++ 0)` after reassigning `r`; the correct definition is
+`x := J^-1 * fresh`. Legacy elim-uncnstr tactic has its own bvmul inversion and was
+unaffected; the expr_inverter-based passes (elim-unconstrained, arena) were not.
+Validation: all 21 files now sat with model_validate=true (local, -T:10);
+test-arena elim_unconstrained_arena (new even_multiplier_models) and test-z3
+elim_uncnstr PASS. Incremental build ~3 min.

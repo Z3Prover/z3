@@ -412,6 +412,14 @@ void proof_mode_pass_through() {
     ENSURE(state[0].fml() == f && state[0].pr() == pr);
 }}
 
+void even_multiplier_models() {
+    // x * 2: x is reconstructed from the fresh variable, not from the shifted result fresh[6:0] ++ 0.
+    auto eliminated = differential(R"(
+        (declare-const a (_ BitVec 8)) (declare-const b (_ BitVec 8)) (declare-const c (_ BitVec 8))
+        (assert (= (bvadd (bvmul #x02 a) (bvmul #xff b)) c)) (assert (not (= c b))))", l_true);
+    ENSURE(eliminated.count("a"));
+}
+
 void tst_elim_unconstrained_arena() {
     cascading_models();
     orphan_cascade();
@@ -422,4 +430,5 @@ void tst_elim_unconstrained_arena() {
     recursive_functions_and_parameters();
     polymorphic_instances();
     proof_mode_pass_through();
+    even_multiplier_models();
 }
