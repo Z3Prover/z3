@@ -45,8 +45,9 @@ sound and extends the walk invariant of `Constraint.lean` to the log.
     become assumptions, without a substitution.
   - `seq-eq-empty`: if one side is empty, so is every token of the other
     side. A unit there is a conflict (`WalkInv.emptySide_conflict`); any
-    other token is substituted by `ε` (`broadcast_subst`,
-    `NodeInv.emptySide`). An equation with both sides empty is removed
+    other token but a power is substituted by `ε` (`broadcast_subst`,
+    `NodeInv.emptySide`); `power_peel` branches on a power there. An
+    equation with both sides empty is removed
     (`eq_facet::remove_equation_trailed`).
   - `seq-eq-solve`: an equation `x = r` substitutes `x := r`
     (`NodeInv.solve`).

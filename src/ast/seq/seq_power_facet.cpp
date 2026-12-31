@@ -919,22 +919,28 @@ namespace seq {
     // -- power_peel --
 
     // Locate a power at a directional end of an equation, opposite any
-    // other token. Skip powers whose exponent is already a numeral.
+    // other token or an empty side. Skip powers whose exponent is already a
+    // numeral, except against an empty side: a numeral that is too large to
+    // unfold still requires the base to be empty.
     static bool find_peel_trigger(power_facet const& f, eq_facet const& ef, arith_util& a,
                                   unsigned& eq_idx, bool& fwd, unsigned& pow_idx, eq_tree::dep_tracker& dep) {
         for (unsigned i = 0; i < ef.equations().size(); ++i) {
             eq_facet::equation const& eq = ef.equations()[i];
-            if (!eq.active() || eq.m_lhs.empty() || eq.m_rhs.empty())
+            if (!eq.active())
                 continue;
+            bool empty_side = eq.m_lhs.empty() || eq.m_rhs.empty();
             for (bool front : {true, false}) {
-                expr* lh = front ? eq.m_lhs[0] : eq.m_lhs.back();
-                expr* rh = front ? eq.m_rhs[0] : eq.m_rhs.back();
+                auto end_token = [&](expr_ref_vector const& side) -> expr* {
+                    return side.empty() ? nullptr : front ? side[0] : side.back();
+                };
+                expr* lh = end_token(eq.m_lhs);
+                expr* rh = end_token(eq.m_rhs);
                 if (lh == rh)
                     continue;
                 for (expr* tok : {lh, rh}) {
                     unsigned pidx;
                     rational v;
-                    if (!is_power_token(f, tok, pidx) || a.is_numeral(f.powers()[pidx].m_n, v))
+                    if (!tok || !is_power_token(f, tok, pidx) || (!empty_side && a.is_numeral(f.powers()[pidx].m_n, v)))
                         continue;
                     eq_idx = i;
                     fwd = front;

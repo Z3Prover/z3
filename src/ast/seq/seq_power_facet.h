@@ -36,9 +36,9 @@ Abstract:
       - `power_split_elim`    a power faces a run of literal copies of its
                               own base; splits on whether the exponent
                               covers the whole run and cancels the prefix.
-      - `power_peel`          a power faces anything else at a directional
-                              end of an equation; exposes one copy of its
-                              base (`U^n = U . U^(n-1)` for `n >= 1`, else
+      - `power_peel`          a power faces anything else, or an empty side,
+                              at a directional end of an equation; exposes
+                              one copy of its base (`U^n = U . U^(n-1)` for `n >= 1`, else
                               `epsilon`).
       - `power_var_decompose` a free variable faces a power token;
                               decomposes the power's own base to match the
