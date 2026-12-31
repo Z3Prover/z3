@@ -27,14 +27,26 @@ module Z3.PseudoBoolean.Pb2bvTotalizer
    that is exact on [0, 2^32), so every pre-state statement holds for
    all such behaviours.
 
+   "Correct" below is partial correctness: whenever the encoder produces
+   a formula (`Some b`), the formula is equivalent to the constraint.
+   Both versions keep the `!_k.is_unsigned()` guard, so a recursive call
+   with a negative bound declines (`None`) instead of producing a
+   formula; the fallback encodings are out of scope.
+
    Results:
    - post-state: `le_tot_post` is correct for every bound, and
      `ge_tot_post` for every positive bound (mk_le_ge handles k <= 0
-     before dispatching to the totalizer);
+     before dispatching to the totalizer). It also never declines a
+     bound at or beyond the coefficient sum: it returns true for
+     `<=` and false for `>`;
    - pre-state: `ge_tot_pre` is correct for positive bounds, and
      `le_tot_pre` is correct unless the bound equals the sum of the
-     coefficients; then it encodes "some literal is false" instead of
-     true and is wrong whenever all literals are true (issue #12483);
+     coefficients, for every `get_unsigned` behaviour. When the bound
+     equals the sum it encodes "some literal is false" instead of true,
+     which is wrong whenever all literals are true (issue #12483). When
+     the bound exceeds the sum, depending on `get_unsigned` it either
+     produces a correct formula or declines, e.g. for 1*[x] <= 2 with
+     get_unsigned(-1) = 0;
    - `mk_ge_tot` with k = 0 still encodes "some literal is true"
      after the fix; the fixed `mk_le_tot` no longer calls it with 0.
 *)
@@ -121,6 +133,26 @@ val lemma_issue_pre (gu:get_unsigned_t)
 val lemma_issue_post (_:unit)
   : Lemma (le_tot_post issue_lits 3 == Some true /\ ge_tot_post issue_lits 4 == Some false /\
            ge_tot_post issue_lits 3 == Some true)
+
+/// The fixed dispatch never declines a bound at or beyond the coefficient sum.
+val lemma_post_le_at_sum (ls:list lit{Cons? ls}) (kk:int)
+  : Lemma (requires is_unsigned kk /\ csum ls <= kk)
+          (ensures le_tot_post ls kk == Some true /\ lsum ls <= kk)
+
+val lemma_post_ge_above_sum (ls:list lit{Cons? ls}) (kk:int)
+  : Lemma (requires is_unsigned kk /\ csum ls < kk)
+          (ensures ge_tot_post ls kk == Some false /\ ~(lsum ls >= kk))
+
+/// An out-of-range get_unsigned behaviour: every value outside [0, 2^32) maps to 0.
+val gu_zero : get_unsigned_t
+
+val one_true : l:list lit{Cons? l}
+
+/// 1*[x] <= 2 with x true: the old mk_le_tot recurses into mk_ge_tot with bound -1,
+/// which declines (no formula), while the fixed one returns true.
+val lemma_pre_le_negative_bound_declines (_:unit)
+  : Lemma (le_tot_pre gu_zero one_true 2 == None /\ lsum one_true <= 2 /\
+           le_tot_post one_true 2 == Some true)
 
 val lemma_post_ge_zero (ls:list lit{Cons? ls})
   : Lemma (requires not (has_true ls))

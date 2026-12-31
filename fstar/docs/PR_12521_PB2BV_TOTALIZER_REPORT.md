@@ -13,11 +13,17 @@ below, the fixed totalizer dispatch is correct.
 
 [`theories/pb/Z3.PseudoBoolean.Pb2bvTotalizer.fst`](../theories/pb/Z3.PseudoBoolean.Pb2bvTotalizer.fst)
 models `mk_le_tot`, `mk_ge_tot`, `flip`, `bounded_addition` and
-`tot_adder` before and after the fix. It proves:
+`tot_adder` before and after the fix. "Correct" means partial
+correctness: whenever the encoder produces a formula, the formula is
+equivalent to the constraint. When it declines (`return false`), pb2bv
+uses another encoding, which is outside this audit. It proves:
 
-- the fixed encoder correct;
+- the fixed encoder correct, and that it never declines a bound at or
+  beyond the coefficient sum;
 - the old encoder wrong exactly in the case the PR adds;
-- the old encoder correct in every other case.
+- the old encoder correct in every other case. Depending on
+  `get_unsigned()`, it may instead decline a bound above the
+  coefficient sum.
 
 The C++ correspondence was inspected by hand, not verified as a refinement.
 
@@ -37,8 +43,14 @@ its dual `sum_i c_i [not x_i] >= bound`. The pre-fix code compared
   produces the `unsat` of issue #12483.
 - `bound < 0`: `get_unsigned()` is called outside its domain. It
   asserts in debug builds and truncates in release builds. The F*
-  model shows that this did not change the answer for the dispatch,
-  but it was undefined behaviour in the source.
+  model shows that this never produced a wrong formula, but whether a
+  formula is produced depends on the out-of-range value. If
+  `get_unsigned(bound) < k`, `mk_ge_tot` is called with the negative
+  bound, and its `!_k.is_unsigned()` guard declines. For example, with
+  `get_unsigned(-1) = 0`, the old encoder declines `1*[x] <= 2`
+  (`lemma_pre_le_negative_bound_declines`). Otherwise it builds the
+  correct direct encoding. Either way, `get_unsigned()` was called
+  outside its domain.
 
 ## Mechanically checked obligations
 
@@ -46,7 +58,10 @@ The model evaluates the generated formula under one assignment. Branch
 decisions depend only on coefficients and `k`, not on literal values,
 so this denotes the formula. `Some b` is the value of the produced
 formula. `None` is the encoder's `return false`, after which pb2bv
-uses another encoding.
+uses another encoding. The correctness lemmas are stated as
+`match ... with Some b -> (b <==> constraint) | None -> True`: they
+rule out wrong formulas, not declining. The lemmas marked *never
+declines* establish `Some` where it matters for this fix.
 
 | Obligation | F* result |
 |---|---|
@@ -55,8 +70,10 @@ uses another encoding.
 | Negating all literals keeps the coefficient sum and maps the sum `s` to `csum - s` | `lemma_neg_all` |
 | **Post-state:** fixed `mk_le_tot` is correct for every bound | `lemma_post_le` |
 | **Post-state:** fixed `mk_ge_tot` is correct for every positive bound | `lemma_post_ge` |
+| **Post-state, never declines:** fixed `mk_le_tot` returns `true` when the coefficient sum is at most `k`, and fixed `mk_ge_tot` returns `false` when it is below `k` | `lemma_post_le_at_sum`, `lemma_post_ge_above_sum` |
 | **Pre-state:** old `mk_ge_tot` is correct for every positive bound and every `get_unsigned` behaviour | `lemma_pre_ge` |
-| **Pre-state:** old `mk_le_tot` is correct whenever the coefficient sum differs from `k` | `lemma_pre_le_not_tight` |
+| **Pre-state:** old `mk_le_tot` is correct whenever the coefficient sum differs from `k`, for every `get_unsigned` behaviour | `lemma_pre_le_not_tight` |
+| **Pre-state:** with `get_unsigned(-1) = 0`, old `mk_le_tot` declines `1*[x] <= 2` (the negative bound reaches `mk_ge_tot`'s `is_unsigned` guard), while the fixed one returns `true` | `lemma_pre_le_negative_bound_declines` |
 | **Pre-state:** old `mk_le_tot` with coefficient sum `k > 0` encodes "some literal is false" instead of `true` | `lemma_pre_le_tight` |
 | **Pre-state:** it is wrong for every assignment that makes all literals true | `lemma_pre_le_wrong` |
 | Issue #12483: the old encoder gives `false` for `a + 2b <= 3` with `a`, `b` true; the fixed one gives `true`, and the PR's `>= 4` and `>= 3` cases give `false` and `true` | `lemma_issue_pre`, `lemma_issue_post` |
@@ -64,7 +81,9 @@ uses another encoding.
 
 The pre-state functions are parametric in `get_unsigned_t`, which is any
 function that is exact on `[0, 2^32)`. Every pre-state result therefore
-holds for any truncating or asserting behaviour outside that range.
+holds for any truncating or asserting behaviour outside that range. As
+in the C++, both versions keep `if (!_k.is_unsigned() || sz == 0)
+return false;`, so a recursive call with a negative bound declines.
 
 The mutual recursion between the `le` and `ge` encoders terminates
 because each recursive call receives a smaller unsigned bound. The
@@ -76,12 +95,13 @@ the dual bound, so the recursion depth is at most two.
 1. **Bug confirmed, and the fix is complete for it.** The only wrong
    case of the old `mk_le_tot` is a coefficient sum equal to `k`, and
    the fix maps it to `true`. The added `bound < 0` case of `mk_le_tot`
-   is also handled correctly.
+   is also handled correctly, and the fixed encoder no longer depends
+   on `get_unsigned()` there or declines it.
 2. **The `mk_ge_tot` change only removes undefined behaviour.** The
-   old `mk_ge_tot` was already correct for negative bounds under every
-   `get_unsigned` behaviour (`lemma_pre_ge`). The new `bound < 0`
-   branch returns `false` directly and avoids `get_unsigned()` on a
-   negative rational.
+   old `mk_ge_tot` never produced a wrong formula for negative bounds,
+   under any `get_unsigned` behaviour (`lemma_pre_ge`). The new
+   `bound < 0` branch returns `false` directly and avoids
+   `get_unsigned()` on a negative rational.
 3. **Residual case, unreachable.** `mk_ge_tot(args, 0)` still returns
    the disjunction of the arguments instead of `true`
    (`lemma_post_ge_zero`). It is unreachable for two reasons:
@@ -147,9 +167,13 @@ cd fstar\theories\pb
 
 F* 2026.10.25 (commit `362e792b3aa882f1766b95c7450e3fe63081163d`) with
 Z3 4.13.3 reports "All verification conditions discharged
-successfully" in about 5 seconds from an empty cache. The module has no
-`admit`, `assume`, or new axioms. Two mutation checks were run and both
+successfully" in about 7 seconds from an empty cache. The module has no
+`admit`, `assume`, or new axioms. Four mutation checks were run and all
 are rejected with error 19:
 
 - claiming that the old `mk_le_tot` is always correct;
-- weakening `lemma_post_ge` to `kk >= 0`.
+- weakening `lemma_post_ge` to `kk >= 0`;
+- claiming that the old `mk_le_tot` produces the wrong formula `false`
+  for `1*[x] <= 2` with `get_unsigned(-1) = 0` (it declines instead);
+- claiming that the old `mk_le_tot` never declines when the coefficient
+  sum differs from `k`.

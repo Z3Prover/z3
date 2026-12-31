@@ -535,6 +535,32 @@ let lemma_issue_post ()
   = lemma_post_ge issue_lits 3;
     assert_norm (csum issue_lits = 3)
 
+(* The fixed dispatch decides the bounds at or beyond the coefficient sum itself. *)
+let lemma_post_le_at_sum (ls:list lit{Cons? ls}) (kk:int)
+  : Lemma (requires is_unsigned kk /\ csum ls <= kk)
+          (ensures le_tot_post ls kk == Some true /\ lsum ls <= kk)
+  = lemma_lsum_le_csum ls
+
+let lemma_post_ge_above_sum (ls:list lit{Cons? ls}) (kk:int)
+  : Lemma (requires is_unsigned kk /\ csum ls < kk)
+          (ensures ge_tot_post ls kk == Some false /\ ~(lsum ls >= kk))
+  = lemma_lsum_le_csum ls
+
+(* A get_unsigned behaviour that maps every out-of-range value to 0. *)
+let gu_zero (b:int) : n:nat{0 <= b /\ b < 4294967296 ==> n = b} =
+  if 0 <= b && b < 4294967296 then b else 0
+
+let one_true : l:list lit{Cons? l} = [{ coeff = 1; value = true }]
+
+(* With bound = 1 - 2 = -1 and get_unsigned(-1) = 0, the old mk_le_tot recurses into
+   mk_ge_tot with a negative bound, whose is_unsigned guard declines. *)
+let lemma_pre_le_negative_bound_declines ()
+  : Lemma (le_tot_pre gu_zero one_true 2 == None /\ lsum one_true <= 2 /\
+           le_tot_post one_true 2 == Some true)
+  = assert_norm (csum one_true = 1);
+    assert_norm (lsum one_true = 1);
+    assert_norm (le_tot_pre gu_zero one_true 2 == None)
+
 (* The k = 0 at-least case of mk_ge_tot stays wrong after the fix, but is unreachable. *)
 let lemma_post_ge_zero (ls:list lit{Cons? ls})
   : Lemma (requires not (has_true ls))
