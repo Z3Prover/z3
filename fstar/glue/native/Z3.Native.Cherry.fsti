@@ -20,13 +20,23 @@ let marshal ([@@@FStar.Attributes.cherry_borrowed] assertions:list Z3.Native.Api
   let doc, schema = Z3.Native.Proof.marshal_with_datatypes assertions proof in
   { document = doc; schema = schema }
 
+(* A pending sorted verdict is certified when finite-field replay root-certifies
+   the document (Z3.Checker.FieldFallback). *)
 let check (_force_sorted:bool) ([@@@FStar.Attributes.cherry_borrowed] m:marshaled)
   : option nat =
-  Z3.Proof.Checker.check_document_epsilon m.schema m.document
+  match Z3.Proof.Checker.check_document_epsilon m.schema m.document with
+  | Some n ->
+    if n > 0 && Z3.Checker.FieldFallback.certified m.schema m.document then Some 0 else Some n
+  | None -> None
 
 let diagnose (_force_sorted:bool) ([@@@FStar.Attributes.cherry_borrowed] m:marshaled)
   : P.document_diagnostic =
-  Z3.Proof.Checker.diagnose_document_epsilon m.schema m.document
+  match Z3.Proof.Checker.diagnose_document_epsilon m.schema m.document with
+  | P.DocumentChecked n obligations ->
+    if n > 0 && Z3.Checker.FieldFallback.certified m.schema m.document
+    then P.DocumentChecked 0 []
+    else P.DocumentChecked n obligations
+  | diagnostic -> diagnostic
 
 (* A diagnosed document needs no second check. *)
 val lemma_diagnose_is_check (force_sorted:bool) (m:marshaled)

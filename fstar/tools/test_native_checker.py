@@ -216,7 +216,8 @@ PENDING_RULE_EXTENSION_CASES = (
 )
 
 # Rewrite steps of the Pulse QF_FF certificates (z3test generator, seed 40244844124).
-# Their finite-field rewrites remain pending in the contextual frontend.
+# The contextual frontend leaves their finite-field rewrites pending; the root-gated field
+# fallback (Z3.Checker.FieldFallback) certifies them.
 def finite_field(prime, assertion):
     return (f"(set-logic QF_FF)(define-sort F () (_ FiniteField {prime}))"
             f"(declare-const x F)(declare-const y F)(assert {assertion})")
@@ -265,9 +266,8 @@ FINITE_FIELD_CASES = (
      "(and (= (ff.bitsum (as ff2 F) (ff.neg y)) (ff.neg (ff.bitsum y y)))"
      " (= (ite (= x y) (ff.neg (as ff9 F)) (as ff-13 F)) (as ff-4 F)))")),
 )
-PENDING_RULE_EXTENSION_CASES += FINITE_FIELD_CASES
 
-# The remaining Pulse QF_FF certificates, whose theory lemmas also remain pending.
+# The remaining Pulse QF_FF certificates, whose theory lemmas the field fallback also replays.
 FINITE_FIELD_THEORY_LEMMA_CASES = (
     ("ff-17-case-02", finite_field(17,
      "(and (= (ff.add (ff.bitsum x (as ff19 F)) (as ff-26 F)) (ff.add (ff.mul (as ff-11 F) x) y))"
@@ -305,7 +305,6 @@ FINITE_FIELD_THEORY_LEMMA_CASES = (
      "(and (= (ff.add (ff.add (as ff-8 F) (as ff-9 F)) (ff.neg x)) (ite (= x y) (ff.neg (as ff-8 F)) x))"
      " (= (ff.add (ff.neg (as ff-7 F)) (ff.bitsum y y)) (ff.bitsum (ff.mul x x) (as ff-6 F))))")),
 )
-PENDING_RULE_EXTENSION_CASES += FINITE_FIELD_THEORY_LEMMA_CASES
 
 
 # x*y = 1 and x*(y+1) = x+2 have no common root; Z3 refutes them with a `th-lemma`.
@@ -1348,15 +1347,21 @@ class DirectCheckerTests(unittest.TestCase):
                     self.assert_partial(result, interactive)
                     self.assertIn("obligation\t", result.stderr)
 
-    def test_finite_field_ideal_certificates_remain_pending(self):
-        for prime in (17, 2147483647, 2305843009213693951, 170141183460469231731687303715884105727):
-            with self.subTest(prime=prime):
-                source = unit_ideal(prime)
+    def test_finite_field_proofs_are_certified_in_both_modes(self):
+        cases = (*FINITE_FIELD_CASES, *FINITE_FIELD_THEORY_LEMMA_CASES,
+                 *((f"unit-ideal-{prime}", unit_ideal(prime)) for prime in
+                   (17, 2147483647, 2305843009213693951,
+                    170141183460469231731687303715884105727)))
+        for name, source in cases:
+            with self.subTest(case=name):
                 result = self.run_checker(source, "--diagnostics")
-                self.assert_partial(result)
-                self.assertRegex(result.stderr, r"obligation\tth-lemma\t")
+                self.assertEqual((result.returncode, result.stdout.strip()), (0, "ACCEPT"),
+                                 result.stderr)
+                self.assertIn("diagnostic\tchecked\tpending=0\tfamilies=0", result.stderr)
                 interactive = self.run_checker(source + "(check-sat)", "--interactive")
-                self.assert_partial(interactive, True)
+                self.assertEqual(interactive.returncode, 0,
+                                 interactive.stdout + interactive.stderr)
+                self.assertIn("unsat\n; proof-check ACCEPT\n", interactive.stdout)
 
     def test_finite_field_inverse_witnesses_remain_unchecked(self):
         # Inverse-witness and ideal steps both stay explicit obligations in this frontend.

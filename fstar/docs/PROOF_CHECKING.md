@@ -1941,6 +1941,21 @@ are in `/home/nbjorner/z3-independent-build-26/qfff-results.json` and
 the final checker results are in
 `/home/nbjorner/z3-independent-build-28/qfff-results.json`.
 
+`Z3.Checker.FieldFallback` now applies the same root-gated field
+augmentation after every other route, so it is no longer only an opt-in. When
+a verdict is still pending, the schema is valid, the modulus selected by
+`Z3.FiniteField.Document.modulus` exceeds one, and the field sort is not a
+datatype, the fallback replays the augmented document. It upgrades the verdict
+only if the root check certifies that replay; `lemma_certified` proves
+refutation in the field interpretation. The OCaml CLI applies it to the
+default, `--definition-replay` and other non-field routes. Cherry's
+`check`/`diagnose` entry points apply it to a pending `check_document_epsilon`
+result. Before this change the bench regression workflow reported all 25
+QF_FF cases as PARTIAL on both checkers, because it never passed
+`--field-replay` and Cherry had no field route. The field kernel itself had
+not regressed. With the fallback, Cherry certifies all 25 cases, and its
+proof-rule unit-test verdicts are unchanged (183 ACCEPT, 35 PARTIAL, 1 SAT).
+
 The field route's CLI diagnostics now reuse the certified verdict instead of
 repeating the replay. In paired `fstar-build` runs with diagnostics, this
 reduced `Checker.Prover-5` from 32.3 s to 21.7 s and `Checker.Match-2` from
