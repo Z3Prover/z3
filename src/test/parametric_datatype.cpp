@@ -360,7 +360,7 @@ static void check_datatype_commands(char const* input, char const* expected, cha
     ENSURE(actual == expected);
 }
 
-static void test_substituted_array_cardinality() {
+static void test_substituted_sort_cardinality() {
     struct test_case {
         char const* parameter;
         char const* field;
@@ -375,13 +375,20 @@ static void test_substituted_array_cardinality() {
         {"E", "(Array T Bool)", "(Array E Bool)", sort_size(4)},
         {"Int", "(Array T Bool)", "(Array Int Bool)", sort_size::mk_infinite()},
         {"E", "(Array Bool Bool T)", "(Array Bool Bool E)", sort_size(16)},
-        {"E", "(Array Bool (Array Bool T))", "(Array Bool (Array Bool E))", sort_size(16)}
+        {"E", "(Array Bool (Array Bool T))", "(Array Bool (Array Bool E))", sort_size(16)},
+        {"E", "(FiniteSet T)", "(FiniteSet E)", sort_size(4)},
+        {"Int", "(FiniteSet T)", "(FiniteSet Int)", sort_size::mk_infinite()},
+        {"E", "(Array Bool (FiniteSet T))", "(Array Bool (FiniteSet E))", sort_size(16)},
+        {"E", "(Box T)", "(Box E)", sort_size(2)},
+        {"E", "(Array Bool (Box T))", "(Array Bool (Box E))", sort_size(4)},
+        {"E", "(Seq T)", "(Seq E)", sort_size::mk_infinite()}
     };
     for (auto const& test : cases) {
         for (bool array_first : {false, true}) {
             std::string input =
                 "(declare-datatype E ((e1) (e2)))\n"
                 "(declare-datatype One ((one)))\n"
+                "(declare-datatype Box (par (T) ((box (unbox T)))))\n"
                 "(declare-datatype P (par (T) ((p (g " + std::string(test.field) + ")))))\n";
             std::string array = "(declare-const a " + std::string(test.concrete) + ")\n";
             std::string datatype = "(declare-const q (P " + std::string(test.parameter) + "))\n";
@@ -399,10 +406,9 @@ static void test_substituted_array_cardinality() {
         }
     }
 
-    Z3_config cfg = Z3_mk_config();
-    Z3_context ctx = Z3_mk_context(cfg);
-    Z3_del_config(cfg);
-    char const* input =
+    // #12220: the limit keeps the quantified query cheap, "unknown" is fine.
+    std::string result = eval_datatype_commands(
+        "(set-option :rlimit 200000)\n"
         "(declare-datatype E ((e1) (e2)))\n"
         "(declare-datatype P (par (T) ((p (g (Array Bool T))))))\n"
         "(declare-const q (P E))\n"
@@ -411,10 +417,34 @@ static void test_substituted_array_cardinality() {
         "(declare-const c (Array Bool E))\n"
         "(declare-const d (Array Bool E))\n"
         "(assert (forall ((x (Array Bool E))) (or (= x a) (= x b) (= x c) (= x d))))\n"
-        "(check-sat)\n";
-    std::string result = Z3_eval_smtlib2_string(ctx, input);
+        "(check-sat)\n", nullptr);
     ENSURE(result == "sat\n" || result == "unknown\n");
-    Z3_del_context(ctx);
+    check_datatype_commands(
+        "(declare-datatype E ((e1) (e2)))\n"
+        "(declare-datatype P (par (T) ((p (g (Array Bool T))))))\n"
+        "(declare-const q (P E))\n"
+        "(define-fun pair ((x E) (y E)) (Array Bool E) (store ((as const (Array Bool E)) x) true y))\n"
+        "(define-sort A () (Array (Array Bool E) Int))\n"
+        "(define-fun a1 () A (store ((as const A) 1) (pair e1 e1) 2))\n"
+        "(define-fun a2 () A (store a1 (pair e1 e2) 2))\n"
+        "(define-fun a3 () A (store a2 (pair e2 e1) 2))\n"
+        "(define-fun a4 () A (store a3 (pair e2 e2) 2))\n"
+        "(assert (= a4 ((as const A) 2)))\n"
+        "(check-sat)\n",
+        "sat\n");
+}
+
+static void test_substituted_datatype_check_sat() {
+    // (Box E) is only created by instantiating the field of P, and has two values.
+    std::string input =
+        "(declare-datatype E ((e1) (e2)))\n"
+        "(declare-datatype Box (par (T) ((box (unbox T)))))\n"
+        "(declare-datatype P (par (T) ((p (g (Box T))))))\n"
+        "(declare-const q1 (P E))\n"
+        "(declare-const q2 (P E))\n"
+        "(declare-const q3 (P E))\n";
+    check_datatype_commands((input + "(assert (distinct (g q1) (g q2)))\n(check-sat)\n").c_str(), "sat\n");
+    check_datatype_commands((input + "(assert (distinct (g q1) (g q2) (g q3)))\n(check-sat)\n").c_str(), "unsat\n");
 }
 
 static void test_scoped_sort_alias_datatype() {
@@ -1154,6 +1184,7 @@ void tst_parametric_datatype() {
     test_datatype_cardinality_in_copy("E", "P");
     test_datatype_cardinality_in_copy("P", "E");
     test_array_field_cardinality();
-    test_substituted_array_cardinality();
+    test_substituted_sort_cardinality();
+    test_substituted_datatype_check_sat();
     test_datatype_fully_interpreted();
 }
