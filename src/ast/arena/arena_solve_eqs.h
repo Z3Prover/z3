@@ -54,6 +54,9 @@ private:
         solve_eqs_plugin::candidate candidate;
         vector<node_id> leaves;
         unsigned uses = 0;
+        // DAG parent edges (and root occurrences) of a constant variable, as legacy solve-eqs
+        // counts them for solve_eqs.max_occs.
+        unsigned occs = 0;
         policy tag = policy::may;
     };
     struct definition {

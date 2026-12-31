@@ -3730,6 +3730,32 @@ static void arena_equation_term_use_scans() {
     ENSURE(solver.arena().check_invariant());
 }
 
+static void arena_equation_max_occs() {
+    // solve_eqs.max_occs bounds optional eliminations of constants by their DAG occurrences,
+    // as in legacy solve-eqs: a word used by many atoms is not replaced by its definition.
+    ast_manager m;
+    reg_decl_plugins(m);
+    bv_util bv(m);
+    sort_ref byte(bv.mk_sort(8), m), word(bv.mk_sort(16), m);
+    func_decl_ref p(m.mk_func_decl(symbol("max-occs-p"), word, m.mk_bool_sort()), m);
+    func_decl_ref q(m.mk_func_decl(symbol("max-occs-q"), word, m.mk_bool_sort()), m);
+    func_decl_ref r(m.mk_func_decl(symbol("max-occs-r"), word, m.mk_bool_sort()), m);
+    expr_ref x(m.mk_const("max-occs-x", word), m);
+    expr_ref a(m.mk_const("max-occs-a", byte), m), b(m.mk_const("max-occs-b", byte), m);
+    expr_ref def(m.mk_eq(x, bv.mk_concat(a, b)), m);
+    for (unsigned limit : {UINT_MAX, 2u, 4u}) {
+        params_ref params;
+        if (limit != UINT_MAX) params.set_uint("solve_eqs.max_occs", limit);
+        arena::solve_eqs_arena solver(m, params);
+        solver.assert_expr(def);
+        solver.assert_expr(m.mk_app(p, x.get()));
+        solver.assert_expr(m.mk_app(q, x.get()));
+        solver.assert_expr(m.mk_app(r, x.get()));
+        solver.reduce();
+        ENSURE((solver.stats().substitutions > 0) == (limit != 2));
+        ENSURE(solver.arena().check_invariant());
+    }
+}
 static void arena_equation_shared_use_scans() {
     // Assertions sharing a deep DAG: use counts come from one walk of the shared DAG,
     // not one walk per assertion.
@@ -7384,6 +7410,7 @@ void tst_arena_rewriter() {
     factor_backend_rules();
     arena_equation_assertion_scans();
     arena_equation_term_use_scans();
+    arena_equation_max_occs();
     arena_equation_shared_use_scans();
     arena_equation_wide_use_scans();
     arena_equation_inconsistent_stops();

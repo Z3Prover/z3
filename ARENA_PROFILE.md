@@ -23565,3 +23565,51 @@ solve_context_eqs_arena pass. No deterministic release-mode regression test: the
 is undefined behavior that only sometimes faults.
 Timing: incremental release build; RelWithDebInfo debug build (build-rd, shell only) took ~75 min
 cold on the shared host.
+## 2026-12-31 — solve-eqs-arena vs solve-eqs on QF_BV (post-blast selector, max_occs, no-op guard)
+
+Source: parent 128ae506f; changes in `arena_solve_eqs.{h,cpp}`, `solve_eqs_arena.h`,
+`qfbv_tactic.cpp`, `qfbv_tactic_params.hpp`, tests. Host: Windows ARM64, ninja -j 6,
+Release `build\`. All numbers measured locally with `-T:10`, 6 concurrent workers.
+
+Guide: CoZ3 run-1580 (legacy simplify + sea) vs run-1569: 1425 lost / 590 gained;
+run-1579 (arena simplify + sea) vs run-1578: 1083 lost / 509 gained (Sage2 706).
+
+Findings and fixes:
+1. Post-blast solve-eqs-arena on Boolean circuits was ~10x slower and eliminated far
+   less than legacy (42k->38k vs 42k->15.7k exprs): Sydr/samba/inn timeouts.
+   New row `tactic.qfbv.postblast_solve_eqs_arena` (default false) keeps legacy
+   euf::solve_eqs post-blast; the selector is shared with `postblast_simp_arena`.
+2. Sage2: sea ignored QF_BV's `solve_eqs.max_occs 2` and replaced widely used 16-bit
+   words by byte concats; blast grew (bench_11013: 268k vs 169k gates) and
+   elim-uncnstr/bv-canonical-sums stopped reducing. Proposals now carry DAG
+   occurrence counts (legacy semantics); optional constant eliminations above
+   `solve_eqs.max_occs` / `solve_eqs_max_occs` are skipped. bench_11013: concat
+   10632 (legacy 10634), blast 167682, sat in <1s.
+3. With legacy simplify, sea re-normalized the whole goal even when nothing was
+   eliminated; a no-op guard now leaves formulas unchanged in that case.
+4. catchconv preamble: 10.9s -> 1.0s with max_occs (legacy 0.09s). Remaining cost
+   is per-phase use recounting (15 phases x ~32k atom-use visits); an incremental
+   use index is the next structural fix.
+
+Measured samples (arena_simplify=true; se = legacy solve-eqs, sea = arena):
+
+| Sample | se solved | sea before | sea after | se time | sea time |
+|---|---|---|---|---|---|
+| 100 run-1579 losses | 100 | 87 | 96 | 144.1s | 234.6s |
+| - Sage2 (40) | 40 | 27 | 36 | 66.6s | 128.2s |
+| - Sydr (14) | 14 | 14 | 14 | 29.3s | 27.4s |
+| 60 run-1579 gains | 44 | - | 46 | 361.7s | 315.2s |
+
+```
+losses sample  se  |##########| 100
+               sea |#########-|  96  (was 87)
+gains sample   se  |#######---|  44/60
+               sea |########--|  46/60
+```
+The 4 remaining Sage2 misses have identical or near-identical post-preamble sizes
+(e.g. bench_5370: 11101 exprs both); they are SAT-search variance near the limit.
+
+Validation: test-arena rewrite_arena, arena_rewriter (new arena_equation_max_occs),
+solve_context_eqs_arena, arena_bv_sharing, arena_seq_rewriter, arena_theory_plugins
+PASS; test-z3 qfbv_default_params (24.7s), tactic_unused_params, bit_blaster,
+elim_uncnstr PASS. Incremental builds (shell/test-z3/test-arena) ~2-4 min each.

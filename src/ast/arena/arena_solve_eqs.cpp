@@ -4,6 +4,7 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/arena/arena_solve_eqs.h"
 #include "ast/arena/arena_node_set.h"
 #include "ast/ast_util.h"
+#include "params/tactic_params.hpp"
 #include "util/hash.h"
 #include "util/map.h"
 #include <algorithm>
@@ -444,6 +445,8 @@ void solve_eqs_arena::count_uses(vector<proposal>& ps) {
         uint64_t total = 0;
         for (unsigned id : ids[q]) total += atom ? atom_total[id] : term_total[id];
         ps[q].uses = static_cast<unsigned>(std::min<uint64_t>(UINT_MAX, total - own[q]));
+        if (atom)
+            for (unsigned id : ids[q]) ps[q].occs += atom_begin[id + 1] - atom_begin[id];
     }
     m_stats.term_use_visits += visits;
     m_stats.atom_use_visits += visits;
@@ -471,10 +474,16 @@ vector<solve_eqs_arena::proposal> solve_eqs_arena::candidates() {
     }
     count_uses(result);
     bool drop_defs = arena_solve_eqs_params(m_params).drop_defs();
+    // solve_eqs.max_occs, as in legacy solve-eqs: optional eliminations of constants with more
+    // occurrences are skipped. QF_BV sets 2 in its preamble; eliminating widely used words by
+    // their byte decompositions (Sage2) defeated canonical sums and sharing and grew the circuit.
+    unsigned max_occs = m_params.get_uint("solve_eqs_max_occs", tactic_params(m_params).solve_eqs_max_occs());
     unsigned live = 0;
     for (unsigned i = 0; i < result.size(); ++i) {
         auto& p = result[i];
         if (!p.uses && !(is_variable(p.candidate.variable) && (p.tag == policy::must || drop_defs)))
+            continue;
+        if (max_occs != UINT_MAX && p.tag != policy::must && is_variable(p.candidate.variable) && p.occs > max_occs)
             continue;
         m_plugins[p.plugin]->term_leaves(b, p.equation, p.candidate, p.leaves);
         if (live != i) result[live] = std::move(p);
@@ -1411,6 +1420,8 @@ void solve_eqs_arena::get_param_descrs(param_descrs& r) {
     arena_rewriter::get_param_descrs(r);
     r.insert("ite_solver", CPK_BOOL, "extract conditional definitions", "true");
     r.insert("theory_solver", CPK_BOOL, "enable arithmetic equation extraction", "true");
+    r.insert("solve_eqs_max_occs", CPK_UINT, "(default: infty) maximum number of occurrences of a constant eliminated by an optional definition", "4294967295");
+    r.insert("solve_eqs.max_occs", CPK_UINT, "maximum number of occurrences for considering a variable for gaussian eliminations.", "4294967295", "tactic");
     arena_solve_eqs_params::collect_param_descrs(r);
 }
 

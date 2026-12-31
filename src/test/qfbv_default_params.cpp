@@ -870,6 +870,27 @@ static void tst_rows_live() {
             ENSURE(count(text) == before + 1);
             continue;
         }
+        if (row == "qfbv.postblast_solve_eqs_arena") {
+            // under tactic.arena_solve_eqs the post-blast solve-eqs step becomes solve-eqs-arena
+            auto count = [](std::string const & s) {
+                unsigned n = 0;
+                for (size_t i = s.find("solve-eqs-arena"); i != std::string::npos; i = s.find("solve-eqs-arena", i + 1))
+                    ++n;
+                return n;
+            };
+            ENSURE(def == "false");
+            scoped_gparam a("tactic", "arena_solve_eqs", "true");
+            std::string text = display_cmd_text("qfbv");
+            unsigned before = count(text);
+            {
+                scoped_gparam g("tactic", row.c_str(), v.c_str());
+                text = display_cmd_text("qfbv");
+            }
+            if (count(text) != before + 1)
+                std::cerr << "row has no effect: " << row << "\n" << text;
+            ENSURE(count(text) == before + 1);
+            continue;
+        }
         if (row == "qfbv.aig_engine") {
             // the AIG step is displayed as the engine it selects: aig, then aig-arena
             std::string text = display_cmd_text("qfbv");
