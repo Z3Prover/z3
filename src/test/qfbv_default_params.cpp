@@ -849,6 +849,27 @@ static void tst_rows_live() {
             ENSURE(text.find("(< memory " + v + ")") != std::string::npos);
             continue;
         }
+        if (row == "qfbv.postblast_simp_arena") {
+            // under tactic.arena_simplify the post-blast simplify step becomes arena-simplify
+            auto count = [](std::string const & s) {
+                unsigned n = 0;
+                for (size_t i = s.find("arena-simplify"); i != std::string::npos; i = s.find("arena-simplify", i + 1))
+                    ++n;
+                return n;
+            };
+            ENSURE(def == "false");
+            scoped_gparam a("tactic", "arena_simplify", "true");
+            std::string text = display_cmd_text("qfbv");
+            unsigned before = count(text);
+            {
+                scoped_gparam g("tactic", row.c_str(), v.c_str());
+                text = display_cmd_text("qfbv");
+            }
+            if (count(text) != before + 1)
+                std::cerr << "row has no effect: " << row << "\n" << text;
+            ENSURE(count(text) == before + 1);
+            continue;
+        }
         if (row == "qfbv.aig_engine") {
             // the AIG step is displayed as the engine it selects: aig, then aig-arena
             std::string text = display_cmd_text("qfbv");

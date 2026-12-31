@@ -187,6 +187,53 @@ static tactic * mk_qfbv_aig_engine() {
     return alloc(qfbv_aig_engine_tactic, mk_aig_tactic(), mk_aig_arena_tactic(), mk_aig_arena2_tactic());
 }
 
+// The simplify pass after bit-blasting. Its input is a Boolean circuit, where legacy simplify
+// is several times faster than arena-simplify and finds the same reductions, so it runs even
+// under tactic.arena_simplify unless postblast_simp_arena (qfbv.postblast_simp_arena) is set.
+class qfbv_postblast_simp_tactic : public tactic {
+    tactic_ref m_legacy, m_default;
+    bool       m_arena = qfbv_tactic_defaults::postblast_simp_arena;
+
+    tactic & selected() const { return m_arena ? *m_default.get() : *m_legacy.get(); }
+
+public:
+    qfbv_postblast_simp_tactic(tactic * legacy, tactic * dflt): m_legacy(legacy), m_default(dflt) {}
+
+    char const * name() const override { return selected().name(); }
+
+    void updt_params(params_ref const & p) override {
+        m_arena = p.get_bool("postblast_simp_arena", qfbv_tactic_defaults::postblast_simp_arena);
+        m_legacy->updt_params(p);
+        m_default->updt_params(p);
+    }
+    void collect_param_descrs(param_descrs & r) override {
+        m_legacy->collect_param_descrs(r);
+        m_default->collect_param_descrs(r);
+    }
+    void display_pipeline(params_ref const & p, tactic_display_ctx & ctx) override {
+        (p.get_bool("postblast_simp_arena", m_arena) ? m_default : m_legacy)->display_pipeline(p, ctx);
+    }
+    void operator()(goal_ref const & in, goal_ref_buffer & result) override { selected()(in, result); }
+    void collect_statistics(statistics & st) const override { selected().collect_statistics(st); }
+    void reset_statistics() override {
+        m_legacy->reset_statistics();
+        m_default->reset_statistics();
+    }
+    void cleanup() override {
+        m_legacy->cleanup();
+        m_default->cleanup();
+    }
+    tactic * translate(ast_manager & m) override {
+        auto * r = alloc(qfbv_postblast_simp_tactic, m_legacy->translate(m), m_default->translate(m));
+        r->m_arena = m_arena;
+        return r;
+    }
+};
+
+static tactic * mk_qfbv_postblast_simp(ast_manager & m) {
+    return alloc(qfbv_postblast_simp_tactic, clean(alloc(simplify_tactic, m, params_ref())), mk_simplify_tactic(m));
+}
+
 tactic * mk_qfbv_tactic(ast_manager& m, params_ref const & p, tactic* sat, tactic* smt) {
 
     params_ref local_ctx_p;
@@ -214,7 +261,7 @@ tactic * mk_qfbv_tactic(ast_manager& m, params_ref const & p, tactic* sat, tacti
                                                           // the scopes only have enabled rows: inside the
                                                           // using_params, which passes the same parameters
                                                           // to both steps as before
-                                                          and_then(using_params(and_then(scope_tactic("qfbv.postblast.simp", mk_simplify_tactic(m)),
+                                                          and_then(using_params(and_then(scope_tactic("qfbv.postblast.simp", mk_qfbv_postblast_simp(m)),
                                                                                          scope_tactic("qfbv.postblast.solve_eqs", mk_solve_eqs_tactic(m))),
                                                                                 local_ctx_p),
                                                                    scope_tactic("qfbv.postblast.aig", if_no_proofs(mk_qfbv_aig_engine())))),

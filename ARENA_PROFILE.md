@@ -23446,3 +23446,21 @@ lost+slow solved  f1b923e8 |###################################### | 409
 ```
 
 Noetzli distributivity/shift identities (1223, 1303, 872, 497, 503, 1159, 1220, 1294) now decide in < 0.6 s. Validation: test-arena five arena suites (new checks in `test_bv_som_distributes`), test-z3 elim_uncnstr, qfbv_default_params pass.
+## QF_BV post-blast simplify stays legacy under arena-simplify: 2026-12-31
+
+Source: 40402269 + this push. Host: local Windows arm64, Ninja Release, 6 workers, `-T:5`, 15 s kill; side-by-side batch (each file runs both binaries back to back) on a loaded machine.
+
+After bit-blasting the goal is a Boolean circuit. On run-1573's slow files arena-simplify spent 112 s there against legacy simplify's 38 s (spear inn vc25427: 1.2-2.4 s vs 0.42 s; time in basic or and node rebuilds), without finding more reductions. The QF_BV post-blast simplify step now selects legacy simplify; `tactic.qfbv.postblast_simp_arena=true` restores arena-simplify there. The preamble steps still follow `tactic.arena_simplify`. The selector (`qfbv_postblast_simp_tactic`) displays as the tactic it runs, as the `aig_engine` selector does; `qfbv_default_params` checks the new row.
+
+| set (side-by-side) | post-blast arena (40402269) | post-blast legacy (this push) |
+|---|---|---|
+| run-1573 lost+slow non-Sage2 (583) | 533 / 1237 s | 547 / 1054 s |
+
+Largest family savings: spear/samba 61 s, spear/inn 31 s, Sydr/master 20 s, bruttomesso/lfsr 17 s, Sydr/symbolic_memory 14 s. Random QF_BV sample (1,000): 910 / 740 s (40402269: 910 / 749 s; legacy simplify 906 / 721 s), no sat/unsat disagreements.
+
+```
+lost+slow time  post-blast arena  |########################################| 1237 s
+                post-blast legacy |##################################      | 1054 s
+```
+
+Validation: test-z3 qfbv_default_params, tactic_unused_params pass.

@@ -44,7 +44,9 @@ Abstract:
   /* not a scope qfbv.aig: it would route qfbv.aig.max_memory to the aig tactic's max_memory */ \
   BOOL_(postblast_aig_enabled,       "qfbv.postblast.aig.enabled",       true,  "run the aig pass after bit-blasting") \
   /* read by mk_param_probe("aig_engine"), routed by the scope qfbv */ \
-  UINT_(aig_engine,                  "qfbv.aig_engine",                  0,     "AIG simplifier of the aig pass after bit-blasting: 0 aig, 1 aig-arena, 2 aig-arena2")
+  UINT_(aig_engine,                  "qfbv.aig_engine",                  0,     "AIG simplifier of the aig pass after bit-blasting: 0 aig, 1 aig-arena, 2 aig-arena2") \
+  /* read by the post-blast simplify selector, routed by the scope qfbv */ \
+  BOOL_(postblast_simp_arena,        "qfbv.postblast_simp_arena",        false, "under tactic.arena_simplify, also use arena-simplify for the simplify pass after bit-blasting (default: legacy simplify, which is faster on Boolean circuits)")
 
 // No description: tactic_params.hpp registers the description of the "tactic" module.
 Z3_DEFINE_MODULE_PARAMS(qfbv_tactic_params, "tactic", QFBV_TACTIC_PARAMS_LIST, nullptr);
