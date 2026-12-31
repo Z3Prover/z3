@@ -1,0 +1,8 @@
+(declare-const x Real)
+(declare-const y Real)
+(declare-const z Real)
+(assert (<= x 1.0))
+(assert (<= y 1.0))
+(assert (<= z 1.0))
+(assert (or (>= (+ x y z) 4.0) (>= (+ x y z) 5.0)))
+(check-sat)

@@ -41,6 +41,7 @@ macro_manager::macro_manager(ast_manager & m):
     m_forbidden(m),
     m_deps(m) {
     m_util.set_forbidden_set(&m_forbidden_set);
+    m_array_fid = m.mk_family_id("array");
 }
 
 void macro_manager::push_scope() {
@@ -48,11 +49,13 @@ void macro_manager::push_scope() {
     scope & s              = m_scopes.back();
     s.m_decls_lim          = m_decls.size();
     s.m_forbidden_lim      = m_forbidden.size();
+    s.m_no_interp_lim      = m_no_interp.size();
 }
 
 void macro_manager::pop_scope(unsigned num_scopes) {
     unsigned new_lvl    = m_scopes.size() - num_scopes;
     scope & s           = m_scopes[new_lvl];
+    restore_no_interp(s.m_no_interp_lim);
     restore_decls(s.m_decls_lim);
     restore_forbidden(s.m_forbidden_lim);
     m_scopes.shrink(new_lvl);
@@ -81,6 +84,13 @@ void macro_manager::restore_forbidden(unsigned old_sz) {
     m_forbidden.shrink(old_sz);
 }
 
+void macro_manager::restore_no_interp(unsigned old_sz) {
+    unsigned sz         = m_no_interp.size();
+    for (unsigned i = old_sz; i < sz; ++i)
+        m_no_interp_set.erase(m_no_interp[i]);
+    m_no_interp.shrink(old_sz);
+}
+
 void macro_manager::reset() {
     m_decl2macro.reset();
     m_decl2macro_pr.reset();
@@ -92,6 +102,9 @@ void macro_manager::reset() {
     m_scopes.reset();
     m_forbidden_set.reset();
     m_forbidden.reset();
+    m_no_interp_set.reset();
+    m_no_interp.reset();
+    m_unsafe_macros.reset();
     m_deps.reset();
 }
 
@@ -111,7 +124,10 @@ void macro_manager::copy_to(macro_manager& dst) {
         if (dep1) {
             dep2 = ::translate(dep1, m, tm);
         }
-        dst.insert(f2, q2, pr2, dep2);        
+        if (dst.insert(f2, q2, pr2, dep2) && m_no_interp_set.contains(f)) {
+            dst.m_no_interp_set.insert(f2);
+            dst.m_no_interp.push_back(f2);
+        }
     }
 }
 
@@ -124,11 +140,17 @@ bool macro_manager::insert(func_decl * f, quantifier * q, proof * pr, expr_depen
         return false;
     }
 
+    // The macro recognizers check the forbidden functions, the quasi macro finder does not.
+    if (m_forbidden_set.contains(f))
+        return false;
+
     // Macros are expanded in the asserted formulas only. The bodies of recursive
     // function definitions (define-fun-rec) are not asserted formulas: they are
     // unfolded lazily by the recfun theory. If f occurs in such a body, eliminating
     // f from the assertions would leave those occurrences without their defining
     // axiom, so the resulting problem is weaker than the original (false 'sat').
+    // f also occurs in a body that refers to f through a parameter of a declaration,
+    // as (_ transitive-closure f), (_ as-array f) and (_ map f).
     if (occurs_in_recursive_definition(f)) {
         TRACE(macro_insert, tout << "cannot create macro for: " << f->get_name() << ", it occurs in a recursive function definition\n";);
         return false;
@@ -164,6 +186,35 @@ bool macro_manager::insert(func_decl * f, quantifier * q, proof * pr, expr_depen
     return true;
 }
 
+namespace {
+    struct found_decl {};
+    struct decl_occurs_proc {
+        func_decl * m_f;
+        decl_occurs_proc(func_decl * f): m_f(f) {}
+        void operator()(var *) {}
+        void operator()(quantifier *) {}
+        void operator()(app * t) {
+            if (t->get_decl() == m_f)
+                throw found_decl();
+            for_each_parameter_decl(t->get_decl(), [&](func_decl *, func_decl * g) { if (g == m_f) throw found_decl(); });
+        }
+    };
+}
+
+/**
+   \brief Return true if f is applied in n, or n refers to f through a parameter of a declaration.
+*/
+static bool occurs_or_is_parameter(func_decl * f, expr * n) {
+    decl_occurs_proc proc(f);
+    try {
+        quick_for_each_expr(proc, n);
+    }
+    catch (const found_decl &) {
+        return true;
+    }
+    return false;
+}
+
 bool macro_manager::occurs_in_recursive_definition(func_decl * f) const {
     if (!m.has_plugin(symbol("recfun")))
         return false;
@@ -175,7 +226,7 @@ bool macro_manager::occurs_in_recursive_definition(func_decl * f) const {
         if (d.is_macro())
             continue;
         expr * rhs = d.get_rhs();
-        if (rhs && occurs(f, rhs))
+        if (rhs && occurs_or_is_parameter(f, rhs))
             return true;
     }
     return false;
@@ -185,28 +236,73 @@ namespace macro_manager_ns {
     struct proc {
         obj_hashtable<func_decl> &  m_forbidden_set;
         func_decl_ref_vector     &  m_forbidden;
-        proc(obj_hashtable<func_decl> & s, func_decl_ref_vector & v):m_forbidden_set(s), m_forbidden(v) {}
+        bool                        m_applications;         // mark the functions that are applied
+        bool                        m_array_parameters;     // mark the parameters of the array declarations too
+        family_id                   m_array_fid;
+        proc(obj_hashtable<func_decl> & s, func_decl_ref_vector & v, bool applications, bool array_parameters, family_id array_fid):
+            m_forbidden_set(s), m_forbidden(v), m_applications(applications), m_array_parameters(array_parameters), m_array_fid(array_fid) {}
+        void mark(func_decl * d) {
+            if (d->get_family_id() == null_family_id && !m_forbidden_set.contains(d)) {
+                m_forbidden_set.insert(d);
+                m_forbidden.push_back(d);
+            }
+        }
         void operator()(var * n) {}
         void operator()(quantifier * n) {}
         void operator()(app * n) {
             func_decl * d = n->get_decl();
-            if (n->get_num_args() > 0 && n->get_family_id() == null_family_id && !m_forbidden_set.contains(d)) {
-                m_forbidden_set.insert(d);
-                m_forbidden.push_back(d);
-            }
+            if (n->get_num_args() > 0 && m_applications)
+                mark(d);
+            for_each_parameter_decl(d, [&](func_decl * owner, func_decl * f) {
+                if (m_array_parameters || owner->get_family_id() != m_array_fid)
+                    mark(f);
+            });
         }
     };
 }
 
 /**
    \brief Mark all func_decls used in exprs as forbidden.
+   A function is also used when it is referenced through a parameter of a declaration.
 */
 
 void macro_manager::mark_forbidden(unsigned n, justified_expr const * exprs) {
     expr_mark visited;
-    macro_manager_ns::proc p(m_forbidden_set, m_forbidden);
+    macro_manager_ns::proc p(m_forbidden_set, m_forbidden, true, true, m_array_fid);
     for (unsigned i = 0; i < n; ++i)
         for_each_expr(p, visited, exprs[i].fml());
+}
+
+/**
+   \brief Mark the func_decls that are referenced through a parameter of a declaration in exprs as forbidden.
+   The reference is not an application, so it is not replaced when the macro is expanded.
+   The macro finders call it for the formulas where they search for macros: such a function keeps its definition.
+
+   This is the version of the solver. The parameters of the array declarations (_ as-array f) and (_ map f)
+   are not marked: the arrays are interpreted by the interpretation of f, so f can be a macro when its
+   quantifier is asserted too, see revert_unsafe_macros, and the macro is the interpretation of f in the model.
+   The interpretation of a special relation as (_ transitive-closure f) is built by its theory
+   from the atoms of f. It is not the closure of the macro.
+*/
+
+void macro_manager::mark_forbidden_non_array_parameters(unsigned n, justified_expr const * exprs) {
+    expr_mark visited;
+    macro_manager_ns::proc p(m_forbidden_set, m_forbidden, false, false, m_array_fid);
+    for (unsigned i = 0; i < n; ++i)
+        for_each_expr(p, visited, exprs[i].fml());
+}
+
+/**
+   \brief The version of the macro finder tactics. It marks the parameters of all declarations, the array
+   declarations included: the tactics do not hand the macros to the solver, they have no use for a macro
+   whose quantifier stays.
+*/
+
+void macro_manager::mark_forbidden_parameters(unsigned n, expr * const * exprs) {
+    expr_mark visited;
+    macro_manager_ns::proc p(m_forbidden_set, m_forbidden, false, true, m_array_fid);
+    for (unsigned i = 0; i < n; ++i)
+        for_each_expr(p, visited, exprs[i]);
 }
 
 
@@ -247,6 +343,8 @@ void macro_manager::display(std::ostream & out) {
 
 func_decl * macro_manager::get_macro_interpretation(unsigned i, expr_ref & interp) const {
     func_decl * f  = m_decls.get(i);
+    if (m_no_interp_set.contains(f))
+        return nullptr;
     quantifier * q = m_macros.get(i);
     app * head;
     expr_ref def(m);
@@ -261,14 +359,12 @@ func_decl * macro_manager::get_macro_interpretation(unsigned i, expr_ref & inter
 struct macro_manager::macro_expander_cfg : public default_rewriter_cfg {
     ast_manager& m; 
     macro_manager& mm;
-    array_util a;
     expr_dependency_ref m_used_macro_dependencies; 
     expr_ref_vector m_trail;
 
     macro_expander_cfg(ast_manager& m, macro_manager& mm):
         m(m),
         mm(mm),
-        a(m),
         m_used_macro_dependencies(m),
         m_trail(m)
     {}
@@ -318,9 +414,9 @@ struct macro_manager::macro_expander_cfg : public default_rewriter_cfg {
             return false;
         app * n = to_app(_n);
         quantifier * q = nullptr;
-        func_decl * d  = n->get_decl(), *d2 = nullptr;
+        func_decl * d  = n->get_decl();
         TRACE(macro_manager, tout << "trying to expand:\n" << mk_pp(n, m) << "\nd:\n" << d->get_name() << "\n";);
-        if (mm.m_decl2macro.find(d, q)) {            
+        if (d != mm.m_no_expand && mm.m_decl2macro.find(d, q)) {
             app * head = nullptr;
             expr_ref def(m);
             bool revert = false;
@@ -372,12 +468,18 @@ struct macro_manager::macro_expander_cfg : public default_rewriter_cfg {
             m_used_macro_dependencies = m.mk_join(m_used_macro_dependencies, ed); 
             return true;
         }
-        else if (a.is_as_array(d, d2) && mm.m_decl2macro.find(d2, q)) {
-            mm.unsafe_macros().insert(d2);
-        }
-        else if (a.is_map(d, d2) && mm.m_decl2macro.find(d2, q)) {
-            mm.unsafe_macros().insert(d2);
-        }
+        // A macro can also be referenced through a parameter of d, as f in (_ as-array f), (_ map f)
+        // and (_ transitive-closure f). The reference is not an application of f and it is not expanded:
+        // the quantifier that defines f has to be asserted again, see revert_unsafe_macros.
+        for_each_parameter_decl(d, [&](func_decl * owner, func_decl * f) {
+            if (!mm.m_decl2macro.contains(f))
+                return;
+            mm.unsafe_macros().insert(f);
+            if (owner->get_family_id() != mm.m_array_fid && !mm.m_no_interp_set.contains(f)) {
+                mm.m_no_interp_set.insert(f);
+                mm.m_no_interp.push_back(f);
+            }
+        });
         return false;
     }
 };
@@ -436,4 +538,40 @@ void macro_manager::expand_macros(expr * n, proof * pr, expr_dependency * dep, e
 
     SASSERT(!new_pr || m.get_fact(new_pr) == r);
     SASSERT(!dep || new_dep);
+}
+
+/**
+   \brief Assert the quantifiers of the unsafe macros again.
+
+   A macro f is unsafe when a formula refers to f through a parameter of a declaration, see get_subst.
+   The reference still stands for f after the macros are expanded, so f needs its definition.
+   The other macros are expanded in the quantifier of f: their quantifiers are not asserted.
+
+   The macro finders create such a macro for the parameter of an array declaration only, see mark_forbidden_non_array_parameters.
+   The other references are asserted after f became a macro. Then f is not interpreted by the macro in the model,
+   see get_macro_interpretation, until the scope of the reference is popped: its quantifier is checked as any other.
+*/
+void macro_manager::revert_unsafe_macros(vector<justified_expr> & new_fmls) {
+    obj_hashtable<func_decl> reverted;
+    ptr_vector<func_decl> todo;
+    while (!m_unsafe_macros.empty()) {
+        todo.reset();
+        for (func_decl * f : m_unsafe_macros)
+            todo.push_back(f);
+        m_unsafe_macros.reset();
+        for (func_decl * f : todo) {
+            if (reverted.contains(f))
+                continue;
+            reverted.insert(f);
+            proof * pr = nullptr;
+            m_decl2macro_pr.find(f, pr);
+            expr_ref new_q(m);
+            proof_ref new_pr(m);
+            expr_dependency_ref new_dep(m);
+            // the expansion can reach other macros through a parameter
+            flet<func_decl *> _no_expand(m_no_expand, f);
+            expand_macros(m_decl2macro[f], pr, nullptr, new_q, new_pr, new_dep);
+            new_fmls.push_back(justified_expr(m, new_q, new_pr));
+        }
+    }
 }

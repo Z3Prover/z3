@@ -153,6 +153,10 @@ extern "C" {
         Z3_TRY;
         LOG_Z3_goal_convert_model(c, g, m);
         RESET_ERROR_CODE();
+        if (!to_goal_ref(g)->models_enabled()) {
+            SET_ERROR_CODE(Z3_INVALID_ARG, "model generation is disabled for this goal");
+            RETURN_Z3(nullptr);
+        }
         model_ref new_m;
         Z3_model_ref * m_ref = alloc(Z3_model_ref, *mk_c(c)); 
         mk_c(c)->save_object(m_ref);

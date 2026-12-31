@@ -35,6 +35,10 @@ public:
     }
 
     char const* name() const override { return "simplifier"; }
+
+    // The rewriter caches unfoldings of recursive functions. A function defined in a popped
+    // scope can be defined again with the same name and signature but another body.
+    void pop(unsigned n) override { m_rewriter.reset(); dependent_expr_simplifier::pop(n); }
         
     void reduce() override {
         m_num_steps = 0;

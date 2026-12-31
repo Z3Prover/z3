@@ -1,0 +1,5 @@
+{
+ "rule": "elim-unused",
+ "description": "Nested universals merge before dropping the middle binder; only one of the two live indices moves.",
+ "expect": {}
+}

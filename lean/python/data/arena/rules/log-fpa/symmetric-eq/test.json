@@ -1,0 +1,5 @@
+{
+ "rule": "log fpa",
+ "description": "fp.eq is symmetric on non-NaN values",
+ "expect": {}
+}

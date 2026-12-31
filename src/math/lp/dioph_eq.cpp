@@ -2459,11 +2459,12 @@ namespace lp {
                     continue;
 
                 mpq coeff = m_e_matrix.get_val(c);
-                TRACE(dio, tout << "before pivot entry :"; print_entry(c.var(), tout) << std::endl;);
+                unsigned i = c.var();   // the pivot removes the cell c from the column
+                TRACE(dio, tout << "before pivot entry :"; print_entry(i, tout) << std::endl;);
                 m_e_matrix.pivot_term_to_row_given_cell(t, c, j, j_sign);
                 TRACE(dio, tout << "after pivoting c_row:";
-                      print_entry(c.var(), tout););
-                SASSERT(entry_invariant(c.var()));
+                      print_entry(i, tout););
+                SASSERT(entry_invariant(i));
             }
             SASSERT(is_eliminated_from_f(j));
         }

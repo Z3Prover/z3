@@ -4,12 +4,20 @@ Copyright (c) 2015 Microsoft Corporation
 --*/
 
 #include "smt/smt_context.h"
+#include "smt/mam.h"
 #include "smt/smt_solver.h"
 #include "smt/smt_case_split_queue.h"
+#include "smt/theory_nseq.h"
+#include "smt/seq_nseq_ambient_context.h"
+#include "smt/theory_seq_empty.h"
 #include "math/lp/lar_solver.h"
 #include "ast/reg_decl_plugins.h"
 #include "ast/arith_decl_plugin.h"
+#include "ast/seq_decl_plugin.h"
+#include "ast/seq/seq_proof.h"
+#include "ast/ast_util.h"
 #include "ast/for_each_expr.h"
+#include "ast/rewriter/var_subst.h"
 #include "ast/proofs/proof_checker.h"
 #include "ast/converters/generic_model_converter.h"
 #include "cmd_context/cmd_context.h"
@@ -19,6 +27,7 @@ Copyright (c) 2015 Microsoft Corporation
 #include "ast/rewriter/array_rewriter.h"
 #include "ast/simplifiers/distribute_forall.h"
 #include "solver/solver.h"
+#include "solver/assertions/asserted_formulas.h"
 #include "solver/solver2tactic.h"
 #include "model/model.h"
 #include "qe/qsat.h"
@@ -32,6 +41,323 @@ Copyright (c) 2015 Microsoft Corporation
 #include "tactic/smtlogics/smt_tactic.h"
 #include <cstring>
 #include <sstream>
+
+// #12319: every integer in [10, 20] has exactly two decimal digits.
+static void check_optinf_itos_length() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    seq_util seq(m);
+    arith_util a(m);
+    smt_params params;
+    params.m_arith_mode = arith_solver_id::AS_OPTINF;
+    smt::context ctx(m, params);
+    expr_ref x(m.mk_const("x", a.mk_int()), m);
+    ctx.assert_expr(m.mk_eq(x, seq.str.mk_length(seq.str.mk_itos(x))));
+    ctx.assert_expr(a.mk_ge(x, a.mk_int(10)));
+    ctx.assert_expr(a.mk_le(x, a.mk_int(20)));
+    ENSURE(ctx.check() == l_false);
+}
+
+// The context must own the reason for unknown: callers pass text that they free
+// right after, such as ex.what() or the reason found by a worker of smt.threads.
+static void check_reason_unknown_lifetime() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    ref<solver> s = mk_smt_solver(m, params_ref(), symbol::null);
+    std::string expected(64, 'x');
+    std::string reason = expected;
+    s->set_reason_unknown(reason.c_str());
+    reason.assign(64, 'y');
+    ENSURE(s->reason_unknown() == expected);
+}
+
+static void check_sequence_solver_aliases() {
+    for (char const* solver : {"nseq", "seq", "auto", "empty"}) {
+        for (bool qf_s : {false, true}) {
+            ast_manager m;
+            reg_decl_plugins(m);
+            seq_util seq(m);
+            arith_util arith(m);
+            smt_params params;
+            params.m_string_solver = symbol(solver);
+            smt::context ctx(m, params);
+            if (qf_s)
+                ENSURE(ctx.set_logic(symbol("QF_S")));
+            expr_ref x(m.mk_const("x", seq.str.mk_string_sort()), m);
+            if (!strcmp(solver, "empty")) {
+                ctx.assert_expr(seq.str.mk_contains(x, seq.str.mk_string("a")));
+                ENSURE(ctx.check() == l_undef);
+                ENSURE(dynamic_cast<smt::theory_seq_empty*>(ctx.get_theory(seq.get_family_id())));
+                continue;
+            }
+            expr_ref len(seq.str.mk_length(x), m);
+            ctx.assert_expr(m.mk_eq(len, arith.mk_int(2)));
+            ENSURE(ctx.check() == l_true);
+            ENSURE(dynamic_cast<smt::theory_nseq*>(ctx.get_theory(seq.get_family_id())));
+            ctx.push();
+            ctx.assert_expr(m.mk_eq(x, seq.str.mk_string("a")));
+            ENSURE(ctx.check() == l_false);
+            ctx.pop(1);
+            ENSURE(ctx.check() == l_true);
+        }
+    }
+}
+
+static void check_nseq_incremental_length_model() {
+    for (char const* constraint : {
+             "(= 0 (str.len (str.replace x \"\" \"\")))",
+             "(= 0 (str.len x))",
+             "(= 2 (str.len x))"}) {
+        ast_manager m;
+        reg_decl_plugins(m);
+        cmd_context cmd(false, &m);
+        cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+        std::ostringstream out;
+        cmd.set_regular_stream(out);
+        std::string input =
+            "(push 1)(declare-fun y () String)"
+            "(assert (> (str.len y) 0))(check-sat)"
+            "(declare-fun x () String)(assert " + std::string(constraint) + ")"
+            "(check-sat)(get-value (" + std::string(constraint) + "))";
+        std::istringstream is(input);
+        ENSURE(parse_smt2_commands(cmd, is));
+        ENSURE(out.str().find("sat\nsat\n") == 0);
+        ENSURE(out.str().find("true") != std::string::npos);
+    }
+}
+
+static void check_nseq_bounded_replace_search() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    cmd_context cmd(false, &m);
+    cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+    cmd.params().set_rlimit(500000);
+    std::ostringstream out;
+    cmd.set_regular_stream(out);
+    std::istringstream input(R"(
+        (set-option :model_validate true)
+        (declare-fun a () String)
+        (declare-fun b () String)
+        (declare-fun c () String)
+        (assert (distinct (str.substr a 3 (str.len b)) ""))
+        (assert (distinct
+                 (ite (= (str.len (str.substr (str.replace a b "") 0 (- (str.len c)))) 1) 0 2)
+                 (ite (= (str.at (str.replace a b "") 2) "") 1 2)))
+        (check-sat)
+    )");
+    ENSURE(parse_smt2_commands(cmd, input));
+    ENSURE(out.str() == "sat\n");
+    auto check_model = [&]() {
+        model_ref model;
+        cmd.get_solver()->get_model(model);
+        ENSURE(model);
+        for (expr* assertion : cmd.assertions())
+            ENSURE(model->is_true(assertion));
+    };
+    check_model();
+    out.str("");
+    std::istringstream scoped(R"(
+        (push 1)
+        (assert (= (str.len b) 1))
+        (check-sat)
+        (pop 1)
+        (check-sat)
+    )");
+    ENSURE(parse_smt2_commands(cmd, scoped));
+    ENSURE(out.str() == "unsat\nsat\n");
+    check_model();
+}
+
+static void check_nseq_fresh_value_model() {
+    // Model construction picks a fresh value for an unconstrained (Seq Int)
+    // token and then evaluates the token's length; the fresh value must stay
+    // alive across that evaluation.
+    ast_manager m;
+    reg_decl_plugins(m);
+    cmd_context cmd(false, &m);
+    cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+    std::ostringstream out;
+    cmd.set_regular_stream(out);
+    std::istringstream is(
+        "(set-option :model_validate true)\n"
+        "(declare-const x1 Bool)\n"
+        "(declare-const q0 (Seq Int))\n"
+        "(declare-const q1 (Seq Int))\n"
+        "(declare-const q (Seq Int))\n"
+        "(declare-const k Int)\n"
+        "(define-fun a1 () Bool (seq.suffixof (seq.replace q q1 (as seq.empty (Seq Int)))\n"
+        "  (seq.replace q0 q1 (as seq.empty (Seq Int)))))\n"
+        "(define-fun a2 () Bool (seq.prefixof q0 (ite x1 q (seq.unit k))))\n"
+        "(define-fun a3 () Bool (= k (ite (< 0 (seq.len q0)) (seq.nth q0 0) 0)))\n"
+        "(assert a1)(assert a2)(assert a3)\n"
+        "(check-sat)\n"
+        "(eval (and a1 a2 a3))\n");
+    ENSURE(parse_smt2_commands(cmd, is));
+    ENSURE(out.str() == "sat\ntrue\n");
+}
+
+static void check_nseq_ambient_literal_proof() {
+    ast_manager m(ast_config{PGM_ENABLED});
+    reg_decl_plugins(m);
+    seq_util u(m);
+    smt_params params;
+    params.m_string_solver = symbol("nseq");
+    smt::context ctx(m, params);
+    expr_ref s(m.mk_const("s", u.str.mk_string_sort()), m);
+    expr_ref empty(u.str.mk_empty(s->get_sort()), m);
+    ctx.assert_expr(m.mk_eq(s, empty));
+    ENSURE(ctx.check() == l_true);
+    auto* th = dynamic_cast<smt::theory_nseq*>(ctx.get_theory(u.get_family_id()));
+    ENSURE(th);
+    seq::theory_nseq_ambient_context ac(*th);
+    expr_ref a(m.mk_const("a", u.mk_char_sort()), m);
+    expr_ref b(m.mk_const("b", u.mk_char_sort()), m);
+    expr_ref equality(m.mk_eq(a, b), m), different(m.mk_not(equality), m);
+    for (bool positive : {true, false}) {
+        ctx.push();
+        ctx.internalize(equality, false);
+        ENSURE(!ac.literal_if_false(equality));
+        smt::literal lit = ctx.get_literal(equality);
+        ctx.assign(positive ? lit : ~lit, smt::b_justification::mk_axiom());
+        if (positive) {
+            ENSURE(!ac.literal_if_false(equality));
+        }
+        else {
+            trail_stack trail;
+            seq::eq_tree tree(trail, m.limit());
+            auto* root = tree.mk_root();
+            auto id = tree.register_facet<seq::eq_facet>(*root, m, u, tree.dep_mgr());
+            ac.set_eq_id(id);
+            tree.set_ambient_context(&ac);
+            expr_ref lhs(u.str.mk_unit(a), m), rhs(u.str.mk_unit(b), m);
+            root->facet_as<seq::eq_facet>(id).add_equation(lhs, rhs, tree.dep_mgr().mk_leaf(1));
+            seq::proof_tracker proofs(m, tree.dep_mgr());
+            proofs.set_context_facts([](expr_ref_vector&) {});
+            proofs.begin(*root, "ambient-literal");
+            proofs.start_step(*root, "eq-propagate", false);
+            seq::eq_propagation propagation(m, u);
+            ENSURE(propagation.propagate(*root) == stx::simplify_result::conflict);
+            proofs.propagate(*root, "eq-propagate");
+            proofs.end(*root, stx::search_result::unsat);
+            expr_ref fact(proofs.get_fact(), m), pr(proofs.get_proof(), m);
+            ENSURE(pr);
+            ENSURE(any_of(subterms::ground(fact), [&](expr* e) { return e == different; }));
+            ENSURE(any_of(subterms::ground(pr), [&](expr* e) {
+                return m.is_proof(e) && m.is_hypothesis(to_app(e)) && m.get_fact(to_app(e)) == different;
+            }));
+        }
+        ctx.pop(1);
+    }
+}
+
+static void check_nseq_ambient_bound_dependencies() {
+    ast_manager m(ast_config{PGM_ENABLED});
+    reg_decl_plugins(m);
+    seq_util u(m);
+    arith_util a(m);
+    smt_params params;
+    params.m_string_solver = symbol("nseq");
+    smt::context ctx(m, params);
+    expr_ref s(m.mk_const("s", u.str.mk_string_sort()), m);
+    expr_ref n(m.mk_const("n", a.mk_int()), m);
+    expr_ref lower(a.mk_ge(n, a.mk_int(2)), m), upper(a.mk_le(n, a.mk_int(5)), m);
+    ctx.assert_expr(m.mk_eq(s, u.str.mk_empty(s->get_sort())));
+    ctx.assert_expr(lower);
+    ctx.assert_expr(upper);
+    ENSURE(ctx.check() == l_true);
+    auto* th = dynamic_cast<smt::theory_nseq*>(ctx.get_theory(u.get_family_id()));
+    ENSURE(th);
+    seq::theory_nseq_ambient_context ac(*th);
+    seq::eq_tree::dep_tracker dep = nullptr;
+    rational lo, hi;
+    ENSURE(ac.lower_bound(n, lo, dep, false) && lo == rational(2) && !dep);
+    ENSURE(ac.upper_bound(n, hi, dep, false) && hi == rational(5) && !dep);
+    scoped_dependency_manager<unsigned> dm;
+    expr_ref probe(m.mk_const("probe", m.mk_bool_sort()), m);
+    ENSURE(dm.contains(ac.add_conditional_dep(probe), 0));
+    ENSURE(ac.lower_bound(n, lo, dep) && dep && dm.contains(dep, 2));
+    ENSURE(ac.external_conditional_dep_expr(1) == lower);
+    ENSURE(ac.upper_bound(n, hi, dep) && dep && dm.contains(dep, 4));
+    ENSURE(ac.external_conditional_dep_expr(2) == upper);
+}
+
+static void check_arithmetic_normalization() {
+    for (char const* solver : {"auto", "seq", "nseq"}) {
+        for (bool proofs : {false, true}) {
+            for (lbool arith_lhs : {l_undef, l_false, l_true}) {
+                ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
+                reg_decl_plugins(m);
+                arith_util arith(m);
+                params_ref p;
+                p.set_sym("string_solver", symbol(solver));
+                if (arith_lhs != l_undef)
+                    p.set_bool("arith_lhs", arith_lhs == l_true);
+                smt_params params;
+                params.updt_params(p);
+                asserted_formulas formulas(m, params, p);
+                sort* int_sort = arith.mk_int();
+                expr_ref x(m.mk_const("x", int_sort), m);
+                expr_ref y(m.mk_const("y", int_sort), m);
+                expr_ref z(m.mk_const("z", int_sort), m);
+                expr_ref sum(arith.mk_add(x, y), m);
+                expr_ref equality(m.mk_eq(sum, z), m);
+                formulas.assert_expr(equality);
+                VERIFY(formulas.get_num_formulas() == 1);
+                expr* lhs = nullptr, *rhs = nullptr;
+                VERIFY(m.is_eq(formulas.get_formula(0), lhs, rhs));
+                bool normalized = arith.is_zero(lhs) || arith.is_zero(rhs);
+                VERIFY(normalized);
+                if (proofs) {
+                    proof_checker checker(m);
+                    expr_ref_vector side_conditions(m);
+                    VERIFY(checker.check(formulas.get_formula_proof(0), side_conditions));
+                }
+            }
+        }
+    }
+}
+
+static void check_nseq_symbolic_ncontains() {
+    char const* constraints[] = {
+        "(assert (str.in_re x (re.+ (str.to_re \"a\"))))"
+        "(assert (= (str.len x) 2))"
+        "(assert (str.in_re y (re.+ (str.to_re \"b\"))))"
+        "(assert (= (str.len y) 1))",
+        "(assert (= (str.len x) 2))"
+        "(assert (= (str.at x 0) \"a\"))"
+        "(assert (= (str.at x 1) \"a\"))"
+        "(assert (= (str.len y) 1))"
+        "(assert (= (str.at y 0) \"b\"))",
+        "(assert (= x \"aa\"))"
+        "(assert (= y \"b\"))",
+    };
+    for (bool proofs : {false, true}) {
+        for (bool suffix : {false, true}) {
+            for (char const* constraint : constraints) {
+                ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
+                reg_decl_plugins(m);
+                cmd_context cmd(false, &m);
+                std::string input = "(declare-const x String)"
+                                    "(declare-const y String)"
+                                    "(declare-const z String)"
+                                    "(assert (= (str.len z) 0))";
+                input += constraint;
+                input += suffix ? "(assert (not (str.contains (str.++ x \"a\" y) (str.++ x \"b\" z))))"
+                                : "(assert (not (str.contains (str.++ x \"a\" y) (str.++ x \"b\"))))";
+                std::istringstream is(input);
+                ENSURE(parse_smt2_commands(cmd, is));
+                params_ref p;
+                p.set_sym("string_solver", symbol("nseq"));
+                p.set_uint("timeout", 3000);
+                ref<solver> slv = mk_smt2_solver(m, p, symbol::null);
+                for (expr* assertion : cmd.assertions())
+                    slv->assert_expr(assertion);
+                // Incomplete symbolic containment may return unknown, but not sat.
+                ENSURE(slv->check_sat(0, nullptr) != l_true);
+            }
+        }
+    }
+}
 
 static void check_case_split_relevant_first() {
     for (unsigned strategy : {0u, 1u, 2u}) {
@@ -78,7 +404,7 @@ static void check_case_split_relevant_first() {
 
 static void check_late_equality_justification() {
     for (bool proofs : {false, true}) {
-        ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+        ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
         reg_decl_plugins(m);
         cmd_context cmd(false, &m);
         std::istringstream is(
@@ -173,16 +499,106 @@ static void check_recfun_rlimit(char const* input, unsigned rlimit) {
     VERIFY(out.str() == "unknown\n");
 }
 
-// Running into the unfolding budget is slow in debug builds. Use a small budget.
-struct scoped_recfun_unfold_limit {
+// Labels are eliminated by NNF preprocessing; the QF_UF/QF_LIA configurations
+// disable it, so labelled formulas must select the configuration for ALL.
+static void check_quantifier_free_labels() {
+    auto check = [](char const* input, cmd_context::check_sat_state expected) {
+        ast_manager m;
+        reg_decl_plugins(m);
+        cmd_context cmd(false, &m);
+        cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+        std::ostringstream out;
+        cmd.set_regular_stream(out);
+        std::istringstream is(input);
+        VERIFY(parse_smt2_commands(cmd, is));
+        cmd.check_sat(0, nullptr);
+        VERIFY(cmd.cs_state() == expected);
+    };
+    check("(declare-const p Bool)(declare-const q Bool)"
+          "(assert (! (or p q) :lblneg L))(assert (not p))(assert (not q))",
+          cmd_context::css_unsat);
+    check("(declare-const p Bool)(declare-const x Int)"
+          "(assert (! (and p (> x 0)) :lblpos L))(assert (<= x 0))",
+          cmd_context::css_unsat);
+    check("(declare-const p Bool)(declare-const q Bool)"
+          "(assert (! (or p q) :lblneg L))(assert (not p))",
+          cmd_context::css_sat);
+    check("(declare-fun P (Int) Bool)"
+          "(assert (! (forall ((x Int)) (P x)) :lblpos L))(assert (not (P 3)))",
+          cmd_context::css_unsat);
+}
+
+// The helpers below have internal linkage: all tests are linked into one binary, and a helper
+// of the same name with a different layout in another test file (api.cpp has a similar
+// scoped_global_param) would violate the one definition rule.
+namespace {
+
+// Set a global parameter and restore its previous value on scope exit.
+struct scoped_set_gparam {
+    char const* m_name;
     std::string m_old;
-    scoped_recfun_unfold_limit(char const* limit): m_old(gparams::get_value("rewriter.max_recfun_unfoldings")) {
-        gparams::set("rewriter.max_recfun_unfoldings", limit);
+    scoped_set_gparam(char const* name, char const* value): m_name(name), m_old(gparams::get_value(name)) {
+        gparams::set(name, value);
     }
-    ~scoped_recfun_unfold_limit() {
-        gparams::set("rewriter.max_recfun_unfoldings", m_old.c_str());
+    ~scoped_set_gparam() {
+        gparams::set(m_name, m_old.c_str());
     }
 };
+
+static void check_const_array_store_chain(bool sat_smt) {
+    // Two constant arrays that are equal to stores over a common base. Index
+    // #b10 would have to map to both #b0 and #b1, so the formula is unsat.
+    scoped_set_gparam sat_smt_param("sat.smt", sat_smt ? "true" : "false");
+    ast_manager m;
+    reg_decl_plugins(m);
+    cmd_context cmd(false, &m);
+    cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+    std::ostringstream out;
+    cmd.set_regular_stream(out);
+    std::string input = R"(
+        (set-option :model_validate true)
+        (set-logic QF_ABV)
+        (declare-const a (Array (_ BitVec 2) (_ BitVec 1)))
+        (assert (= ((as const (Array (_ BitVec 2) (_ BitVec 1))) #b0) (store a #b00 #b0)))
+        (assert (= ((as const (Array (_ BitVec 2) (_ BitVec 1))) #b1) (store a #b01 #b1)))
+        (check-sat)
+    )";
+    std::istringstream is(input);
+    ENSURE(parse_smt2_commands(cmd, is));
+    ENSURE(out.str() == "unsat\n");
+}
+
+static void check_as_array_late_select() {
+    // The read-over-write axiom creates (select (_ as-array f) i) after the
+    // as-array term was registered. It is equal to (f i), so the formula is unsat.
+    ast_manager m;
+    reg_decl_plugins(m);
+    cmd_context cmd(false, &m);
+    cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+    std::ostringstream out;
+    cmd.set_regular_stream(out);
+    std::istringstream is(R"(
+        (set-option :model_validate true)
+        (declare-const i (_ BitVec 1))
+        (declare-const a (Array (_ BitVec 1) Int))
+        (declare-fun f ((_ BitVec 1)) Int)
+        (assert (distinct
+          (select (_ as-array f) i)
+          (select (store a i
+            (select (store (_ as-array f) (_ bv1 1) (select (_ as-array f) (_ bv1 1))) i)) i)))
+        (assert (= 0 (select (_ as-array f) (_ bv1 1))))
+        (check-sat)
+    )");
+    ENSURE(parse_smt2_commands(cmd, is));
+    ENSURE(out.str() == "unsat\n");
+}
+
+// Running into the unfolding budget is slow in debug builds. Use a small budget.
+struct scoped_recfun_unfold_limit : scoped_set_gparam {
+    scoped_recfun_unfold_limit(char const* limit): scoped_set_gparam("rewriter.max_recfun_unfoldings", limit) {}
+};
+
+}
 
 static void check_recfun_rlimits() {
     scoped_recfun_unfold_limit _limit("1000");
@@ -227,6 +643,375 @@ static void check_recfun_output(char const* input, char const* expected) {
     if (out.str() != expected)
         std::cout << "expected:\n" << expected << "got:\n" << out.str();
     VERIFY(out.str() == expected);
+}
+
+// The recfun solver of the SAT/SMT core (sat.euf, sat.smt) kept the guards of case predicates
+// across a user pop. Guards of a recursive function defined inside the popped scope then
+// referred to a definition that was erased (crash in get_case_def) or replaced (the guard
+// conditions of the old definition were asserted for the new one: spurious unsat).
+// The solver now drops the guards introduced in a popped user scope. The first two sessions
+// fail without that. The other sessions pin down what must not change with it: guards are
+// dropped only by a user pop, and a dropped guard leaves nothing behind.
+// Guards of the innermost user scope must survive the pops of the search too. No session
+// here detects a solver that drops them there by its answers; debug builds assert in
+// recfun::solver::pop that a guard is dropped only when its user scope is popped.
+static void check_sat_core_recfun_user_pop() {
+    for (char const* core : {"sat.euf", "sat.smt"}) {
+        scoped_set_gparam _core(core, "true");
+        // The definition is replaced after the pop. This session comes first: without the fix
+        // it reports the wrong answer, while the next one crashes.
+        check_recfun_output(
+            "(declare-const x Int)\n"
+            "(assert (or (= x 1) (= x 2)))\n"
+            "(push)\n"
+            "(define-fun-rec f ((n Int)) Int (ite (<= n 0) 0 (+ 1 (f (- n 1)))))\n"
+            "(assert (= (f x) 0))\n"
+            "(check-sat)\n"
+            "(pop)\n"
+            "(define-fun-rec f ((n Int)) Int (ite (<= n 5) 42 (+ 1 (f (- n 1)))))\n"
+            "(define-fun-rec g ((n Int)) Int (ite (<= n 0) 0 (+ 1 (g (- n 1)))))\n"
+            "(assert (= (f x) 42))\n"
+            "(assert (>= (g x) 1))\n"
+            "(check-sat)\n",
+            "unsat\nsat\n");
+        // The definition is gone after the pop.
+        check_recfun_output(
+            "(declare-const x Int)\n"
+            "(assert (or (= x 1) (= x 2)))\n"
+            "(push)\n"
+            "(define-fun-rec f ((n Int)) Int (ite (<= n 0) 0 (+ 1 (f (- n 1)))))\n"
+            "(assert (= (f x) 0))\n"
+            "(check-sat)\n"
+            "(pop)\n"
+            "(check-sat)\n",
+            "unsat\nsat\n");
+        // A definition of an outer scope is unfolded inside a scope and needed again after the pop.
+        check_recfun_output(
+            "(declare-const x Int)\n"
+            "(assert (or (= x 1) (= x 2)))\n"
+            "(define-fun-rec f ((n Int)) Int (ite (<= n 0) 0 (+ 1 (f (- n 1)))))\n"
+            "(push)\n"
+            "(assert (= (f x) 0))\n"
+            "(check-sat)\n"
+            "(pop)\n"
+            "(assert (= (f x) 2))\n"
+            "(check-sat)\n"
+            "(push)\n"
+            "(assert (= (f (+ x 1)) 2))\n"
+            "(check-sat)\n"
+            "(pop)\n"
+            "(check-sat)\n",
+            "unsat\nsat\nunsat\nsat\n");
+        // Guards must survive the pops of the search: the unsat core of a round names disabled
+        // guards, and a guard that was dropped in between is no longer recognized there, so
+        // that the check can end with unsat. There is no user scope here. q(0) = 7, q(1) = 9,
+        // q(2) = 11, q(3) = 13, so x = 0 and x = 1 are solutions.
+        check_recfun_output(
+            "(declare-const x Int)\n"
+            "(assert (or (= x 0) (= x 1) (= x 2) (= x 3)))\n"
+            "(define-fun-rec q ((n Int)) Int (ite (<= n -1) 5 (+ 2 (q (- n 1)))))\n"
+            "(assert (and (distinct x 3) (distinct (q x) 11)))\n"
+            "(check-sat)\n",
+            "sat\n");
+        // A dropped guard must not leave its entry in the map of pending guard conditions:
+        // a guard that is created later at the same address would not be registered as
+        // disabled. Whether this session detects such an entry depends on the allocator
+        // handing out the address of a dropped guard again, which it does for the term
+        // order of this session at the time of writing, and which the test cannot enforce.
+        // Debug builds check the size of the map in recfun::solver::pop instead.
+        // h(2) = 3, h(3) = 4, h(4) = 5, h(5) = 6, so x = 2, y = 2 is a solution.
+        check_recfun_output(
+            "(declare-const x Int)\n"
+            "(declare-const y Int)\n"
+            "(assert (or (= x 0) (= x 1) (= x 2) (= x 3)))\n"
+            "(assert (and (<= 0 y) (<= y 3)))\n"
+            "(define-fun-rec h ((n Int)) Int (ite (<= n 1) 2 (ite (>= n 6) 5 (+ 1 (h (- n 1))))))\n"
+            "(assert (distinct (h (+ x 2)) 6))\n"
+            "(push)\n"
+            "(pop)\n"
+            "(assert (=> (<= (h (+ x y)) 4) (= (h x) 4)))\n"
+            "(assert (not (= (h (h y)) 3)))\n"
+            "(push)\n"
+            "(push)\n"
+            "(check-sat)\n"
+            "(pop 2)\n"
+            "(check-sat)\n"
+            "(check-sat)\n",
+            "sat\nsat\nsat\n");
+        // A dropped guard must not stay in the sets of disabled or enabled guards: it would
+        // be enabled again after the pop, when its pending conditions are gone.
+        // q(y) is 4, 4, 7, 10 for y = 0..3 and f(x) is 3, -2, 3, -2 for x = 0..3, so
+        // (<= (q y) (f x)) never holds.
+        check_recfun_output(
+            "(declare-const x Int)\n"
+            "(declare-const y Int)\n"
+            "(assert (and (<= 0 x) (<= x 3)))\n"
+            "(assert (and (<= 0 y) (<= y 3)))\n"
+            "(define-fun-rec q ((n Int)) Int (ite (<= n 1) 4 (+ 3 (q (- n 1)))))\n"
+            "(define-fun-rec f ((n Int)) Int (ite (<= n 0) 3 (- 1 (f (- n 1)))))\n"
+            "(assert (<= (q y) (f x)))\n"
+            "(push)\n"
+            "(check-sat)\n"
+            "(assert (or (distinct (f y) 0) (= (q (+ x y)) 8)))\n"
+            "(check-sat)\n"
+            "(pop 1)\n"
+            "(check-sat)\n",
+            "unsat\nunsat\nunsat\n");
+    }
+}
+
+// A recursive function that is popped and defined again (issue #12201), for the simplifiers that
+// keep a rewriter, or a pipeline that contains one. The simplify simplifier is part of the
+// preprocessing of sat.smt.
+static void check_recfun_redefined_after_simplifier_pop() {
+    auto check = [](std::string const& prefix) {
+        // After the pop f(3) = 9.
+        check_recfun_output((prefix +
+            "(push 1)\n"
+            "(define-fun-rec f ((x Int)) Int (ite (<= x 0) 0 (+ 2 (f (- x 1)))))\n"
+            "(assert (= (f 3) 6))\n"
+            "(check-sat)\n"
+            "(pop 1)\n"
+            "(define-fun-rec f ((x Int)) Int (ite (<= x 0) 0 (+ 3 (f (- x 1)))))\n"
+            "(assert (= (f 3) 9))\n"
+            "(check-sat)\n").c_str(), "sat\nsat\n");
+        // After the pop p(5) unfolds to p(-1), which is false.
+        check_recfun_output((prefix +
+            "(push 1)\n"
+            "(define-fun-rec p ((x Int)) Bool (ite (<= x 0) true (p (- x 2))))\n"
+            "(assert (p 5))\n"
+            "(check-sat)\n"
+            "(pop 1)\n"
+            "(define-fun-rec p ((x Int)) Bool (ite (<= x 0) (= x 0) (p (- x 2))))\n"
+            "(assert (p 5))\n"
+            "(check-sat)\n").c_str(), "sat\nunsat\n");
+    };
+    for (char const* simplifier : {"simplify", "fold-unfold", "propagate-ineqs", "ff-simplify"})
+        check(std::string("(set-simplifier ") + simplifier + ")\n");
+    scoped_set_gparam _core("sat.smt", "true");
+    check("");
+}
+
+// The default core (theory_recfun) asserts the clauses that tie the case predicate of an enabled
+// guard to its conditions when a round of iterative deepening starts. A guard enabled in a check
+// inside a user scope stayed enabled after the pop, but its clauses were popped: the case predicate
+// was then free, and the next check could pick the body of a case whose conditions do not hold.
+// f(0) = 2, f(1) = 1, f(2) = 1, f(3) = 0, f(4) = 0, f(5) = -1, f(6) = -1.
+static void check_smt_recfun_user_pop_enabled_guards() {
+    char const* def =
+        "(declare-const x Int)\n"
+        "(declare-const y Int)\n"
+        "(define-fun-rec f ((n Int)) Int (ite (<= n 0) 2 (ite (= (mod n 2) 0) (f (- n 1)) (- (f (- n 2)) 1))))\n"
+        "(assert (and (<= 0 x) (<= x 6)))\n"
+        "(assert (= (f x) y))\n";
+    check_recfun_output((std::string(def) +
+        "(push)\n(assert (= (f 5) y))\n(check-sat)\n(pop)\n(assert (= y 7))\n(check-sat)\n").c_str(),
+        "sat\nunsat\n");
+    check_recfun_output((std::string(def) +
+        "(push)\n(assert (<= y (f y)))\n(check-sat)\n(pop)\n(assert (= y 7))\n(check-sat)\n").c_str(),
+        "sat\nunsat\n");
+    check_recfun_output((std::string(def) +
+        "(push)\n(check-sat)\n(pop)\n(push)\n(assert (= y 7))\n(check-sat)\n(pop)\n(assert (= y (- 1)))\n(check-sat)\n").c_str(),
+        "sat\nunsat\nsat\n");
+}
+
+// A recursive function that is popped and then defined again with the same name and
+// signature but another body was still unfolded with the popped body: the rewriter of the
+// context caches unfoldings and a user pop did not reset it (issue #12201).
+static void check_recfun_redefined_after_user_pop() {
+    // After the pop f(3) = 6, so the second query is sat.
+    check_recfun_output(
+        "(set-logic ALL)\n"
+        "(declare-fun g (Int) Int)\n"
+        "(push 1)\n"
+        "(define-fun-rec f ((x Int)) Int (ite (<= x 0) 0 (+ 1 (f (- x 1)))))\n"
+        "(assert (forall ((x Int)) (= (g x) (f x))))\n"
+        "(assert (= (g 3) 3))\n"
+        "(check-sat)\n"
+        "(pop 1)\n"
+        "(define-fun-rec f ((x Int)) Int (ite (<= x 0) 0 (+ 2 (f (- x 1)))))\n"
+        "(assert (forall ((x Int)) (= (g x) (f x))))\n"
+        "(assert (= (g 3) 6))\n"
+        "(check-sat)\n",
+        "sat\nsat\n");
+    // Ground variant. After the pop f(3) = 6 and k = 1, so h(k) = 36 and not 9.
+    check_recfun_output(
+        "(set-logic ALL)\n"
+        "(declare-const k Int)\n"
+        "(push 1)\n"
+        "(define-fun-rec f ((x Int)) Int (ite (<= x 0) 0 (+ 1 (f (- x 1)))))\n"
+        "(define-fun-rec h ((x Int)) Int (ite (<= x 0) (* (f 3) (f 3)) (h (- x 1))))\n"
+        "(assert (and (> k 0) (< k 2)))\n"
+        "(assert (= (h k) 9))\n"
+        "(check-sat)\n"
+        "(pop 1)\n"
+        "(define-fun-rec f ((x Int)) Int (ite (<= x 0) 0 (+ 2 (f (- x 1)))))\n"
+        "(define-fun-rec h ((x Int)) Int (ite (<= x 0) (* (f 3) (f 3)) (h (- x 1))))\n"
+        "(assert (and (> k 0) (< k 2)))\n"
+        "(assert (= (h k) 9))\n"
+        "(check-sat)\n",
+        "sat\nunsat\n");
+}
+
+// solve-eqs solves x = 1 within a disjunction. The equation is not a consequence of the
+// formula, but it was asserted when a later formula used x: spurious unsat.
+static void check_solve_eqs_nested_equation_replay() {
+    for (bool sat_smt : {false, true}) {
+        scoped_set_gparam _core("sat.smt", sat_smt ? "true" : "false");
+        std::string prefix = sat_smt ? "" : "(set-simplifier solve-eqs)\n";
+        prefix +=
+            "(declare-const a Bool)\n"
+            "(declare-const x Int)\n"
+            "(assert (or a (= x 1)))\n";
+        check_recfun_output((prefix +
+            "(check-sat)\n"
+            "(assert (= x 0))\n"
+            "(check-sat)\n"
+            "(assert (not a))\n"
+            "(check-sat)\n").c_str(), "sat\nsat\nunsat\n");
+        // within a scope, and again after the pop
+        check_recfun_output((prefix +
+            "(push)\n"
+            "(assert (= x 0))\n"
+            "(check-sat)\n"
+            "(assert (not a))\n"
+            "(check-sat)\n"
+            "(pop)\n"
+            "(assert (= x 2))\n"
+            "(check-sat)\n"
+            "(assert (not a))\n"
+            "(check-sat)\n").c_str(), "sat\nunsat\nsat\nunsat\n");
+    }
+}
+
+static void check_euf_completion_canonical() {
+    for (char const* term : {"(cos 0.0)", "(^ 2.0 0.0)"}) {
+        for (char const* prefix : {
+            "",
+            "(check-sat)(reset-assertions)",
+            "(push)(assert (= 2.0 2.0))(check-sat)(pop)"
+        }) {
+            ast_manager m;
+            reg_decl_plugins(m);
+            cmd_context cmd(false, &m);
+            cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+            std::ostringstream out;
+            cmd.set_regular_stream(out);
+            std::string input = prefix;
+            input += "(set-simplifier euf-completion)(assert (= 1.0 ";
+            input += term;
+            input += "))(check-sat)";
+            std::istringstream is(input);
+            VERIFY(parse_smt2_commands(cmd, is));
+            std::string expected = *prefix ? "sat\n" : "";
+            expected += "sat\n";
+            VERIFY(out.str() == expected);
+        }
+    }
+}
+
+// The side condition solver of euf-completion popped its trail in push and pushed it in pop:
+// any push crashed. The rewriter of euf-completion also kept unfoldings of popped definitions.
+static void check_euf_completion_user_scopes() {
+    std::string simplifier = "(set-simplifier euf-completion)\n";
+    check_recfun_output((simplifier +
+        "(declare-const x Int)\n"
+        "(assert (> x 0))\n"
+        "(push 2)\n"
+        "(assert (< x 0))\n"
+        "(check-sat)\n"
+        "(pop 1)\n"
+        "(assert (= x 1))\n"
+        "(check-sat)\n"
+        "(pop 1)\n"
+        "(assert (= x 2))\n"
+        "(check-sat)\n").c_str(), "unsat\nsat\nsat\n");
+    check_recfun_output((simplifier +
+        "(push 1)\n"
+        "(define-fun-rec f ((x Int)) Int (ite (<= x 0) 0 (+ 2 (f (- x 1)))))\n"
+        "(assert (= (f 3) 6))\n"
+        "(check-sat)\n"
+        "(pop 1)\n"
+        "(define-fun-rec f ((x Int)) Int (ite (<= x 0) 0 (+ 3 (f (- x 1)))))\n"
+        "(assert (= (f 3) 9))\n"
+        "(check-sat)\n").c_str(), "sat\nsat\n");
+}
+
+static void check_polymorphic_sorts() {
+    // (Array Bool Bool) has 4 elements, also when an instance of f creates it.
+    check_recfun_output(
+        "(declare-type-var A)\n"
+        "(declare-fun f (A) (Array Bool A))\n"
+        "(assert (= (f true) (f true)))\n"
+        "(define-fun pair ((x Bool) (y Bool)) (Array Bool Bool)\n"
+        "  (store ((as const (Array Bool Bool)) x) true y))\n"
+        "(define-sort M () (Array (Array Bool Bool) Int))\n"
+        "(assert (= ((as const M) 2)\n"
+        "  (store (store (store (store ((as const M) 1)\n"
+        "    (pair false false) 2) (pair false true) 2) (pair true false) 2) (pair true true) 2)))\n"
+        "(check-sat)\n", "sat\n");
+
+    // The operators on finite sets are polymorphic too: set.singleton creates (FiniteSet Bool).
+    check_recfun_output(
+        "(declare-const x Bool)\n"
+        "(assert (set.in x (set.singleton x)))\n"
+        "(declare-const a (FiniteSet Bool))\n"
+        "(declare-const b (FiniteSet Bool))\n"
+        "(declare-const c (FiniteSet Bool))\n"
+        "(declare-const d (FiniteSet Bool))\n"
+        "(assert (forall ((s (FiniteSet Bool))) (or (= s a) (= s b) (= s c) (= s d))))\n"
+        "(check-sat)\n", "sat\n");
+
+    // An instance with A = Unicode still matches (Seq A).
+    check_recfun_output(
+        "(declare-type-var A)\n"
+        "(declare-fun f (A) (Seq A))\n"
+        "(declare-fun g ((Seq A)) A)\n"
+        "(declare-const c Unicode)\n"
+        "(assert (forall ((x A)) (= (g (f x)) x)))\n"
+        "(assert (distinct (g (f c)) c))\n"
+        "(check-sat)\n", "unsat\n");
+}
+
+static void check_polymorphic_instance_chain() {
+    char const* decls =
+        "(declare-type-var A)\n"
+        "(declare-type-var C)\n"
+        "(declare-fun f (A) A)\n"
+        "(declare-fun g (C) Bool)\n";
+    char const* identity = "(assert (forall ((x A)) (= (f x) x)))\n";
+    char const* axiom = "(assert (forall ((u C)) (g (f u))))\n";
+    std::string prefix = std::string(decls) + identity + axiom;
+    check_recfun_output((prefix + "(assert (not (g true)))\n(check-sat)\n").c_str(), "unsat\n");
+    check_recfun_output((std::string(decls) + axiom + identity +
+        "(assert (not (g true)))\n(check-sat)\n").c_str(), "unsat\n");
+    check_recfun_output((prefix + "(assert (g true))\n(check-sat)\n").c_str(), "sat\n");
+
+    check_recfun_output(
+        "(declare-type-var A)\n"
+        "(declare-type-var B)\n"
+        "(declare-type-var C)\n"
+        "(declare-fun f (A) A)\n"
+        "(declare-fun g (B) B)\n"
+        "(declare-fun h (C) Bool)\n"
+        "(assert (forall ((x A)) (= (f x) x)))\n"
+        "(assert (forall ((x B)) (= (g x) (f x))))\n"
+        "(assert (forall ((x C)) (h (g x))))\n"
+        "(assert (not (h true)))\n"
+        "(check-sat)\n", "unsat\n");
+
+    check_recfun_output((prefix +
+        "(check-sat)\n"
+        "(push)\n"
+        "(assert (not (g true)))\n"
+        "(check-sat)\n"
+        "(pop)\n"
+        "(check-sat)\n"
+        "(push)\n"
+        "(assert (not (g false)))\n"
+        "(check-sat)\n"
+        "(pop)\n"
+        "(check-sat)\n").c_str(), "sat\nunsat\nsat\nunsat\nsat\n");
 }
 
 static void check_mbqi_division_by_zero() {
@@ -361,11 +1146,145 @@ static bool get_uint_stat(statistics const& st, char const* key, unsigned& value
     return false;
 }
 
+static void check_ematching_parent_rlimit() {
+    {
+        ast_manager m;
+        reg_decl_plugins(m);
+        cmd_context cmd(false, &m);
+        std::ostringstream text;
+        text << "(declare-sort U 0)"
+             << "(declare-fun f (U U) U)(declare-fun g (U) U)"
+             << "(declare-const a U)(declare-const b U)"
+             << "(assert (forall ((x U) (y U))"
+             << " (! (= (f (g x) y) y) :pattern ((f (g x) y)))))"
+             << "(assert (= (g b) b))";
+        for (unsigned i = 0; i < 128; ++i)
+            text << "(declare-const b" << i << " U)"
+                 << "(assert (= (f a b" << i << ") b" << i << "))";
+        std::istringstream input(text.str());
+        ENSURE(parse_smt2_commands(cmd, input));
+        smt_params params;
+        params.m_relevancy_lvl = 0;
+        smt::context ctx(m, params);
+        for (unsigned i = 1; i < cmd.assertions().size(); ++i)
+            ctx.internalize(cmd.assertions()[i], false);
+        auto* q = to_quantifier(cmd.assertions()[0]);
+        smt::mam* matcher = smt::mk_mam(ctx);
+        matcher->add_pattern(q, to_app(q->get_pattern(0)));
+        app* g = to_app(to_app(cmd.assertions()[1])->get_arg(0));
+        app* f = to_app(to_app(cmd.assertions()[2])->get_arg(0));
+        auto* a = ctx.get_enode(f->get_arg(0));
+        auto* gb = ctx.get_enode(g);
+        unsigned parents = a->get_num_parents();
+        ENSURE(parents >= 128);
+        {
+            scoped_rlimit limit(m.limit(), 10);
+            uint64_t before = m.limit().count();
+            {
+                scoped_suspend_rlimit suspend(m.limit());
+                matcher->add_eq_eh(a, gb);
+                ENSURE(m.limit().not_canceled());
+            }
+            ENSURE(m.limit().count() - before >= parents);
+            ENSURE(m.limit().is_canceled());
+        }
+        dealloc(matcher);
+    }
+
+    ast_manager m;
+    reg_decl_plugins(m);
+    cmd_context cmd(false, &m);
+    std::istringstream input(
+        "(declare-fun l (Int Int) Int)"
+        "(assert (forall ((x Int) (y Int) (z Int))"
+        "  (= (l (l x y) z) (l 1 (l y z)))))"
+        "(assert (forall ((x Int)) (= 1 (l 1 0))))"
+        "(assert (distinct (l (l 10 20) 30) (l 1 (l 20 30))))");
+    ENSURE(parse_smt2_commands(cmd, input));
+    smt_params params;
+    smt::context ctx(m, params);
+    ctx.assert_expr(cmd.assertions()[0]);
+    ctx.assert_expr(cmd.assertions()[1]);
+    {
+        scoped_rlimit limit(m.limit(), 1000000);
+        ENSURE(ctx.check() == l_undef);
+    }
+    ctx.push();
+    ctx.assert_expr(cmd.assertions()[2]);
+    ENSURE(ctx.check() == l_false);
+    ctx.pop(1);
+}
+
+static void check_legacy_arith_zero_product() {
+    for (bool reflect : {false, true}) {
+        for (unsigned flags = 0; flags < 8; ++flags) {
+            bool zero_first = flags & 1;
+            bool cancel = flags & 2;
+            ast_manager m;
+            reg_decl_plugins(m);
+            smt_params params;
+            params.m_arith_mode = arith_solver_id::AS_OLD_ARITH;
+            params.m_arith_reflect = reflect;
+            smt::context ctx(m, params);
+            ctx.push();
+            arith_util a(m);
+            expr_ref zero(a.mk_real(0), m);
+            expr_ref x(m.mk_const("x", a.mk_real()), m);
+            expr_ref y(m.mk_const("y", a.mk_real()), m);
+            expr_ref c(m.mk_const("c", m.mk_bool_sort()), m);
+            expr_ref term(flags & 4 ? m.mk_ite(c, x, y) : x.get(), m);
+            expr_ref product(zero_first ? a.mk_mul(zero, term) : a.mk_mul(term, zero), m);
+            if (cancel)
+                m.limit().cancel();
+            ctx.internalize(product, false, 0);
+            smt::enode* e = ctx.get_enode(product);
+            VERIFY(e);
+            VERIFY(e->get_num_args() == (reflect ? 2u : 0u));
+            if (reflect) {
+                VERIFY(e->get_arg(0) == ctx.get_enode(to_app(product)->get_arg(0)));
+                VERIFY(e->get_arg(1) == ctx.get_enode(to_app(product)->get_arg(1)));
+            }
+            if (cancel) {
+                VERIFY(ctx.check() == l_undef);
+                m.limit().reset_cancel();
+            }
+            ctx.assert_expr(m.mk_not(m.mk_eq(product, zero)));
+            VERIFY(ctx.check() == l_false);
+        }
+    }
+}
+
+struct propagation_context : smt::context {
+    using smt::context::context;
+    using smt::context::propagate;
+};
+
+static void check_bv_roundtrip_propagation() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    smt_params params;
+    propagation_context ctx(m, params);
+    ctx.push();
+    bv_util bv(m);
+    arith_util arith(m);
+    expr_ref x(m.mk_const("x", bv.mk_sort(2)), m);
+    expr_ref i(m.mk_const("i", arith.mk_int()), m);
+    expr_ref y(bv.mk_int2bv(2, i), m);
+    expr_ref eq(m.mk_eq(i, bv.mk_ubv2int(x)), m);
+    expr_ref x0(bv.mk_bit2bool(x, 0), m), y0(bv.mk_bit2bool(y, 0), m);
+    ctx.internalize(y, false);
+    ctx.internalize(eq, false);
+    ctx.mark_as_relevant(eq.get());
+    ctx.mark_as_relevant(x0.get());
+    // Leave the high bit open so matching fixed values cannot trigger the merge.
+    ctx.assign(ctx.get_literal(x0), smt::b_justification::mk_axiom());
+    ctx.assign(ctx.get_literal(eq), smt::b_justification::mk_axiom());
+    ENSURE(ctx.propagate());
+    ENSURE(ctx.get_enode(x)->get_root() == ctx.get_enode(y)->get_root());
+    ENSURE(ctx.get_assignment(ctx.get_literal(y0)) == l_true);
+}
+
 static void check_arithmetic_propagation_cancellation() {
-    struct propagation_context : smt::context {
-        using smt::context::context;
-        using smt::context::propagate;
-    };
     for (bool cancel : {false, true}) {
         ast_manager m;
         reg_decl_plugins(m);
@@ -454,6 +1373,57 @@ static void check_lp_cancellation_recovery() {
     }
 }
 
+// A multiplication overflow test in the condition of an if-then-else term, x <= 1, y <= 1:
+//   z = (ite (x * y does not overflow) (x * y) 7), z >= 4                (in_arith = false)
+//   i + (ite (x * y does not overflow) j 100) <= 5, i >= 4, j >= 4       (in_arith = true)
+// Returns false if the limit does not stop the first check.
+static bool check_mul_overflow_rlimit(unsigned limit, bool in_arith) {
+    ast_manager m;
+    reg_decl_plugins(m);
+    bv_util bv(m);
+    arith_util a(m);
+    params_ref p;
+    ref<solver> s = mk_smt_solver(m, p, symbol::null);
+    sort* bv3 = bv.mk_sort(3);
+    expr_ref x(m.mk_const("x", bv3), m), y(m.mk_const("y", bv3), m), z(m.mk_const("z", bv3), m);
+    expr_ref i(m.mk_const("i", a.mk_int()), m), j(m.mk_const("j", a.mk_int()), m);
+    expr_ref no_overflow(in_arith ? bv.mk_bvsmul_no_ovfl(x, y) : bv.mk_bvumul_no_ovfl(x, y), m);
+    s->push();
+    if (in_arith) {
+        s->assert_expr(a.mk_le(a.mk_add(i, m.mk_ite(no_overflow, j, a.mk_int(100))), a.mk_int(5)));
+        s->assert_expr(a.mk_ge(i, a.mk_int(4)));
+        s->assert_expr(a.mk_ge(j, a.mk_int(4)));
+    }
+    else {
+        s->assert_expr(m.mk_eq(z, m.mk_ite(no_overflow, bv.mk_bv_mul(x, y), bv.mk_numeral(7, 3))));
+        s->assert_expr(bv.mk_ule(bv.mk_numeral(4, 3), z));
+    }
+    s->assert_expr(bv.mk_ule(x, bv.mk_numeral(1, 3)));
+    s->assert_expr(bv.mk_ule(y, bv.mk_numeral(1, 3)));
+    lbool r = l_undef;
+    {
+        scoped_rlimit _limit(m.limit(), limit);
+        try {
+            r = s->check_sat(0, nullptr);
+        }
+        catch (z3_exception&) {
+        }
+    }
+    ENSURE(r != l_true);
+    // Nothing is missing when the first check stops while the overflow test is internalized.
+    ENSURE(s->check_sat(0, nullptr) == l_false);
+    return r == l_undef;
+}
+
+static void check_mul_overflow_rlimits() {
+    for (bool in_arith : {false, true}) {
+        unsigned limit = 1;
+        while (check_mul_overflow_rlimit(limit, in_arith))
+            ++limit;
+        ENSURE(limit > 1);
+    }
+}
+
 static void check_array_domain(char const* input, lbool expected) {
     ast_manager m;
     reg_decl_plugins(m);
@@ -464,6 +1434,52 @@ static void check_array_domain(char const* input, lbool expected) {
     for (expr* a : cmd.assertions())
         slv->assert_expr(a);
     VERIFY(expected == slv->check_sat(0, nullptr));
+}
+
+static void check_unknown_array_domains() {
+    auto check = [](std::string const& input, bool unsat, bool euf) {
+        ast_manager m;
+        reg_decl_plugins(m);
+        cmd_context cmd(false, &m);
+        std::istringstream is(input);
+        VERIFY(parse_smt2_commands(cmd, is));
+        params_ref p;
+        p.set_bool("euf", euf);
+        ref<solver> slv = mk_smt2_solver(m, p);
+        slv->push();
+        for (expr* a : cmd.assertions())
+            slv->assert_expr(a);
+        scoped_rlimit limit(m.limit(), 1000000);
+        lbool result = slv->check_sat(0, nullptr);
+        VERIFY(unsat ? result == l_false : result != l_false);
+    };
+    std::string prefix =
+        "(declare-sort U 0)\n"
+        "(declare-datatypes ((O 0)) ((none (some (val U)))))\n"
+        "(declare-datatypes ((St 0)) (((mk (set (Array U Bool)) (opt O)))))\n"
+        "(declare-const c U)\n(declare-const s St)\n"
+        "(assert (= s (mk ((as const (Array U Bool)) true) (some c))))\n";
+    for (bool euf : {false, true}) {
+        // Issue #11928 and its ground reduction are satisfiable on a singleton.
+        check(prefix +
+            "(assert (not (exists ((q U))\n"
+            " (not (= (set s) (store ((as const (Array U Bool)) false) q true))))))\n", false, euf);
+        check(prefix +
+            "(assert (= (set s) (store ((as const (Array U Bool)) false) c true)))\n", false, euf);
+        check(
+            "(declare-sort U 0)\n"
+            "(declare-datatype St ((mk (set (Array U Bool Bool)) (elt U))))\n"
+            "(declare-const c U)\n(declare-const s St)\n"
+            "(assert (= s (mk ((as const (Array U Bool Bool)) true) c)))\n"
+            "(assert (= (set s) (store (store ((as const (Array U Bool Bool)) false)\n"
+            " c false true) c true true)))\n", false, euf);
+        check(
+            "(declare-sort U 0)\n"
+            "(declare-datatype St ((mk (set (Array U Int Bool)) (elt U))))\n"
+            "(declare-const c U)\n(declare-const s St)\n"
+            "(assert (= s (mk ((as const (Array U Int Bool)) true) c)))\n"
+            "(assert (= (set s) (store ((as const (Array U Int Bool)) false) c 0 true)))\n", true, euf);
+    }
 }
 
 static void check_generated_quantifiers() {
@@ -503,6 +1519,30 @@ static void check_generated_quantifiers() {
         }
     }
 
+    {
+        ast_manager m;
+        reg_decl_plugins(m);
+        cmd_context cmd(false, &m);
+        std::istringstream is(
+            "(declare-const p Bool)\n"
+            "(assert (forall ((x Int)) (! (or p (= x 0)) :skolemid generated)))");
+        VERIFY(parse_smt2_commands(cmd, is));
+        smt_params params;
+        params.m_relevancy_lvl = 2;
+        smt::context ctx(m, params);
+        expr* q = cmd.assertions().get(0);
+        app_ref p(m.mk_const(symbol("p"), m.mk_bool_sort()), m);
+        for (unsigned i = 0; i < 2; ++i) {
+            ctx.push();
+            ctx.internalize(q, true);
+            ctx.mark_as_relevant(q);
+            ctx.assign(~ctx.get_literal(q), smt::b_justification::mk_axiom());
+            VERIFY(ctx.check() == l_true);
+            VERIFY(ctx.is_relevant(p.get()));
+            ctx.pop(1);
+        }
+    }
+
     for (char const* input : {
         "(assert (= ((as const (Array Int Int)) 0)"
         "           (lambda ((x Int)) (+ x 0))))",
@@ -535,6 +1575,33 @@ static void check_stored_lambdas() {
         cmd.check_sat(0, nullptr);
         VERIFY(out.str() == (expected == l_false ? "unsat\n" : "sat\n"));
     };
+    // Regression for issue #11929: both lambda-defined arrays are empty.
+    char const* empty_arrays =
+        "(declare-const s (Array Int Bool))\n"
+        "(declare-const t (Array Int Bool))\n"
+        "(declare-const b Int)\n"
+        "(declare-const c Int)\n"
+        "(assert (= s (lambda ((r Int)) (and (<= 0 r) (<= r (- 1))))))\n"
+        "(assert (= t (lambda ((r Int)) (and (<= 0 r) (<= r (- 1))))))\n"
+        "(assert (exists ((q Int)) (not (= s (ite (= q c) s\n"
+        "  (lambda ((el Int)) (exists ((y Int)) (and (select t y) (= el b)))))))))\n";
+    check(empty_arrays, l_false);
+    check_array_domain(empty_arrays, l_false);
+    check(
+        "(declare-const s (Array Int Bool))\n"
+        "(declare-const t (Array Int Bool))\n"
+        "(declare-const b Int)\n"
+        "(declare-const c Int)\n"
+        "(assert (= s (lambda ((r Int)) (and (<= 0 r) (<= r (- 1))))))\n"
+        "(assert (= t (lambda ((r Int)) (and (<= 0 r) (<= r 0)))))\n"
+        "(assert (exists ((q Int)) (not (= s (ite (= q c) s\n"
+        "  (lambda ((el Int)) (exists ((y Int)) (and (select t y) (= el b)))))))))\n", l_true);
+    check(
+        "(declare-const p Bool)\n"
+        "(declare-const b Int)\n"
+        "(assert (not (= (lambda ((r Int)) (and (<= 0 r) (<= r (- 1))))\n"
+        "  (ite p (lambda ((r Int)) (and (<= 0 r) (<= r (- 1))))\n"
+        "    (lambda ((el Int)) (exists ((y Int)) (and (<= 0 y) (<= y (- 1)) (= el b))))))))\n", l_false);
     // Regression for issue #11267: stores must preserve lambda semantics.
     for (char const* input : {
         "(assert (= (store (lambda ((x Int)) x) 7 0)\n"
@@ -671,6 +1738,75 @@ static void check_uninterpreted_lambda_arguments() {
             scoped_rlimit limit(m.limit(), 100000);
             cmd.check_sat(0, nullptr);
             VERIFY(cmd.cs_state() == cmd_context::css_unsat || cmd.cs_state() == cmd_context::css_unknown);
+        }
+    }
+}
+
+static void check_array_definitions_in_uninterpreted_arguments() {
+    // Regression for issue #12041, a benchmark from issue #4600.
+    // indx1 has a guarded pointwise definition and is an argument of length.
+    // Solving indx1 by a lambda puts a lambda below length, where the array
+    // solver gives up (issue #11735), so the quantifier has to be solved by MBQI.
+    std::string decls =
+        "(set-option :produce-models true)\n"
+        "(set-option :model_validate true)\n"
+        "(declare-fun length ((Array Int Int)) Int)\n"
+        "(declare-const lindx2 (Array Int Int))\n"
+        "(declare-const indx1 (Array Int Int))\n"
+        "(declare-const orig_findx1 (Array Int Int))\n";
+    std::string equal_prefix =
+        "(forall ((i Int) (j Int))\n"
+        "  (let ((a!1 (and (<= 0 i)\n"
+        "                  (<= i (- (length indx1) 1))\n"
+        "                  (<= 0 j)\n"
+        "                  (<= j (- (length orig_findx1) 1))\n"
+        "                  (= i j))))\n"
+        "    (=> a!1 (= (select indx1 i) (select orig_findx1 j)))))\n";
+    std::string definition =
+        "(forall ((i Int)) (=> (and (<= 3 i) (<= i 25)) (= (select indx1 i) (- 1))))\n";
+    // The same definition in a form that solve-eqs does not solve.
+    std::string unsolved_definition =
+        "(forall ((i Int)) (=> (and (<= 3 i) (<= i 25))\n"
+        "  (and (<= (select indx1 i) (- 1)) (>= (select indx1 i) (- 1)))))\n";
+    for (std::string const& input : {
+            decls + "(assert (and " + equal_prefix + "(= (length lindx2) 11)\n" + definition + "))\n",
+            decls + "(assert (and " + equal_prefix + "(= (length lindx2) 11)\n" + unsolved_definition + "))\n",
+            decls + "(assert " + definition + ")\n(assert (= (length indx1) 11))\n"}) {
+        ast_manager m;
+        reg_decl_plugins(m);
+        cmd_context cmd(false, &m);
+        cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+        std::ostringstream out;
+        cmd.set_regular_stream(out);
+        std::istringstream is(input + "(check-sat)\n");
+        VERIFY(parse_smt2_commands(cmd, is));
+        VERIFY(out.str() == "sat\n");
+        model_ref md;
+        VERIFY(cmd.is_model_available(md));
+        md->set_model_completion(true);
+        // model_validate skips quantified assertions: evaluate their instances
+        // over a range of integers that contains the guards of the definition.
+        arith_util a(m);
+        expr_ref_vector fmls(m);
+        for (expr* e : cmd.assertions())
+            flatten_and(e, fmls);
+        for (expr* f : fmls) {
+            if (!is_forall(f)) {
+                VERIFY(md->is_true(f));
+                continue;
+            }
+            quantifier* q = to_quantifier(f);
+            unsigned n = q->get_num_decls();
+            VERIFY(n == 1 || n == 2);
+            for (int i = -2; i <= 40; ++i) {
+                for (int j = (n == 2 ? -2 : 0); j <= (n == 2 ? 40 : 0); ++j) {
+                    expr_ref_vector args(m);
+                    args.push_back(a.mk_int(i));
+                    if (n == 2)
+                        args.push_back(a.mk_int(j));
+                    VERIFY(md->is_true(instantiate(m, q, args.data())));
+                }
+            }
         }
     }
 }
@@ -831,7 +1967,7 @@ static void check_array_index_dependencies() {
         for (unsigned backend = 0; backend < 3; ++backend) {
             bool sat_smt = backend == 2;
             auto mode = backend == 1 ? PGM_ENABLED : PGM_DISABLED;
-            ast_manager m(mode);
+            ast_manager m(ast_config{mode});
             reg_decl_plugins(m);
             cmd_context cmd(false, &m);
             std::istringstream is(input);
@@ -967,6 +2103,625 @@ static void check_symbolic_regex_substring() {
     }
 }
 
+static void check_nseq_quantified_decompositions() {
+    char const* inputs[] = {
+        "(declare-const s String)(declare-const t String)"
+        "(assert (forall ((x String) (y String))"
+        "  (=> (= (str.++ x y) t) (distinct x s))))"
+        "(assert (str.prefixof s t))",
+        "(declare-const s String)(declare-const t String)"
+        "(assert (forall ((x String) (y String))"
+        "  (=> (= (str.++ x y) t) (distinct y s))))"
+        "(assert (str.suffixof s t))",
+        "(declare-const s String)(declare-const t String)"
+        "(assert (forall ((x String) (y String) (z String))"
+        "  (=> (= (str.++ x y z) t) (distinct y s))))"
+        "(assert (str.contains t s))"
+    };
+    for (char const* input : inputs) {
+        for (bool proofs : {false, true}) {
+            for (unsigned relevancy : {0u, 2u}) {
+                ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
+                reg_decl_plugins(m);
+                cmd_context cmd(false, &m);
+                std::istringstream is(input);
+                ENSURE(parse_smt2_commands(cmd, is));
+                params_ref p;
+                p.set_sym("string_solver", symbol("nseq"));
+                p.set_uint("relevancy", relevancy);
+                p.set_uint("timeout", 2000);
+                p.set_bool("unsat_core", true);
+                ref<solver> slv = mk_smt2_solver(m, p, symbol::null);
+                expr_ref quantified(m.mk_const("quantified", m.mk_bool_sort()), m);
+                expr_ref predicate(m.mk_const("predicate", m.mk_bool_sort()), m);
+                slv->assert_expr(cmd.assertions()[0], quantified);
+                for (unsigned i = 0; i < 2; ++i) {
+                    slv->push();
+                    slv->assert_expr(cmd.assertions()[1], predicate);
+                    ENSURE(l_false == slv->check_sat(0, nullptr));
+                    expr_ref_vector core(m);
+                    slv->get_unsat_core(core);
+                    ENSURE(core.size() == 2);
+                    if (proofs)
+                        ENSURE(slv->get_proof());
+                    slv->pop(1);
+                }
+            }
+        }
+    }
+}
+
+static void check_nseq_quantified_reverse_append() {
+    char const* input =
+        "(declare-sort E 0)"
+        "(declare-fun rev ((Seq E)) (Seq E))"
+        "(assert (forall ((xs (Seq E)))"
+        " (! (= (rev xs)"
+        "       (ite (= xs (as seq.empty (Seq E))) (as seq.empty (Seq E))"
+        "            (seq.++ (rev (seq.extract xs 1 (- (seq.len xs) 1)))"
+        "                    (seq.unit (seq.nth xs 0)))))"
+        "    :pattern ((rev xs)))))"
+        "(declare-const h E)(declare-const t (Seq E))(declare-const y (Seq E))"
+        "(assert (= (rev (seq.++ t y)) (seq.++ (rev y) (rev t))))"
+        "(assert (not (= (rev (seq.++ (seq.unit h) t y))"
+        "                (seq.++ (rev y) (rev (seq.++ (seq.unit h) t))))))";
+    for (unsigned seed : {0u, 1u, 2u, 7u}) {
+        ast_manager m;
+        reg_decl_plugins(m);
+        cmd_context cmd(false, &m);
+        std::istringstream is(input);
+        ENSURE(parse_smt2_commands(cmd, is));
+        params_ref p;
+        p.set_sym("string_solver", symbol("nseq"));
+        p.set_uint("random_seed", seed);
+        ref<solver> slv = mk_smt2_solver(m, p, symbol::null);
+        for (expr* e : cmd.assertions())
+            slv->assert_expr(e);
+        scoped_rlimit limit(m.limit(), 1000000);
+        ENSURE(l_false == slv->check_sat(0, nullptr));
+    }
+}
+
+static void check_nseq_quantified_word_scopes() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    cmd_context cmd(false, &m);
+    std::istringstream is(
+        "(declare-sort E 0)"
+        "(declare-fun f (E) E)"
+        "(assert (forall ((a E)) (= (f a) a)))"
+        "(declare-const x (Seq E))(declare-const y (Seq E))"
+        "(declare-const z (Seq E))(declare-const t (Seq E))"
+        "(assert (= x (seq.++ y z)))"
+        "(assert (= t (seq.++ z y)))"
+        "(assert (not (= (seq.++ x y) (seq.++ y t))))");
+    ENSURE(parse_smt2_commands(cmd, is));
+    params_ref p;
+    p.set_sym("string_solver", symbol("nseq"));
+    ref<solver> slv = mk_smt2_solver(m, p, symbol::null);
+    for (unsigned i = 0; i + 1 < cmd.assertions().size(); ++i)
+        slv->assert_expr(cmd.assertions()[i]);
+    scoped_rlimit limit(m.limit(), 100000);
+    ENSURE(l_true == slv->check_sat(0, nullptr));
+    for (unsigned i = 0; i < 2; ++i) {
+        slv->push();
+        slv->assert_expr(cmd.assertions().back());
+        ENSURE(l_false == slv->check_sat(0, nullptr));
+        slv->pop(1);
+        ENSURE(l_true == slv->check_sat(0, nullptr));
+    }
+}
+
+static void check_nseq_ground_arithmetic_replay() {
+    struct {
+        char const* input;
+        lbool expected;
+    } const examples[] = {
+        {
+            "(set-logic ALL)"
+            "(declare-datatypes ()"
+            " ((list_Int (list.int (list.int.seq (Seq Int))"
+            "                     (list.int.content (Array (Seq Int) Int))))))"
+            "(declare-const list.int.empty list_Int)"
+            "(assert (= list.int.empty"
+            " (list.int (as seq.empty (Seq Int))"
+            "           ((as const (Array (Seq Int) Int)) -12345))))"
+            "(declare-const res list_Int)"
+            "(assert (! (not (=> (> (seq.len (list.int.seq res)) 0)"
+            " (exists ((index Int))"
+            "  (and (>= index 0) (< index (seq.len (list.int.seq res)))"
+            "       (< (select (list.int.content res)"
+            "                  (seq.at (list.int.seq res) index)) 5)))))"
+            " :named gen-0))",
+            l_true
+        },
+        {
+            "(declare-const A (Seq Int))"
+            "(declare-const m Int)"
+            "(declare-const f_A (Seq Int))"
+            "(assert (<= 0 m))"
+            "(assert (< m (seq.len A)))"
+            "(assert (forall ((i Int)) (<= (seq.nth A i) (seq.nth A m))))"
+            "(assert (= f_A"
+            " (let ((max (seq.nth A m)) (n (seq.len A)))"
+            "  (ite (or (>= max n) (< max 0))"
+            "       (seq.unit 74)"
+            "       (seq.++ (seq.extract A 0 m)"
+            "               (seq.extract A (+ m 1) (- (- n 1) m)))))))"
+            "(define-fun spec ((s (Seq Int))) Bool"
+            " (and (<= 0 (seq.nth s 0))"
+            "      (< (seq.nth s 0) (seq.len s))))"
+            "(assert (and (spec f_A) (not (spec A))))"
+            "(assert (< 2 (seq.len A)))"
+            "(assert (< (seq.len A) 5))",
+            l_false
+        },
+        {
+            "(declare-const s (Seq Int))"
+            "(assert (> (seq.len s) 0))"
+            "(assert (forall ((i Int)) (>= (seq.nth s i) 0)))"
+            "(assert (< (seq.nth s 0) 0))",
+            l_false
+        }
+    };
+    for (auto const& example : examples) {
+        ast_manager m;
+        reg_decl_plugins(m);
+        cmd_context cmd(false, &m);
+        std::istringstream input(example.input);
+        ENSURE(parse_smt2_commands(cmd, input));
+        params_ref p;
+        p.set_sym("string_solver", symbol("nseq"));
+        p.set_bool("unsat_core", true);
+        ref<solver> slv = mk_smt2_solver(m, p, cmd.get_logic());
+        for (expr* assertion : cmd.assertions())
+            slv->assert_expr(assertion);
+        scoped_rlimit limit(m.limit(), 20000000);
+        lbool result = slv->check_sat(0, nullptr);
+        if (result != example.expected)
+            std::cerr << "nseq quantified arithmetic replay: " << example.input
+                      << "\nreason: " << slv->reason_unknown() << "\n";
+        ENSURE(result == example.expected);
+    }
+}
+
+static void check_nseq_fixed_itos() {
+    for (char const* number : {"42", "123456789012345678901234567890"}) {
+        ast_manager m;
+        reg_decl_plugins(m);
+        std::ostringstream text;
+        text << "(define-fun intToStr ((i Int)) String"
+             << " (ite (> i 0) (int.to.str i) (str.++ \"-\" (int.to.str (- i)))))"
+             << "(declare-const t Int)(declare-const s String)"
+             << "(assert (= t " << number << "))"
+             << "(assert (= s (intToStr t)))"
+             << "(assert (distinct s \"" << number << "\"))";
+        cmd_context cmd(false, &m);
+        std::istringstream input(text.str());
+        ENSURE(parse_smt2_commands(cmd, input));
+        params_ref p;
+        p.set_sym("string_solver", symbol("nseq"));
+        p.set_bool("unsat_core", true);
+        ref<solver> slv = mk_smt2_solver(m, p, symbol::null);
+        slv->set_model_converter(cmd.get_model_converter());
+        expr_ref value(m.mk_const("value", m.mk_bool_sort()), m);
+        expr_ref different(m.mk_const("different", m.mk_bool_sort()), m);
+        slv->assert_expr(cmd.assertions()[1]);
+        scoped_rlimit limit(m.limit(), 5000000);
+        unsigned model_checks = 0;
+        auto check_model = [&]() {
+            ++model_checks;
+            lbool result = slv->check_sat(0, nullptr);
+            if (result != l_true) {
+                std::cerr << "nseq fixed integer conversion " << number
+                          << " model check " << model_checks
+                          << "\nreason: " << slv->reason_unknown() << "\n";
+                statistics st;
+                slv->collect_statistics(st);
+                st.display(std::cerr);
+            }
+            ENSURE(result == l_true);
+            model_ref mdl;
+            slv->get_model(mdl);
+            ENSURE(mdl);
+            expr_ref evaluated(m);
+            ENSURE(mdl->eval_expr(cmd.assertions()[1], evaluated, true) && m.is_true(evaluated));
+        };
+        check_model();
+        slv->push();
+        slv->assert_expr(cmd.assertions()[0], value);
+        slv->assert_expr(cmd.assertions()[2], different);
+        ENSURE(l_false == slv->check_sat(0, nullptr));
+        expr_ref_vector core(m);
+        slv->get_unsat_core(core);
+        ENSURE(core.size() == 2);
+        slv->pop(1);
+        check_model();
+    }
+}
+
+// The default axiom of a map makes the map relevant. An if-then-else needs its array variable by then.
+static void check_array_map_of_ite() {
+    cmd_context cmd;
+    std::ostringstream output;
+    cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+    cmd.set_regular_stream(output);
+    std::istringstream input(R"(
+(declare-const a (Array Int Int))
+(declare-const b (Array Int Int))
+(declare-const c (Array Int Int))
+(declare-const p Bool)
+(push 1)
+(assert (= c ((_ map (- (Int Int) Int)) (ite p a b) (ite p a b))))
+(check-sat)
+)");
+    ENSURE(parse_smt2_commands(cmd, input));
+    ENSURE(output.str() == "sat\n");
+}
+
+static void check_nseq_shared_ite_model() {
+    for (bool proofs : {false, true}) {
+        for (bool regular : {false, true}) {
+            for (unsigned relevancy : {0u, 2u}) {
+                ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
+                reg_decl_plugins(m);
+                cmd_context cmd(false, &m);
+                std::istringstream is(
+                    "(declare-const x Int)\n"
+                    "(declare-fun n (String String) Int)\n"
+                    "(declare-const e String)\n"
+                    "(declare-const d String)\n"
+                    "(assert (= d (str.++ e \"@\")))\n"
+                    "(assert (= 0 (n e \"@\")))\n"
+                    "(assert (= 1 (n (ite (= 0 (str.len (str.substr d 0 1)))\n"
+                    "                       \"\" (str.substr e x 1)) \"@\")))\n"
+                    "(assert (= x (- 1)))\n");
+                ENSURE(parse_smt2_commands(cmd, is));
+                params_ref p;
+                p.set_sym("string_solver", symbol("nseq"));
+                p.set_bool("seq.regular", regular);
+                p.set_uint("relevancy", relevancy);
+                ref<solver> slv = mk_smt2_solver(m, p, symbol::null);
+                for (unsigned i = 0; i < 3; ++i)
+                    slv->assert_expr(cmd.assertions()[i]);
+                auto check_model = [&](unsigned count) {
+                    ENSURE(l_true == slv->check_sat(0, nullptr));
+                    model_ref mdl;
+                    slv->get_model(mdl);
+                    ENSURE(mdl);
+                    for (unsigned i = 0; i < count; ++i) {
+                        expr_ref value(m);
+                        ENSURE(mdl->eval_expr(cmd.assertions()[i], value, true) && m.is_true(value));
+                    }
+                };
+                check_model(3);
+                slv->push();
+                slv->assert_expr(cmd.assertions()[3]);
+                check_model(4);
+                slv->pop(1);
+                check_model(3);
+            }
+        }
+    }
+}
+
+static void check_nseq_nested_index_replace() {
+    for (bool proofs : {false, true}) {
+        for (bool regular : {false, true}) {
+            ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
+            reg_decl_plugins(m);
+            cmd_context cmd(false, &m);
+            std::istringstream is(R"(
+(declare-const url String)
+(assert (let ((a!1 (str.indexof (str.substr url 0 (str.indexof url ":" 0)) "A" 0)))
+(let ((a!2 (str.replace (str.substr (str.substr url 0 (str.indexof url ":" 0))
+                                    0
+                                    (+ 1 a!1))
+                        "A"
+                        "a"))
+      (a!3 (+ (- 1)
+              (str.len (str.substr url 0 (str.indexof url ":" 0)))
+              (* (- 1) a!1))))
+(let ((a!4 (str.++ a!2
+                   (str.substr (str.substr url 0 (str.indexof url ":" 0))
+                               (+ 1 a!1)
+                               a!3))))
+  (= "imap" a!4)))))
+(assert (str.contains (str.substr url 0 (str.indexof url ":" 0)) "A"))
+(assert (not (<= (str.indexof url ":" 0) 0)))
+(assert (= url "imAp:"))
+)");
+            ENSURE(parse_smt2_commands(cmd, is));
+            params_ref p;
+            p.set_sym("string_solver", symbol("nseq"));
+            p.set_bool("seq.regular", regular);
+            ref<solver> slv = mk_smt2_solver(m, p, symbol("QF_SLIA"));
+            for (unsigned i = 0; i < 3; ++i)
+                slv->assert_expr(cmd.assertions()[i]);
+            auto check_model = [&](unsigned count) {
+                ENSURE(slv->check_sat(0, nullptr) == l_true);
+                model_ref mdl;
+                slv->get_model(mdl);
+                ENSURE(mdl);
+                for (unsigned i = 0; i < count; ++i) {
+                    expr_ref value(m);
+                    ENSURE(mdl->eval_expr(cmd.assertions()[i], value, true) && m.is_true(value));
+                }
+            };
+            check_model(3);
+            slv->push();
+            slv->assert_expr(cmd.assertions()[3]);
+            check_model(4);
+            slv->pop(1);
+            check_model(3);
+        }
+    }
+}
+
+static void check_nseq_decimal_bound_regex() {
+    for (bool signed_conversion : {false, true}) {
+        ast_manager m;
+        reg_decl_plugins(m);
+        cmd_context cmd(false, &m);
+        std::istringstream is(
+            "(set-logic QF_SLIA)"
+            "(declare-const s String)"
+            "(define-fun t () String (str.substr s 3 (- (str.len s) 3)))"
+            "(define-fun value () Int " +
+            std::string(signed_conversion ?
+                "(ite (= (str.substr t 0 1) \"-\")"
+                "     (- (str.to_int (str.substr t 1 (- (str.len t) 1))))"
+                "     (str.to_int t))" : "(str.to_int t)") + ")"
+            "(assert (str.in_re s (re.+ (re.range \"0\" \"9\"))))"
+            "(assert (<= (str.len s) 6))"
+            "(assert (> value 255))"
+            "(assert (= s \"000255\"))"
+            "(assert (= s \"000256\"))");
+        ENSURE(parse_smt2_commands(cmd, is));
+        params_ref p;
+        p.set_sym("string_solver", symbol("nseq"));
+        p.set_bool("seq.regular", true);
+        p.set_uint("timeout", 5000);
+        ref<solver> slv = mk_smt2_solver(m, p, symbol("QF_SLIA"));
+        for (unsigned i = 0; i < 3; ++i)
+            slv->assert_expr(cmd.assertions()[i]);
+        auto check_model = [&]() {
+            ENSURE(slv->check_sat(0, nullptr) == l_true);
+            model_ref mdl;
+            slv->get_model(mdl);
+            ENSURE(mdl);
+            for (expr* assertion : slv->get_assertions()) {
+                expr_ref value(m);
+                ENSURE(mdl->eval_expr(assertion, value, true) && m.is_true(value));
+            }
+        };
+        check_model();
+        slv->push();
+        slv->assert_expr(cmd.assertions()[3]);
+        ENSURE(slv->check_sat(0, nullptr) == l_false);
+        slv->pop(1);
+        check_model();
+        model_ref mdl;
+        slv->get_model(mdl);
+        expr_ref witness(m);
+        seq_util u(m);
+        expr_ref s(m.mk_const("s", u.str.mk_string_sort()), m);
+        ENSURE(mdl->eval_expr(s, witness, true));
+        expr_ref equality(m.mk_eq(s, witness), m);
+        slv->push();
+        slv->assert_expr(m.mk_not(equality));
+        check_model();
+        slv->pop(1);
+        check_model();
+        slv->push();
+        slv->assert_expr(cmd.assertions()[4]);
+        check_model();
+        slv->pop(1);
+        check_model();
+    }
+}
+
+static void check_nseq_binary_digit_reconciliation() {
+    for (bool proofs : {false, true}) {
+        for (bool regular : {false, true}) {
+            for (bool substr : {false, true}) {
+                ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
+                reg_decl_plugins(m);
+                cmd_context cmd(false, &m);
+                std::string dx = substr ? "(str.substr x (- (str.len x) 1) 1)" :
+                    "(str.at x (- (str.len x) 1))";
+                std::string dy = substr ? "(str.substr y (- (str.len y) 1) 1)" :
+                    "(str.at y (- (str.len y) 1))";
+                std::istringstream is(
+                    "(declare-const x String)(declare-const y String)"
+                    "(define-fun dx () Int (str.to_int " + dx + "))"
+                    "(define-fun dy () Int (str.to_int " + dy + "))"
+                    "(assert (str.in_re x (re.+ (re.range \"0\" \"1\"))))"
+                    "(assert (str.in_re y (re.+ (re.range \"0\" \"1\"))))"
+                    "(assert (>= dx 0))(assert (>= dy 0))(assert (< (+ dx dy) 2))"
+                    "(assert (= (str.len x) 1))(assert (= (str.len y) 1))"
+                    "(assert (= dx 1))(assert (= dy 0))"
+                    "(assert (= dy 1))");
+                ENSURE(parse_smt2_commands(cmd, is));
+                params_ref p;
+                p.set_sym("string_solver", symbol("nseq"));
+                p.set_bool("seq.regular", regular);
+                p.set_uint("timeout", 5000);
+                ref<solver> slv = mk_smt2_solver(m, p, symbol("QF_SLIA"));
+                for (unsigned i = 0; i < 7; ++i)
+                    slv->assert_expr(cmd.assertions()[i]);
+                auto check_model = [&](unsigned count) {
+                    ENSURE(slv->check_sat(0, nullptr) == l_true);
+                    model_ref mdl;
+                    slv->get_model(mdl);
+                    ENSURE(mdl);
+                    for (unsigned i = 0; i < count; ++i) {
+                        expr_ref value(m);
+                        ENSURE(mdl->eval_expr(cmd.assertions()[i], value, true) && m.is_true(value));
+                    }
+                };
+                check_model(7);
+                slv->push();
+                slv->assert_expr(cmd.assertions()[7]);
+                slv->assert_expr(cmd.assertions()[8]);
+                check_model(9);
+                slv->push();
+                slv->assert_expr(cmd.assertions()[9]);
+                ENSURE(slv->check_sat(0, nullptr) == l_false);
+                slv->pop(2);
+                check_model(7);
+            }
+        }
+    }
+}
+
+static void check_nseq_generic_contains_regex() {
+    struct {
+        char const* sort;
+        char const* first;
+        char const* second;
+    } alphabets[] = {
+        {"String", "\"US\"", "\"AE\""},
+        {"Int", "1", "2"},
+        {"Bool", "true", "false"},
+        {"(_ BitVec 8)", "#x01", "#x02"},
+    };
+    for (bool proofs : {false, true}) {
+        for (auto const& alphabet : alphabets) {
+            std::string first = std::string("(seq.unit ") + alphabet.first + ")";
+            std::string second = std::string("(seq.unit ") + alphabet.second + ")";
+            std::string re_first = "(seq.to.re " + first + ")";
+            std::string re_second = "(seq.to.re " + second + ")";
+            std::string all = std::string("(as re.all (RegEx (Seq ") + alphabet.sort + ")))";
+            std::string pred_first = std::string("(re.of.pred (lambda ((x ") +
+                alphabet.sort + ")) (= x " + alphabet.first + ")))";
+            std::string pred_second = std::string("(re.of.pred (lambda ((x ") +
+                alphabet.sort + ")) (= x " + alphabet.second + ")))";
+            std::string contains_first = "(re.++ " + all + " " + pred_first + " " + all + ")";
+            std::string contains_second = "(re.++ " + all + " " + pred_second + " " + all + ")";
+            std::string lambda_membership = "(assert (seq.in.re t (re.inter " +
+                contains_first + " (re.comp " + contains_second + "))))";
+            std::string cases[] = {
+                "(assert (seq.contains t " + first + "))"
+                "(assert (not (seq.contains t " + second + ")))",
+                "(assert (seq.in.re t (re.union " + re_first + " " + re_second + ")))"
+                "(assert (seq.in.re t (re.comp " + re_first + ")))",
+                "(assert (seq.in.re t (re.* (re.union " + re_first + " " + re_second + "))))"
+                "(assert (= (seq.len t) 2))"
+                "(assert (seq.contains t " + first + "))"
+                "(assert (not (seq.contains t " + second + ")))",
+                "(assert (seq.in.re t (re.++ (re.* " + re_second + ") " + re_first +
+                    " (re.* " + re_second + "))))"
+                "(assert (not (seq.contains t " + first + ")))",
+                lambda_membership,
+                lambda_membership + "(assert (not (seq.contains t " + first + ")))",
+                lambda_membership + "(assert (= (seq.len t) 0))",
+            };
+            for (unsigned i = 0; i < std::size(cases); ++i) {
+                ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
+                reg_decl_plugins(m);
+                cmd_context cmd(false, &m);
+                std::string input = std::string("(declare-const t (Seq ") +
+                    alphabet.sort + "))\n" + cases[i];
+                std::istringstream is(input);
+                ENSURE(parse_smt2_commands(cmd, is));
+                params_ref p;
+                p.set_sym("string_solver", symbol("nseq"));
+                p.set_uint("timeout", 3000);
+                if (i == 4 && proofs)
+                    p.set_bool("seq.monadic_leaf", false);
+                ref<solver> slv = mk_smt2_solver(m, p, symbol::null);
+                for (expr* assertion : cmd.assertions())
+                    slv->assert_expr(assertion);
+                lbool expected = i == 3 || i >= 5 ? l_false : l_true;
+                auto check = [&]() {
+                    ENSURE(slv->check_sat(0, nullptr) == expected);
+                    if (expected != l_true)
+                        return;
+                    model_ref mdl;
+                    slv->get_model(mdl);
+                    ENSURE(mdl);
+                    for (expr* assertion : cmd.assertions()) {
+                        expr_ref value(m);
+                        ENSURE(mdl->eval_expr(assertion, value, true));
+                        bool valid = m.is_true(value);
+                        if (!valid) {
+                            // Generic regex membership can remain unreduced by model evaluation.
+                            params_ref validation;
+                            validation.set_sym("string_solver", symbol("seq"));
+                            ref<solver> checker = mk_smt2_solver(m, validation, symbol::null);
+                            checker->assert_expr(m.mk_not(value));
+                            valid = checker->check_sat(0, nullptr) == l_false;
+                        }
+                        if (!valid) {
+                            std::cerr << "generic sequence model: " << alphabet.sort << " case=" << i
+                                      << " proofs=" << proofs << "\n" << input << "\n";
+                            std::cerr << mk_pp(assertion, m) << "\n" << mk_pp(value, m) << "\n";
+                        }
+                        ENSURE(valid);
+                    }
+                    if (i == 4 && std::string(alphabet.sort) == "String") {
+                        seq_util u(m);
+                        expr* subject = to_app(cmd.assertions()[0])->get_arg(0);
+                        for (char const* literal : {"US", "AE"}) {
+                            expr_ref element(u.str.mk_string(zstring(literal)), m);
+                            expr_ref word(u.str.mk_unit(element), m);
+                            expr_ref contains(u.str.mk_contains(subject, word), m), value(m);
+                            ENSURE(mdl->eval_expr(contains, value, true));
+                            ENSURE(m.is_true(value) == (std::string(literal) == "US"));
+                            ENSURE(m.is_true(value) || m.is_false(value));
+                        }
+                    }
+                };
+                check();
+                if (i == 4) {
+                    seq_util u(m);
+                    arith_util a(m);
+                    expr* subject = to_app(cmd.assertions()[0])->get_arg(0);
+                    expr_ref length(u.str.mk_length(subject), m);
+                    expr_ref two(a.mk_int(2), m);
+                    slv->push();
+                    slv->assert_expr(m.mk_eq(length, two));
+                    check();
+                    model_ref mdl;
+                    slv->get_model(mdl);
+                    expr_ref value(m);
+                    ENSURE(mdl->eval_expr(length, value, true));
+                    ENSURE(value == two);
+                    slv->pop(1);
+                    check();
+                }
+                slv->push();
+                slv->assert_expr(m.mk_not(cmd.assertions()[0]));
+                ENSURE(slv->check_sat(0, nullptr) == l_false);
+                slv->pop(1);
+                check();
+            }
+        }
+    }
+}
+
+// The first check stops at the limit, and the second one goes on with the state that it leaves behind.
+static void check_nla_propagation_rlimits() {
+    std::string result;
+    for (unsigned limit = 1; result != "sat\nsat\n"; ++limit) {
+        ast_manager m;
+        reg_decl_plugins(m);
+        cmd_context cmd(false, &m);
+        cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+        std::ostringstream out;
+        cmd.set_regular_stream(out);
+        std::istringstream is(
+            "(declare-const x Int) (declare-const y Int) (push 1)\n"
+            "(assert (> (mod y 7) (* x (+ y 1)))) (assert (> x 5)) (assert (> y (- 2)))\n"
+            "(set-option :rlimit " + std::to_string(limit) + ") (check-sat)\n"
+            "(set-option :rlimit 0) (check-sat)\n");
+        VERIFY(parse_smt2_commands(cmd, is));
+        result = out.str();
+        ENSURE(result == "unknown\nsat\n" || result == "sat\nsat\n");
+    }
+}
+
 static void check_nonlinear_to_int() {
     for (char const* input : {
             "(declare-fun N () Int)\n"
@@ -1000,6 +2755,44 @@ static void check_nonlinear_to_int() {
         expr_ref value(m);
         VERIFY(model->eval_expr(complement, value));
         VERIFY(m.is_true(value));
+    }
+}
+
+// The unrelated nonlinear assertion makes nlsat provide the model. That model takes the
+// integer column of to_int, which is not a variable of nlsat, from the LP solution.
+static void check_nonlinear_to_int_nra_model() {
+    for (unsigned seed = 0; seed < 40; ++seed) {
+        for (bool sat : {false, true}) {
+            ast_manager m;
+            reg_decl_plugins(m);
+            cmd_context cmd(false, &m);
+            // N * N mod 2 > 1 has no solution, N * N mod 2 >= 1 has the solutions 1 and 3.
+            std::string input =
+                "(declare-const x2 Bool)\n"
+                "(declare-const x Bool)\n"
+                "(declare-fun N () Int)\n"
+                "(assert (<= 1 N))\n"
+                "(assert (<= N 3))\n"
+                "(assert (" + std::string(sat ? ">=" : ">") + " (- (* (to_real N) (to_real N))"
+                " (* 2.0 (to_real (to_int (/ (* (to_real N) (to_real N)) 2.0))))) 1.0))\n"
+                "(declare-fun v () Real)\n"
+                "(declare-fun v5 () Real)\n"
+                "(assert (ite x (= 0 v) (= (or x2 (distinct 1.0 v5)) (< v5 (* v5 v v5)))))\n";
+            std::istringstream is(input);
+            VERIFY(parse_smt2_commands(cmd, is));
+            params_ref p;
+            p.set_uint("random_seed", seed);
+            ref<solver> slv = mk_smt2_solver(m, p, symbol::null);
+            for (expr* assertion : cmd.assertions())
+                slv->assert_expr(assertion);
+            VERIFY((sat ? l_true : l_false) == slv->check_sat(0, nullptr));
+            if (!sat)
+                continue;
+            model_ref model;
+            slv->get_model(model);
+            for (expr* assertion : cmd.assertions())
+                VERIFY(model->is_true(assertion));
+        }
     }
 }
 
@@ -1236,7 +3029,7 @@ static void check_qsat_proofs() {
     };
     for (bool proofs : {false, true}) {
         for (auto const& test : cases) {
-            ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+            ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
             reg_decl_plugins(m);
             cmd_context cmd(false, &m);
             std::istringstream is(test.input);
@@ -1275,7 +3068,7 @@ static void check_qsat_proofs() {
 
 static void check_qe_rec_proofs() {
     for (bool proofs : {false, true}) {
-        ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+        ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
         reg_decl_plugins(m);
         cmd_context cmd(false, &m);
         std::istringstream is(
@@ -1325,7 +3118,7 @@ static void check_qe_rec_proofs() {
 }
 
 static void check_proof_mode_guards() {
-    ast_manager m(PGM_ENABLED);
+    ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
     tactic_manager tactics;
     install_tactics(tactics);
@@ -1478,6 +3271,42 @@ static void check_proof_mode_guards() {
     }
 }
 
+// ctx-solver-simplify merges the goal into one formula without dependencies,
+// so it has to leave goals that track unsat cores unchanged.
+static void check_ctx_solver_simplify_unsat_core() {
+    {
+        ast_manager m;
+        reg_decl_plugins(m);
+        cmd_context cmd(false, &m);
+        std::ostringstream out;
+        cmd.set_regular_stream(out);
+        std::istringstream input(
+            "(set-option :produce-unsat-cores true)\n"
+            "(declare-const x Int)\n"
+            "(assert (! (> x 5) :named p0))\n"
+            "(assert (! (< x 3) :named p1))\n"
+            "(check-sat-using (then ctx-solver-simplify smt))\n"
+            "(get-unsat-core)\n");
+        ENSURE(parse_smt2_commands(cmd, input));
+        ENSURE(out.str() == "unsat\n(p0 p1)\n" || out.str() == "unsat\n(p1 p0)\n");
+    }
+    // It still simplifies goals without cores.
+    ast_manager m;
+    reg_decl_plugins(m);
+    tactic_manager tactics;
+    install_tactics(tactics);
+    arith_util a(m);
+    expr_ref x(m.mk_const("x", a.mk_int()), m);
+    goal_ref g = alloc(goal, m, false, true, false);
+    g->assert_expr(a.mk_gt(x, a.mk_int(5)));
+    g->assert_expr(a.mk_lt(x, a.mk_int(3)));
+    tactic_ref t = tactics.find_tactic_cmd(symbol("ctx-solver-simplify"))->mk(m);
+    goal_ref_buffer result;
+    (*t)(g, result);
+    ENSURE(result.size() == 1 && result[0]->inconsistent());
+    t->cleanup();
+}
+
 class counting_proof_converter : public proof_converter {
     unsigned& m_calls;
 public:
@@ -1498,7 +3327,7 @@ public:
 
 static void check_solver2tactic_proof_mode() {
     for (bool parent_converter : {false, true}) {
-        ast_manager m(PGM_ENABLED);
+        ast_manager m(ast_config{PGM_ENABLED});
         reg_decl_plugins(m);
         goal_ref g = alloc(goal, m, true, false, false);
         expr_ref a(m.mk_const("a", m.mk_bool_sort()), m);
@@ -1528,7 +3357,7 @@ static void check_solver2tactic_proof_mode() {
 }
 
 static void check_horn_proof_mode() {
-    ast_manager m(PGM_ENABLED);
+    ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
     cmd_context cmd(false, &m);
     cmd.set_solver_factory(mk_smt_strategic_solver_factory());
@@ -1583,7 +3412,7 @@ static void check_proof_mode_compositions() {
         {"quasi-macros", false}, {"quasi-macros", true}
     };
     for (auto const& test : cases) {
-        ast_manager m(PGM_ENABLED);
+        ast_manager m(ast_config{PGM_ENABLED});
         reg_decl_plugins(m);
         tactic_manager tactics;
         install_tactics(tactics);
@@ -1624,7 +3453,7 @@ static void check_proof_mode_compositions() {
         }
     }
 
-    ast_manager m(PGM_ENABLED);
+    ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
     arith_util a(m);
     expr_ref x(m.mk_const(symbol("x"), a.mk_real()), m);
@@ -1650,7 +3479,7 @@ static void check_proof_mode_sls() {
     for (char const* name : {"qfbv-sls", "sls-smt"}) {
         for (bool proofs : {false, true}) {
             for (bool satisfiable : {false, true}) {
-                ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+                ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
                 reg_decl_plugins(m);
                 tactic_manager tactics;
                 install_tactics(tactics);
@@ -1716,7 +3545,7 @@ static void check_proof_mode_fallbacks() {
                 " (and (>= (+ a b) 0.0) (<= b 0.0)))))"}
     };
     for (auto const& test : cases) {
-        ast_manager m(PGM_ENABLED);
+        ast_manager m(ast_config{PGM_ENABLED});
         reg_decl_plugins(m);
         tactic_manager tactics;
         install_tactics(tactics);
@@ -1792,8 +3621,975 @@ static void check_intblast_signed_mod() {
     }
 }
 
+static void check_inactive_nseq() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    smt_params params;
+    params.m_auto_config = false;
+    params.m_string_solver = symbol("nseq");
+    smt::context ctx(m, params);
+    cmd_context cmd(false, &m);
+    std::istringstream input(
+        "(declare-const a (Array Int Int))\n"
+        "(assert (= (select a 0) 1))\n");
+    ENSURE(parse_smt2_commands(cmd, input));
+    for (expr* e : cmd.assertions())
+        ctx.assert_expr(e);
+
+    auto solve_calls = [&]() {
+        statistics st;
+        ctx.collect_statistics(st);
+        for (unsigned i = 0; i < st.size(); ++i)
+            if (std::strcmp(st.get_key(i), "seq-stx num solve calls") == 0)
+                return st.get_uint_value(i);
+        return 0u;
+    };
+    ENSURE(ctx.check() == l_true);
+    ENSURE(solve_calls() == 0);
+
+    seq_util seq(m);
+    expr_ref x(m.mk_const("x", seq.str.mk_string_sort()), m);
+    expr_ref a(seq.str.mk_string("a"), m);
+    expr_ref re(seq.re.mk_to_re(a), m);
+    expr_ref membership(seq.re.mk_in_re(x, re), m);
+    ctx.push();
+    ctx.assert_expr(membership);
+    ENSURE(ctx.check() == l_true);
+    ENSURE(solve_calls() > 0);
+    ctx.push();
+    expr_ref b(seq.str.mk_string("b"), m);
+    ctx.assert_expr(m.mk_eq(x, b));
+    ENSURE(ctx.check() == l_false);
+    ctx.pop(1);
+    ENSURE(ctx.check() == l_true);
+    unsigned before_pop = solve_calls();
+    ctx.pop(1);
+    ENSURE(ctx.check() == l_true);
+    ENSURE(solve_calls() == before_pop);
+}
+
+static void check_intblast_constant_multiple_index() {
+    for (char const* assertion : {
+             "(assert (= i (select (store a #x00 i) (bvmul i #x02))))",
+             "(assert (= (f i) (g (bvmul i #x02))))",
+             "(assert (= (f (select a (bvmul i #x02))) (h a)))"}) {
+        ast_manager m;
+        reg_decl_plugins(m);
+        cmd_context cmd(false, &m);
+        std::istringstream input(
+            std::string("(declare-const a (Array (_ BitVec 8) (_ BitVec 8)))\n"
+                        "(declare-const i (_ BitVec 8))\n"
+                        "(declare-fun f ((_ BitVec 8)) (_ BitVec 8))\n"
+                        "(declare-fun g ((_ BitVec 8)) (_ BitVec 8))\n"
+                        "(declare-fun h ((Array (_ BitVec 8) (_ BitVec 8))) (_ BitVec 8))\n") +
+            assertion);
+        ENSURE(parse_smt2_commands(cmd, input));
+        params_ref p;
+        p.set_bool("smt", true);
+        p.set_uint("bv.solver", 2);
+        ref<solver> slv = mk_smt2_solver(m, p, symbol::null);
+        for (expr* a : cmd.assertions())
+            slv->assert_expr(a);
+        scoped_rlimit limit(m.limit(), 100000);
+        ENSURE(l_true == slv->check_sat(0, nullptr));
+    }
+}
+
+static void check_elim_predicates_named_assertions() {
+    for (unsigned named = 0; named < 4; ++named) {
+        for (bool contradictory : {false, true}) {
+            ast_manager m;
+            reg_decl_plugins(m);
+            cmd_context cmd(false, &m);
+            cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+            std::ostringstream out;
+            cmd.set_regular_stream(out);
+            std::string input =
+                "(set-option :unsat_core true)\n"
+                "(set-option :model_validate true)\n"
+                "(set-simplifier elim-predicates)\n"
+                "(declare-const p Bool)\n"
+                "(declare-const y Int)\n";
+            input += named & 1 ? "(assert (! (= p (> y 0)) :named d))\n" : "(assert (= p (> y 0)))\n";
+            std::string body = contradictory ? "(and p (< y 0))" : "(and p (> y 0))";
+            input += named & 2 ? "(assert (! " + body + " :named g))\n" : "(assert " + body + ")\n";
+            input += "(check-sat)\n";
+            if (contradictory && named)
+                input += "(get-unsat-core)\n";
+            std::istringstream stream(input);
+            ENSURE(parse_smt2_commands(cmd, stream));
+            std::string output = out.str();
+            ENSURE(output.find(contradictory ? "unsat\n" : "sat\n") == 0);
+            if (contradictory && named) {
+                expr_ref_vector core(m);
+                cmd.get_check_sat_result()->get_unsat_core(core);
+                ENSURE(core.size() == ((named == 3) ? 2u : 1u));
+                if (named & 1) ENSURE(core.contains(cmd.assertion_names()[0]));
+                if (named & 2) ENSURE(core.contains(cmd.assertion_names()[1]));
+            }
+        }
+        for (char const* simplifier : {"simplify", "elim-predicates"}) {
+            ast_manager m;
+            reg_decl_plugins(m);
+            cmd_context cmd(false, &m);
+            cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+            std::ostringstream out;
+            cmd.set_regular_stream(out);
+            std::string input =
+                "(set-option :unsat_core true)\n"
+                "(set-simplifier " + std::string(simplifier) + ")\n"
+                "(declare-const p Bool)\n"
+                "(declare-const q Bool)\n"
+                "(assert (! (and p q) :named d))\n"
+                "(check-sat)\n"
+                "(check-sat)\n"
+                "(push)\n"
+                "(assert (! (not p) :named g))\n"
+                "(check-sat)\n"
+                "(get-unsat-core)\n"
+                "(pop)\n"
+                "(check-sat)\n";
+            std::istringstream stream(input);
+            ENSURE(parse_smt2_commands(cmd, stream));
+            ENSURE(out.str() == "sat\nsat\nunsat\n(d g)\nsat\n" ||
+                   out.str() == "sat\nsat\nunsat\n(g d)\nsat\n");
+        }
+    }
+}
+
+// Runs a script with the default solver and returns what it prints. The
+// resource limit turns a search that no longer terminates into a wrong
+// answer instead of a hang. Models are validated by the solver and evaluated
+// on the assertions once more. `st` receives the statistics of the solver.
+static std::string run_issue_12040_script(std::string const& script, statistics* st = nullptr,
+                                          unsigned rlimit = 5000000) {
+    ast_manager m;
+    reg_decl_plugins(m);
+    cmd_context cmd(false, &m);
+    cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+    cmd.params().set_rlimit(rlimit);
+    std::ostringstream out;
+    cmd.set_regular_stream(out);
+    std::istringstream input("(set-option :model_validate true)" + script + "(check-sat)");
+    if (!parse_smt2_commands(cmd, input))
+        return out.str() + "parse error";
+    if (st)
+        cmd.get_solver()->collect_statistics(*st);
+    if (out.str() == "sat\n") {
+        model_ref model;
+        cmd.get_solver()->get_model(model);
+        if (!model)
+            return "no model";
+        for (expr* assertion : cmd.assertions())
+            if (!model->is_true(assertion))
+                return "invalid model";
+    }
+    return out.str();
+}
+
+// Issue #12040, part 3: smt.seq.validate belonged to the legacy sequence
+// solver. Scripts that set it must keep working.
+static void check_issue_12040_seq_validate() {
+    for (char const* value : {"true", "false"}) {
+        std::string script = "(set-option :smt.seq.validate " + std::string(value) + ")"
+                             "(declare-const s String)"
+                             "(assert (str.< s \"\"))";
+        ENSURE(run_issue_12040_script(script) == "unsat\n");
+    }
+}
+
+// Issue #12040, part 2: seq.nth(s, i) is rewritten to an if-then-else over
+// nth_i and nth_u. Patterns are inferred over the nth_u terms, which are
+// not relevant while the index is within bounds, so E-matching found no
+// instance and the solver answered unknown.
+static void check_issue_12040_nth_patterns() {
+    char const* input =
+        "(declare-fun s () (Seq Int))"
+        "(declare-fun x () Int)"
+        "(declare-fun y () Int)"
+        "(assert (and (<= 0 x) (<= x y) (< y (seq.len s))))"
+        "(assert (forall ((i Int) (j Int))"
+        "  (=> (and (<= 0 i) (<= i j) (< j (seq.len s))) (<= (seq.nth s i) (seq.nth s j)))))"
+        "(assert (not (<= (seq.nth s x) (seq.nth s y))))";
+    for (bool mbqi : {false, true}) {
+        ast_manager m;
+        reg_decl_plugins(m);
+        cmd_context cmd(false, &m);
+        std::istringstream is(input);
+        ENSURE(parse_smt2_commands(cmd, is));
+        params_ref p;
+        p.set_bool("mbqi", mbqi);
+        ref<solver> slv = mk_smt2_solver(m, p, symbol::null);
+        for (expr* e : cmd.assertions())
+            slv->assert_expr(e);
+        scoped_rlimit limit(m.limit(), 1000000);
+        ENSURE(l_false == slv->check_sat(0, nullptr));
+    }
+}
+
+// Issue #12040, part 1: memberships in regular expressions that mention
+// str.to_re of a term that is not a value. The regex procedures only handle
+// ground regular expressions, so such memberships were left undecided.
+static void check_issue_12040_non_ground_regex() {
+    std::string decls = "(declare-const a String)(declare-const b String)(declare-const c String)";
+    char const* sat[] = {
+        // #5121
+        "(assert (str.in_re a (re.union (str.to_re \"z\") (str.to_re (str.substr \"z\" 0 (str.len b))))))",
+        // #5134
+        "(assert (str.in_re (str.++ \"z\" a) (re.++ (re.* (re.union (re.diff"
+        " (re.++ (re.* (re.union (str.to_re \"z\") (str.to_re \"b\"))) (str.to_re \"a\"))"
+        " (re.+ (re.* (re.union (str.to_re \"z\") (str.to_re (str.at \"a\" (str.len a)))))))"
+        " (re.* (re.range \"a\" \"u\")))) (str.to_re \"b\") (re.* (str.to_re \"\")))))",
+        // #5140
+        "(assert (str.in_re a (re.inter (re.union (str.to_re \"0\") (str.to_re \"1\"))"
+        " (re.comp (re.++ (re.* (str.to_re \"1\")) (str.to_re b))))))"
+        "(assert (= 0 (str.len b)))",
+        "(assert (str.in_re a (re.diff (re.union (re.* (str.to_re \"b\")) (str.to_re \"z\"))"
+        " (re.++ (re.* (str.to_re \"z\")) (str.to_re b)))))"
+        "(assert (= 0 (str.len b)))",
+        "(assert (str.in_re a (re.++ (re.diff"
+        " (re.++ (re.* (re.union (str.to_re \"a\") (str.to_re \"b\"))) (str.to_re \"b\"))"
+        " (re.++ (re.inter"
+        "   (re.++ (re.++ (re.* (re.union (str.to_re \"a\") (str.to_re \"b\"))) (str.to_re \"b\")) (str.to_re a))"
+        "   (re.++ (re.* (re.union (str.to_re \"a\") (str.to_re \"b\")))))"
+        "  (str.to_re \"a\")))"
+        " (str.to_re (ite (str.in_re a (re.union (str.to_re \"b\"))) \"b\" \"a\"\"b\")))))",
+        "(assert (str.in_re a (re.comp (str.to_re b))))"
+        "(assert (= (str.len a) (str.len b)))(assert (= (str.len a) 2))",
+        "(assert (str.in_re a (re.++ (str.to_re b) (re.* (str.to_re \"x\")) (str.to_re c))))"
+        "(assert (= (str.len a) 5))(assert (= (str.len b) 1))(assert (= (str.len c) 2))",
+        "(assert (str.in_re a (re.inter (re.comp (str.to_re b)) (re.++ (str.to_re \"q\") (str.to_re b)))))",
+    };
+    char const* unsat[] = {
+        "(assert (str.in_re a (re.union (str.to_re \"z\") (str.to_re b))))"
+        "(assert (not (= a \"z\")))(assert (not (= a b)))",
+        "(assert (str.in_re a (re.++ (re.* (str.to_re \"z\")) (str.to_re b))))"
+        "(assert (not (str.suffixof b a)))",
+        "(assert (str.in_re a (re.++ (str.to_re b) (re.* (str.to_re \"x\")))))"
+        "(assert (not (str.prefixof b a)))",
+        "(assert (str.in_re a (re.comp (str.to_re b))))(assert (= a b))",
+        "(assert (str.in_re a (re.diff (re.union (str.to_re b) (str.to_re \"z\")) (str.to_re b))))"
+        "(assert (not (= a \"z\")))",
+        "(assert (str.in_re a (re.inter (str.to_re b) (str.to_re c))))(assert (not (= b c)))",
+        "(assert (str.in_re a (re.++ (str.to_re b) (re.* (str.to_re \"x\")) (str.to_re c))))"
+        "(assert (= (str.len a) 5))(assert (= (str.len b) 1))(assert (= (str.len c) 2))"
+        "(assert (not (str.contains a \"xx\")))",
+        "(assert (str.in_re a (re.++ (re.+ (str.to_re \"ab\")) (str.to_re b))))"
+        "(assert (= (str.len a) 3))(assert (not (= (str.len b) 1)))",
+    };
+    for (char const* script : sat)
+        ENSURE(run_issue_12040_script(decls + script) == "sat\n");
+    for (char const* script : unsat)
+        ENSURE(run_issue_12040_script(decls + script) == "unsat\n");
+    // #5122
+    ENSURE(run_issue_12040_script(
+        "(declare-fun a () String)(declare-fun b () String)(declare-fun c () String)"
+        "(declare-fun var_1 () String)(declare-fun var_2 () String)(declare-fun var_4 () String)"
+        "(assert (str.in_re (str.++ (str.replace var_1 (str.++ var_2 var_4) var_1) var_4)"
+        " (re.union (str.to_re (str.at c (+ (str.len (str.++ a var_4)) (- (str.len var_2)) 1)))"
+        "  (re.++ (str.to_re \"b\") (str.to_re (str.replace \"a\" c \"b\"))))))"
+        "(assert (str.suffixof var_1 c))"
+        "(assert (>= 0 (mod 0 (str.len (str.at (str.replace \"a\" c b) 0)))))") == "sat\n");
+}
+
+// Issue #12040, part 1: the final check proposes the assumptions of a leaf
+// to the context. The context can have assigned one of them false while the
+// literal was not relevant. The search did not get that literal, returned the
+// same leaf again, and the final check repeated until a limit stopped it.
+static void check_issue_12040_rejected_leaf() {
+    // A bound on a length.
+    ENSURE(run_issue_12040_script(
+        "(declare-const a String)(declare-const b String)"
+        "(assert (not (str.contains a b)))(assert (str.contains b a))(assert (<= (str.len b) 1))") == "sat\n");
+    // #5134: a bound on the length of a term that the search introduces.
+    ENSURE(run_issue_12040_script(
+        "(declare-fun a () String)"
+        "(assert (str.in_re (str.++ \"z\" a) (re.++ (re.* (re.union (re.diff"
+        " (re.++ (re.* (re.union (str.to_re \"z\") (str.to_re \"b\"))) (str.to_re \"a\"))"
+        " (re.+ (re.* (re.union (str.to_re \"z\") (str.to_re (str.at \"a\" (str.len a)))))))"
+        " (re.* (re.range \"a\" \"u\")))) (str.to_re \"b\") (re.* (str.to_re \"\")))))",
+        nullptr, 20000000) == "sat\n");
+    // A character of a word: the second check adds a membership whose first
+    // character the leaf of the search gets wrong.
+    ENSURE(run_issue_12040_script(
+        "(declare-const b String)(declare-const c String)(declare-const d String)(declare-const e String)"
+        "(declare-const s0 Bool)(declare-const s1 Bool)(declare-const s2 Bool)(declare-const s3 Bool)"
+        "(assert (=> s0 (or (= (str.len b) (str.len (str.++ \"ba\" \"abc\"))) (not (str.contains d \"ab\")))))"
+        "(assert (=> s1 (not (str.contains (str.++ (str.at d 1) (str.++ b c)) e))))"
+        "(assert (=> s2 (str.prefixof e d)))"
+        "(assert (=> s3 (str.in_re d (re.* (str.to_re \"a\")))))"
+        "(check-sat-assuming (s0 s1 s2))"
+        "(check-sat-assuming (s0 s1 s2 s3))") == "sat\nsat\nsat\n");
+}
+
+// Issue #12040, part 1: a negative containment with a symbolic needle was
+// left pending unless the needle was known to be longer than the haystack.
+// Words of the same length contain each other only if they are equal. A
+// search that is stuck is repeated with a step that compares the lengths.
+static void check_issue_12040_ncontains() {
+    std::string decls = "(declare-const a String)(declare-const b String)"
+                        "(declare-const c String)(declare-const d String)";
+    auto num_equal_splits = [](statistics const& st) {
+        unsigned n = 0;
+        get_uint_stat(st, "seq-ncontains-equal-split num splits", n);
+        return n;
+    };
+    auto num_equal_searches = [](statistics const& st) {
+        unsigned n = 0;
+        get_uint_stat(st, "nseq equal length searches", n);
+        return n;
+    };
+    // Every check answered sat or unknown, and the last one `last`.
+    auto not_refuted = [](std::string answer, char const* last = nullptr) {
+        std::string line;
+        while (!answer.empty()) {
+            size_t end = answer.find('\n');
+            line = answer.substr(0, end);
+            if (end == std::string::npos || (line != "sat" && line != "unknown"))
+                return false;
+            answer = answer.substr(end + 1);
+        }
+        return !line.empty() && (!last || line == last);
+    };
+    char const* sat[] = {
+        // #1953
+        "(assert (str.contains a b))(assert (str.contains a c))"
+        "(assert (not (str.contains b c)))(assert (not (str.contains c b)))",
+        "(assert (not (str.contains a b)))(assert (= (str.len a) (str.len b)))(assert (> (str.len a) 0))",
+        "(assert (not (str.contains a b)))(assert (not (str.contains b a)))",
+        "(assert (not (str.contains a b)))(assert (not (str.contains b a)))(assert (= (str.len a) 2))",
+        "(assert (not (str.contains a b)))(assert (not (str.contains b a)))"
+        "(assert (not (str.contains a c)))(assert (not (str.contains c a)))"
+        "(assert (not (str.contains b c)))(assert (not (str.contains c b)))",
+        // A reduction next to a negative containment of the input.
+        "(assert (not (str.contains a b)))(assert (= (str.len a) (str.len b)))(assert (> (str.len a) 0))"
+        "(assert (= (str.indexof c d 0) (- 1)))(assert (= (str.len c) (str.len d)))(assert (> (str.len c) 0))",
+        // The first search answers these. It did so before the step existed
+        // and must go on doing so.
+        "(assert (not (str.contains a b)))(assert (str.contains b a))",
+        "(assert (not (str.contains \"ba\" (str.++ c b))))(assert (str.prefixof \"aa\" b))",
+        "(assert (not (str.contains (str.++ d b) (str.++ a b))))(assert (not (str.contains a d)))"
+        "(assert (not (str.contains (str.at d 0) a)))",
+        "(assert (or (= (str.len c) (str.len a)) (not (str.contains (str.++ a a) c))))"
+        "(assert (or (not (str.contains d a)) (not (str.contains c \"b\"))))"
+        "(assert (not (str.contains a d)))"
+        "(assert (or (<= (str.len a) (str.len d)) (str.contains d \"a\")))",
+    };
+    char const* unsat[] = {
+        "(assert (not (str.contains b c)))(assert (= (str.len b) (str.len c)))(assert (str.suffixof b c))",
+        "(assert (not (str.contains a b)))(assert (<= (str.len a) (str.len b)))"
+        "(assert (<= (str.len b) (str.len a)))(assert (str.prefixof a b))",
+    };
+    for (char const* script : sat)
+        ENSURE(run_issue_12040_script(decls + script) == "sat\n");
+    for (char const* script : unsat)
+        ENSURE(run_issue_12040_script(decls + script) == "unsat\n");
+
+    // The three length cases are exhaustive. With equal lengths b is empty
+    // and the two words are equal, and the haystack is not shorter: the only
+    // models have a longer haystack, for example a = "x", b = "y". That
+    // case keeps the obligation, so the answer may be unknown, not unsat.
+    {
+        statistics st;
+        ENSURE(not_refuted(run_issue_12040_script(
+            decls + "(assert (not (str.contains (str.++ a b a) (str.++ a a))))", &st)));
+        ENSURE(num_equal_splits(st) > 0);
+    }
+
+    // The case of a shorter haystack is refuted at once where the step
+    // runs, and still the step needs it. In the second check the lengths of
+    // the first model hold as decisions of the context, the haystack is not
+    // shorter under them, and the case of equal lengths fails. The conflict
+    // must depend on those decisions, or the second check is unsat.
+    ENSURE(run_issue_12040_script(
+        decls + "(push)(assert (= (str.len d) 0))"
+        "(assert (not (str.contains (str.++ d (str.++ d d)) (str.++ (str.++ c a) (str.++ c b)))))"
+        "(check-sat)(assert (= a \"\"))(assert (str.prefixof d c))") == "sat\nsat\n");
+
+    // A search that is stuck is repeated, with splits.
+    {
+        statistics st;
+        ENSURE(run_issue_12040_script(decls + sat[1], &st) == "sat\n");
+        ENSURE(num_equal_searches(st) > 0 && num_equal_splits(st) > 0);
+    }
+    // A negative containment that states the case "the pattern does not
+    // occur" of str.indexof, seq.last_indexof or str.replace does not get
+    // the step: a search with nothing else to do is not repeated.
+    char const* guards[] = {
+        "(assert (= (seq.last_indexof a b) (- 1)))(assert (= (str.len a) (str.len b)))(assert (> (str.len a) 0))",
+        "(assert (= (str.indexof (str.++ a b) (str.++ b c) 0) (- 1)))"
+        "(assert (= (str.len a) (str.len c)))(assert (> (str.len a) 0))(assert (> (str.len b) 0))",
+        "(assert (= (str.replace (str.++ a b) (str.++ b c) d) (str.++ a b)))"
+        "(assert (= (str.len a) (str.len c)))(assert (> (str.len a) 0))(assert (> (str.len b) 0))",
+        "(assert (= (seq.last_indexof (str.++ a b) (str.++ b c)) (- 1)))"
+        "(assert (= (str.len a) (str.len c)))(assert (> (str.len a) 0))(assert (> (str.len b) 0))",
+        // The case "this is the last occurrence": the rest of the word,
+        // which is a skolem term, does not contain the pattern again.
+        "(assert (= (seq.last_indexof a b) 0))(assert (= (str.len a) 2))(assert (= (str.len b) 1))",
+    };
+    for (char const* script : guards) {
+        statistics st;
+        ENSURE(not_refuted(run_issue_12040_script(decls + script, &st)));
+        ENSURE(num_equal_splits(st) == 0 && num_equal_searches(st) == 0);
+    }
+
+    // The same containment is a guard if the context has the reduction, in
+    // whatever order it got the two, and is not a guard without it.
+    std::string lengths = "(assert (= (str.len a) (str.len c)))(assert (> (str.len a) 0))(assert (> (str.len b) 0))";
+    std::string negative = "(assert (not (str.contains (str.++ a b) (str.++ b c))))";
+    std::string reduction = "(assert (= (str.indexof (str.++ a b) (str.++ b c) 0) (- 1)))";
+    struct { std::string script; bool is_guard; } orders[] = {
+        { negative, false },
+        { negative + reduction, true },
+        { reduction + negative, true },
+        { "(push)" + reduction + "(check-sat)" + negative, true },
+        { "(push)" + reduction + "(check-sat)(pop)" + negative, false },
+    };
+    for (auto const& o : orders) {
+        statistics st;
+        ENSURE(not_refuted(run_issue_12040_script(decls + lengths + o.script, &st), o.is_guard ? nullptr : "sat"));
+        ENSURE((num_equal_splits(st) == 0) == o.is_guard);
+    }
+    {
+        // The reduction comes after a check: no further split.
+        statistics before, after;
+        ENSURE(run_issue_12040_script(decls + lengths + "(push)" + negative, &before) == "sat\n");
+        ENSURE(not_refuted(run_issue_12040_script(decls + lengths + "(push)" + negative + "(check-sat)" + reduction,
+                                                  &after)));
+        ENSURE(num_equal_splits(before) > 0 && num_equal_splits(before) == num_equal_splits(after));
+    }
+
+    // k containments have up to 3^k length cases. The repeated search has
+    // a node budget: a cycle of six words is not searched until the
+    // resource limit. The cycle has models, so the answer is not unsat.
+    std::string cycle;
+    for (unsigned i = 0; i < 6; ++i)
+        cycle += "(declare-const x" + std::to_string(i) + " String)";
+    for (unsigned i = 0; i < 6; ++i)
+        cycle += "(assert (not (str.contains x" + std::to_string(i) + " x" + std::to_string((i + 1) % 6) + ")))";
+    statistics st;
+    std::string answer = run_issue_12040_script(cycle + "(check-sat)(get-info :reason-unknown)", &st);
+    ENSURE(answer.find("unsat\n") != 0 && answer.find("\nunsat\n") == std::string::npos);
+    ENSURE(answer.find("canceled") == std::string::npos && answer.find("resource") == std::string::npos);
+    ENSURE(num_equal_searches(st) > 0);
+}
+
+// Issue #12066: mod by a divisor that is the negation of another symbolic divisor.
+// The solver is used incrementally, so that c = -b is not solved for c before the
+// search. Without the lemma mod(x, -y) = mod(x, y) nlsat enumerates values of the
+// quotients and the unsatisfiable queries run into the resource limit.
+// The lemma is produced from the current model. In the satisfiable queries below
+// the search has to pass through models where it applies, so that a lemma with a
+// wrong sign or without one of its guards makes them unsatisfiable.
+static void check_issue_12066_negated_divisor() {
+    std::string decls = "(declare-const a Int)(declare-const b Int)(declare-const c Int)(declare-const d Int)";
+    struct { char const* script; lbool expected; } cases[] = {
+        // the two queries of the issue
+        { "(assert (= c (- b)))(assert (distinct (mod a c) (mod a (- b))))", l_false },
+        { "(assert (>= a 0))(assert (< b 0))(assert (= c (- b)))(assert (distinct (mod a c) (mod a b)))", l_false },
+        // the divisors are opposite by a linear constraint, the dividends are equal by an equation
+        { "(assert (= (+ b c) 0))(assert (= d a))(assert (> (mod d c) (mod a b)))", l_false },
+        // consequences of the equal remainders: c*div(a,c) = b*div(a,b), and rem(a, -b) = -rem(a, b) for b != 0
+        { "(assert (= c (- b)))(assert (not (= b 0)))(assert (distinct (* c (div a c)) (* b (div a b))))", l_false },
+        { "(assert (= c (- b)))(assert (not (= b 0)))(assert (distinct (rem a c) (- (rem a b))))", l_false },
+        // the quotients are not equal, they are opposite
+        { "(assert (= c (- b)))(assert (distinct (div a c) (div a b)))", l_true },
+        // b = c = 0: both terms are (div a 0), and a non-zero value differs from its negation
+        { "(assert (= c (- b)))(assert (distinct (div a c) (- (div a b))))", l_true },
+        // different dividends
+        { "(assert (= c (- b)))(assert (distinct (mod a c) (mod (+ a 1) b)))", l_true },
+        // the divisors are not opposite
+        { "(assert (= c (- 1 b)))(assert (> b 2))(assert (distinct (mod a c) (mod a b)))", l_true },
+        // the remainders are equal, not opposite: rem(a, b) = -mod(a, c) for c = -b > 1
+        { "(assert (or (= c (- b)) (= c b)))(assert (> c 1))(assert (distinct (rem a b) (mod a c)))", l_true },
+        { "(assert (or (= c (- b)) (= c b)))(assert (= d a))(assert (< a 0))(assert (>= (rem d b) (div d c)))(assert (< (rem d b) (mod d c)))(assert (distinct (rem d b) (+ (div d 2) (- 1))))", l_true },
+        { "(assert (= c (- b)))(assert (= d a))(assert (distinct (rem a c) (mod a b)))", l_true },
+        // the divisors are opposite in some models only
+        { "(assert (<= (+ b c) 0))(assert (< (rem (* 2 a) (- c)) (+ (mod (* 2 a) (- c b)) (- 1))))(assert (> (+ (mod c b) b) 0))", l_true },
+        // the dividends are equal in some models only
+        { "(assert (= c (- b)))(assert (> b 2))(assert (or (= d a) (= d (+ a 1))))(assert (distinct (mod a b) (mod d c)))", l_true },
+        { "(assert (= c (- b)))(assert (> b 2))(assert (or (= d a) (= d (+ a 1))))(assert (= (mod d c) (+ (mod a b) 1)))", l_true },
+    };
+    for (auto const& test : cases) {
+        for (unsigned seed = 0; seed < 5; ++seed) {
+            ast_manager m;
+            reg_decl_plugins(m);
+            cmd_context cmd(false, &m);
+            std::istringstream is(decls + test.script);
+            VERIFY(parse_smt2_commands(cmd, is));
+            params_ref p;
+            p.set_uint("random_seed", seed);
+            ref<solver> slv = mk_smt2_solver(m, p, symbol::null);
+            slv->push();
+            for (expr* e : cmd.assertions())
+                slv->assert_expr(e);
+            scoped_rlimit limit(m.limit(), 5000000);
+            VERIFY(test.expected == slv->check_sat(0, nullptr));
+            if (test.expected != l_true)
+                continue;
+            model_ref model;
+            slv->get_model(model);
+            VERIFY(model);
+            for (expr* e : cmd.assertions())
+                VERIFY(model->is_true(e));
+        }
+    }
+}
+
+static void check_unary_concat_rewrite() {
+    // (concat t) with one argument used to crash the bit-vector rewriter
+    // (bvashr) or make it loop (bvxnor).
+    ast_manager m;
+    reg_decl_plugins(m);
+    cmd_context cmd(false, &m);
+    cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+    std::ostringstream out;
+    cmd.set_regular_stream(out);
+    std::istringstream is(
+        "(declare-const k (_ BitVec 1))\n"
+        "(declare-const c (_ BitVec 1))\n"
+        "(push 1)\n"
+        "(assert (= (bvashr (concat #b0) k) #b0))\n"
+        "(check-sat)\n"
+        "(pop 1)\n"
+        "(simplify (bvxnor c (concat #b1)))\n"
+        "(assert (distinct (bvxnor c (concat #b1)) c))\n"
+        "(check-sat)\n");
+    ENSURE(parse_smt2_commands(cmd, is));
+    ENSURE(out.str() == "sat\nc\nunsat\n");
+}
+
+static void check_bv1_blast_single_bits() {
+    // One-bit results of extract, ite and bvxor are bits, not unary concats.
+    ast_manager m;
+    reg_decl_plugins(m);
+    cmd_context cmd(false, &m);
+    std::ostringstream out;
+    cmd.set_regular_stream(out);
+    std::istringstream is(
+        "(declare-const x (_ BitVec 2))\n"
+        "(declare-const c Bool)\n"
+        "(declare-fun f ((_ BitVec 1)) Bool)\n"
+        "(assert (f ((_ extract 0 0) x)))\n"
+        "(assert (f (ite c ((_ extract 1 1) x) #b1)))\n"
+        "(assert (f (bvxor ((_ extract 1 1) x) ((_ extract 0 0) x))))\n"
+        "(apply bv1-blast)\n");
+    ENSURE(parse_smt2_commands(cmd, is));
+    ENSURE(out.str().find("(f k!") != std::string::npos);
+    ENSURE(out.str().find("concat") == std::string::npos);
+}
+
+static std::string run_bv1_blast_commands(char const* script) {
+    ast_manager m;
+    reg_decl_plugins(m);
+    cmd_context cmd(false, &m);
+    cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+    std::ostringstream out;
+    cmd.set_regular_stream(out);
+    std::istringstream is(script);
+    ENSURE(parse_smt2_commands(cmd, is));
+    return out.str();
+}
+
+static std::string run_pb2bv_commands(char const* script) {
+    ast_manager m;
+    reg_decl_plugins(m);
+    cmd_context cmd(false, &m);
+    cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+    std::ostringstream out;
+    cmd.set_regular_stream(out);
+    std::istringstream is(script);
+    ENSURE(parse_smt2_commands(cmd, is));
+    return out.str();
+}
+
+static void check_pb2bv_regressions() {
+    // A numeral other than zero or one on the left of an equality cannot be
+    // equal to a Boolean-valued integer variable.
+    ENSURE(run_pb2bv_commands(
+        "(declare-const x Int)\n"
+        "(assert (<= 0 x 1))\n"
+        "(assert (not (= 5 x)))\n"
+        "(assert (= x 1))\n"
+        "(check-sat-using (then simplify pb2bv smt))\n") == "sat\n");
+    ENSURE(run_pb2bv_commands(
+        "(declare-const x Int)\n"
+        "(declare-const b Bool)\n"
+        "(assert (<= 0 x 1))\n"
+        "(assert (or b (= 5 x)))\n"
+        "(assert (not b))\n"
+        "(check-sat-using (then simplify pb2bv smt))\n") == "unsat\n");
+
+    // Strict inequalities over 0/1 variables are normalized to their
+    // equivalent non-strict integer bounds before PB conversion.
+    ENSURE(run_pb2bv_commands(
+        "(declare-const x Int)\n"
+        "(declare-const y Int)\n"
+        "(assert (>= x 0))\n"
+        "(assert (<= x 1))\n"
+        "(assert (>= y 0))\n"
+        "(assert (<= y 1))\n"
+        "(assert (< (+ x y) 1))\n"
+        "(assert (>= (+ x y) 1))\n"
+        "(check-sat-using (then pb2bv smt))\n") == "unsat\n");
+    ENSURE(run_pb2bv_commands(
+        "(declare-const x Int)\n"
+        "(declare-const y Int)\n"
+        "(assert (<= 0 x 1))\n"
+        "(assert (<= 0 y 1))\n"
+        "(assert (< 2 (+ x y)))\n"
+        "(check-sat-using (then pb2bv smt))\n") == "unsat\n");
+    ENSURE(run_pb2bv_commands(
+        "(declare-const x Int)\n"
+        "(assert (<= 0 x 1))\n"
+        "(assert (> 1 x))\n"
+        "(check-sat-using (then pb2bv smt))\n") == "sat\n");
+
+    // The bound can be at least the sum of the coefficients.
+    ENSURE(run_pb2bv_commands(
+        "(set-option :sat.pb.solver totalizer)\n"
+        "(declare-const a Bool)\n"
+        "(declare-const b Bool)\n"
+        "(assert (<= (+ (ite a 1 0) (ite b 2 0)) 3))\n"
+        "(assert a)\n"
+        "(assert b)\n"
+        "(check-sat-using (then card2bv smt))\n") == "sat\n");
+    ENSURE(run_pb2bv_commands(
+        "(set-option :sat.pb.solver totalizer)\n"
+        "(declare-const a Bool)\n"
+        "(declare-const b Bool)\n"
+        "(assert (>= (+ (ite a 1 0) (ite b 2 0)) 4))\n"
+        "(assert a)\n"
+        "(assert b)\n"
+        "(check-sat-using (then card2bv smt))\n") == "unsat\n");
+}
+
+static void check_pb_resolve_rounding() {
+    // Resolving on a pseudo-Boolean constraint with sat.pb.resolve=rounding
+    // must keep the sign of the rounded coefficient.
+    ENSURE(run_pb2bv_commands(
+        "(set-option :sat.pb.resolve rounding)\n"
+        "(declare-const b0 Bool)\n"
+        "(declare-const b1 Bool)\n"
+        "(declare-const b2 Bool)\n"
+        "(declare-const b3 Bool)\n"
+        "(assert ((_ pbge 1 1 1) b0 b3))\n"
+        "(assert ((_ pble 2 2 3 2 1) (not b2) b1 b3 b0))\n"
+        "(assert (or b3 b0))\n"
+        "(check-sat-using sat)\n") == "sat\n");
+}
+
+static void check_bv1_blast_scopes() {
+    // The bits of x blasted inside a scope must not be reused after pop,
+    // where x is no longer defined by them.
+    ENSURE(run_bv1_blast_commands(
+        "(set-option :model_validate true)\n"
+        "(set-simplifier bv1-blast)\n"
+        "(declare-const x (_ BitVec 2))\n"
+        "(push 1)\n"
+        "(assert (= x #b01))\n"
+        "(check-sat)\n"
+        "(pop 1)\n"
+        "(assert (= x #b10))\n"
+        "(check-sat-assuming ((= x #b01)))\n"
+        "(check-sat)\n"
+        "(get-value (x))\n") == "sat\nunsat\nsat\n((x #b10))\n");
+    // y is blasted at the base level and keeps its bits across the inner scopes.
+    ENSURE(run_bv1_blast_commands(
+        "(set-option :model_validate true)\n"
+        "(set-simplifier bv1-blast)\n"
+        "(declare-const x (_ BitVec 2))\n"
+        "(declare-const y (_ BitVec 2))\n"
+        "(assert (= y #b11))\n"
+        "(push 1)\n"
+        "(assert (= x y))\n"
+        "(push 1)\n"
+        "(assert (= ((_ extract 0 0) x) #b0))\n"
+        "(check-sat)\n"
+        "(pop 2)\n"
+        "(assert (= x #b00))\n"
+        "(check-sat)\n"
+        "(get-value (x y))\n") == "unsat\nsat\n((x #b00)\n (y #b11))\n");
+}
+
+static void check_bv1_blast_undecomposed_terms() {
+    // Extracts of terms that bv1-blast does not decompose used to take the whole
+    // term as a single bit, give wrong answers or read outside the bits.
+    ENSURE(run_bv1_blast_commands(
+        "(set-logic QF_BV)\n"
+        "(declare-const x (_ BitVec 2))\n"
+        "(assert (= ((_ extract 1 1) (bvadd x x)) (_ bv0 1)))\n"
+        "(check-sat-using bv1-blast)\n") == "unknown\n");
+    struct {
+        char const* term;
+        char const* value;
+        unsigned high;
+    } cases[] = {
+        {"(bvadd x y)", "#b11", 1},
+        {"(bvsub x y)", "#b11", 1},
+        {"(bvmul x y)", "#b10", 1},
+        {"(bvor x y)", "#b11", 1},
+        {"(bvand x y)", "#b00", 1},
+        {"((_ zero_extend 1) x)", "#b001", 2},
+        {"((_ sign_extend 1) y)", "#b110", 2},
+    };
+    for (auto const& c : cases) {
+        for (auto tactic : {"(then bv1-blast smt)", "(then bv1-blast qfbv)"}) {
+            for (unsigned high = 0; high <= c.high; ++high) {
+                for (unsigned low = 0; low <= high; ++low) {
+                    std::ostringstream script;
+                    script << "(set-logic QF_BV)\n"
+                           << "(declare-const x (_ BitVec 2))\n"
+                           << "(declare-const y (_ BitVec 2))\n"
+                           << "(assert (= x #b01))\n"
+                           << "(assert (= y #b10))\n"
+                           << "(push)\n"
+                           << "(assert (= ((_ extract " << high << " " << low << ") " << c.term
+                           << ") ((_ extract " << high << " " << low << ") " << c.value << ")))\n"
+                           << "(check-sat-using " << tactic << ")\n"
+                           << "(pop)\n"
+                           << "(assert (distinct ((_ extract " << high << " " << low << ") " << c.term
+                           << ") ((_ extract " << high << " " << low << ") " << c.value << ")))\n"
+                           << "(check-sat-using " << tactic << ")\n";
+                    ENSURE(run_bv1_blast_commands(script.str().c_str()) == "sat\nunsat\n");
+                }
+            }
+        }
+    }
+    ENSURE(run_bv1_blast_commands(
+        "(declare-const x (_ BitVec 2))\n"
+        "(declare-const y (_ BitVec 2))\n"
+        "(assert (= x #b01))\n"
+        "(assert (= y #b00))\n"
+        "(assert (= ((_ extract 0 0) (bvadd x x)) ((_ extract 0 0) (bvadd y y))))\n"
+        "(check-sat-using (then bv1-blast smt))\n") == "sat\n");
+    ENSURE(run_bv1_blast_commands(
+        "(set-option :model_validate true)\n"
+        "(declare-const z (_ BitVec 2))\n"
+        "(declare-const w (_ BitVec 2))\n"
+        "(assert (= z #b01))\n"
+        "(assert (= ((_ extract 1 1) (bvadd z w)) #b0))\n"
+        "(assert (= ((_ extract 0 0) (bvadd z w)) #b0))\n"
+        "(check-sat-using (then bv1-blast smt))\n"
+        "(get-value (w))\n") == "sat\n((w #b11))\n");
+    // Bound bit-vector variables are split into extracts as well.
+    ENSURE(run_bv1_blast_commands(
+        "(declare-const x (_ BitVec 2))\n"
+        "(assert (= x #b10))\n"
+        "(assert (exists ((z (_ BitVec 2))) (= ((_ extract 1 1) z) ((_ extract 0 0) x))))\n"
+        "(assert (forall ((z (_ BitVec 2))) (not (= ((_ extract 1 1) z) (bvnot ((_ extract 1 1) z))))))\n"
+        "(check-sat-using (then bv1-blast smt))\n") == "sat\n");
+}
+
+// Regression for #12347: pure-literal elimination must not assign theory atoms
+// when the SAT EUF extension is responsible for constraining them.
+static void check_pb_euf_pure_literal() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    cmd_context cmd(false, &m);
+    cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+    std::ostringstream out;
+    cmd.set_regular_stream(out);
+    std::istringstream is(R"(
+(set-option :tactic.default_tactic smt)
+(set-option :sat.euf true)
+(set-option :sat.enable_pre_simplify true)
+(declare-const y Int)
+(declare-const a Bool)
+(declare-const b Bool)
+(assert ((_ at-least 2) a b (= y 2)))
+(assert ((_ at-least 2) a b (= y 3)))
+(check-sat)
+)");
+    ENSURE(parse_smt2_commands(cmd, is));
+    ENSURE(out.str() == "sat\n");
+}
+
+void tst_smt_context_long() {
+    check_ematching_parent_rlimit();
+    check_intblast_signed_mod();
+    check_nseq_nested_index_replace();
+    check_nseq_binary_digit_reconciliation();
+    check_unknown_array_domains();
+    check_issue_12040_ncontains();
+    check_issue_12066_negated_divisor();
+}
+
+// #12349: instantiation can rewrite subset into a quantified ITE condition.
+static void check_lra_quantified_ite() {
+    cmd_context cmd;
+    cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+    std::ostringstream out;
+    cmd.set_regular_stream(out);
+    std::istringstream is(R"(
+(assert (forall ((x0 (Set Int)) (x1 (Set Int)))
+  (not (and
+    (select (store x1 (- (ite (select x1 1) 1 2)
+                         (ite (subset x1 x0) 3 4)) true) 0)
+    (select x0 2)))))
+(check-sat)
+)");
+    ENSURE(parse_smt2_commands(cmd, is));
+    ENSURE(out.str() == "unsat\n");
+}
+
+// #12354: Spacer needs a proof of x != x + 1 to rule out a spurious model.
+static void check_spacer_arith_distinct_proof() {
+    cmd_context cmd;
+    std::ostringstream out;
+    cmd.set_regular_stream(out);
+    cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+    std::istringstream is(R"(
+(set-logic HORN)
+(declare-fun P ((Array Int Int) Int Bool Int) Bool)
+
+(assert (forall ((a (Array Int Int)) (x Int) (b Bool) (c Int))
+  (=> (= c 0) (P a x b c))))
+
+(assert (forall ((a (Array Int Int)) (x Int) (b Bool) (c Int))
+  (=> (and (P a x b c)
+           (= x (select a 0))
+           (= b (distinct a (store a 0 (+ x 1)))))
+      (P a x b (+ c 1)))))
+
+(assert (forall ((a (Array Int Int)) (x Int) (b Bool) (c Int))
+  (=> (and (P a x b c) (>= c 1) (or (not b) (= x 0)))
+      false)))
+
+(check-sat)
+)");
+    ENSURE(parse_smt2_commands(cmd, is));
+    ENSURE(out.str() == "unsat\n");
+}
+
+static void check_eq2bv_under_integer_logic() {
+    for (char const* logic : {"QF_LIA", "QF_AUFLIA"}) {
+        ast_manager m;
+        reg_decl_plugins(m);
+        cmd_context cmd(false, &m);
+        cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+        std::ostringstream out;
+        cmd.set_regular_stream(out);
+        std::istringstream input(std::string("(set-logic ") + logic + R"()
+(set-option :model_validate true)
+(declare-const x Int)
+(assert (distinct x 0))
+(check-sat-using (then eq2bv smt))
+(get-value ((distinct x 0)))
+)");
+        ENSURE(parse_smt2_commands(cmd, input));
+        ENSURE(out.str() == "sat\n(((distinct x 0) true))\n");
+    }
+}
+
+static void check_regex_precheck_with_word_constraints() {
+    scoped_set_gparam restore_eq2ineq("rewriter.eq2ineq", "true");
+    ast_manager m;
+    reg_decl_plugins(m);
+    cmd_context cmd(false, &m);
+    cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+    std::ostringstream out;
+    cmd.set_regular_stream(out);
+    std::istringstream input(R"(
+(set-option :model_validate true)
+(declare-fun v4 () Bool)
+(declare-fun v7 () Bool)
+(declare-fun v8 () Bool)
+(declare-fun str0 () String)
+(declare-fun str1 () String)
+(declare-fun str3 () String)
+(declare-fun str4 () String)
+(declare-fun str5 () String)
+(declare-fun str7 () String)
+(assert (and v8 (str.in_re (str.++ str5 str4 str3 str7 str3) (re.+ (str.to_re "rl")))))
+(assert (str.contains str0 str5))
+(push)
+(declare-fun v49 () Bool)
+(assert (not (str.in_re str7 (str.to_re str3))))
+(assert (and v7 (str.prefixof str1 str3) (= v4 v49)))
+(check-sat)
+)");
+    ENSURE(parse_smt2_commands(cmd, input));
+    ENSURE(out.str() == "sat\n");
+}
+
+static void check_bounded_string_preprocessing() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    cmd_context cmd(false, &m);
+    cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+    std::ostringstream out;
+    cmd.set_regular_stream(out);
+    std::istringstream input(R"(
+(set-logic ALL)
+(set-option :model_validate true)
+(declare-fun s () String)
+(declare-fun generated_1 () String)
+(assert (not (= (str.len (str.++
+  (str.replace
+    (str.substr (str.substr (str.replace s "9" s) (str.to_code s) (+ 12 0))
+      (div (ite true 255 12) (* 255 1))
+      (seq.last_indexof (ite false s "-") (str.replace "-" "0" s)))
+    (ite (<= (str.to_int s) (seq.last_indexof "0" "-"))
+      (ite (str.suffixof s generated_1) (str.++ "-" "9") (str.replace s s "9"))
+      (str.replace (ite false "9" s) (ite true s "9") (ite false s "-")))
+    (str.++ (str.substr (str.substr "0" 12 12) (abs 0) (- 3 1))
+      (str.replace (str.replace "0" s s) (ite false s "-") (str.at "-" 0))))
+  (str.replace
+    (str.++ (str.replace (str.++ "0" "-") (str.replace "9" s "0") "-")
+      (str.replace s (str.++ s s) (str.at "-" 1)))
+    (str.from_int (str.len s))
+    (str.replace (str.from_code 3)
+      (str.at (str.substr "0" 255 0) (str.indexof "0" "-" 12))
+      (str.at (str.at s 1) (* 12 0)))))) 1)))
+(assert (<= (- (- (- (str.len s) 1) (+ 1 1)) (+ (+ 1 1) 1)) 3))
+(assert (> (- (- (- (str.len s) 1) (+ 1 1)) (+ (+ 1 1) 1)) 0))
+(assert (not (> (str.len s) 12)))
+(assert (not (= (str.len s) 0)))
+(assert (= (str.at (str.substr s 6 (- (str.len s) 6)) 0) "0"))
+(assert (str.contains generated_1 "228208082"))
+(check-sat)
+)");
+    ENSURE(parse_smt2_commands(cmd, input));
+    ENSURE(out.str() == "sat\n");
+}
+
 void tst_smt_context()
 {
+    check_pb_euf_pure_literal();
+    check_pb2bv_regressions();
+    check_pb_resolve_rounding();
+    check_bv_roundtrip_propagation();
+    check_regex_precheck_with_word_constraints();
+    check_bounded_string_preprocessing();
+    check_eq2bv_under_integer_logic();
+    check_lra_quantified_ite();
+    check_spacer_arith_distinct_proof();
+    check_nseq_bounded_replace_search();
+    check_const_array_store_chain(false);
+    check_const_array_store_chain(true);
+    check_as_array_late_select();
+    check_elim_predicates_named_assertions();
+    check_nseq_incremental_length_model();
+    check_nseq_fresh_value_model();
+    check_nseq_ambient_literal_proof();
+    check_nseq_ambient_bound_dependencies();
+    check_optinf_itos_length();
+    check_reason_unknown_lifetime();
+    check_sequence_solver_aliases();
+    check_arithmetic_normalization();
+    check_nseq_symbolic_ncontains();
+    check_nseq_ground_arithmetic_replay();
+    check_nseq_fixed_itos();
+    check_nseq_quantified_decompositions();
+    check_nseq_quantified_reverse_append();
+    check_nseq_quantified_word_scopes();
+    check_inactive_nseq();
+    check_euf_completion_canonical();
+    check_euf_completion_user_scopes();
+    check_polymorphic_instance_chain();
+    check_polymorphic_sorts();
+    check_quantifier_free_labels();
     VERIFY(check_sat_smt_result(
         "(declare-const x Int)\n"
         "(assert (<= x 4))\n"
@@ -1807,6 +4603,7 @@ void tst_smt_context()
 
     check_late_equality_justification();
     check_proof_mode_guards();
+    check_ctx_solver_simplify_unsat_core();
     check_solver2tactic_proof_mode();
     check_horn_proof_mode();
     check_proof_mode_compositions();
@@ -1815,30 +4612,44 @@ void tst_smt_context()
     check_integer_power(false);
     check_integer_power(true);
     check_case_split_relevant_first();
-    check_intblast_signed_mod();
+    check_intblast_constant_multiple_index();
     check_qsat_proofs();
     check_qe_rec_proofs();
+    check_legacy_arith_zero_product();
     check_arithmetic_propagation_cancellation();
     check_lp_cancellation_recovery();
+    check_mul_overflow_rlimits();
     check_recfun_rlimits();
+    check_solve_eqs_nested_equation_replay();
     check_recfun_unfold_limit();
     check_mbqi_division_by_zero();
     check_mbqi_lambda_arrays();
     check_special_relation_logic();
+    check_nla_propagation_rlimits();
     check_nonlinear_to_int();
+    check_nonlinear_to_int_nra_model();
     check_qe2_false_answer();
     check_real_power_bounds();
     check_symbolic_regex_substring();
+    check_array_map_of_ite();
+    check_nseq_shared_ite_model();
+    check_nseq_decimal_bound_regex();
+    check_nseq_generic_contains_regex();
     check_sequence_last_index();
     check_array_index_dependencies();
     check_generated_quantifiers();
     check_stored_lambdas();
     check_patterned_lambda_store();
     check_uninterpreted_lambda_arguments();
+    check_array_definitions_in_uninterpreted_arguments();
     check_sat_array_lambdas();
     check_singleton_array_defaults();
     check_singleton_array_range_cardinality();
     check_expand_store_eq();
+    check_issue_12040_seq_validate();
+    check_issue_12040_nth_patterns();
+    check_issue_12040_non_ground_regex();
+    check_issue_12040_rejected_leaf();
 
     smt_params params;
 
@@ -2088,6 +4899,56 @@ void tst_smt_context()
         "  (ite (<= p 0) 0 (+ (t (- p 1)) (ite (exists ((y Int)) (= (s y) (- p 1))) (- 1) 0))))\n"
         "(assert (= (t 1) (- 1)))\n");
 
+    // Regression: guards of recursive functions defined inside a push/pop scope
+    // must not leak past pop. Stale guards caused a spurious `unsat` when f was
+    // redefined, and a crash when the popped f was referenced as an assumption.
+    {
+        ast_manager m2;
+        reg_decl_plugins(m2);
+        cmd_context cmd(false, &m2);
+        cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+        std::istringstream is(
+            "(declare-const x Int)\n"
+            "(assert (or (= x 1) (= x 2)))\n"
+            "(push)\n"
+            "(define-fun-rec f ((n Int)) Int (ite (<= n 0) 0 (+ 1 (f (- n 1)))))\n"
+            "(assert (= (f x) 0))\n"
+            "(check-sat)\n"
+            "(pop)\n"
+            "(define-fun-rec f ((n Int)) Int (ite (<= n 5) 42 (+ 1 (f (- n 1)))))\n"
+            "(define-fun-rec g ((n Int)) Int (ite (<= n 0) 0 (+ 1 (g (- n 1)))))\n"
+            "(assert (= (f x) 42))\n"
+            "(assert (>= (g x) 1))\n"
+            "(check-sat)\n");
+        VERIFY(parse_smt2_commands(cmd, is));
+        VERIFY(cmd.cs_state() == cmd_context::css_sat);
+    }
+
+    {
+        ast_manager m2;
+        reg_decl_plugins(m2);
+        cmd_context cmd(false, &m2);
+        cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+        std::istringstream is(
+            "(declare-const x Int)\n"
+            "(assert (or (= x 1) (= x 2)))\n"
+            "(push)\n"
+            "(define-fun-rec f ((n Int)) Int (ite (<= n 0) 0 (+ 1 (f (- n 1)))))\n"
+            "(assert (= (f x) 0))\n"
+            "(check-sat)\n"
+            "(pop)\n"
+            "(define-fun-rec g ((n Int)) Int (ite (<= n 0) 0 (+ 1 (g (- n 1)))))\n"
+            "(assert (= (g x) 1))\n"
+            "(check-sat)\n");
+        VERIFY(parse_smt2_commands(cmd, is));
+        VERIFY(cmd.cs_state() == cmd_context::css_sat);
+    }
+
+    check_recfun_redefined_after_simplifier_pop();
+    check_sat_core_recfun_user_pop();
+    check_smt_recfun_user_pop_enabled_guards();
+    check_recfun_redefined_after_user_pop();
+
     check_sat_smt_model(
         "(declare-sort H 0)\n"
         "(declare-const h H)\n"
@@ -2278,4 +5139,8 @@ void tst_smt_context()
             qctx.assert_expr(a);
         VERIFY(l_false == qctx.check());
     }
+    check_unary_concat_rewrite();
+    check_bv1_blast_single_bits();
+    check_bv1_blast_scopes();
+    check_bv1_blast_undecomposed_terms();
 }

@@ -44,6 +44,8 @@ namespace recfun {
         expr_ref_vector          m_disabled_guards;
         expr_ref_vector          m_enabled_guards;
         obj_map<expr, expr_ref_vector*> m_guard2pending;
+        expr_ref_vector          m_guards;            // keys of m_guard2pending in insertion order
+        unsigned_vector          m_guard_user_scopes; // number of user scopes when the guard was introduced
         obj_map<expr, unsigned>  m_pred_depth;
         expr_ref_vector          m_preds;
         unsigned_vector          m_preds_lim;
@@ -107,6 +109,7 @@ namespace recfun {
         void add_value(euf::enode* n, model& mdl, expr_ref_vector& values) override;
         bool is_shared(euf::theory_var v) const override { return true; }
         void init_search() override {}
+        void pop(unsigned n) override;
         bool should_research(sat::literal_vector const& core) override;
         bool is_beta_redex(euf::enode* p, euf::enode* n) const override;
         void add_assumptions(sat::literal_set& assumptions) override;

@@ -191,9 +191,13 @@ public:
             if (!dirty) { newp = p; }
             else if (m.is_unit_resolution(p)) {
                 ptr_buffer<proof> parents;
+                // A theory axiom can contain false, such as for a constant bit of a bit-vector.
+                // The premise that proves true resolves it, so it has to stay.
+                expr *cls = m.get_fact(to_app(args.get(0)));
+                bool has_false = m.is_or(cls) && any_of(*to_app(cls), [&](expr *e) { return m.is_false(e); });
                 for (unsigned i = 0, sz = args.size() - 1; i < sz; ++i) {
                     app *arg = to_app(args.get(i));
-                    if (!m.is_true(m.get_fact(arg)))
+                    if (has_false || !m.is_true(m.get_fact(arg)))
                         parents.push_back(arg);
                 }
                 // unit resolution that collapsed to nothing

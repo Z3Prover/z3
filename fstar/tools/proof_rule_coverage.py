@@ -5,7 +5,7 @@ Walks the *entire* raw Z3 proof DAG for sampled QF_AX/QF_UF benchmarks
 (same traversal as proof_rule_histogram.py) and classifies every
 proof-rule-name occurrence into:
 
-  Tier 1     - mechanically verified in Z3ProofTheory.fst (equational
+  Tier 1     - mechanically verified in glue/proof/Z3.Proof.Semantics.fst (equational
                calculus: Refl/Sym/Trans/Congr) or
                Z3ResolutionProofTheory.fst (resolution/propositional
                layer: unit-resolution, and-elim, not-or-elim, mp,

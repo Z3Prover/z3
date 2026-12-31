@@ -16,6 +16,7 @@ import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.nio.file.attribute.PosixFilePermission;
+import java.nio.file.attribute.UserPrincipal;
 import java.nio.channels.FileChannel;
 import java.nio.channels.FileLock;
 import java.nio.channels.OverlappingFileLockException;
@@ -87,12 +88,11 @@ final class NativeLibraryLoader {
                 + (cacheFailure == null ? "" : ". Cache attempt: " + cacheFailure)
                 + ". Bundled attempt: " + ex.getMessage()
                 + ". Check the platform classifier, native runtime dependencies and writable java.io.tmpdir.");
-            error.initCause(ex);
+            error.initCause(ex);            
             error.addSuppressed(first);
             error.addSuppressed(second);
-            if (cacheFailure != null) {
-                ex.addSuppressed(cacheFailure);
-            }
+            if (cacheFailure != null) 
+                ex.addSuppressed(cacheFailure);            
             throw error;
         }
     }
@@ -132,7 +132,7 @@ final class NativeLibraryLoader {
         StringBuilder text = new StringBuilder(64);
         for (byte value : digest.digest()) {
             text.append(Character.forDigit((value & 255) >>> 4, 16));
-            text.append(Character.forDigit(value & 15, 16));
+            text.append(Character.forDigit(value & 15, 16));            
         }
         return text.toString();
     }
@@ -164,6 +164,7 @@ final class NativeLibraryLoader {
             ? Paths.get(profile, ".z3", "native")
             : Paths.get(configured)).toAbsolutePath().normalize();
         checkPath(root);
+        UserPrincipal owner;
         if (root.getFileSystem().supportedFileAttributeViews().contains("posix")) {
             Files.createDirectories(root, PosixFilePermissions.asFileAttribute(
                 PosixFilePermissions.fromString("rwx------")));
@@ -172,13 +173,22 @@ final class NativeLibraryLoader {
                     || permissions.contains(PosixFilePermission.OTHERS_WRITE)) {
                 throw new IOException("Native cache is writable by other users: " + root);
             }
+            owner = Files.getOwner(Paths.get(profile));
         } else {
             // On Windows inherit the user's profile ACL, including for .z3/native.
             Files.createDirectories(root);
+            String user = System.getProperty("user.name");
+            if (user == null || user.isEmpty()) {
+                throw new IOException("No user.name for the native cache");
+            }
+            owner = root.getFileSystem().getUserPrincipalLookupService().lookupPrincipalByName(user);
         }
         checkPath(root);
-        if (!Files.getOwner(root).equals(Files.getOwner(Paths.get(System.getProperty("user.home"))))) {
-            throw new IOException("Native cache is not owned by the profile owner: " + root);
+        UserPrincipal cacheOwner = Files.getOwner(root);
+        if (!cacheOwner.equals(owner)
+                && (root.getFileSystem().supportedFileAttributeViews().contains("posix")
+                    || !cacheOwner.equals(Files.getOwner(Paths.get(profile))))) {
+            throw new IOException("Native cache is not owned by the expected user: " + root);
         }
         return root;
     }

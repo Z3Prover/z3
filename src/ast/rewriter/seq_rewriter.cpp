@@ -23,6 +23,7 @@ Authors:
 #include "ast/rewriter/seq_regex_bisim.h"
 #include "ast/rewriter/seq_range_collapse.h"
 #include "ast/rewriter/seq_regex_witness.h"
+#include "ast/rewriter/finite_set_rewriter.h"
 #include "ast/arith_decl_plugin.h"
 #include "ast/array_decl_plugin.h"
 #include "ast/ast_pp.h"
@@ -30,8 +31,10 @@ Authors:
 #include "ast/ast_util.h"
 #include "ast/well_sorted.h"
 #include "ast/rewriter/var_subst.h"
+#include "ast/rewriter/th_rewriter.h"
 #include "ast/rewriter/expr_safe_replace.h"
 #include "params/seq_rewriter_params.hpp"
+#include <functional>
 
 
 void seq_rewriter::updt_params(params_ref const & p) {
@@ -46,6 +49,15 @@ void seq_rewriter::get_param_descrs(param_descrs & r) {
 
 br_status seq_rewriter::mk_bool_app(func_decl* f, unsigned n, expr* const* args, expr_ref& result) {
     switch (f->get_decl_kind()) {
+    case OP_NOT: {
+        SASSERT(n == 1);
+        expr *subject = nullptr, *regex = nullptr, *body = nullptr;
+        if (str().is_in_re(args[0], subject, regex) && re().is_complement(regex, body)) {
+            result = re().mk_in_re(subject, body);
+            return BR_REWRITE1;
+        }
+        return BR_FAILED;
+    }
     case OP_AND:
         return mk_bool_app_helper(true, n, args, result);
     case OP_OR:
@@ -510,37 +522,305 @@ br_status seq_rewriter::mk_seq_concat(expr* a, expr* b, expr_ref& result) {
     return BR_DONE;
 }
 
-bool seq_rewriter::mk_seq_reverse(expr* s, expr_ref& result) {
-    ptr_vector<expr> elems, todo;
+bool seq_rewriter::get_ground_seq_length(expr* s, rational& length) {
+    obj_map<expr, rational> lengths;
+    ptr_vector<expr> todo;
     todo.push_back(s);
+    unsigned work = 0;
     while (!todo.empty()) {
+        if (++work > 16384 || !m().inc())
+            return false;
         expr* e = todo.back();
+        rational len, count;
+        expr* base = nullptr, *n = nullptr, *ch = nullptr;
+        zstring text;
+        if (lengths.find(e, len)) {
+            todo.pop_back();
+            continue;
+        }
+        if (str().is_string(e, text))
+            len = rational(text.length());
+        else if (str().is_empty(e))
+            len = rational(0);
+        else if (str().is_unit(e, ch) && m().is_value(ch))
+            len = rational(1);
+        else if (str().is_power(e, base, n) && m_autil.is_numeral(n, count) && count.is_int()) {
+            if (!count.is_pos())
+                len = rational(0);
+            else if (!lengths.find(base, len)) {
+                todo.push_back(base);
+                continue;
+            }
+            else
+                len *= count;
+        }
+        else if (str().is_concat(e)) {
+            bool ready = true;
+            len = rational(0);
+            for (expr* arg : *to_app(e)) {
+                rational part;
+                if (lengths.find(arg, part))
+                    len += part;
+                else {
+                    todo.push_back(arg);
+                    ready = false;
+                }
+            }
+            if (!ready)
+                continue;
+        }
+        else
+            return false;
+        lengths.insert(e, len);
         todo.pop_back();
-        if (str().is_concat(e)) {             // str.++ is n-ary; pushing the arguments left
-            app* a = to_app(e);               // to right pops them right to left, which is
-            for (expr* arg : *a)              // the order the reversed sequence needs
-                todo.push_back(arg);
+    }
+    return lengths.find(s, length);
+}
+
+bool seq_rewriter::slice_ground_seq(expr* s, rational const& offset, rational const& length, expr_ref& result) {
+    unsigned work = 0;
+    std::function<bool(expr*, rational, rational, expr_ref&, unsigned)> slice =
+        [&](expr* e, rational off, rational size, expr_ref& out, unsigned depth) {
+        if (depth > 128 || ++work > 4096 || !m().inc())
+            return false;
+        rational total;
+        if (!off.is_int() || !size.is_int() || !get_ground_seq_length(e, total))
+            return false;
+        if (off.is_neg() || !size.is_pos() || off >= total) {
+            out = str().mk_empty(e->get_sort());
+            return true;
+        }
+        size = std::min(size, total - off);
+        if (off.is_zero() && size == total) {
+            out = e;
+            return true;
+        }
+        zstring text;
+        if (str().is_string(e, text)) {
+            out = str().mk_string(text.extract(off.get_unsigned(), size.get_unsigned()));
+            return true;
+        }
+        expr_ref_vector parts(m());
+        if (str().is_concat(e)) {
+            for (expr* arg : *to_app(e)) {
+                rational len;
+                if (!get_ground_seq_length(arg, len))
+                    return false;
+                if (off >= len) {
+                    off -= len;
+                    continue;
+                }
+                rational take = std::min(size, len - off);
+                expr_ref part(m());
+                if (!slice(arg, off, take, part, depth + 1))
+                    return false;
+                parts.push_back(part);
+                size -= take;
+                off = rational(0);
+                if (size.is_zero())
+                    break;
+            }
+        }
+        else {
+            expr* base = nullptr, *n = nullptr;
+            rational len;
+            if (!str().is_power(e, base, n) || !get_ground_seq_length(base, len) || !len.is_pos())
+                return false;
+            off = mod(off, len);
+            if (!off.is_zero()) {
+                rational take = std::min(size, len - off);
+                expr_ref part(m());
+                if (!slice(base, off, take, part, depth + 1))
+                    return false;
+                parts.push_back(part);
+                size -= take;
+            }
+            rational count = floor(size / len);
+            if (count.is_pos()) {
+                expr_ref exponent(m_autil.mk_int(count), m());
+                parts.push_back(count.is_one() ? base : str().mk_power(base, exponent));
+                size -= count * len;
+            }
+            if (size.is_pos()) {
+                expr_ref part(m());
+                if (!slice(base, rational(0), size, part, depth + 1))
+                    return false;
+                parts.push_back(part);
+            }
+        }
+        out = str().mk_concat(parts, e->get_sort());
+        return true;
+    };
+    return slice(s, offset, length, result, 0);
+}
+
+lbool seq_rewriter::compare_ground_seqs(expr* a, expr* b) {
+    rational len_a, len_b;
+    if (!get_ground_seq_length(a, len_a) || !get_ground_seq_length(b, len_b))
+        return l_undef;
+    if (len_a != len_b)
+        return l_false;
+    vector<std::pair<expr_ref, expr_ref>> todo;
+    todo.push_back({expr_ref(a, m()), expr_ref(b, m())});
+    for (unsigned work = 0; !todo.empty(); ++work) {
+        if (work == 4096 || !m().inc())
+            return l_undef;
+        auto [left, right] = todo.back();
+        todo.pop_back();
+        if (left == right)
+            continue;
+        zstring x, y;
+        if (str().is_string(left, x) && str().is_string(right, y)) {
+            if (x != y)
+                return l_false;
+            continue;
+        }
+        rational size;
+        if (!get_ground_seq_length(left, size))
+            return l_undef;
+        if (size.is_zero())
+            continue;
+        expr* base = nullptr, *exponent = nullptr;
+        auto literal_power = [&](expr* literal, expr* power, zstring& text, zstring& pattern) {
+            return str().is_string(literal, text) && str().is_power(power, base, exponent) &&
+                str().is_string(base, pattern) && !pattern.empty();
+        };
+        if (literal_power(left, right, x, y) || literal_power(right, left, x, y)) {
+            for (unsigned i = 0; i < x.length(); ++i) {
+                if (!m().inc())
+                    return l_undef;
+                if (x[i] != y[i % y.length()])
+                    return l_false;
+            }
+            continue;
+        }
+        expr_ref c(m()), d(m());
+        auto element = [&](expr* word, expr_ref& elem) {
+            expr* value = nullptr;
+            zstring text;
+            if (str().is_unit(word, value)) {
+                elem = value;
+                return true;
+            }
+            if (str().is_string(word, text) && text.length() == 1) {
+                elem = str().mk_char(text[0]);
+                return true;
+            }
+            return false;
+        };
+        if (size.is_one() && element(left, c) && element(right, d)) {
+            if (m().are_distinct(c, d))
+                return l_false;
+            if (c != d)
+                return l_undef;
+            continue;
+        }
+        expr* lb = nullptr, *ln = nullptr, *rb = nullptr, *rn = nullptr;
+        if (str().is_power(left, lb, ln) && str().is_power(right, rb, rn)) {
+            if (lb == rb)
+                continue;
+            rational ll, rl;
+            if (!get_ground_seq_length(lb, ll) || !get_ground_seq_length(rb, rl))
+                return l_undef;
+            if (ll == rl) {
+                todo.push_back({expr_ref(lb, m()), expr_ref(rb, m())});
+                continue;
+            }
+            // Equal prefixes of this length certify equality of both periodic words.
+            if (ll + rl < size) {
+                expr_ref l(m()), r(m());
+                if (!slice_ground_seq(left, rational(0), ll + rl, l) ||
+                    !slice_ground_seq(right, rational(0), ll + rl, r))
+                    return l_undef;
+                todo.push_back({l, r});
+                continue;
+            }
+        }
+        rational cut = size;
+        auto first = [&](expr* word) {
+            expr* base = nullptr, *n = nullptr;
+            if (str().is_power(word, base, n))
+                word = base;
+            else if (str().is_concat(word))
+                word = to_app(word)->get_arg(0);
+            rational len;
+            if (get_ground_seq_length(word, len) && len.is_pos())
+                cut = std::min(cut, len);
+        };
+        first(left);
+        first(right);
+        if (cut == size)
+            cut = rational(1);
+        expr_ref l(m()), r(m());
+        if (!slice_ground_seq(left, rational(0), cut, l) ||
+            !slice_ground_seq(right, rational(0), cut, r))
+            return l_undef;
+        if (cut == size && (l == left || r == right))
+            return l_undef;
+        if (cut < size) {
+            expr_ref ls(m()), rs(m());
+            if (!slice_ground_seq(left, cut, size - cut, ls) ||
+                !slice_ground_seq(right, cut, size - cut, rs))
+                return l_undef;
+            todo.push_back({ls, rs});
+        }
+        todo.push_back({l, r});
+    }
+    return l_true;
+}
+
+bool seq_rewriter::mk_seq_reverse(expr* s, expr_ref& result) {
+    vector<std::pair<expr*, bool>> todo;
+    expr_ref_vector parts(m());
+    unsigned_vector starts;
+    todo.push_back({s, false});
+    unsigned work = 0;
+    while (!todo.empty()) {
+        if (++work > (1u << 20) || parts.size() > (1u << 16) || !m().inc())
+            return false;
+        auto [e, end_power] = todo.back();
+        todo.pop_back();
+        expr* base = nullptr, *n = nullptr;
+        zstring text;
+        if (end_power) {
+            VERIFY(str().is_power(e, base, n));
+            unsigned start = starts.back();
+            expr_ref reversed_base(str().mk_concat(parts.size() - start, parts.data() + start,
+                                                   e->get_sort()), m());
+            expr_ref power(str().mk_power(reversed_base, n), m());
+            parts.shrink(start);
+            starts.pop_back();
+            parts.push_back(power);
             continue;
         }
         if (str().is_empty(e))
             continue;
-        elems.push_back(e);
-    }
-    zstring zs;
-    expr_ref_vector es(m());
-    for (expr* e : elems) {
         if (str().is_unit(e))
-            es.push_back(e);                  // a one-element sequence is its own reverse
-        else if (str().is_string(e, zs))
-            es.push_back(str().mk_string(zs.reverse()));
+            parts.push_back(e);
+        else if (str().is_string(e, text))
+            parts.push_back(str().mk_string(text.reverse()));
+        else if (str().is_power(e, base, n)) {
+            starts.push_back(parts.size());
+            todo.push_back({e, true});
+            todo.push_back({base, false});
+        }
+        else if (str().is_concat(e)) {
+            for (expr* arg : *to_app(e))
+                todo.push_back({arg, false});
+        }
         else
-            return false;                     // there is no sequence-level reverse operator,
-    }                                         // so a non-concrete element has no reverse here
-    result = str().mk_concat(es, s->get_sort());
+            return false;
+    }
+    result = str().mk_concat(parts, s->get_sort());
     return true;
 }
 
 br_status seq_rewriter::mk_seq_length(expr* a, expr_ref& result) {
+    rational ground_length;
+    if (!m().is_value(a) && get_ground_seq_length(a, ground_length)) {
+        result = m_autil.mk_int(ground_length);
+        return BR_DONE;
+    }
     zstring b;
     rational r;
     m_es.reset();
@@ -939,6 +1219,18 @@ bool seq_rewriter::extract_push_length(expr_ref_vector& as, expr* b, expr* c, ex
 
 
 br_status seq_rewriter::mk_seq_extract(expr* a, expr* b, expr* c, expr_ref& result) {
+    expr* function, *input, *start;
+    if (str().is_map(a, function, input)) {
+        expr_ref slice(str().mk_substr(input, b, c), m());
+        result = str().mk_map(function, slice);
+        return BR_REWRITE2;
+    }
+    if (str().is_mapi(a, function, start, input)) {
+        expr_ref slice(str().mk_substr(input, b, c), m());
+        expr_ref offset(m_autil.mk_add(start, b), m());
+        result = str().mk_mapi(function, offset, slice);
+        return BR_REWRITE2;
+    }
     zstring s;
     rational pos, len;
 
@@ -946,6 +1238,8 @@ br_status seq_rewriter::mk_seq_extract(expr* a, expr* b, expr* c, expr_ref& resu
     bool constantBase = str().is_string(a, s);
     bool constantPos = m_autil.is_numeral(b, pos);
     bool constantLen = m_autil.is_numeral(c, len);
+    if (!m().is_value(a) && constantPos && constantLen && slice_ground_seq(a, pos, len, result))
+        return BR_REWRITE1;
     sort* a_sort = a->get_sort();
 
     sign sg;
@@ -1118,8 +1412,17 @@ br_status seq_rewriter::mk_seq_extract(expr* a, expr* b, expr* c, expr_ref& resu
     }
  
 
-    if (!constantPos) 
+    if (!constantPos) {
+        // The shared length makes nonpositive offsets empty on both sides.
+        if (b == c && str().is_unit(as.get(0))) {
+            expr_ref tail(str().mk_concat(as.size() - 1, as.data() + 1, a_sort), m());
+            expr_ref one(m_autil.mk_int(1), m());
+            expr_ref position(m_autil.mk_sub(b, one), m());
+            result = str().mk_substr(tail, position, c);
+            return BR_REWRITE3;
+        }
         return BR_FAILED;
+    }
 
     unsigned offset = 0;
     for (; offset < as.size() && str().is_unit(as.get(offset)) && offset < pos; ++offset) {};
@@ -1243,6 +1546,18 @@ br_status seq_rewriter::mk_seq_contains(expr* a, expr* b, expr_ref& result) {
         result = m().mk_bool_val(c.contains(d));
         return BR_DONE;
     }
+    expr* source = nullptr, *needle = nullptr, *replacement = nullptr;
+    zstring needle_text, replacement_text, observed;
+    if (str().is_replace(a, source, needle, replacement) &&
+        str().is_string(needle, needle_text) &&
+        str().is_string(replacement, replacement_text) &&
+        str().is_string(b, observed) &&
+        observed.length() == 1 &&
+        !needle_text.contains(observed) &&
+        !replacement_text.contains(observed)) {
+        result = str().mk_contains(source, b);
+        return BR_REWRITE1;
+    }
     expr* x = nullptr, *y, *z;
     if (str().is_extract(b, x, y, z) && x == a) {
         result = m().mk_true();
@@ -1268,7 +1583,9 @@ br_status seq_rewriter::mk_seq_contains(expr* a, expr* b, expr_ref& result) {
 
     auto [bounded_a, max_a] = max_length(a);
     if (bounded_a && max_a <= 1) {
-        result = m().mk_or(str().mk_is_empty(b), m().mk_eq(a, b));
+        expr_ref b_is_empty(str().mk_is_empty(b), m());
+        expr_ref a_eq_b(m().mk_eq(a, b), m());
+        result = m().mk_or(b_is_empty, a_eq_b);
         return BR_REWRITE2;
     }
 
@@ -1383,6 +1700,10 @@ bool seq_rewriter::reduce_by_char(expr_ref& r, expr* ch, unsigned depth) {
  * (str.at s i), constants s/i, i < 0 or i >= |s| ==> (str.at s i) = ""
  */
 br_status seq_rewriter::mk_seq_at(expr* a, expr* b, expr_ref& result) {
+    rational position;
+    if (!m().is_value(a) && m_autil.is_numeral(b, position) && position.is_int() &&
+        slice_ground_seq(a, position, rational(1), result))
+        return BR_REWRITE1;
     zstring c;
     rational r, offset_r, len_r;
     expr* offset, *a1, *len;
@@ -1514,8 +1835,36 @@ br_status seq_rewriter::mk_seq_nth(expr* a, expr* b, expr_ref& result) {
 
 
 br_status seq_rewriter::mk_seq_nth_i(expr* a, expr* b, expr_ref& result) {
+    expr* f, *s, *start;
+    if (str().is_map(a, f, s)) {
+        expr* args[2] = { f, str().mk_nth_i(s, b) };
+        result = array_util(m()).mk_select(2, args);
+        return BR_REWRITE1;
+    }
+    if (str().is_mapi(a, f, start, s)) {
+        expr_ref index(m_autil.mk_add(start, b), m());
+        expr* args[3] = { f, index, str().mk_nth_i(s, b) };
+        result = array_util(m()).mk_select(3, args);
+        return BR_REWRITE2;
+    }
     zstring c;
     rational r;
+    rational length;
+    if (!m().is_value(a) && m_autil.is_numeral(b, r) && r.is_int() &&
+        !r.is_neg() && get_ground_seq_length(a, length) && r < length) {
+        expr_ref unit(m());
+        expr* ch = nullptr;
+        if (slice_ground_seq(a, r, rational(1), unit)) {
+            if (str().is_unit(unit, ch)) {
+                result = ch;
+                return BR_DONE;
+            }
+            if (str().is_string(unit, c) && c.length() == 1) {
+                result = str().mk_char(c[0]);
+                return BR_DONE;
+            }
+        }
+    }
     if (!m_autil.is_numeral(b, r) || !r.is_unsigned()) {
         return BR_FAILED;
     }
@@ -1524,13 +1873,6 @@ br_status seq_rewriter::mk_seq_nth_i(expr* a, expr* b, expr_ref& result) {
     expr* a2, *i2;
     if (offset == 0 && str().is_at(a, a2, i2) && m_autil.is_numeral(i2, r) && r.is_zero()) {
         result = str().mk_nth_i(a2, i2);
-        return BR_REWRITE1;
-    }
-
-    expr* f, *s;
-    if (str().is_map(a, f, s)) {
-        expr* args[2] = { f, str().mk_nth_i(s, b) };
-        result = array_util(m()).mk_select(2, args);
         return BR_REWRITE1;
     }
 
@@ -1884,6 +2226,15 @@ br_status seq_rewriter::mk_seq_replace(expr* a, expr* b, expr* c, expr_ref& resu
         return BR_DONE;
     }
 
+    expr *source, *index;
+    if (str().is_empty(c) && str().is_at(b, source, index) &&
+        source == a && m_autil.is_zero(index)) {
+        expr_ref one(m_autil.mk_int(1), m());
+        expr_ref length(str().mk_length(a), m());
+        result = str().mk_substr(a, one, length);
+        return BR_REWRITE2;
+    }
+
     m_lhs.reset();
     str().get_concat(a, m_lhs);
 
@@ -2012,7 +2363,8 @@ br_status seq_rewriter::mk_seq_replace_all(expr* a, expr* b, expr* c, expr_ref& 
     expr_ref_vector a_vals(m());
     expr_ref_vector b_vals(m());
     if (try_get_unit_values(a, a_vals) && try_get_unit_values(b, b_vals)) {
-        replace_all_subvectors(a_vals, b_vals, c, strs);
+        if (!replace_all_subvectors(a_vals, b_vals, c, strs))
+            return BR_FAILED;
         result = str().mk_concat(strs, a->get_sort());
         return BR_REWRITE_FULL;
     }
@@ -2024,12 +2376,18 @@ br_status seq_rewriter::mk_seq_replace_all(expr* a, expr* b, expr* c, expr_ref& 
 
 
 /**
+ * Inverse image of R under the letter map h with h(a) = b, i.e., the words x
+ * such that replace_all(x, "a", "b") is in R:
+ *
  * replace_char("ab", "a", b") = empty
  * replace_char("bc", "a", b") = {"a", "b"}"c"
  * replace_char(R u R', "a", "b") = replace_char(R, "a", "b") u replace_char(R', "a", "b")
  * replace_char(R n R', "a", "b") = replace_char(R, "a", "b") n replace_char(R', "a", "b")
  * replace_char(R*, "a", "b") = replace_char(R, "a", "b")*
  * replace_char(R R', "a", "b") = replace_char(R, "a", "b") replace_char(R', "a", "b")
+ * replace_char(R, "a", "b") = R for re.all, re.allchar, re.none and epsilon
+ *
+ * Returns null if R contains any other node, such as re.of_pred or a symbolic str.to_re.
  */
 expr_ref seq_rewriter::re_replace_char(expr *r, unsigned a_ch, unsigned b_ch, expr *a_str, expr *b_str) {
     expr *r1 = nullptr, *r2 = nullptr, *s = nullptr;
@@ -2064,9 +2422,8 @@ expr_ref seq_rewriter::re_replace_char(expr *r, unsigned a_ch, unsigned b_ch, ex
     }
 
     if (re().is_range(r, r1, r2)) {
-        zstring lo_s, hi_s;
-        if (str().is_string(r1, lo_s) && str().is_string(r2, hi_s) && lo_s.length() == 1 && hi_s.length() == 1) {
-            unsigned lo = lo_s[0], hi = hi_s[0];
+        unsigned lo = 0, hi = 0;
+        if (str().is_unit_string(r1, lo) && str().is_unit_string(r2, hi)) {
             // Build the transformed range:
             // - Remove a_ch from the range (impossible in output)
             // - Replace b_ch with union(a_str, b_str)
@@ -2112,45 +2469,68 @@ expr_ref seq_rewriter::re_replace_char(expr *r, unsigned a_ch, unsigned b_ch, ex
                 result = re().mk_union(result, parts[i].get());
             return result;
         }
-        return expr_ref(r, m());
+        return expr_ref(m());
     }
 
     if (re().is_union(r, r1, r2)) {
         auto lhs = re_replace_char(r1, a_ch, b_ch, a_str, b_str);
         auto rhs = re_replace_char(r2, a_ch, b_ch, a_str, b_str);
+        if (!lhs || !rhs)
+            return expr_ref(m());
         return expr_ref(re().mk_union(lhs, rhs), m());
     }
     if (re().is_intersection(r, r1, r2)) {
         auto lhs1 = re_replace_char(r1, a_ch, b_ch, a_str, b_str);
         auto rhs1 = re_replace_char(r2, a_ch, b_ch, a_str, b_str);
+        if (!lhs1 || !rhs1)
+            return expr_ref(m());
         return expr_ref(re().mk_inter(lhs1, rhs1), m());
     }
     if (re().is_concat(r, r1, r2)) {
         auto lhs = re_replace_char(r1, a_ch, b_ch, a_str, b_str);
         auto rhs = re_replace_char(r2, a_ch, b_ch, a_str, b_str);
+        if (!lhs || !rhs)
+            return expr_ref(m());
         return expr_ref(re().mk_concat(lhs, rhs), m());
     }
+    expr_ref body(m());
     if (re().is_star(r, r1)) {
-        return expr_ref(re().mk_star(re_replace_char(r1, a_ch, b_ch, a_str, b_str)), m());
+        body = re_replace_char(r1, a_ch, b_ch, a_str, b_str);
+        if (body)
+            body = re().mk_star(body);
+        return body;
     }
     if (re().is_plus(r, r1)) {
-        return expr_ref(re().mk_plus(re_replace_char(r1, a_ch, b_ch, a_str, b_str)), m());
+        body = re_replace_char(r1, a_ch, b_ch, a_str, b_str);
+        if (body)
+            body = re().mk_plus(body);
+        return body;
     }
     if (re().is_opt(r, r1)) {
-        return expr_ref(re().mk_opt(re_replace_char(r1, a_ch, b_ch, a_str, b_str)), m());
+        body = re_replace_char(r1, a_ch, b_ch, a_str, b_str);
+        if (body)
+            body = re().mk_opt(body);
+        return body;
     }
     unsigned lo, hi;
     if (re().is_loop(r, r1, lo, hi)) {
-        return expr_ref(re().mk_loop(re_replace_char(r1, a_ch, b_ch, a_str, b_str), lo, hi), m());
+        body = re_replace_char(r1, a_ch, b_ch, a_str, b_str);
+        if (body)
+            body = re().mk_loop(body, lo, hi);
+        return body;
     }
     if (re().is_loop(r, r1, lo)) {
-        return expr_ref(re().mk_loop(re_replace_char(r1, a_ch, b_ch, a_str, b_str), lo), m());
+        body = re_replace_char(r1, a_ch, b_ch, a_str, b_str);
+        if (body)
+            body = re().mk_loop(body, lo);
+        return body;
     }
     if (re().is_complement(r)) {
         UNREACHABLE();
     }
-    // For anything else (full_seq, empty, epsilon, of_pred, etc.), return unchanged
-    return expr_ref(r, m());
+    if (re().is_full_seq(r) || re().is_full_char(r) || re().is_empty(r) || re().is_epsilon(r))
+        return expr_ref(r, m());
+    return expr_ref(m());
 }
 
 /**
@@ -2163,7 +2543,63 @@ expr_ref seq_rewriter::re_replace_char(expr *r, unsigned a_ch, unsigned b_ch, ex
    nth_i(map(f,s), i) = f(nth_i(s, i))
 
  */
+expr_ref seq_rewriter::compose_seq_functions(expr* f, expr* g) {
+    unsigned arity = get_array_arity(f->get_sort());
+    unsigned g_arity = get_array_arity(g->get_sort());
+    SASSERT(g_arity == 1 || (g_arity == 2 && arity == 2));
+    var_shifter shift(m());
+    expr_ref shifted_f(m()), shifted_g(m());
+    shift(f, arity, shifted_f);
+    shift(g, arity, shifted_g);
+    ptr_vector<sort> sorts;
+    svector<symbol> names;
+    expr_ref_vector args(m());
+    args.push_back(shifted_f);
+    for (unsigned j = 0; j < arity; ++j) {
+        sort* s = j + 1 == arity ? get_array_domain(g->get_sort(), g_arity - 1) : get_array_domain(f->get_sort(), j);
+        sorts.push_back(s);
+        names.push_back(symbol(j));
+        args.push_back(m().mk_var(arity - j - 1, s));
+    }
+    array_util arrays(m());
+    expr_ref_vector inner(m());
+    inner.push_back(shifted_g);
+    if (g_arity == 2)
+        inner.push_back(args.get(1));
+    inner.push_back(args.back());
+    args.set(args.size() - 1, arrays.mk_select(inner));
+    expr_ref body(arrays.mk_select(args), m());
+    return expr_ref(m().mk_lambda(arity, sorts.data(), names.data(), body), m());
+}
+
+bool seq_rewriter::normalize_seq_function(expr* f, expr_ref& result) {
+    if (!is_lambda(f))
+        return false;
+    quantifier* q = to_quantifier(f);
+    svector<symbol> names;
+    bool canonical = true;
+    for (unsigned j = 0; j < q->get_num_decls(); ++j) {
+        names.push_back(symbol(j));
+        canonical &= q->get_decl_name(j) == names.back();
+    }
+    // Lambda binder names participate in AST identity even though they do not affect semantics.
+    if (canonical)
+        return false;
+    result = m().mk_lambda(q->get_num_decls(), q->get_decl_sorts(), names.data(), q->get_expr());
+    return true;
+}
+
 br_status seq_rewriter::mk_seq_map(expr* f, expr* seqA, expr_ref& result) {
+    expr_ref normalized(m());
+    if (normalize_seq_function(f, normalized)) {
+        result = str().mk_map(normalized, seqA);
+        return BR_REWRITE3;
+    }
+    if (is_lambda(f) && to_quantifier(f)->get_num_decls() == 1 &&
+        is_var(to_quantifier(f)->get_expr()) && to_var(to_quantifier(f)->get_expr())->get_idx() == 0) {
+        result = seqA;
+        return BR_DONE;
+    }
     if (str().is_empty(seqA)) {
         result = str().mk_empty(str().mk_seq(get_array_range(f->get_sort())));
         return BR_DONE;
@@ -2182,10 +2618,25 @@ br_status seq_rewriter::mk_seq_map(expr* f, expr* seqA, expr_ref& result) {
         result = str().mk_concat(m1, m2);
         return BR_REWRITE2;
     }
+    if (str().is_map(seqA, a, s1)) {
+        expr_ref composed = compose_seq_functions(f, a);
+        result = str().mk_map(composed, s1);
+        return BR_REWRITE3;
+    }
     return BR_FAILED;
 }
 
 br_status seq_rewriter::mk_seq_mapi(expr* f, expr* i, expr* seqA, expr_ref& result) {
+    expr_ref normalized(m());
+    if (normalize_seq_function(f, normalized)) {
+        result = str().mk_mapi(normalized, i, seqA);
+        return BR_REWRITE3;
+    }
+    if (is_lambda(f) && to_quantifier(f)->get_num_decls() == 2 &&
+        is_var(to_quantifier(f)->get_expr()) && to_var(to_quantifier(f)->get_expr())->get_idx() == 0) {
+        result = seqA;
+        return BR_DONE;
+    }
     if (str().is_empty(seqA)) {
         result = str().mk_empty(str().mk_seq(get_array_range(f->get_sort())));
         return BR_DONE;
@@ -2204,10 +2655,145 @@ br_status seq_rewriter::mk_seq_mapi(expr* f, expr* i, expr* seqA, expr_ref& resu
         result = str().mk_concat(left, right);
         return BR_REWRITE2;
     }
+    if (!m_autil.is_zero(i)) {
+        var_shifter shift(m());
+        expr_ref shifted_f(m()), shifted_i(m());
+        shift(f, 2, shifted_f);
+        shift(i, 2, shifted_i);
+        sort* sorts[] = {m_autil.mk_int(), get_array_domain(f->get_sort(), 1)};
+        symbol names[] = {symbol("i"), symbol("x")};
+        expr_ref index(m().mk_var(1, sorts[0]), m());
+        index = m_autil.mk_add(index, shifted_i);
+        expr_ref value(m().mk_var(0, sorts[1]), m());
+        expr* args[] = {shifted_f, index, value};
+        expr_ref body(array_util(m()).mk_select(3, args), m());
+        expr_ref normalized(m().mk_lambda(2, sorts, names, body), m());
+        expr_ref zero(m_autil.mk_int(0), m());
+        result = str().mk_mapi(normalized, zero, seqA);
+        return BR_REWRITE3;
+    }
+    expr* start;
+    if (str().is_mapi(seqA, a, start, s1) && m_autil.is_zero(start)) {
+        expr_ref composed = compose_seq_functions(f, a);
+        result = str().mk_mapi(composed, i, s1);
+        return BR_REWRITE3;
+    }
     return BR_FAILED;
 }
 
+br_status seq_rewriter::mk_seq_fold_summary(expr* f, expr* i, expr* b, expr* s, expr_ref& result) {
+    unsigned arity = i ? 3 : 2;
+    if (!is_lambda(f) || to_quantifier(f)->get_num_decls() != arity)
+        return BR_FAILED;
+    quantifier* q = to_quantifier(f);
+    expr* body = q->get_expr();
+    th_rewriter rw(m());
+    auto apply = [&](expr* body, expr_ref_vector const& args, unsigned binders = 0) {
+        expr_ref function(m().mk_lambda(arity, q->get_decl_sorts(), q->get_decl_names(), body), m());
+        if (binders) {
+            var_shifter shift(m());
+            shift(function, binders, function);
+        }
+        expr_ref_vector values(m());
+        values.push_back(function);
+        values.append(args);
+        expr_ref value(array_util(m()).mk_select(values), m());
+        rw(value);
+        return value;
+    };
+    expr_ref acc(m().mk_var(1, b->get_sort()), m());
+    expr* left, *right, *element;
+    if (str().is_concat(body, left, right) && left == acc && str().is_unit(right, element) &&
+        !expr_free_vars(element).contains(1)) {
+        // Drop the accumulator binder without capturing variables outside the fold lambda.
+        expr_ref_vector args(m());
+        ptr_buffer<sort> sorts;
+        svector<symbol> names;
+        if (i) {
+            sorts.push_back(m_autil.mk_int());
+            names.push_back(symbol("i"));
+            args.push_back(m().mk_var(1, sorts.back()));
+        }
+        args.push_back(acc);
+        sort* element_sort = get_array_domain(f->get_sort(), arity - 1);
+        sorts.push_back(element_sort);
+        names.push_back(symbol("x"));
+        args.push_back(m().mk_var(0, element_sort));
+        expr_ref mapped_element = apply(element, args, arity - 1);
+        expr_ref mapped(m());
+        if (is_var(mapped_element) && to_var(mapped_element)->get_idx() == 0)
+            mapped = s;
+        else {
+            expr_ref function(m().mk_lambda(sorts.size(), sorts.data(), names.data(), mapped_element), m());
+            mapped = i ? str().mk_mapi(function, i, s) : str().mk_map(function, s);
+        }
+        result = str().mk_concat(b, mapped);
+        return BR_REWRITE3;
+    }
+
+    expr_free_vars vars(body);
+    if (vars.contains(0))
+        return BR_FAILED;
+    expr_ref_vector args(m());
+    if (i)
+        args.push_back(i);
+    args.push_back(b);
+    args.push_back(m().mk_var(0, get_array_domain(f->get_sort(), arity - 1)));
+    if (m_autil.is_int(b) && m_autil.is_add(body)) {
+        expr_ref_vector increments(m());
+        unsigned accumulators = 0, indices = 0;
+        bool linear = true;
+        for (expr* term : *to_app(body)) {
+            if (term == acc)
+                ++accumulators;
+            else if (i && is_var(term) && to_var(term)->get_idx() == 2)
+                ++indices;
+            else {
+                expr_free_vars used(term);
+                linear &= !used.contains(1) && (!i || !used.contains(2));
+                increments.push_back(term);
+            }
+        }
+        if (linear && accumulators == 1) {
+            expr_ref stride(increments.empty() ? zero() : m_autil.mk_add(increments.size(), increments.data()), m());
+            stride = apply(stride, args);
+            expr_ref length(str().mk_length(s), m());
+            expr_ref total(m_autil.mk_mul(length, stride), m());
+            if (indices) {
+                expr_ref previous(m_autil.mk_sub(length, one()), m());
+                expr_ref pairs(m_autil.mk_mul(length, previous), m());
+                pairs = m_autil.mk_idiv(pairs, m_autil.mk_int(2));
+                expr_ref index_sum(m_autil.mk_mul(length, i), m());
+                index_sum = m_autil.mk_add(index_sum, pairs);
+                index_sum = m_autil.mk_mul(m_autil.mk_int(indices), index_sum);
+                total = m_autil.mk_add(total, index_sum);
+            }
+            result = m_autil.mk_add(b, total);
+            return BR_REWRITE3;
+        }
+    }
+    if (i && vars.contains(2))
+        return BR_FAILED;
+    expr_ref first = apply(body, args);
+    args.set(arity - 2, first);
+    expr_ref second = apply(body, args);
+    if (first != second)
+        return BR_FAILED;
+    result = first == b ? b : m().mk_ite(str().mk_is_empty(s), b, first);
+    return BR_REWRITE3;
+}
+
 br_status seq_rewriter::mk_seq_foldl(expr* f, expr* b, expr* seqA, expr_ref& result) {
+    expr_ref normalized(m());
+    if (normalize_seq_function(f, normalized)) {
+        result = str().mk_foldl(normalized, b, seqA);
+        return BR_REWRITE3;
+    }
+    if (is_lambda(f) && to_quantifier(f)->get_num_decls() == 2 &&
+        is_var(to_quantifier(f)->get_expr()) && to_var(to_quantifier(f)->get_expr())->get_idx() == 1) {
+        result = b;
+        return BR_DONE;
+    }
     if (str().is_empty(seqA)) {
         result = b;
         return BR_DONE;
@@ -2224,10 +2810,25 @@ br_status seq_rewriter::mk_seq_foldl(expr* f, expr* b, expr* seqA, expr_ref& res
         result = str().mk_foldl(f, result, s2);
         return BR_REWRITE3;
     }
-    return BR_FAILED;
+    if (str().is_map(seqA, a, s1)) {
+        expr_ref composed = compose_seq_functions(f, a);
+        result = str().mk_foldl(composed, b, s1);
+        return BR_REWRITE3;
+    }
+    return mk_seq_fold_summary(f, nullptr, b, seqA, result);
 }
 
 br_status seq_rewriter::mk_seq_foldli(expr* f, expr* i, expr* b, expr* seqA, expr_ref& result) {
+    expr_ref normalized(m());
+    if (normalize_seq_function(f, normalized)) {
+        result = str().mk_foldli(normalized, i, b, seqA);
+        return BR_REWRITE3;
+    }
+    if (is_lambda(f) && to_quantifier(f)->get_num_decls() == 3 &&
+        is_var(to_quantifier(f)->get_expr()) && to_var(to_quantifier(f)->get_expr())->get_idx() == 1) {
+        result = b;
+        return BR_DONE;
+    }
     if (str().is_empty(seqA)) {
         result = b;
         return BR_DONE;
@@ -2245,7 +2846,12 @@ br_status seq_rewriter::mk_seq_foldli(expr* f, expr* i, expr* b, expr* seqA, exp
         result = str().mk_foldli(f, j, result, s2);
         return BR_REWRITE3;
     }
-    return BR_FAILED;
+    if (str().is_map(seqA, a, s1)) {
+        expr_ref composed = compose_seq_functions(f, a);
+        result = str().mk_foldli(composed, i, b, s1);
+        return BR_REWRITE3;
+    }
+    return mk_seq_fold_summary(f, i, b, seqA, result);
 }
 
 /*
@@ -2270,17 +2876,42 @@ bool seq_rewriter::try_get_unit_values(expr* s, expr_ref_vector& vals) {
 }
 
 /*
-* Replace all subvectors of b in a by c
+* Replace all subvectors of b in a by c.
+* Returns false if equality of some pair of elements cannot be decided.
 */
-void seq_rewriter::replace_all_subvectors(expr_ref_vector const& a, expr_ref_vector const& b, expr* c, expr_ref_vector& result) {
+bool seq_rewriter::replace_all_subvectors(expr_ref_vector const& a, expr_ref_vector const& b, expr* c, expr_ref_vector& result) {
     unsigned int i = 0;
     unsigned int k = b.size();
+    finite_set_util fsets(m());
+    finite_set_rewriter fset_rw(m());
+    // Finite-set values are not canonical, so distinct terms may denote equal sets.
+    auto compare_values = [&](expr* lhs, expr* rhs) {
+        if (m().are_equal(lhs, rhs))
+            return l_true;
+        if (!fsets.is_finite_set(lhs) || !fsets.is_finite_set(rhs) || m().are_distinct(lhs, rhs))
+            return l_false;
+        expr_ref equality(m());
+        if (fset_rw.mk_eq_core(lhs, rhs, equality) == BR_FAILED)
+            return l_undef;
+        if (m().is_true(equality))
+            return l_true;
+        return m().is_false(equality) ? l_false : l_undef;
+    };
     while (i + k <= a.size()) {
         //if a[i..i+k-1] equals b then replace it by c and inceremnt i by k
-        unsigned j = 0;
-        while (j < k && b[j] == a[i + j]) 
-            ++j;
-        if (j < k) //the equality failed
+        lbool eq = l_true;
+        for (unsigned j = 0; j < k && eq != l_false; ++j) {
+            expr* b_value = nullptr;
+            expr* a_value = nullptr;
+            if (!str().is_unit(b[j], b_value) || !str().is_unit(a[i + j], a_value))
+                return false;
+            lbool cmp = compare_values(b_value, a_value);
+            if (cmp != l_true)
+                eq = cmp;
+        }
+        if (eq == l_undef)
+            return false;
+        if (eq == l_false) //the equality failed
             result.push_back(a[i++]);
         else { //the equality succeeded
             result.push_back(c);
@@ -2290,6 +2921,7 @@ void seq_rewriter::replace_all_subvectors(expr_ref_vector const& a, expr_ref_vec
     //add the trailing elements from a 
     while (i < a.size())
         result.push_back(a[i++]);
+    return true;
 }
 
 br_status seq_rewriter::mk_seq_replace_re_all(expr* a, expr* b, expr* c, expr_ref& result) {
@@ -2300,7 +2932,21 @@ br_status seq_rewriter::mk_seq_replace_re(expr* a, expr* b, expr* c, expr_ref& r
     return BR_FAILED;
 }
 
+bool seq_rewriter::is_fold_prefix_suffix(expr* seed, expr* term, bool prefix) {
+    expr* f, *b, *s, *i;
+    if ((!str().is_foldl(term, f, b, s) && !str().is_foldli(term, f, i, b, s)) ||
+        seed != b || !is_lambda(f))
+        return false;
+    expr* body = to_quantifier(f)->get_expr();
+    expr* edge = prefix ? str().get_leftmost_concat(body) : str().get_rightmost_concat(body);
+    return is_var(edge) && to_var(edge)->get_idx() == 1;
+}
+
 br_status seq_rewriter::mk_seq_prefix(expr* a, expr* b, expr_ref& result) {
+    if (is_fold_prefix_suffix(a, b, true)) {
+        result = m().mk_true();
+        return BR_DONE;
+    }
     TRACE(seq, tout << mk_pp(a, m()) << " " << mk_pp(b, m()) << "\n";);
     zstring s1, s2;
     bool isc1 = str().is_string(a, s1);
@@ -2421,7 +3067,15 @@ br_status seq_rewriter::mk_seq_prefix(expr* a, expr* b, expr_ref& result) {
         result = str().mk_prefix(a1, b);
         return BR_DONE;
     }
-
+    if (str().is_replace(b, a1, a2, a3) && a1 == a && a3 == a &&
+        (str().is_unit(a2) ||
+         (str().is_string(a2) && to_app(a2)->get_decl()->get_parameter(0).get_zstring().length() == 1))) {
+        expr_ref contains(str().mk_contains(a, a2), m());
+        expr_ref absent(m().mk_not(contains), m());
+        expr_ref prefix(str().mk_prefix(a2, a), m());
+        result = m().mk_or(absent, prefix);
+        return BR_REWRITE3;
+    }
 
     auto [bounded_b, len_b] = max_length(b);
     if (bounded_b) {
@@ -2436,6 +3090,10 @@ br_status seq_rewriter::mk_seq_prefix(expr* a, expr* b, expr_ref& result) {
 }
 
 br_status seq_rewriter::mk_seq_suffix(expr* a, expr* b, expr_ref& result) {
+    if (is_fold_prefix_suffix(a, b, false)) {
+        result = m().mk_true();
+        return BR_DONE;
+    }
     if (a == b) {
         result = m().mk_true();
         return BR_DONE;
@@ -2500,6 +3158,15 @@ br_status seq_rewriter::mk_seq_suffix(expr* a, expr* b, expr_ref& result) {
         result = str().mk_suffix(a1, b);
         return BR_DONE;
     }
+    if (str().is_replace(a, a1, a2, a3) && a1 == b && str().is_empty(a3) &&
+        (str().is_unit(a2) ||
+         (str().is_string(a2) && to_app(a2)->get_decl()->get_parameter(0).get_zstring().length() == 1))) {
+        expr_ref contains(str().mk_contains(b, a2), m());
+        expr_ref absent(m().mk_not(contains), m());
+        expr_ref prefix(str().mk_prefix(a2, b), m());
+        result = m().mk_or(absent, prefix);
+        return BR_REWRITE3;
+    }
     auto [bounded_b, len_b] = max_length(b);
     if (bounded_b) {
         auto [bounded_a, len_a] = min_length(a);
@@ -2537,7 +3204,7 @@ br_status seq_rewriter::mk_str_lt(expr* a, expr* b, expr_ref& result) {
     }
     if (str().is_empty(a)) {
         result = m().mk_not(m().mk_eq(a, b));
-        return BR_REWRITE1;
+        return BR_REWRITE2;
     }
     if (str().is_string(a, as) && str().is_string(b, bs)) {
         unsigned sz = std::min(as.length(), bs.length());
@@ -2558,6 +3225,11 @@ br_status seq_rewriter::mk_str_lt(expr* a, expr* b, expr_ref& result) {
 }
 
 br_status seq_rewriter::mk_str_from_code(expr* a, expr_ref& result) {
+    expr* ch;
+    if (u().is_char2int(a, ch)) {
+        result = str().mk_unit(ch);
+        return BR_REWRITE1;
+    }
     rational r;
     if (m_autil.is_numeral(a, r)) {
         if (r.is_neg() || r > u().max_char()) {
@@ -3128,7 +3800,7 @@ expr_ref seq_rewriter::mk_regex_inter_normalize(expr* r1, expr* r2) {
         else if (re().get_info(r2).nullable == l_false)
             result = re().mk_empty(r1->get_sort());
         else
-            result = merge_regex_sets(r1, r2, re().mk_empty(r1->get_sort()), test, compose);
+            result = re_and(is_nullable(r2), r1);
     }
     else if (re().is_dot_plus(r1) && re().get_info(r2).min_length > 0)
         result = r2;
@@ -3447,6 +4119,14 @@ br_status seq_rewriter::mk_str_in_regexp(expr* a, expr* b, expr_ref& result) {
     STRACE(seq_verbose, tout << "mk_str_in_regexp: " << mk_pp(a, m())
                                << ", " << mk_pp(b, m()) << std::endl;);
 
+    if (!m().is_value(a) && re().is_ground(b)) {
+        seq::regex_witness witness(*this);
+        lbool accepted = witness.accepts(a, b);
+        if (accepted != l_undef) {
+            result = m().mk_bool_val(accepted == l_true);
+            return BR_DONE;
+        }
+    }
     if (re().is_empty(b)) {
         result = m().mk_false();
         return BR_DONE;
@@ -3508,7 +4188,7 @@ br_status seq_rewriter::mk_str_in_regexp(expr* a, expr* b, expr_ref& result) {
                 return BR_DONE;
             }
             unsigned ch = s[i];
-            expr_ref new_r = mk_derivative(m_util.mk_char(ch), r);
+            expr_ref new_r = m_derive(seq::derivative_kind::brzozowski_t, m_util.mk_char(ch), r);
             r = new_r;
         }
 
@@ -3530,15 +4210,17 @@ br_status seq_rewriter::mk_str_in_regexp(expr* a, expr* b, expr_ref& result) {
     expr *ra_x = nullptr, *ra_a = nullptr, *ra_b = nullptr;
     zstring sa_val, sb_val;
     if (str().is_replace_all(a, ra_x, ra_a, ra_b) && ra_a == ra_b) {
-        result = ra_x;
-        return BR_DONE;
+        result = re().mk_in_re(ra_x, b);
+        return BR_REWRITE1;
     }
     if (str().is_replace_all(a, ra_x, ra_a, ra_b) && str().is_string(ra_a, sa_val) && sa_val.length() == 1 &&
         str().is_string(ra_b, sb_val) && sb_val.length() == 1 && sa_val[0] != sb_val[0] && re().is_ground(b) &&
         re().get_info(b).classical) {
         expr_ref new_re = re_replace_char(b, sa_val[0], sb_val[0], ra_a, ra_b);
-        result = re().mk_in_re(ra_x, new_re);
-        return BR_REWRITE_FULL;
+        if (new_re) {
+            result = re().mk_in_re(ra_x, new_re);
+            return BR_REWRITE_FULL;
+        }
     }
 
     expr_ref b_s(m());
@@ -3575,6 +4257,8 @@ br_status seq_rewriter::mk_str_in_regexp(expr* a, expr* b, expr_ref& result) {
         else
             return BR_REWRITE_FULL;
     }
+    if (decompose_non_ground_in_regexp(a, b, result))
+        return BR_REWRITE_FULL;
 
     if (!u().can_be_member(a, b)) {
         result = m().mk_false();
@@ -3601,6 +4285,135 @@ bool seq_rewriter::lift_str_from_to_re_ite(expr* r, expr_ref& result) {
         return true;
     }
     return false;
+}
+
+/*
+    Membership of a in a regex b that is not ground: b mentions sequence terms
+    that are not values, such as (str.to_re x). The derivative and automata
+    based procedures for memberships assume that a regex denotes a fixed
+    language. Decompose the Boolean structure of b, and its concatenations with
+    a word at either end, into memberships in smaller regexes and word
+    constraints. Every case is an equivalence:
+
+    a in r1 | r2            <=>  a in r1 or a in r2
+    a in r1 & r2            <=>  a in r1 and a in r2
+    a in r1 \ r2            <=>  a in r1 and not (a in r2)
+    a in ~r                 <=>  not (a in r)
+    a in (ite c r1 r2)      <=>  (ite c (a in r1) (a in r2))
+    a in (to_re w) ++ r     <=>  w is a prefix of a and a[|w|:] in r
+    a in r ++ (to_re w)     <=>  w is a suffix of a and a[:|a|-|w|] in r
+
+    Ground operands are kept intact. The regex b is left as is when it has
+    another shape, for example a star or a loop over a regex that is not ground.
+
+    Conjunctions and disjunctions of memberships of the same sequence are
+    merged back into a single membership, and a negated membership is a
+    membership in the complement. The Boolean cases therefore only apply when
+    they reach a word: an operand that turns into an equation, or a
+    concatenation that loses an operand. Otherwise the two rewrites would
+    undo each other forever.
+*/
+bool seq_rewriter::non_ground_regex_exposes_word(expr* b) {
+    ptr_buffer<expr> todo;
+    expr_mark visited;
+    expr_ref w(m());
+    todo.push_back(b);
+    while (!todo.empty()) {
+        expr* r = todo.back();
+        todo.pop_back();
+        if (visited.is_marked(r))
+            continue;
+        visited.mark(r);
+        if (lift_str_from_to_re(r, w))
+            return true;
+        if (re().is_ground(r))
+            continue;
+        expr* r1 = nullptr, *r2 = nullptr, *c = nullptr;
+        if (re().is_union(r, r1, r2) || re().is_intersection(r, r1, r2) ||
+            re().is_diff(r, r1, r2) || m().is_ite(r, c, r1, r2)) {
+            todo.push_back(r1);
+            todo.push_back(r2);
+        }
+        else if (re().is_complement(r, r1))
+            todo.push_back(r1);
+        else if (re().is_concat(r, r1, r2)) {
+            if (lift_str_from_to_re(r1, w))
+                return true;
+            while (re().is_concat(r2, r1, r2))
+                ;
+            if (lift_str_from_to_re(r2, w))
+                return true;
+        }
+    }
+    return false;
+}
+
+bool seq_rewriter::decompose_non_ground_in_regexp(expr* a, expr* b, expr_ref& result) {
+    if (re().is_ground(b) || !non_ground_regex_exposes_word(b))
+        return false;
+    expr* r1 = nullptr, *r2 = nullptr, *c = nullptr;
+    if (re().is_union(b, r1, r2)) {
+        expr_ref in1(re().mk_in_re(a, r1), m());
+        expr_ref in2(re().mk_in_re(a, r2), m());
+        result = m().mk_or(in1, in2);
+        return true;
+    }
+    if (re().is_intersection(b, r1, r2)) {
+        expr_ref in1(re().mk_in_re(a, r1), m());
+        expr_ref in2(re().mk_in_re(a, r2), m());
+        result = m().mk_and(in1, in2);
+        return true;
+    }
+    if (re().is_diff(b, r1, r2)) {
+        expr_ref in1(re().mk_in_re(a, r1), m());
+        expr_ref in2(re().mk_in_re(a, r2), m());
+        expr_ref not_in2(m().mk_not(in2), m());
+        result = m().mk_and(in1, not_in2);
+        return true;
+    }
+    if (re().is_complement(b, r1)) {
+        expr_ref in1(re().mk_in_re(a, r1), m());
+        result = m().mk_not(in1);
+        return true;
+    }
+    if (m().is_ite(b, c, r1, r2)) {
+        expr_ref in1(re().mk_in_re(a, r1), m());
+        expr_ref in2(re().mk_in_re(a, r2), m());
+        result = m().mk_ite(c, in1, in2);
+        return true;
+    }
+    if (!re().is_concat(b, r1, r2))
+        return false;
+    expr_ref w(m());
+    expr_ref len_a(str().mk_length(a), m());
+    if (lift_str_from_to_re(r1, w)) {
+        expr_ref len_w(str().mk_length(w), m());
+        expr_ref len_rest(m_autil.mk_sub(len_a, len_w), m());
+        expr_ref rest(str().mk_substr(a, len_w, len_rest), m());
+        expr_ref is_prefix(str().mk_prefix(w, a), m());
+        expr_ref in_rest(re().mk_in_re(rest, r2), m());
+        result = m().mk_and(is_prefix, in_rest);
+        return true;
+    }
+    // Concatenations nest to the right. Split off the last operand.
+    ptr_vector<expr> operands;
+    expr* r = b;
+    while (re().is_concat(r, r1, r2)) {
+        operands.push_back(r1);
+        r = r2;
+    }
+    if (!lift_str_from_to_re(r, w))
+        return false;
+    expr_ref init(operands.back(), m());
+    for (unsigned i = operands.size() - 1; i-- > 0; )
+        init = re().mk_concat(operands[i], init);
+    expr_ref len_w(str().mk_length(w), m());
+    expr_ref len_rest(m_autil.mk_sub(len_a, len_w), m());
+    expr_ref rest(str().mk_substr(a, zero(), len_rest), m());
+    expr_ref is_suffix(str().mk_suffix(w, a), m());
+    expr_ref in_rest(re().mk_in_re(rest, init), m());
+    result = m().mk_and(is_suffix, in_rest);
+    return true;
 }
 
 bool seq_rewriter::lift_str_from_to_re(expr* r, expr_ref& result)
@@ -4032,7 +4845,7 @@ br_status seq_rewriter::mk_re_inter(expr* a, expr* b, expr_ref& result) {
     if (try_collapse_re_inter(a, b, result))
         return BR_DONE;
     result = mk_regex_inter_normalize(a, b);
-    return BR_DONE;
+    return m().is_ite(result) ? BR_REWRITE_FULL : BR_DONE;
 }
 
 br_status seq_rewriter::mk_re_diff(expr* a, expr* b, expr_ref& result) {
@@ -4057,12 +4870,19 @@ br_status seq_rewriter::mk_re_diff(expr* a, expr* b, expr_ref& result) {
      r XOR []          = r
      [] XOR r          = r
      comp(r) XOR comp(s)  = r XOR s
-     r XOR comp(s)     = comp(r XOR s)
-     comp(r) XOR s     = comp(r XOR s)
      full_seq XOR r    = comp(r)
      r XOR full_seq    = comp(r)
    We also normalize the argument order using expression ids so that the
    structure is canonical for AC.
+
+   A single complement is deliberately not pulled out:
+     r XOR comp(s) = comp(r XOR s)
+   is valid, but regex_bisim treats a non-XOR state t as the pair
+   (empty, t), and the derivatives of comp(r XOR s) are again
+   complemented, non-XOR states.  Every reachable state would then be
+   merged into the class of empty, turning the bisimulation into an
+   emptiness check over pairs of derivatives of r and s (product
+   instead of sum of their sizes).
 */
 br_status seq_rewriter::mk_re_xor0(expr* a, expr* b, expr_ref& result) {
     // Reduction-only variant of mk_re_xor for use inside mk_der_op.
@@ -4115,16 +4935,6 @@ br_status seq_rewriter::mk_re_xor(expr* a, expr* b, expr_ref& result) {
         result = mk_re_xor_simplified(ra, rb);
         return BR_DONE;
     }
-    if (ca) {
-        // comp(ra) XOR b = comp(ra XOR b)
-        result = mk_complement(mk_re_xor_simplified(ra, b));
-        return BR_DONE;
-    }
-    if (cb) {
-        // a XOR comp(rb) = comp(a XOR rb)
-        result = mk_complement(mk_re_xor_simplified(a, rb));
-        return BR_DONE;
-    }
     // Normalize order using expression ids (AC normalization).
     if (a->get_id() > b->get_id()) {
         result = re().mk_xor(b, a);
@@ -4137,7 +4947,7 @@ br_status seq_rewriter::mk_re_xor(expr* a, expr* b, expr_ref& result) {
 br_status seq_rewriter::mk_re_loop(func_decl* f, unsigned num_args, expr* const* args, expr_ref& result) {
     rational n1, n2;
     unsigned lo, hi, lo2, hi2, np;
-    expr* a = nullptr;
+    expr *a = nullptr, *b = nullptr, *c = nullptr;
     switch (num_args) {
     case 1: 
         np = f->get_num_parameters();
@@ -4149,6 +4959,13 @@ br_status seq_rewriter::mk_re_loop(func_decl* f, unsigned num_args, expr* const*
         }
         if (np == 1 && lo2 < 0) {
             result = re().mk_empty(args[0]->get_sort());
+            return BR_DONE;
+        }
+        if (np > 0 && re().is_empty(args[0])) {
+            if (lo2 == 0)
+                result = mk_to_re(str().mk_empty(re().to_seq(args[0]->get_sort())));
+            else
+                result = args[0];
             return BR_DONE;
         }
         // (loop a 0 0) = ""
@@ -4164,6 +4981,13 @@ br_status seq_rewriter::mk_re_loop(func_decl* f, unsigned num_args, expr* const*
         }
         if (np == 2 && lo2 == 1 && hi2 == 1) {
             result = args[0];
+            return BR_DONE;
+        }
+        // (R+){lo,hi} = R{lo,} when hi > 0.
+        if ((np == 1 || np == 2) &&
+            (re().is_plus(args[0], a) ||
+             (re().is_concat(args[0], a, b) && re().is_star(b, c) && a == c))) {
+            result = mk_loop(a, lo2);
             return BR_DONE;
         }
         // (loop (loop a lo) lo2) = (loop lo*lo2)
@@ -4238,6 +5062,21 @@ br_status seq_rewriter::mk_re_star(expr* a, expr_ref& result) {
     if (re().is_to_re(a, b) && str().is_empty(b)) {
         result = a;
         return BR_DONE;
+    }
+    // A slice of a one-character literal is either that character or empty.
+    // Expose the choice so each branch has a ground regex derivative.
+    expr* base = nullptr, *offset = nullptr, *length = nullptr;
+    zstring literal;
+    if (re().is_to_re(a, b) && str().is_extract(b, base, offset, length) &&
+        str().is_string(base, literal) && literal.length() == 1) {
+        expr_ref at_zero(m().mk_eq(offset, zero()), m());
+        expr_ref positive(m_autil.mk_gt(length, zero()), m());
+        expr_ref take_char(m().mk_and(at_zero, positive), m());
+        expr_ref single(re().mk_to_re(base), m());
+        expr_ref repeat(mk_star(single), m());
+        expr_ref empty(re().mk_epsilon(base->get_sort()), m());
+        result = m().mk_ite(take_char, repeat, empty);
+        return BR_REWRITE_FULL;
     }
     if (re().is_plus(a, b)) {
         if (re().is_full_char(b))
@@ -4676,6 +5515,13 @@ br_status seq_rewriter::mk_eq_core(expr * l, expr * r, expr_ref & result) {
     expr_ref_pair_vector new_eqs(m());
     if (m_util.is_re(l)) {
         return reduce_re_eq(l, r, result);
+    }
+    if (m_util.is_seq(l) && (!m().is_value(l) || !m().is_value(r))) {
+        lbool equal = compare_ground_seqs(l, r);
+        if (equal != l_undef) {
+            result = m().mk_bool_val(equal == l_true);
+            return BR_DONE;
+        }
     }
     bool changed = false;
     if (reduce_eq_empty(l, r, result)) 

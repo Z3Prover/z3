@@ -1,0 +1,5 @@
+{
+ "rule": "der",
+ "description": "A positive universal Boolean disjunct substitutes false into the remaining predicate.",
+ "expect": {}
+}

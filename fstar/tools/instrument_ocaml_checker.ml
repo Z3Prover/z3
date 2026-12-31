@@ -3,34 +3,29 @@ open Parsetree
 open Ast_helper
 
 let timed = [
-  "Z3ProofDocument.check_document_with_lookup"; "Z3ProofDocument.check_entry_with_lookup";
-  "Z3ProofDocument.check_document_using"; "Z3ProofDocument.prepare_entry_using";
-  "Z3ProofDocument.prepare_document_using"; "Z3Definitions.memoized_expand";
-  "Z3UnifiedProof.check_node_with_membership"; "Z3UnifiedProof.relational_step";
-  "Z3UnifiedProof.fast_arguments_match";
-  "Z3BooleanRewrite.boolean_equiv"; "Z3BooleanRewrite.boolean_search";
-  "Z3ArrayRewrite.equivalent"; "Z3ArithmeticRewrite.equivalent";
-  "Z3QuantifierReduce.equivalent"; "Z3LambdaRewrite.rewrite";
-  "Z3ConditionalRewrite.equivalent"; "Z3IntegerRewrite.equivalent";
-  "Z3QuantifierVacuity.equivalent"; "Z3TheoryNormalize.equivalent";
-  "Z3TheoryNormalize.root"; "Z3TheoryNormalize.consequence";
-  "Z3DestructiveEquality.check"; "Z3LinearArithmeticAst.check";
-  "Z3NativeProof.marshal";
-  "Z3SortedProof.check_node"; "Z3SortedProof.check_node_cached"; "Z3SortedProof.direct_consequence";
-  "Z3SortedProof.equal"; "Z3SortedDatatype.boolean_consequence_at";
-  "Z3SortedDatatype.formula";
+  "Z3_Document_Preparation.prepare_entry_using";
+  "Z3_Document_Preparation.prepare_document_using"; "Z3_Definition_Syntax.memoized_expand";
+  "Z3_Proof_Syntax.fast_arguments_match";
+  "Z3_Bool_Rewrite.boolean_equiv"; "Z3_Bool_Rewrite.boolean_search";
+  "Z3_Array_Syntax.equivalent"; "Z3_Arith_Syntax.equivalent";
+  "Z3_Proof_ConditionalRewrite.equivalent"; "Z3_Arith_Integer_Rewrite.equivalent";
+  "Z3_Quantifier_Vacuity.equivalent";
+  "Z3_Arith_Linear_Syntax.check";
+  "Z3_Native_Proof.marshal";
+  "Z3_Proof_Checker.check_node"; "Z3_Proof_Checker.check_node_cached"; "Z3_Proof_Checker.direct_consequence";
+  "Z3_Proof_Checker.equal"; "Z3_Datatype_Soundness.boolean_consequence_at";
+  "Z3_Datatype_Soundness.formula";
 ]
 
 let counted = [
-  "Z3BooleanRewrite.boolean_height"; "Z3BooleanRewrite.boolean_cut";
-  "Z3BooleanNormalForm.normalize"; "Z3BooleanNormalForm.shannon";
-  "Z3Definitions.scoped"; "Z3Definitions.expand"; "Z3Definitions.tautology";
-  "Z3Definitions.expand_cached"; "Z3Definitions.expand_args_cached";
-  "Z3Definitions.find_expansion";
-  "Z3TheoryNormalize.normalize"; "Z3BinderSubstitution.apply";
-  "Z3LinearArithmeticAst.linearize"; "Z3UnifiedProof.extend_reachable";
-  "Z3UnifiedProof.arguments_match";
-  "Z3SortedDatatype.normalize"; "Z3SortedSemantics.cut_with_boundaries";
+  "Z3_Bool_Rewrite.boolean_height"; "Z3_Bool_Rewrite.boolean_cut";
+  "Z3_Bool_NormalForm.normalize"; "Z3_Bool_NormalForm.shannon";
+  "Z3_Definition_Syntax.scoped"; "Z3_Definition_Syntax.expand"; "Z3_Definition_Recognition.tautology";
+  "Z3_Definition_Syntax.expand_cached"; "Z3_Definition_Syntax.expand_args_cached";
+  "Z3_Definition_Syntax.find_expansion";
+  "Z3_Arith_Linear_Syntax.linearize"; "Z3_Proof_Syntax.extend_reachable";
+  "Z3_Proof_Syntax.arguments_match";
+  "Z3_Datatype_Soundness.normalize"; "Z3_Semantics_Core.cut_with_boundaries";
 ]
 
 let expression text = Parse.expression (Lexing.from_string text)
@@ -42,26 +37,6 @@ let apply name args =
   Exp.apply (Exp.ident (Location.mknoloc identifier))
     (List.map (fun arg -> Nolabel, arg) args)
 
-let rule_label structure =
-  let constructors = List.concat_map (fun item ->
-    match item.pstr_desc with
-    | Pstr_type (_, declarations) ->
-        List.concat_map (fun declaration ->
-          match declaration.ptype_name.txt, declaration.ptype_kind with
-          | "rule", Ptype_variant cases -> cases
-          | _ -> []) declarations
-    | _ -> []) structure in
-  if constructors = [] then invalid_arg "Missing extracted rule datatype";
-  let arms = List.map (fun constructor ->
-    let name = constructor.pcd_name.txt in
-    match name, constructor.pcd_args with
-    | "Unverified", Pcstr_tuple [_] ->
-        "| Unverified name -> \"rule/\" ^ name"
-    | _, Pcstr_tuple [] -> Printf.sprintf "| %s -> \"rule/%s\"" name name
-    | _, Pcstr_tuple [_] -> Printf.sprintf "| %s _ -> \"rule/%s\"" name name
-    | _ -> invalid_arg ("Unexpected extracted rule constructor: " ^ name)) constructors in
-  expression ("match node.kind with " ^ String.concat " " arms)
-
 let instrument module_name structure =
   let count = ref 0 in
   let binding binding =
@@ -71,9 +46,7 @@ let instrument module_name structure =
         let timing = List.mem key timed in
         if not timing && not (List.mem key counted) then binding
         else
-          let label =
-            if key = "Z3UnifiedProof.check_node_with_membership" then rule_label structure
-            else Exp.constant (Const.string key) in
+          let label = Exp.constant (Const.string key) in
           let wrap body =
             incr count;
             if timing then
@@ -81,8 +54,8 @@ let instrument module_name structure =
                 | Pexp_function (parameters, constraint_, Pfunction_body _) ->
                     Exp.mk (Pexp_function (parameters, constraint_, Pfunction_body body))
                 | _ -> assert false in
-              apply "Z3Profile.measure" [label; thunk]
-            else Exp.sequence (apply "Z3Profile.visit" [label]) body in
+              apply "Z3_Util_Profile.measure" [label; thunk]
+            else Exp.sequence (apply "Z3_Util_Profile.visit" [label]) body in
           let rec function_body expr =
             match expr.pexp_desc with
             | Pexp_function (parameters, constraint_, Pfunction_body body) ->

@@ -1,0 +1,5 @@
+{
+ "rule": "commutativity",
+ "description": "Bit-vector equality swap variant: fp.eq lowering supplies the slice equalities; the swaps are not floating-point steps.",
+ "expect": {}
+}

@@ -432,12 +432,14 @@ public class Solver extends Z3Object {
         }
         
         return new java.util.Iterator<BoolExpr[]>() {
+            private int level = 0; // start a new enumeration
             private BoolExpr[] nextCube = computeNext();
             
             private BoolExpr[] computeNext() {
                 ASTVector result = new ASTVector(getContext(), 
                     Native.solverCube(getContext().nCtx(), getNativeObject(), 
-                                     cubeVars.getNativeObject(), cutoff));
+                                     cubeVars.getNativeObject(), level));
+                level = cutoff == 0 ? -1 : cutoff;
                 BoolExpr[] cube = result.ToBoolExprArray();
                 
                 // Check for termination conditions

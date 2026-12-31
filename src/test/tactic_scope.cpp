@@ -230,6 +230,46 @@ static void tst_enabled() {
     }
 }
 
+// A step that is off by default runs only when <path>.enabled is true, locally or
+// globally; a later updt_params without the key turns it off again.
+static void tst_enabled_default_off() {
+    gparams_reset _r;
+    ast_manager m;
+    reg_decl_plugins(m);
+    record_tactic * s = alloc(record_tactic);
+    tactic_ref t = scope_tactic("test_scope.inner", s, false);
+    auto run = [&](tactic & tac, params_ref const & p) {
+        tac.updt_params(p);
+        goal_ref g = alloc(goal, m);
+        goal_ref_buffer result;
+        unsigned r0 = s->m_runs;
+        tac(g, result);
+        ENSURE(result.size() == 1);
+        return s->m_runs - r0;
+    };
+    ENSURE_EQ(run(*t, params_ref()), 0u);
+    ENSURE_EQ(run(*t, mk({{"test_scope.inner.enabled", true}})), 1u);
+    ENSURE_EQ(run(*t, mk({{"tactic.test_scope.inner.enabled", true}})), 1u);
+    ENSURE_EQ(run(*t, params_ref()), 0u);
+    ENSURE_EQ(run(*t, mk({{"test_scope.inner.enabled", false}})), 0u);
+    {
+        gparams_reset r;
+        gparams::set("tactic.test_scope.inner.enabled", "true");
+        ENSURE_EQ(run(*t, params_ref()), 1u);
+        // local beats global
+        ENSURE_EQ(run(*t, mk({{"test_scope.inner.enabled", false}})), 0u);
+    }
+    // translate keeps the default: the copy skips fail
+    tactic_ref f = scope_tactic("test_scope.inner", mk_fail_tactic(), false);
+    ast_manager m2;
+    reg_decl_plugins(m2);
+    tactic_ref f2 = f->translate(m2);
+    goal_ref g2 = alloc(goal, m2);
+    goal_ref_buffer result;
+    (*f2)(g2, result);
+    ENSURE(result.size() == 1);
+}
+
 // The keys are validated: globally by their rows in the tactic module, locally by the
 // descriptors of the scopes.
 static void tst_validation() {
@@ -394,6 +434,7 @@ void tst_tactic_scope() {
     tst_local();
     tst_global();
     tst_enabled();
+    tst_enabled_default_off();
     tst_validation();
     tst_forced_between_scopes();
     tst_both_spellings();

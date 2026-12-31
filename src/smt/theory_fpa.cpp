@@ -34,11 +34,15 @@ namespace smt {
         m_fpa_util(m_converter.fu()),
         m_bv_util(m_converter.bu()),
         m_arith_util(m_converter.au()),
-        m_is_initialized(true)
+        m_is_initialized(true),
+        m_pending_axioms(ctx.get_manager())
     {
         params_ref p;
         p.set_bool("arith_lhs", true);
         m_th_rw.updt_params(p);
+        // The cache of the rewriter is reset by every pop, but a term that still exists keeps its conversion. Otherwise
+        // an atom that is converted later gets a second copy of the term, with fresh constants and side conditions.
+        m_rw.set_known_conversions(m_conversions);
     }
 
     theory_fpa::~theory_fpa()
@@ -179,7 +183,15 @@ namespace smt {
                 mk_ismt2_pp(res, m) << std::endl;);
         }
         else {
-            res = m_rw.convert(m_th_rw, e);
+            {
+                // The bit-vector encoding of e is required, it is not an optional simplification, and it is
+                // requested in callbacks that the context makes once for a term (it is internalized, it becomes
+                // relevant). The fpa2bv rewriter throws when the resource limit is exhausted, and the axioms
+                // of the callback would be missing in the checks that follow. So the conversion finishes:
+                // the limit stays exhausted, and the context stops at its next check of the limit.
+                scoped_suspend_rlimit _suspend_cancel(m.limit());
+                res = m_rw.convert(m_th_rw, e);
+            }
 
             TRACE(t_fpa_detail, tout << "converted; caching:" << std::endl;
                                   tout << mk_ismt2_pp(e, m) << std::endl << " -> " << std::endl <<
@@ -217,6 +229,18 @@ namespace smt {
     void theory_fpa::assert_cnstr(expr * e) {
         expr_ref _e(e, m);
         if (m.is_true(e)) return;
+        if (m.limit().is_canceled()) {
+            // The resource limit is exhausted and internalizing e can take long: the converted terms are
+            // bit-blasted. The axiom waits for propagate(); the context does not answer sat before that.
+            // It is an axiom of the current scope level and it is dropped when the level is backtracked.
+            m_pending_axioms.push_back(e);
+            m_trail_stack.push(push_back_vector<expr_ref_vector>(m_pending_axioms));
+            return;
+        }
+        assert_axiom(e);
+    }
+
+    void theory_fpa::assert_axiom(expr * e) {
         TRACE(t_fpa_detail, tout << "asserting " << mk_ismt2_pp(e, m) << "\n";);
         if (m.has_trace_stream()) log_axiom_instantiation(e);
         ctx.internalize(e, false);
@@ -244,12 +268,15 @@ namespace smt {
 
         ctx.internalize(atom->get_args(), atom->get_num_args(), false);
 
-        expr_ref bv_atom(m_rw.convert_atom(m_th_rw, atom));
-        expr_ref bv_atom_w_side_c(m), atom_eq(m);
-        bv_atom_w_side_c = m.mk_and(bv_atom, mk_side_conditions());
-        m_th_rw(bv_atom_w_side_c);
-        atom_eq = m.mk_eq(atom, bv_atom_w_side_c);
+        // The conversion finishes when the resource limit is exhausted, see convert. The Boolean variable
+        // of the atom exists, and reinit_clauses relies on it when it internalizes the atom again.
+        expr_ref bv_atom = convert(atom);
+        // The side conditions constrain fresh constants of the conversion, and the rewriter shares these constants
+        // with the conversions of other atoms. So they are axioms of their own: as a part of the equivalence, they
+        // could be violated when the atom is false.
+        expr_ref atom_eq(m.mk_eq(atom, bv_atom), m);
         assert_cnstr(atom_eq);
+        assert_cnstr(mk_side_conditions());
         return true;
     }
 
@@ -402,6 +429,24 @@ namespace smt {
         assert_cnstr(mk_side_conditions());
     }
 
+    bool theory_fpa::can_propagate() {
+        return m_pending_qhead < m_pending_axioms.size();
+    }
+
+    /**
+       \brief Assert the axioms that assert_cnstr put off, unless the resource limit is still exhausted.
+       An axiom that is asserted here at a scope level above its own is asserted again when that level is
+       backtracked: m_pending_qhead is restored then.
+    */
+    void theory_fpa::propagate() {
+        while (can_propagate() && !ctx.inconsistent() && !m.limit().is_canceled()) {
+            expr_ref e(m_pending_axioms.get(m_pending_qhead), m);
+            assert_axiom(e);
+            m_trail_stack.push(value_trail<unsigned>(m_pending_qhead));
+            ++m_pending_qhead;
+        }
+    }
+
     theory* theory_fpa::mk_fresh(context* new_ctx) {
         return alloc(theory_fpa, *new_ctx);
     }
@@ -429,12 +474,12 @@ namespace smt {
         TRACE(t_fpa, tout << "assign_eh for: " << v << " (" << is_true << "):\n" << mk_ismt2_pp(e, m) << "\n";);
 
         expr_ref converted = convert(e);
-        converted = m.mk_and(converted, mk_side_conditions());
 
         expr_ref cnstr(m);
         cnstr = (is_true) ? m.mk_implies(e, converted) : m.mk_implies(converted, e);
         m_th_rw(cnstr);
         assert_cnstr(cnstr);
+        assert_cnstr(mk_side_conditions());
     }
 
     void theory_fpa::relevant_eh(expr * n) {

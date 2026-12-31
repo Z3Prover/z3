@@ -1,0 +1,7 @@
+(declare-const a (_ BitVec 2))
+(declare-const b (_ BitVec 2))
+(declare-fun f ((_ BitVec 3)) Int)
+(assert (= ((_ extract 0 0) a) ((_ extract 0 0) b)))
+(assert (= ((_ extract 1 1) a) ((_ extract 1 1) b)))
+(assert (distinct (f ((_ sign_extend 1) a)) (f ((_ sign_extend 1) b))))
+(check-sat)

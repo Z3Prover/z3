@@ -111,9 +111,6 @@ namespace sls {
             case OP_BNEG_OVFL:
             case OP_BSADD_OVFL:
             case OP_BSDIV_OVFL:
-            case OP_BSMUL_NO_OVFL:
-            case OP_BSMUL_NO_UDFL:
-            case OP_BSMUL_OVFL:
                 return false;
             default:
                 return true;
@@ -122,6 +119,13 @@ namespace sls {
         if (is_uninterp_const(e))
             return bv.is_bv(e);
         return false;
+    }
+
+    static rational signed_value(bv_valuation const& v) {
+        rational r = v.get_value();
+        if (v.bits().get(v.bw - 1))
+            r -= rational::power_of_two(v.bw);
+        return r;
     }
 
     bool bv_eval::bval1_bv(app* e) const {
@@ -184,12 +188,24 @@ namespace sls {
             auto const& b = wval(e->get_arg(1));
             return a.set_add(m_tmp, a.bits(), b.bits());
         }
+        case OP_BSMUL_NO_OVFL:
+        case OP_BSMUL_NO_UDFL:
+        case OP_BSMUL_OVFL: {
+            auto const& a = wval(e->get_arg(0));
+            auto const& b = wval(e->get_arg(1));
+            rational half = rational::power_of_two(a.bw - 1);
+            rational product = signed_value(a) * signed_value(b);
+            bool overflow = product >= half;
+            bool underflow = product < -half;
+            if (e->get_decl_kind() == OP_BSMUL_NO_OVFL)
+                return !overflow;
+            if (e->get_decl_kind() == OP_BSMUL_NO_UDFL)
+                return !underflow;
+            return overflow || underflow;
+        }
         case OP_BNEG_OVFL:
         case OP_BSADD_OVFL:         
         case OP_BSDIV_OVFL:
-        case OP_BSMUL_NO_OVFL:
-        case OP_BSMUL_NO_UDFL:
-        case OP_BSMUL_OVFL:
             NOT_IMPLEMENTED_YET();
             break;
         default:
@@ -915,6 +931,10 @@ namespace sls {
             return try_repair_umul_ovfl(!bval0(e), wval(e, 0), wval(e, 1), i);
         case OP_BUMUL_OVFL:
             return try_repair_umul_ovfl(bval0(e), wval(e, 0), wval(e, 1), i);
+        case OP_BSMUL_NO_OVFL:
+        case OP_BSMUL_NO_UDFL:
+        case OP_BSMUL_OVFL:
+            return try_repair_smul_ovfl(e, i);
         case OP_BCOMP:
             return try_repair_comp(assign_value(e), wval(e, 0), wval(e, 1), i);
         case OP_BUADD_OVFL:
@@ -926,9 +946,6 @@ namespace sls {
         case OP_BNEG_OVFL:
         case OP_BSADD_OVFL:
         case OP_BSDIV_OVFL:
-        case OP_BSMUL_NO_OVFL:
-        case OP_BSMUL_NO_UDFL:
-        case OP_BSMUL_OVFL:
             verbose_stream() << mk_pp(e, m) << "\n";
             return false;
         case OP_BSDIV:
@@ -1951,6 +1968,63 @@ namespace sls {
                 return b.set_repair(true, m_tmp);
             }
         }
+    }
+
+    bool bv_eval::try_repair_smul_ovfl(app* e, unsigned i) {
+        auto& a = wval(e, i);
+        auto const& other = wval(e, 1 - i);
+        rational b = signed_value(other);
+        auto kind = e->get_decl_kind();
+        bool fits = bval0(e) != (kind == OP_BSMUL_OVFL);
+        rational half = rational::power_of_two(a.bw - 1);
+        rational min = -half, max = half - 1;
+        if (a.is_fixed())
+            return false;
+        if (b.is_zero()) {
+            // Either operand may need to move before an overflowing product is possible.
+            if (fits || other.is_fixed() || !a.is_zero())
+                return false;
+            a.set_value(m_tmp, half);
+            return a.try_set(m_tmp);
+        }
+
+        rational lo = min, hi = max;
+        // Invert the relevant product bounds with the other operand held fixed.
+        if (kind != OP_BSMUL_NO_OVFL) {
+            if (b.is_pos())
+                lo = ceil(min / b);
+            else
+                hi = floor(min / b);
+        }
+        if (kind != OP_BSMUL_NO_UDFL) {
+            if (b.is_pos())
+                hi = floor(max / b);
+            else
+                lo = ceil(max / b);
+        }
+
+        auto set_range = [&](rational const& l, rational const& h) {
+            if (l > h)
+                return false;
+            rational modulus = 2 * half;
+            a.set_value(m_tmp, l < 0 ? l + modulus : l);
+            a.set_value(m_tmp2, h < 0 ? h + modulus : h);
+            m_tmp.set_bw(a.bw);
+            m_tmp2.set_bw(a.bw);
+            bool repaired = a.set_random_in_range(m_tmp, m_tmp2, m_rand);
+            m_tmp.set_bw(0);
+            m_tmp2.set_bw(0);
+            return repaired;
+        };
+        auto set_signed_range = [&](rational const& l, rational const& h) {
+            // Unsigned order wraps at zero when representing a signed interval.
+            if (l < 0 && h >= 0)
+                return set_range(l, rational(-1)) || set_range(rational(0), h);
+            return set_range(l, h);
+        };
+        if (fits)
+            return set_signed_range(std::max(min, lo), std::min(max, hi));
+        return set_signed_range(min, lo - 1) || set_signed_range(hi + 1, max);
     }
 
     //

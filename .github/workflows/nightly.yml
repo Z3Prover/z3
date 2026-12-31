@@ -1,4 +1,5 @@
 name: Nightly Build
+run-name: ${{ github.event_name == 'workflow_dispatch' && !inputs.publish_release && 'Nightly Build (artifacts only)' || 'Nightly Build' }}
 
 on:
   schedule:
@@ -10,8 +11,12 @@ on:
         description: 'Force nightly build'
         required: false
         default: 'true'
+      publish_release:
+        description: 'Replace the public Nightly release and tag'
+        type: boolean
+        default: false
       publish_test_pypi:
-        description: 'Publish to Test PyPI'
+        description: 'Publish to Test PyPI (requires publish_release)'
         required: false
         type: boolean
         default: false
@@ -21,12 +26,12 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  contents: write
+  contents: read
 
 env:
   MAJOR: '5'
-  MINOR: '4'
-  PATCH: '2'
+  MINOR: '5'
+  PATCH: '0'
 
 jobs:
   # ============================================================================
@@ -249,7 +254,9 @@ jobs:
 
   ubuntu-build:
     name: "Ubuntu build"
-    runs-on: ubuntu-latest
+    # Pinned: the x64 binaries require the glibc of the runner image they are built on.
+    # ubuntu-24.04 has glibc 2.39; ubuntu-latest moves to newer images over time.
+    runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
       - name: Checkout code
@@ -868,11 +875,24 @@ jobs:
           retention-days: 2
 
   # ============================================================================
+  # LEAN PROOFS
+  # ============================================================================
+
+  # Checks Z3's native proofs in Lean (lean-proofs.yml, with its defaults). Not a deployment
+  # prerequisite: a failure marks the nightly run red but does not hold back the release.
+  lean-proofs:
+    name: "Lean proofs"
+    permissions:
+      contents: read
+    uses: ./.github/workflows/lean-proofs.yml
+
+  # ============================================================================
   # DEPLOYMENT STAGE
   # ============================================================================
   
   deploy-nightly:
     name: "Deploy to GitHub Releases"
+    if: ${{ github.event_name == 'schedule' || inputs.publish_release }}
     needs: [
       windows-build-x86,
       windows-build-x64,
@@ -892,7 +912,7 @@ jobs:
     steps:
       - name: Mint z3prover-ci-bot token
         id: app-token
-        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           client-id: ${{ vars.Z3_CI_APP_CLIENT_ID }}
           private-key: ${{ secrets.Z3_CI_APP_PRIVATE_KEY }}
@@ -954,8 +974,8 @@ jobs:
           fi
 
           ls
-          # Maven rehearsal ZIPs are CI artifacts, not Nightly attachments.
-          find tmp -type f -not -path 'tmp/java-maven-*/*' \( -name "*.zip" -o -name "*.whl" -o -name "*.tar.gz" -o -name "*.nupkg" -o -name "*.snupkg" \) -print0 > release_files.txt
+          # Maven rehearsal ZIPs and the Lean proofs job's z3 build are CI artifacts, not Nightly attachments.
+          find tmp -type f -not -path 'tmp/java-maven-*/*' -not -path 'tmp/z3-build/*' \( -name "*.zip" -o -name "*.whl" -o -name "*.tar.gz" -o -name "*.nupkg" -o -name "*.snupkg" \) -print0 > release_files.txt
 
           # Deduplicate files - keep only first occurrence of each basename
           # Use NUL-delimited input/output to handle spaces in filenames safely
@@ -989,7 +1009,7 @@ jobs:
 
   publish-test-pypi:
     name: "Publish to test.PyPI"
-    if: ${{ github.event.inputs.publish_test_pypi == 'true' }}
+    if: ${{ inputs.publish_release && inputs.publish_test_pypi }}
     needs: [python-package]
     runs-on: ubuntu-latest
     environment: pypi
@@ -1014,7 +1034,7 @@ jobs:
           ls -l dist
       
       - name: Publish to PyPI
-        uses: pypa/gh-action-pypi-publish@dc37677b2e1c63e2034f94d8a5b11f265b73ba33 # v1.14.2
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
         with:
           packages-dir: dist
           repository-url: https://test.pypi.org/legacy/

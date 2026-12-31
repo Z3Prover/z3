@@ -1,0 +1,7 @@
+(declare-sort U 0)
+(declare-const x U) (declare-const y U) (declare-const z U)
+(declare-fun f (U) U)
+(assert (not (= (f x) (f z))))
+(assert (or (= x y) (= x z)))
+(assert (or (= y z) (not (= x y))))
+(check-sat)

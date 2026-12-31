@@ -81,7 +81,7 @@ namespace seq {
         if (hi - lo > 3 * m_pk_mod)
             return prof_cat(base, prof_star(a1));
         unsigned r = 0, cur = base;
-        for (unsigned i = lo; i <= hi; ++i) {
+        for (unsigned i = 0; i <= hi - lo; ++i) {
             r |= cur;
             cur = prof_cat(cur, a1);
         }

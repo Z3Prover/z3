@@ -1,0 +1,11 @@
+{
+ "rule": "rewrite",
+ "description": "strict real bounds (< x 0.0) and (> x 0.0) are rewritten to non-strict ones",
+ "expect": {
+  "scripts": {
+   "< over Real": "ACCEPT",
+   "<= over Real": "ACCEPT",
+   "> over Real": "ACCEPT"
+  }
+ }
+}

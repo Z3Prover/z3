@@ -36,6 +36,7 @@ namespace specrel {
         typedef sat::literal_vector literal_vector;
 
         special_relations_util sp;
+        bool                   m_has_relation = false;  // a relation atom (other than an ac-op term) is internalized
         
     public:
         solver(euf::solver& ctx, theory_id id);

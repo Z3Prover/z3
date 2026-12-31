@@ -1,0 +1,5 @@
+{
+ "rule": "der",
+ "description": "A unit universal disequality reduces directly to false.",
+ "expect": {}
+}

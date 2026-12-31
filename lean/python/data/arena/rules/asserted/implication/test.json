@@ -1,0 +1,17 @@
+{
+ "rule": "asserted",
+ "description": "an implication asserted with its premise and the negated conclusion",
+ "expect": {
+  "scripts": {
+   "=>": "ACCEPT",
+   "atom over Bool": "ACCEPT"
+  },
+  "verified": {
+   "=>": "ACCEPT",
+   "atom over Bool": "ACCEPT"
+  }
+ },
+ "verified_instances": [
+  "(=> p q)"
+ ]
+}

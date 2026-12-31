@@ -17,9 +17,14 @@ Revision History:
 
 --*/
 #include "ast/ast.h"
+#include "ast/ast_lt.h"
+#include "ast/ast_translation.h"
 #include "ast/ast_smt2_pp.h"
 #include "ast/arith_decl_plugin.h"
+#include "ast/array_decl_plugin.h"
 #include "ast/bv_decl_plugin.h"
+#include "ast/finite_set_decl_plugin.h"
+#include "ast/polymorphism_util.h"
 #include "ast/reg_decl_plugins.h"
 #include <sstream>
 
@@ -187,7 +192,7 @@ static void tst_clause_event_arities() {
     };
     for (auto constructor : constructors) {
         for (bool certified_first : { false, true }) {
-            ast_manager m(PGM_ENABLED);
+            ast_manager m(ast_config{PGM_ENABLED});
             expr_ref fact(m.mk_true(), m);
             proof_ref certificate(m.mk_asserted(fact), m);
             proof_ref_vector events(m);
@@ -237,6 +242,135 @@ static void tst_bv_recognizers() {
     }
 }
 
+static void tst_polymorphic_roots() {
+    for (bool direct_first : { false, true }) {
+        ast_manager m;
+        sort_ref a(m.mk_type_var(symbol("A")), m);
+        sort_ref c(m.mk_type_var(symbol("C")), m);
+        sort* domain = a;
+        func_decl_ref root(m.mk_func_decl(symbol("f"), 1, &domain, a), m);
+        domain = c;
+        func_decl_ref intermediate(m.instantiate_polymorphic(root, 1, &domain, c), m);
+        ENSURE(m.poly_root(intermediate) == root);
+        func_decl_ref same(m.instantiate_polymorphic(intermediate, 1, &domain, c), m);
+        ENSURE(same == intermediate);
+        ENSURE(m.poly_root(intermediate) == root);
+
+        domain = m.mk_bool_sort();
+        func_decl_ref direct(m), chained(m);
+        if (direct_first) {
+            direct = m.instantiate_polymorphic(root, 1, &domain, domain);
+            chained = m.instantiate_polymorphic(intermediate, 1, &domain, domain);
+        }
+        else {
+            chained = m.instantiate_polymorphic(intermediate, 1, &domain, domain);
+            ENSURE(m.poly_root(chained) == root);
+            direct = m.instantiate_polymorphic(root, 1, &domain, domain);
+        }
+        ENSURE(direct == chained);
+        ENSURE(m.poly_root(chained) == root);
+    }
+}
+
+static void tst_substitution_sort_size() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    array_util arrays(m);
+    finite_set_util sets(m);
+    arith_util arith(m);
+    bv_util bv(m);
+    sort_ref a(m.mk_type_var(symbol("A")), m);
+    sort_ref b(m.mk_bool_sort(), m);
+    // Nothing else has created the resulting sort, so its size comes from the substitution.
+    auto size_of = [&](sort* poly, sort* arg) {
+        sort_ref s(poly, m), t(arg, m);
+        polymorphism::substitution sub(m);
+        sub.insert(a, t);
+        return sub(s)->get_num_elements();
+    };
+    auto is_16 = [](sort_size const& sz) { return sz.is_finite() && sz.size() == 16; };
+    ENSURE(is_16(size_of(arrays.mk_array_sort(b, a), bv.mk_sort(2))));
+    ENSURE(is_16(size_of(arrays.mk_array_sort(a, b), bv.mk_sort(2))));
+    ENSURE(is_16(size_of(arrays.mk_array_sort(b, arrays.mk_array_sort(b, a)), b)));
+    ENSURE(is_16(size_of(sets.mk_finite_set_sort(a), bv.mk_sort(2))));
+    ENSURE(size_of(arrays.mk_array_sort(b, a), bv.mk_sort(64)).is_very_big());
+    ENSURE(size_of(arrays.mk_array_sort(b, a), arith.mk_int()).is_infinite());
+}
+
+static void tst_sort_name_collision() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    arith_util arith(m);
+    sort_ref_vector builtins(m);
+    builtins.push_back(m.mk_bool_sort());
+    builtins.push_back(arith.mk_int());
+    builtins.push_back(arith.mk_real());
+    for (sort* builtin : builtins) {
+        sort_ref user(m.mk_uninterpreted_sort(builtin->get_name()), m);
+        ENSURE(builtin != user);
+        ENSURE(!lt(builtin, builtin));
+        ENSURE(!lt(user, user));
+        ENSURE(lt(builtin, user) != lt(user, builtin));
+        ENSURE(lt(builtin, user) == (builtin->get_family_id() < user->get_family_id()));
+    }
+}
+
+static void tst_ignore_binder_names() {
+    for (bool ignore_names : { false, true }) {
+        ast_manager m(ast_config{PGM_DISABLED, false, ignore_names});
+        reg_decl_plugins(m);
+        sort* s = m.mk_bool_sort();
+        symbol x("x"), y("y");
+        expr_ref body(m.mk_var(0, s), m);
+        for (quantifier_kind k : { forall_k, exists_k, lambda_k }) {
+            quantifier_ref q1(m.mk_quantifier(k, 1, &s, &x, body), m);
+            quantifier_ref q2(m.mk_quantifier(k, 1, &s, &y, body), m);
+            ENSURE((q1 == q2) == ignore_names);
+            ENSURE(q2->get_decl_name(0) == (ignore_names ? x : y));
+            m.compact_memory();
+            quantifier_ref q3(m.mk_quantifier(k, 1, &s, &y, body), m);
+            ENSURE(q2 == q3);
+
+            ast_manager copy(m);
+            ast_translation tr(m, copy);
+            quantifier_ref c1(tr(q1.get()), copy);
+            expr_ref copied_body(tr(body.get()), copy);
+            sort* copied_sort = copied_body->get_sort();
+            quantifier_ref c2(copy.mk_quantifier(k, 1, &copied_sort, &y, copied_body), copy);
+            ENSURE((c1 == c2) == ignore_names);
+        }
+
+        quantifier_ref q(m.mk_forall(1, &s, &x, body), m);
+        quantifier_ref exists(m.mk_exists(1, &s, &y, body), m);
+        expr_ref negated(m.mk_not(body), m);
+        quantifier_ref different_body(m.mk_forall(1, &s, &y, negated), m);
+        quantifier_ref weight(m.mk_forall(1, &s, &y, body, 2), m);
+        quantifier_ref qid(m.mk_forall(1, &s, &y, body, 0, symbol("qid")), m);
+        quantifier_ref skid(m.mk_forall(1, &s, &y, body, 0, symbol(), symbol("skid")), m);
+        ENSURE(q != exists && q != different_body && q != weight && q != qid && q != skid);
+        arith_util arith(m);
+        sort* integer = arith.mk_int();
+        quantifier_ref different_sort(m.mk_forall(1, &integer, &y, m.mk_true()), m);
+        quantifier_ref unused(m.mk_forall(1, &s, &x, m.mk_true()), m);
+        ENSURE(unused != different_sort);
+
+        func_decl_ref f(m.mk_func_decl(symbol("f"), 1, &s, s), m);
+        func_decl_ref g(m.mk_func_decl(symbol("g"), 1, &s, s), m);
+        expr_ref fx(m.mk_app(f.get(), body.get()), m);
+        expr_ref gx(m.mk_app(g.get(), body.get()), m);
+        expr_ref pattern1(m.mk_pattern(to_app(fx)), m);
+        expr_ref pattern2(m.mk_pattern(to_app(gx)), m);
+        expr* patterns1[] = { pattern1 };
+        expr* patterns2[] = { pattern2 };
+        quantifier_ref p1(m.mk_forall(1, &s, &x, fx, 0, symbol(), symbol(), 1, patterns1), m);
+        quantifier_ref p2(m.mk_forall(1, &s, &y, fx, 0, symbol(), symbol(), 1, patterns2), m);
+        expr* no_patterns[] = { fx };
+        quantifier_ref no_pattern(m.mk_forall(1, &s, &y, fx, 0, symbol(), symbol(), 0, nullptr, 1, no_patterns), m);
+        quantifier_ref no_annotation(m.mk_forall(1, &s, &x, fx), m);
+        ENSURE(p1 != p2 && p1 != no_annotation && no_pattern != no_annotation);
+    }
+}
+
 void tst_ast() {
     TRACE(ast, 
           tout << "sizeof(ast):  " << sizeof(ast) << "\n";
@@ -255,4 +389,8 @@ void tst_ast() {
     tst_smt2_format_order("long_function_name", 2);
     tst_clause_event_arities();
     tst_bv_recognizers();
+    tst_polymorphic_roots();
+    tst_substitution_sort_size();
+    tst_sort_name_collision();
+    tst_ignore_binder_names();
 }

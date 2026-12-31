@@ -26,9 +26,6 @@ permissions:
   pull-requests: read
   copilot-requests: write
 
-env:
-  GH_TOKEN: ${{ github.token }}
-
 network: defaults
 
 tools:
@@ -46,7 +43,7 @@ safe-outputs:
     title-prefix: "[Memory Safety] "
     labels: [bug, memory-safety, automated-analysis]
     max: 1
-  missing-tool:
+  report-missing-tool:
     create-issue: true
   noop:
     report-as-issue: false

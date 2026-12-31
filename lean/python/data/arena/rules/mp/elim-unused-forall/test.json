@@ -1,0 +1,5 @@
+{
+ "rule": "mp",
+ "description": "a universal whose bound variable is unused is replaced by its body",
+ "expect": {}
+}

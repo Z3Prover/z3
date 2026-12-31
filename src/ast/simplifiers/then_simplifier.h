@@ -114,8 +114,17 @@ public:
     }
     
     void push() override {
-        for (auto* s : m_simplifiers)
-            s->push();       
+        unsigned i = 0;
+        try {
+            for (; i < m_simplifiers.size(); ++i)
+                m_simplifiers[i]->push();
+        }
+        catch (...) {
+            // simplifier i did not push: retract the scopes of the ones before it.
+            while (i-- > 0)
+                m_simplifiers[i]->pop(1);
+            throw;
+        }
     }
     
     void pop(unsigned n) override {

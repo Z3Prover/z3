@@ -187,6 +187,11 @@ namespace opt {
         for (expr* e : m_scoped_state.m_hard) {
             result->add_hard_constraint(translator(e));
         }
+
+        // Translate the literals that enable tracked hard constraints
+        for (expr* e : m_scoped_state.m_asms) {
+            result->m_scoped_state.m_asms.push_back(translator(e));
+        }
         
         // Translate objectives
         for (auto const& obj : m_scoped_state.m_objectives) {
@@ -238,6 +243,8 @@ namespace opt {
         clear_state();
         reset_maxsmts();
         m_optsmt.reset();        
+        // the objectives of the last optimization refer to the state reset above.
+        m_objectives.reset();
         m_hard_constraints.reset();
     }
 
@@ -371,7 +378,18 @@ namespace opt {
             return l_false;
         }
         internalize();
+        // Before the first check: all checks have to treat the objectives alike.
+        m_opt_solver->set_has_objective(any_of(m_objectives, [](objective const& o) { return o.m_type != O_MAXSMT; }));
         update_solver();
+        // The SMT solver selects its theories from the hard constraints. An equality
+        // between constants has no theory symbol, so define it there.
+        datatype_util dt(m);
+        auto has_theory = [&](expr* e) { return m_bv.is_bv(e) || dt.is_datatype(e->get_sort()); };
+        if (!m_sat_solver)
+            for (objective const& obj : m_objectives)
+                for (expr* t : obj.m_terms)
+                    if (any_of(subterms::all(expr_ref(t, m)), has_theory))
+                        purify(m_fm, t);
         // A timeout or Ctrl-C during normalize: report unknown, as when
         // the first check below is canceled.
         if (!m.inc())
@@ -1142,10 +1160,18 @@ namespace opt {
         }
         if (!m_pareto_unknown.empty())
             return m_pareto_unknown;
+        if (m_unknown != "unknown")
+            return m_unknown;
         if (m_solver.get()) {
             return m_solver->reason_unknown();
         }
         return m_unknown;
+    }
+
+    void context::set_reason_unknown(char const* msg) {
+        m_unknown = msg;
+        if (m_solver)
+            m_solver->set_reason_unknown(msg);
     }
 
     void context::display_bounds(std::ostream& out, bounds_t const& b) const {
@@ -2019,6 +2045,8 @@ namespace opt {
         m_objective_fns.insert(f, index);
         m_objective_refs.push_back(f);
         m_objective_orig.insert(f, sz > 0 ? args[0] : nullptr);
+        if (sz > 0)
+            m_objective_refs.push_back(args[0]);
         return m.mk_app(f, sz, args);
     }
 
@@ -2216,6 +2244,8 @@ namespace opt {
 
     void context::to_fmls(expr_ref_vector& fmls) {
         m_objective_fns.reset();
+        m_objective_orig.reset();
+        m_objective_refs.reset();
         fmls.append(m_hard_constraints);
         for (unsigned i = 0; i < m_objectives.size(); ++i) {
             objective const& obj = m_objectives[i];

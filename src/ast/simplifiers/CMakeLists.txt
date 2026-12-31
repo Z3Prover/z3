@@ -6,6 +6,7 @@ z3_add_component(simplifiers
     bound_propagator.cpp
     bound_simplifier.cpp
     bv_bounds_simplifier.cpp
+    bv_canonical_sums.cpp
     bv_divrem_bounds.cpp
     bv_slice.cpp
     card2bv.cpp
@@ -30,6 +31,7 @@ z3_add_component(simplifiers
     randomizer.cpp
     recfun_finder.cpp
     reduce_args_simplifier.cpp
+    seq_regular_simplifier.cpp
     solve_context_eqs.cpp
     solve_eqs.cpp
   REGISTRATION_HEADERS
@@ -48,6 +50,7 @@ z3_add_component(simplifiers
     recfun_finder.h
     refine_inj_axiom.h
     rewriter_simplifier.h
+    seq_regular_simplifier.h
   COMPONENT_DEPENDENCIES
     bit_blaster
     euf

@@ -1,0 +1,5 @@
+{
+ "rule": "nnf-neg",
+ "description": "A negative Boolean ITE visits its ground condition in both polarities and both universal branches negatively.",
+ "expect": {}
+}

@@ -3665,6 +3665,11 @@ namespace {
                                          // checks whether the child of the parent is equal to the expected ground argument.
                                          is_eq(curr_tree->m_ground_arg, curr_parent->get_arg(curr_tree->m_ground_arg_idx))
                                          )) {
+                                        // Equality merging must finish even when cancellation is suspended,
+                                        // but matching parents count against the resource limit. Parents
+                                        // rejected by the label, relevance and argument filters are not
+                                        // charged, which keeps rlimit consumption stable for E-matching.
+                                        m.limit().inc();
                                         if (curr_tree->m_code) {
                                             TRACE(mam_path_tree, tout << "found candidate " << expr_ref(curr_parent->get_expr(), m) << "\n";);
                                             add_candidate(curr_tree->m_code, curr_parent);

@@ -410,6 +410,14 @@ namespace smt {
         if (m_util.is_numeral(arg0, _val) && !m_util.is_numeral(arg1) && m->get_num_args() == 2) {
             numeral val(_val);
             if (_val.is_zero()) {
+                if (reflection_enabled()) {
+                    check_app(arg1, m);
+                    internalize_term_core(to_app(arg0));
+                    internalize_term_core(to_app(arg1));
+                    // Internalizing an argument can recursively internalize the product.
+                    if (ctx.e_internalized(m) && is_attached_to_var(ctx.get_enode(m)))
+                        return expr2var(m);
+                }
                 return internalize_numeral(m, val);
             }
             unsigned r_id = mk_row();
@@ -542,6 +550,7 @@ namespace smt {
 
     template<typename Ext>
     void theory_arith<Ext>::mk_div_axiom(expr * p, expr * q) {
+        scoped_suspend_rlimit _suspend_cancel(m.limit());
         if (!m_util.is_zero(q)) {
             expr_ref div(m), zero(m), eqz(m), eq(m);
             TRACE(div_axiom_bug, tout << "expanding div_axiom for: " << mk_pp(p, m) << " / " << mk_pp(q, m) << "\n";);
@@ -556,6 +565,10 @@ namespace smt {
 
     template<typename Ext>
     void theory_arith<Ext>::mk_idiv_mod_axioms(expr * dividend, expr * divisor) {
+        // The axioms of div, mod, rem, to_int and is_int are created once, when the term is
+        // internalized or becomes relevant, and nothing creates them again while the term stays.
+        // A resource limit that has run out must not cut them short: mk_axiom returns early then.
+        scoped_suspend_rlimit _suspend_cancel(m.limit());
         th_rewriter & s  = ctx.get_rewriter();
         if (!m_util.is_zero(divisor)) {
             // if divisor is zero, then idiv and mod are uninterpreted functions.
@@ -639,6 +652,7 @@ namespace smt {
 
     template<typename Ext>
     void theory_arith<Ext>::mk_rem_axiom(expr * dividend, expr * divisor) {
+        scoped_suspend_rlimit _suspend_cancel(m.limit());
         // if divisor is zero, then rem is an uninterpreted function.
         expr * zero        = m_util.mk_numeral(rational(0), true);
         expr * rem         = m_util.mk_rem(dividend, divisor);
@@ -660,6 +674,7 @@ namespace smt {
     //
     template<typename Ext>
     void theory_arith<Ext>::mk_to_int_axiom(app * n) {
+        scoped_suspend_rlimit _suspend_cancel(m.limit());
         SASSERT(m_util.is_to_int(n));
         expr* x = n->get_arg(0);
 
@@ -698,6 +713,7 @@ namespace smt {
 
     template<typename Ext>
     void theory_arith<Ext>::mk_is_int_axiom(app * n) {
+        scoped_suspend_rlimit _suspend_cancel(m.limit());
         SASSERT(m_util.is_is_int(n));
         expr* x = n->get_arg(0);
         expr* eq = m.mk_eq(m_util.mk_to_real(m_util.mk_to_int(x)), x);
@@ -3183,8 +3199,16 @@ namespace smt {
         for (theory_var v = 0; v < num; ++v) {
             bound * l = lower(v);
             bound * u = upper(v);
-            if (l != nullptr)
+            if (l != nullptr) {
                 update_epsilon(l->get_value(), get_value(v));
+                // The lower bound r - epsilon of a strict optimum (see mk_ge) replaces every lower bound of v with a
+                // smaller rational part, but it implies that bound for small values of epsilon only.
+                // So the replaced bounds limit epsilon as well.
+                if (l->get_value().get_infinitesimal().is_neg())
+                    for (atom* a : m_var_occs[v])
+                        if (ctx.get_assignment(a->get_bool_var()) != l_undef && a->get_bound_kind() == B_LOWER)
+                            update_epsilon(a->get_value(), get_value(v));
+            }
             if (u != nullptr)
                 update_epsilon(get_value(v), u->get_value());
         }
@@ -3263,6 +3287,21 @@ namespace smt {
             compute_epsilon();
             refine_epsilon();
         }
+        // Register the values of the variables, as theory_lra does, so that the fresh values
+        // requested while the model is built (e.g. the field of a fresh datatype value) avoid them.
+        for (theory_var v = 0; v < get_num_vars(); ++v)
+            m_factory->register_value(m_factory->mk_num_value(get_model_value(v), m_util.is_int(var2expr(v))));
+    }
+
+    template<typename Ext>
+    rational theory_arith<Ext>::get_model_value(theory_var v) const {
+        inf_numeral const & val = get_value(v);
+        rational num = val.get_rational().to_rational() + m_epsilon.to_rational() * val.get_infinitesimal().to_rational();
+        if (is_int(v) && !num.is_int()) {
+            TRACE(arith, tout << "Truncating non-integer value. This is possible for non-linear constraints v" << v << " " << num << "\n";);
+            num = floor(num);
+        }
+        return num;
     }
 
     template<typename Ext>
@@ -3279,13 +3318,7 @@ namespace smt {
     model_value_proc * theory_arith<Ext>::mk_value(enode * n, model_generator & mg) {
         theory_var v = n->get_th_var(get_id());
         SASSERT(v != null_theory_var);
-        inf_numeral const & val = get_value(v);
-        rational num = val.get_rational().to_rational() + m_epsilon.to_rational() * val.get_infinitesimal().to_rational();
-        if (is_int(v) && !num.is_int()) {
-            TRACE(arith, tout << "Truncating non-integer value. This is possible for non-linear constraints v" << v << " " << num << "\n";);
-            num = floor(num);
-        }
-        return alloc(expr_wrapper_proc, m_factory->mk_num_value(num, m_util.is_int(var2expr(v))));
+        return alloc(expr_wrapper_proc, m_factory->mk_num_value(get_model_value(v), m_util.is_int(var2expr(v))));
     }
 
     // -----------------------------------

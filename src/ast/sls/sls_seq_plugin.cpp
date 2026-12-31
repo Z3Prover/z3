@@ -226,12 +226,22 @@ namespace sls {
                 update(e, val_x);
                 return false;
             }
+            if (seq.str.is_itos(e) || seq.str.is_from_code(e)) {
+                auto const& actual = strval1(e);
+                if (strval0(e) == actual)
+                    continue;
+                if (!update(e, actual))
+                    repair_down_str_conversion(to_app(e));
+                return false;
+            }
         }
         return true;
     }
     
     void seq_plugin::register_term(expr* e) {
         if (seq.is_string(e->get_sort())) {
+            if (seq.str.is_from_code(e))
+                get_eval(e).max_length = 1;
             strval0(e) = strval1(e);
             for (unsigned i = 0; i < strval0(e).length(); ++i)
                 m_chars.insert(strval0(e)[i]);
@@ -367,13 +377,15 @@ namespace sls {
                 return is_in_re(strval0(a), b);
             NOT_IMPLEMENTED_YET();
             break;
+        case OP_STRING_LT:
+            return strval0(e->get_arg(0)) < strval0(e->get_arg(1));
+        case OP_STRING_LE:
+            return !(strval0(e->get_arg(1)) < strval0(e->get_arg(0)));
         case OP_SEQ_NTH:
         case OP_SEQ_NTH_I:
         case OP_SEQ_NTH_U:
         case OP_SEQ_FOLDL:
         case OP_SEQ_FOLDLI:
-        case OP_STRING_LT:
-        case OP_STRING_LE:
         case OP_STRING_IS_DIGIT:
             NOT_IMPLEMENTED_YET();
             break;
@@ -489,6 +501,20 @@ namespace sls {
                 }
                 return ev.val1.svalue;                                                
             }
+            case OP_STRING_ITOS:
+            case OP_STRING_FROM_CODE: {
+                rational n;
+                VERIFY(a.is_numeral(ctx.get_value(to_app(e)->get_arg(0)), n) && n.is_int());
+                if (n < 0)
+                    ev.val1.svalue = zstring();
+                else if (seq.str.is_itos(e))
+                    ev.val1.svalue = zstring(n);
+                else if (n <= seq.max_char())
+                    ev.val1.svalue = zstring(n.get_unsigned());
+                else
+                    ev.val1.svalue = zstring();
+                return ev.val1.svalue;
+            }
             case OP_SEQ_NTH:
             case OP_SEQ_NTH_I:
             case OP_SEQ_NTH_U:
@@ -500,8 +526,6 @@ namespace sls {
             case OP_SEQ_FOLDLI:           
             case OP_SEQ_POWER:
             case OP_RE_DERIVATIVE:
-            case OP_STRING_ITOS:
-            case OP_STRING_FROM_CODE:
             case OP_STRING_UBVTOS:
             case OP_STRING_SBVTOS:
                 verbose_stream() << "strval1 " << mk_bounded_pp(e, m) << "\n";
@@ -551,8 +575,11 @@ namespace sls {
             return;
         if (is_value(e))
             return;
-        if (seq.str.is_itos(e))
-            repair_up_str_itos(e);
+        if (seq.str.is_itos(e) || seq.str.is_from_code(e)) {
+            auto const& actual = strval1(e);
+            if (strval0(e) != actual)
+                update(e, actual);
+        }
         else if (seq.str.is_stoi(e))
             repair_up_str_stoi(e);
         else if (seq.str.is_length(e))
@@ -629,20 +656,6 @@ namespace sls {
         if (val_e == val_x)
             return;
         update(e, val_x);
-    }
-
-    void seq_plugin::repair_up_str_itos(app* e) {
-        expr* x = nullptr;
-        VERIFY(seq.str.is_itos(e, x));
-        rational val_x;
-        VERIFY(a.is_numeral(ctx.get_value(x), val_x));
-        rational val_e(strval0(e).encode().c_str());        
-        if (val_x.is_unsigned() && val_x == val_e)
-            return;
-        if (val_x < 0)
-            update(e, zstring());
-        else
-            update(e, zstring(val_x.to_string()));
     }
 
     void seq_plugin::repair_up_str_length(app* e) {
@@ -1262,9 +1275,13 @@ namespace sls {
             UNREACHABLE();
             break;
         case OP_STRING_ITOS:
-            return repair_down_str_itos(e);
+        case OP_STRING_FROM_CODE:
+            return repair_down_str_conversion(e);
         case OP_STRING_STOI:
             return repair_down_str_stoi(e);
+        case OP_STRING_LT:
+        case OP_STRING_LE:
+            return repair_down_str_order(e);
         case OP_SEQ_IN_RE:
             if (seq.is_string(to_app(e)->get_arg(0)->get_sort()))
                 return repair_down_in_re(e);
@@ -1276,7 +1293,6 @@ namespace sls {
         case OP_STRING_UBVTOS:
         case OP_STRING_SBVTOS:
         case OP_STRING_TO_CODE:
-        case OP_STRING_FROM_CODE:
         case OP_SEQ_UNIT:
         case OP_SEQ_NTH:
         case OP_SEQ_NTH_I:
@@ -1310,8 +1326,6 @@ namespace sls {
         case OP_RE_OF_PRED:
         case OP_RE_REVERSE:
         case OP_RE_DERIVATIVE:
-        case OP_STRING_LT:
-        case OP_STRING_LE:
         case OP_STRING_IS_DIGIT:            
             break;
         default:    
@@ -1342,16 +1356,63 @@ namespace sls {
         return apply_update();
     }
 
-    bool seq_plugin::repair_down_str_itos(app* e) {
-        expr* x = nullptr;
-        VERIFY(seq.str.is_itos(e, x));
-        zstring se = strval0(e);
-        rational r(se.encode().c_str());
-        if (r.is_int())
-            m_int_updates.push_back({ x, r, 1 });
-        else
-            m_int_updates.push_back({ x, rational(-1 - ctx.rand(10)), 1 });
-        return apply_update();
+    bool seq_plugin::repair_down_str_conversion(app* e) {
+        expr* x = e->get_arg(0);
+        auto const& s = strval0(e);
+        if (s.empty())
+            return update(x, rational(-1));
+        if (seq.str.is_from_code(e))
+            return s.length() == 1 && update(x, rational(s[0]));
+        if (!is_num_string(s) || (s.length() > 1 && s[0] == '0'))
+            return false;
+        return update(x, rational(s.encode().c_str()));
+    }
+
+    bool seq_plugin::repair_down_str_order(app* e) {
+        expr* x = e->get_arg(0), * y = e->get_arg(1);
+        bool positive = ctx.is_true(e);
+        bool strict = positive != seq.str.is_le(e);
+        if (!positive)
+            std::swap(x, y);
+        if (x == y)
+            return false;
+        auto const& lhs = strval0(x);
+        auto const& rhs = strval0(y);
+        auto ordered = [&](zstring const& l, zstring const& r) {
+            return strict ? l < r : !(r < l);
+        };
+        auto fit = [&](expr* t, zstring const& s) {
+            auto const& v = get_eval(t);
+            return trunc_pad_to_fit(v.min_length, v.max_length, s);
+        };
+        auto try_lhs = [&](zstring const& s) {
+            if (is_value(x))
+                return false;
+            auto v = fit(x, s);
+            return v != lhs && ordered(v, rhs) && update(x, v);
+        };
+        auto try_rhs = [&](zstring const& s) {
+            if (is_value(y))
+                return false;
+            auto v = fit(y, s);
+            return v != rhs && ordered(lhs, v) && update(y, v);
+        };
+        if (!strict && (try_lhs(rhs) || try_rhs(lhs)))
+            return true;
+        if (try_rhs(lhs + zstring(0u)) || (!rhs.empty() && try_lhs(rhs.extract(0, rhs.length() - 1))))
+            return true;
+        // Change a code point when a length bound prevents extending or shortening the string.
+        for (unsigned i = std::min(lhs.length(), get_eval(y).max_length); i-- > 0; ) {
+            if (lhs[i] == seq.max_char())
+                continue;
+            if (try_rhs(lhs.extract(0, i) + zstring(lhs[i] + 1)))
+                return true;
+            break;
+        }
+        for (unsigned i = std::min(rhs.length(), get_eval(x).max_length); i-- > 0; )
+            if (rhs[i] > 0)
+                return try_lhs(rhs.extract(0, i) + zstring(rhs[i] - 1));
+        return false;
     }
 
     bool seq_plugin::repair_down_str_stoi(app* e) {
@@ -1854,6 +1915,15 @@ namespace sls {
                     ev.max_length = std::min(ev.max_length, r.get_unsigned());
                 }
             }
+            else if (!lit.sign() && m.is_eq(e, x, y)) {
+                if (seq.str.is_length(y))
+                    std::swap(x, y);
+                if (seq.str.is_length(x, z) && a.is_numeral(y, r) && r.is_unsigned()) {
+                    auto& ev = get_eval(z);
+                    ev.min_length = std::max(ev.min_length, r.get_unsigned());
+                    ev.max_length = std::min(ev.max_length, r.get_unsigned());
+                }
+            }
         }
         for (auto t : ctx.subterms()) {
             if (seq.str.is_string(t)) {
@@ -1893,7 +1963,8 @@ namespace sls {
             if (seq.str.is_length(t, x) && ctx.is_fixed(t, val) && 
                 a.is_numeral(val, len_r) && len_r.is_unsigned()) {
                 auto& ev = get_eval(x);
-                ev.min_length = ev.max_length = len_r.get_unsigned();                
+                ev.min_length = std::max(ev.min_length, len_r.get_unsigned());
+                ev.max_length = std::min(ev.max_length, len_r.get_unsigned());
             }
         }
     }
@@ -1932,7 +2003,7 @@ namespace sls {
         expr_ref r(_r, m);
         for (unsigned i = 0; i < s.length(); ++i) {
             expr_ref ch(seq.str.mk_char(s[i]), m);
-            expr_ref r1 = rw.mk_derivative(ch, r);
+            expr_ref r1 = rw.get_derive()(seq::derivative_kind::brzozowski_t, ch, r);
             if (seq.re.is_empty(r1))
                 return false;   
             r = r1;

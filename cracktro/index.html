@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="dark light">
+    <meta name="cracktro-people" content="mascots">
+    <meta name="cracktro-engines" content="workflow">
+    <title>z3</title>
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+    <meta name="description" content="The Z3 Theorem Prover and the agentic workflows that keep it sharp.">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="Z3: An interactive tour">
+    <meta property="og:description" content="The Z3 Theorem Prover and the agentic workflows that keep it sharp.">
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="Z3: An interactive tour">
+    <meta name="twitter:description" content="The Z3 Theorem Prover and the agentic workflows that keep it sharp.">
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"PresentationDigitalDocument","name":"z3","description":"The Z3 Theorem Prover and the agentic workflows that keep it sharp.","inLanguage":"en","url":"","hasPart":[]}</script>
+    <!-- Loader: painted from this inline HTML and CSS before any script runs (system fonts, no requests, transform-only
+      animation); runtime.js fades it out after the deck's first frame. Theme it with the --ld-* variables below (each
+      skin's are saved by the runtime in localStorage aw-loader and applied by the inline script) and configure it with
+      create({ loader }). -->
+    <style>
+      html { background: #0d1117; }
+      #cracktro-loader {
+        --ld-bg: #0d1117; --ld-fg: #f0f6fc; --ld-muted: #9198a1; --ld-accent: #3fb950; --ld-track: #ffffff1f;
+        --ld-font: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
+        --ld-size: clamp(40px, 7vw, 120px); --ld-fade: 0.4s;
+        position: fixed; inset: 0; z-index: 2147483646; display: flex; flex-direction: column; align-items: center;
+        justify-content: center; gap: 24px; padding: 24px; box-sizing: border-box; text-align: center;
+        background: var(--ld-bg); color: var(--ld-fg); font: 16px/1.4 var(--ld-font); transition: opacity var(--ld-fade) ease;
+        pointer-events: none;
+      }
+      #cracktro-loader p { margin: 0; }
+      #cracktro-loader .ld-kicker { color: var(--ld-muted); font-size: 14px; letter-spacing: 0.12em; text-transform: uppercase; }
+      #cracktro-loader .ld-title { max-width: 14ch; font-size: var(--ld-size); font-weight: 700; line-height: 1.05; letter-spacing: -0.02em; }
+      #cracktro-loader .ld-bar { position: relative; width: min(320px, 60vw); height: 4px; overflow: hidden; border-radius: 2px; background: var(--ld-track); }
+      #cracktro-loader .ld-bar i { position: absolute; inset: 0; width: 40%; border-radius: inherit; background: var(--ld-accent); animation: ld-run 1.2s cubic-bezier(0.65, 0, 0.35, 1) infinite; }
+      #cracktro-loader .ld-note { color: var(--ld-muted); font-size: 14px; }
+      #cracktro-loader .ld-error { display: none; color: var(--ld-muted); }
+      #cracktro-loader a { color: var(--ld-accent); }
+      #cracktro-loader[data-state="error"] .ld-bar, #cracktro-loader[data-state="error"] .ld-note { display: none; }
+      #cracktro-loader[data-state="error"] { pointer-events: auto; }
+      #cracktro-loader[data-state="error"] .ld-error { display: block; }
+      #cracktro-loader[data-state="done"] { opacity: 0; pointer-events: none; }
+      #cracktro-loader[data-motion="off"] .ld-bar i { animation: none; width: 100%; opacity: 0.5; }
+      @media (prefers-reduced-motion: reduce) { #cracktro-loader .ld-bar i { animation: none; width: 100%; opacity: 0.5; } }
+      @keyframes ld-run { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+    </style>
+    <noscript><style>#cracktro-loader { display: none; }</style></noscript>
+    <style>
+      html[data-scheme="light"] { background: #f6f8fa; color-scheme: light; }
+      html[data-scheme="dark"] { color-scheme: dark; }
+      html[data-scheme="light"] #cracktro-loader { --ld-bg: #f6f8fa; --ld-fg: #1f2328; --ld-muted: #59636e; --ld-accent: #1a7f37; --ld-track: #1f232826; }
+    </style>
+    <script>
+      (function () {
+        var s = matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+        var r = /^\/([^/]+)\//.exec(location.pathname), q = function (n) { return r ? n + "@/" + r[1] + "/" : n; };
+        try {
+          var p = localStorage.getItem(q("aw-scheme"));
+          if (p === "light" || p === "dark") s = p;
+          var m = localStorage.getItem(q("aw-loader-" + s));
+          if (m) localStorage.setItem(q("aw-loader"), m);
+        } catch (e) {}
+        document.documentElement.dataset.scheme = s;
+      })();
+    </script>
+  </head>
+  <body>
+    <!-- AGENT GUIDE
+      Talk content: deck.js (shared styles, themes, sound and the slide kit) and deck/<id>.js (one slide each, loaded
+      by the tags below in slide order). Canonical slide descriptions and caption turns: slides.md (or the layout's
+      slides path). Update both together; preserve stable slide ids. Runtime and fonts are refreshed by scaffold.mjs.
+      The docs build fills the slide index below and JSON-LD hasPart from the canonical slide list.
+
+      Keyboard (outside dialogs and text fields):
+      Right / Space / Enter: next step, then slide. Left / Backspace: previous step, then slide.
+      Meta+Right/Left or Alt+Right/Left: change slide, skipping steps.
+      Up/Down: column or band navigation. Shift+Up/Down and PageUp/PageDown: change band. U: parent slide.
+      Home / End: first / last slide. Shift+Home: start of band. Digits then Enter: jump by number.
+      / or Ctrl+K / Meta+K: search. G: slide map. S: share and export. N: notes. F: fullscreen.
+      K: kiosk. C: captions. V: voice. P: presenter window (kiosk only).
+      M: sound. Q: motion. T / Shift+T: next / previous skin (when available).
+      X: exit filtered view. B: return to tour after a jump (when available).
+      Ctrl+1: zoom (+/- adjusts). Ctrl+2: draw. Ctrl+3: break timer.
+      In draw mode: R/G/B/O/Y/P selects ink, Ctrl+Z undoes, E erases.
+      Ctrl+drag: box. Ctrl+Shift+drag: arrow. Escape: dismiss active tool, notes or kiosk.
+      In the slide map, use its keyboard manual for map-specific shortcuts.
+
+      @slide-index-begin
+      @slide-index-end
+    -->
+    <noscript>This interactive talk requires JavaScript.</noscript>
+    <div id="cracktro-loader" role="status" aria-live="polite">
+      <p class="ld-kicker">An interactive talk</p>
+      <p class="ld-title">z3</p>
+      <div class="ld-bar"><i></i></div>
+      <p class="ld-note">Loading the talk…</p>
+      <p class="ld-error">The talk could not start. Reload the page to try again.</p>
+    </div>
+    <script>
+      (function () {
+        var l = document.getElementById("cracktro-loader");
+        var p = function (k) {
+          var v = new URLSearchParams(location.hash.slice(1)).get(k);
+          return v != null ? v : new URLSearchParams(location.search).get(k);
+        };
+        var r = /^\/([^/]+)\//.exec(location.pathname), q = function (n) { return r ? n + "@/" + r[1] + "/" : n; };
+        try {
+          var m = JSON.parse(localStorage.getItem(q("aw-loader")) || "null"), s = m && m.skins;
+          var t = (s && (s[p("skin")] || s[localStorage.getItem(q("aw-skin"))] || s[m.default])) || {};
+          for (var k in t) if (/^--ld-[\w-]+$/.test(k)) l.style.setProperty(k, String(t[k]));
+          var mo = p("motion");
+          if (mo != null ? /^(0|off|false|no)$/i.test(mo) : localStorage.getItem(q("aw-motion")) === "off") l.dataset.motion = "off";
+        } catch (e) {}
+        addEventListener("load", function () {
+          var d = window.CracktroDeck;
+          if (l.isConnected && !(d && d.deck && d.deck())) l.dataset.state = "error";
+        });
+      })();
+    </script>
+    <script defer src="./runtime.js"></script>
+    <script defer src="./captions.js"></script>
+    <script defer src="./deck/title.js"></script>
+    <script defer src="./deck/z3-sat-or-unsat.js"></script>
+    <script defer src="./deck/z3-theories.js"></script>
+    <script defer src="./deck/z3-everywhere.js"></script>
+    <script defer src="./deck/z3-beyond-sat.js"></script>
+    <script defer src="./deck/z3-codebase.js"></script>
+    <script defer src="./deck/z3-pain-points.js"></script>
+    <script defer src="./deck/agent-inventory.js"></script>
+    <script defer src="./deck/inspire.js"></script>
+    <script defer src="./deck/code-simplifier-flow.js"></script>
+    <script defer src="./deck/code-conventions-analyzer.js"></script>
+    <script defer src="./deck/tactic-to-simplifier.js"></script>
+    <script defer src="./deck/api-coherence-checker.js"></script>
+    <script defer src="./deck/memory-safety-report.js"></script>
+    <script defer src="./deck/csa-analysis.js"></script>
+    <script defer src="./deck/a3-python.js"></script>
+    <script defer src="./deck/compare-stats-anomaly-reporter.js"></script>
+    <script defer src="./deck/smtlib-benchmark-finder.js"></script>
+    <script defer src="./deck/fstar-nfv-audit.js"></script>
+    <script defer src="./deck/nfv-pr-review.js"></script>
+    <script defer src="./deck/sea-mlir-nfv-audit.js"></script>
+    <script defer src="./deck/pulse-checker-repair.js"></script>
+    <script defer src="./deck/issue-backlog-processor.js"></script>
+    <script defer src="./deck/release-notes-updater.js"></script>
+    <script defer src="./deck/agent-cadence.js"></script>
+    <script defer src="./deck/finale.js"></script>
+    <script defer src="./deck.js"></script>
+  </body>
+</html>

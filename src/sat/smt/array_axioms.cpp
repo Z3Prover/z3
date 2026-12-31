@@ -412,11 +412,21 @@ namespace array {
 
         euf::enode* ndef1 = e_internalize(def1);
         euf::enode* ndef2 = e_internalize(def2);
+        bool unknown_domain = false;
+        for (unsigned i = 0; i < get_array_arity(store->get_sort()); ++i) {
+            sort* s = get_array_domain(store->get_sort(), i);
+            if (m.is_uninterp(s))
+                unknown_domain = true;
+            else if (s->is_infinite()) {
+                unknown_domain = false;
+                break;
+            }
+        }
 
         if (has_unitary_domain(store)) {
             ndef2 = e_internalize(store->get_arg(num_args - 1));
         }
-        else if (!has_large_domain(store)) {
+        else if (unknown_domain || !has_large_domain(store)) {
             //
             // let A = store(B, i, v)
             // 
@@ -445,6 +455,9 @@ namespace array {
             sel2 = a.mk_select(args2);
             bool p1 = propagate_axiom(e_internalize(sel1), ndef1);
             bool p2 = propagate_axiom(e_internalize(sel2), ndef2);
+            // A domain of unknown cardinality need not have an off-store index.
+            if (unknown_domain)
+                return p1 || p2 || prop;
             sel3 = a.mk_select(args3);
             sel4 = a.mk_select(args4);
             bool p3 = propagate_axiom(e_internalize(sel3), e_internalize(sel4));
@@ -721,8 +734,10 @@ namespace array {
      * constant values.
      *
      * Let K1 and K2 be two distinct constant arrays with different values, reachable
-     * from each other through a chain of stores (K1 ~store~> ... ~store~> M <~store~ ... <~store~ K2),
+     * from each other through a chain of stores (K1 ~store~ ... ~store~ M ~store~ ... ~store~ K2),
      * where M is some node in the egraph reachable from both K1 and K2 via stores.
+     * A store edge (store A i v) connects the class of A and the class of the store and
+     * is followed in both directions; the two classes agree on every index other than i.
      * Let I be the set of distinct indices written along the two paths, and DS be
      * the size of the array's domain (index sort).
      *
@@ -764,7 +779,8 @@ namespace array {
             euf::enode* m_root;
             reach*      m_parent = nullptr;
             euf::enode* m_store = nullptr;
-            reach(euf::enode* r, reach* p = nullptr, euf::enode* s = nullptr) : m_root(r), m_parent(p), m_store(s) {}
+            bool        m_down = false;  // m_root is the class of m_store->get_arg(0)
+            reach(euf::enode* r, reach* p = nullptr, euf::enode* s = nullptr, bool d = false) : m_root(r), m_parent(p), m_store(s), m_down(d) {}
         };
 
         scoped_ptr_vector<reach> reach_nodes;
@@ -776,6 +792,18 @@ namespace array {
             visited.insert(cnst->get_root());
             for (unsigned qhead = 0; qhead < result.size(); ++qhead) {
                 reach* current = result[qhead];
+                // (store A i v) in the current class: step down to the class of A.
+                for (euf::enode* s : euf::enode_class(current->m_root)) {
+                    if (!a.is_store(s->get_expr()) || !ctx.is_relevant(s))
+                        continue;
+                    euf::enode* next_root = s->get_arg(0)->get_root();
+                    if (visited.contains(next_root))
+                        continue;
+                    visited.insert(next_root);
+                    reach* next = alloc(reach, next_root, current, s, true);
+                    reach_nodes.push_back(next);
+                    result.push_back(next);
+                }
                 for (euf::enode* p : euf::enode_parents(current->m_root)) {
                     if (!a.is_store(p->get_expr()) || !ctx.is_relevant(p))
                         continue;
@@ -830,8 +858,10 @@ namespace array {
                 initial = initial->m_parent;
             add_eq(cnst, initial->m_root, eqs);
             for (; path->m_store; path = path->m_parent) {
-                add_eq(path->m_store->get_arg(0), path->m_parent->m_root, eqs);
-                add_eq(path->m_store, path->m_root, eqs);
+                euf::enode* store = path->m_store;
+                euf::enode* base = store->get_arg(0);
+                add_eq(path->m_down ? store : base, path->m_parent->m_root, eqs);
+                add_eq(path->m_down ? base : store, path->m_root, eqs);
             }
         };
 

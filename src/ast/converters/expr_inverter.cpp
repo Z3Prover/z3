@@ -22,6 +22,7 @@ Author:
 #include "ast/seq_decl_plugin.h"
 #include "ast/pb_decl_plugin.h"
 #include "ast/rewriter/seq_rewriter.h"
+#include "ast/rewriter/seq_regex_witness.h"
 #include "ast/converters/expr_inverter.h"
 
 class basic_expr_inverter : public iexpr_inverter {
@@ -337,16 +338,18 @@ class bv_expr_inverter : public iexpr_inverter {
                 ++sh;
             }
             mk_fresh_uncnstr_var_for(f, r);
+            expr_ref fresh(r, m);
             if (sh > 0) {
-                auto _seq0 = bv.mk_extract(sz - sh - 1, 0, r);
+                auto _seq0 = bv.mk_extract(sz - sh - 1, 0, fresh);
                 auto _seq1 = bv.mk_zero(sh);
                 r = bv.mk_concat(_seq0, _seq1);
             }
 
             if (m_mc) {
+                // x := J^-1 * fresh, not J^-1 * (fresh << sh): then x * K = fresh << sh = r.
                 rational inv_r;
                 VERIFY(val.mult_inverse(sz, inv_r));
-                add_def(args[1], bv.mk_bv_mul(bv.mk_numeral(inv_r, sz), r)); 
+                add_def(args[1], bv.mk_bv_mul(bv.mk_numeral(inv_r, sz), fresh));
             }
             return true;
         }
@@ -913,7 +916,7 @@ public:
             if (uncnstr(args[0])) {
                 // x contains y -> r or y is empty
                 mk_fresh_uncnstr_var_for(f, r);
-                expr_ref emp(seq.str.mk_is_empty(args[0]), m);
+                expr_ref emp(seq.str.mk_is_empty(args[1]), m);
                 if (m_mc)
                     add_def(args[0], m.mk_ite(r, args[1], seq.str.mk_empty(args[0]->get_sort())));
                 r = m.mk_or(r, emp);
@@ -930,13 +933,16 @@ public:
             return false;
         case OP_SEQ_IN_RE:
             if (uncnstr(args[0]) && seq.re.is_ground(args[1]) && seq.is_string(args[0]->get_sort())) {
+                seq::regex_witness witness(rw);
+                // This optional elimination must not exhaust the regex state space.
+                witness.set_max_states(64);
                 zstring s1;
                 expr* re = args[1];
-                if (l_true != rw.some_string_in_re(re, s1))
+                if (l_true != witness.get_witness(re, s1))
                     return false;
                 zstring s2;
                 expr_ref not_re(seq.re.mk_complement(re), m);
-                if (l_true != rw.some_string_in_re(not_re, s2))
+                if (l_true != witness.get_witness(not_re, s2))
                     return false;
 
                 mk_fresh_uncnstr_var_for(f, r);

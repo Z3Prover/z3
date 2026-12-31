@@ -1,0 +1,7 @@
+(declare-const a Int)
+(declare-const b Int)
+(declare-const c Int)
+(assert (= a b))
+(assert (= b c))
+(assert (not (= a c)))
+(check-sat)

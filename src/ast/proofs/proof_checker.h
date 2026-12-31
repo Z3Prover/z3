@@ -72,11 +72,13 @@ public:
     proof_checker(ast_manager& m);
     ~proof_checker();
     void set_dump_lemmas(char const * logic = "AUFLIA") { m_dump_lemmas = true; m_logic = logic; } 
+    // Success also requires discharging every returned side condition.
     bool check(proof* p, expr_ref_vector& side_conditions);
     bool check_arith_literal(bool is_pos, app* lit, rational const& coeff, expr_ref& sum, bool& is_strict);
 private:
     bool check1(proof* p, expr_ref_vector& side_conditions);
     bool check1_basic(proof* p, expr_ref_vector& side_conditions);
+    bool check1_seq(proof* p, expr_ref_vector& side_conditions);
     bool check1_spc(proof* p, expr_ref_vector& side_conditions);
     bool check_arith_proof(proof* p);
     bool match_fact(proof const* p, expr*& fact) const;

@@ -24,6 +24,7 @@ Notes:
 #include "util/map.h"
 #include "util/rational.h"
 #include <charconv>
+#include <iomanip>
 
 static DECLARE_MUTEX(gparams_mux);
 
@@ -350,6 +351,12 @@ public:
     }
 
 
+    void validate_value(std::string const & mod_name, std::string const & param_name, char const * value) {
+        for (auto * r = gparams::g_validator_registrations; r; r = r->next)
+            if (mod_name == r->module_name && param_name == r->param_name)
+                r->validate(value);
+    }
+
     void set(param_descrs const & d, std::string const & _param_name, char const * value, std::string const & mod_name) {
         char const* param_name = _param_name.c_str();
         param_kind k = d.get_kind(param_name);
@@ -420,6 +427,7 @@ public:
             param_descrs * d;
             if (get_module_param_descr(m, d)) {
                 validate_type(p, value, *d);
+                validate_value(m, p, value);
                 set(*d, p, value, m);
             }
             else {
@@ -489,6 +497,44 @@ public:
         std::stringstream strm;
         strm << "unknown module '" << m << "'";
         throw exception(std::move(strm).str());
+    }
+
+    bool get_explicit_value(char const * name, std::string & value) {
+        std::string m, p;
+        normalize(name, m, p);
+        lock_guard lock(*gparams_mux);
+        symbol sp(p.c_str());
+        params_ref * ps = nullptr;
+        param_descrs * d = nullptr;
+        if (!m[0]) {
+            ps = &m_params;
+            d = &get_param_descrs();
+        }
+        else if (!m_module_params.find(m.c_str(), ps) || !get_module_param_descr(m, d))
+            return false;
+        if (!ps->contains(sp))
+            return false;
+        if (d->get_kind(sp) == CPK_DOUBLE) {
+            // the default display of doubles is not precise enough to restore the value
+            std::ostringstream buffer;
+            buffer << std::setprecision(17) << ps->get_double(sp, 0.0);
+            value = std::move(buffer).str();
+        }
+        else
+            value = get_value(*ps, p);
+        return true;
+    }
+
+    void unset(char const * name) {
+        std::string m, p;
+        normalize(name, m, p);
+        lock_guard lock(*gparams_mux);
+        symbol sp(p.c_str());
+        params_ref * ps = nullptr;
+        if (!m[0])
+            m_params.reset(sp);
+        else if (m_module_params.find(m.c_str(), ps))
+            ps->reset(sp);
     }
 
     // unfortunately, params_ref is not thread safe
@@ -632,6 +678,12 @@ public:
 gparams::imp * gparams::g_imp = nullptr;
 gparams::module_registration * gparams::g_module_registrations = nullptr;
 gparams::global_registration * gparams::g_global_registrations = nullptr;
+gparams::validator_registration * gparams::g_validator_registrations = nullptr;
+
+gparams::validator_registration::validator_registration(char const * module_name, char const * param_name, validate_t validate):
+    module_name(module_name), param_name(param_name), validate(validate), next(g_validator_registrations) {
+    g_validator_registrations = this;
+}
 
 gparams::module_registration::module_registration(char const * module_name, lazy_descrs_t get_descrs, char const * descr):
     module_name(module_name), get_descrs(get_descrs), descr(descr), next(g_module_registrations) {
@@ -687,6 +739,16 @@ void gparams::register_module_descr(char const * module_name, char const * descr
 params_ref gparams::get_module(char const * module_name) {
     SASSERT(g_imp);
     return g_imp->get_module(module_name);
+}
+
+bool gparams::get_explicit_value(char const * name, std::string & value) {
+    SASSERT(g_imp);
+    return g_imp->get_explicit_value(name, value);
+}
+
+void gparams::unset(char const * name) {
+    SASSERT(g_imp);
+    g_imp->unset(name);
 }
 
 

@@ -1,0 +1,9 @@
+{
+ "rule": "not-or-elim",
+ "description": "a negated disjunction asserted with one disjunct true",
+ "expect": {
+  "scripts": {
+   "atom over Bool": "ACCEPT"
+  }
+ }
+}

@@ -27,7 +27,7 @@ Author:
 class finite_set_rewriter_test {
 public:
     void test_bounded_filters(bool proofs) {
-        ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+        ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
         reg_decl_plugins(m);
         finite_set_util fs(m);
         arith_util a(m);

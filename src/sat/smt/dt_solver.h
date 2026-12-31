@@ -74,11 +74,13 @@ namespace dt {
         bool is_recognizer(expr * f) const { return dt.is_recognizer(f); }
         bool is_accessor(expr * f) const { return dt.is_accessor(f); }
         bool is_update_field(expr * f) const { return dt.is_update_field(f); }
+        bool is_subterm_predicate(expr * f) const { return dt.is_subterm_predicate(f); }
 
         bool is_constructor(enode * n) const { return is_constructor(n->get_expr()); }
         bool is_recognizer(enode * n) const { return is_recognizer(n->get_expr()); }
         bool is_accessor(enode * n) const { return is_accessor(n->get_expr()); }
         bool is_update_field(enode * n) const { return dt.is_update_field(n->get_expr()); }
+        bool is_subterm_predicate(enode * n) const { return is_subterm_predicate(n->get_expr()); }
 
         bool is_datatype(expr* e) const { return dt.is_datatype(e->get_sort()); }
         bool is_datatype(enode* n) const { return is_datatype(n->get_expr()); }
@@ -118,10 +120,24 @@ namespace dt {
         void pop_core(unsigned n) override;
 
         enode * oc_get_cstor(enode * n) const;
+        // prefer n itself: explanations then do not depend on the other terms in the class of n
+        enode * get_constructor(enode * n) const { return is_constructor(n) ? n : oc_get_cstor(n); }
         bool occurs_check(enode * n);
         bool occurs_check_enter(enode * n);
         void occurs_check_explain(enode * top, enode * root);
         void explain_is_child(enode* parent, enode* child);
+
+        // a step of the search for the terms below a term, see is_below
+        struct subterm_step {
+            enode*   m_node;    // a term below the start of the search
+            enode*   m_from;    // constructor with argument m_node, or a subterm predicate (sub m_node t) that is true
+            unsigned m_parent;  // the step with the class of m_from, respectively of t
+        };
+        svector<subterm_step> m_subterm_steps;
+
+        bool is_below(enode* a, enode* b, bool use_predicates);
+        bool unfold_subterm(enode* n, enode* con);
+        sat::check_result check_subterms();
 
         void mk_split(theory_var v, bool is_final);
         void mk_enum_split(theory_var v);

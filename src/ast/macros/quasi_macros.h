@@ -53,7 +53,7 @@ class quasi_macros {
     bool quasi_macro_to_macro(quantifier * q, app * a, expr * t, quantifier_ref & macro);
 
     void find_occurrences(expr * e);
-    bool find_macros(unsigned n, expr * const * exprs);
+    bool find_macros(unsigned n, expr * const * exprs, expr_dependency * const * deps);
     bool find_macros(unsigned n, justified_expr const* expr);
     void apply_macros(expr_ref_vector & exprs, proof_ref_vector & prs, expr_dependency_ref_vector& deps);
     void apply_macros(unsigned n, justified_expr const* fmls, vector<justified_expr>& new_fmls);

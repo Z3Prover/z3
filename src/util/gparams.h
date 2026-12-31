@@ -63,6 +63,17 @@ public:
     */
     static std::string get_value(char const * name);
     static std::string get_value(symbol const & name);
+
+    /**
+       \brief Return true and store the value of the parameter in \c value if it was set
+       explicitly. The value can be passed back to \c set to restore it.
+    */
+    static bool get_explicit_value(char const * name, std::string & value);
+
+    /**
+       \brief Remove an explicitly set value, so that the parameter uses its default again.
+    */
+    static void unset(char const * name);
     
     /**
        \brief Register additional global parameters.
@@ -102,9 +113,24 @@ public:
         explicit global_registration(collect_descrs_t collect);
     };
 
+    /**
+       \brief Self-registration node for a function that checks the value of a module parameter
+       when it is set by gparams::set. The function throws an exception if the value is not valid;
+       the parameter is then not updated. The node is registered in the same way as the nodes above.
+    */
+    struct validator_registration {
+        typedef void (*validate_t)(char const * value);
+        char const * module_name;
+        char const * param_name;
+        validate_t validate;
+        validator_registration * next;
+        validator_registration(char const * module_name, char const * param_name, validate_t validate);
+    };
+
 private:
     static module_registration * g_module_registrations;
     static global_registration * g_global_registrations;
+    static validator_registration * g_validator_registrations;
 public:
 
     /**

@@ -224,9 +224,64 @@ static void test_row_farkas_coefficients() {
     std::cout << "bound propagation: " << bp.ibounds().size() << " implied bounds certified\n";
 }
 
+static void test_compound_row_equalities() {
+    struct equality_collector : farkas_explanation_collector {
+        vector<std::pair<lpvar, lpvar>> equalities;
+        explanation premises;
+        equality_collector(lar_solver& ls) : farkas_explanation_collector(ls) {}
+        bool add_eq(lpvar x, lpvar y, explanation const& ex, bool) {
+            equalities.push_back({x, y});
+            premises = ex;
+            return true;
+        }
+    };
+    for (bool same_coefficients : {false, true}) for (unsigned offset : {0u, 1u}) {
+        lar_solver ls;
+        lpvar x = ls.add_var(0, false);
+        lpvar y = ls.add_var(1, false);
+        lpvar z = ls.add_var(2, false);
+        lpvar d1 = ls.add_var(3, false);
+        lpvar d2 = ls.add_var(4, false);
+        vector<std::pair<mpq, lpvar>> coeffs;
+        coeffs.push_back({mpq(1), x});
+        coeffs.push_back({mpq(2), y});
+        coeffs.push_back({mpq(3), z});
+        coeffs.push_back({mpq(1), d1});
+        lpvar t1 = ls.add_term(coeffs, 5);
+        coeffs[0].first = mpq(same_coefficients ? 1 : 2);
+        coeffs.back().second = d2;
+        lpvar t2 = ls.add_term(coeffs, 6);
+        auto d1_ge = ls.add_var_bound(d1, GE, mpq(5));
+        auto d1_le = ls.add_var_bound(d1, LE, mpq(5));
+        auto d2_ge = ls.add_var_bound(d2, GE, mpq(5 + offset));
+        auto d2_le = ls.add_var_bound(d2, LE, mpq(5 + offset));
+        ENSURE(ls.find_feasible_solution() != lp_status::INFEASIBLE);
+        if (offset == 0)
+            ENSURE(ls.get_column_value(t1) == ls.get_column_value(t2));
+
+        equality_collector imp(ls);
+        std_vector<implied_bound> ibounds;
+        lp_bound_propagator<equality_collector> bp(imp, ibounds);
+        bp.init();
+        bp.cheap_eq_on_nbase(0);
+        ENSURE(!imp.equalities.empty() == (same_coefficients && offset == 0));
+        if (!imp.equalities.empty()) {
+            ENSURE(imp.equalities.size() == 1);
+            ENSURE(imp.equalities[0] == std::make_pair(t1, t2));
+            for (auto ci : {d1_ge, d1_le, d2_ge, d2_le}) {
+                bool found = false;
+                for (auto const& premise : imp.premises)
+                    found |= premise.ci() == ci;
+                ENSURE(found);
+            }
+        }
+    }
+}
+
 }  // namespace lp
 
 void tst_lp_bound_propagation() {
     lp::test_lazy_bound_explanations();
     lp::test_row_farkas_coefficients();
+    lp::test_compound_row_equalities();
 }

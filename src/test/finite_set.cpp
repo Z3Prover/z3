@@ -280,6 +280,92 @@ static void tst_finite_set_sort_size() {
     ENSURE(bv4_set_sz.size() == 65536); // 2^16 = 65536
 }
 
+// The merge of two sets and the memberships created after it must use the same class data.
+static void tst_finite_set_merged_members() {
+    char const* cases[] = {
+        "(assert (= (set.difference s (set.union u s)) (set.singleton z)))",
+        "(assert (= (set.intersect (set.difference s u) u) (set.singleton z)))",
+    };
+    for (char const* c : cases) {
+        Z3_config cfg = Z3_mk_config();
+        Z3_context ctx = Z3_mk_context(cfg);
+        Z3_del_config(cfg);
+        std::string spec = "(declare-const s (FiniteSet Int))(declare-const u (FiniteSet Int))(declare-const z Int)";
+        spec += c;
+        spec += "(check-sat)";
+        ENSURE(std::string(Z3_eval_smtlib2_string(ctx, spec.c_str())) == "unsat\n");
+        Z3_del_context(ctx);
+    }
+}
+
+// A range constrained by other set operations must contain every value between its bounds (#12456).
+static void tst_finite_set_range_interval() {
+    struct test_case {
+        char const* formula;
+        char const* expected;
+    };
+    test_case cases[] = {
+        {"(assert (= (set.range 1 3) (set.union (set.singleton 1) (set.singleton 3))))", "unsat\n"},
+        {"(assert (= (as set.empty (FiniteSet Int)) (set.difference (set.range 1 1002)"
+         " (set.union (set.singleton 1) (set.singleton 1002)))))", "unsat\n"},
+        {"(assert (set.subset (set.range 1 3) (set.union (set.singleton 1) (set.singleton 3))))", "unsat\n"},
+        {"(assert (= (set.filter (lambda ((x Int)) (and (< 499 x) (< x 501))) (set.range 1 1000))"
+         " (as set.empty (FiniteSet Int))))", "unsat\n"},
+        {"(declare-const a Int)"
+         "(assert (= (set.range a (+ a 2)) (set.union (set.singleton a) (set.singleton (+ a 2)))))", "unsat\n"},
+        {"(declare-const p Bool)"
+         "(assert (=> (not (= (set.range 1 3) (set.union (set.singleton 1) (set.singleton 3)))) (and p (not p))))",
+         "unsat\n"},
+        {"(assert (= (set.range 1 3) (set.union (set.singleton 1) (set.union (set.singleton 2) (set.singleton 3)))))",
+         "sat\n"},
+        {"(declare-const s (FiniteSet Int))"
+         "(assert (set.subset (set.range 1 5) s))(assert (not (set.in 6 s)))", "sat\n"},
+        {"(declare-const a Int)"
+         "(assert (= (set.range a (+ a 1)) (set.union (set.singleton a) (set.singleton (+ a 1)))))", "sat\n"},
+        // more values than one round adds
+        {"(declare-const s (FiniteSet Int))"
+         "(assert (set.subset (set.range 1 1500) s))(assert (not (set.in 1501 s)))", "sat\n"},
+        // a constrained range that is too wide to add its values
+        {"(declare-const s (FiniteSet Int))(assert (set.subset (set.range 1 10001) s))", "unknown\n"},
+        // a wide range that no other set operation constrains
+        {"(declare-const x Int)(assert (set.in x (set.range 1 1000000)))", "sat\n"},
+    };
+    for (auto const& c : cases) {
+        Z3_config cfg = Z3_mk_config();
+        Z3_context ctx = Z3_mk_context(cfg);
+        Z3_del_config(cfg);
+        std::string spec = c.formula;
+        spec += "(check-sat)";
+        std::string result = Z3_eval_smtlib2_string(ctx, spec.c_str());
+        if (result != c.expected)
+            std::cout << c.formula << "\n" << result;
+        ENSURE(result == c.expected);
+        Z3_del_context(ctx);
+    }
+}
+
+// Extensionality witnesses range over a two-element sort, so at most four sets are distinct.
+// The witness memberships must be relevant for their congruences to be checked.
+static void tst_finite_set_distinct_finite_domain() {
+    char const* sorts[] = { "C", "Bool", "(_ BitVec 1)" };
+    for (char const* s : sorts) {
+        for (unsigned n : {4u, 5u}) {
+            Z3_config cfg = Z3_mk_config();
+            Z3_context ctx = Z3_mk_context(cfg);
+            Z3_del_config(cfg);
+            std::string spec = "(declare-datatypes ((C 0)) (((a) (b))))";
+            std::string names;
+            for (unsigned i = 0; i < n; ++i) {
+                spec += "(declare-const s" + std::to_string(i) + " (FiniteSet " + s + "))";
+                names += " s" + std::to_string(i);
+            }
+            spec += "(assert (distinct" + names + "))(check-sat)";
+            ENSURE(std::string(Z3_eval_smtlib2_string(ctx, spec.c_str())) == (n == 4 ? "sat\n" : "unsat\n"));
+            Z3_del_context(ctx);
+        }
+    }
+}
+
 static void tst_finite_set_size_domain_bound() {
     Z3_config cfg = Z3_mk_config();
     Z3_context ctx = Z3_mk_context(cfg);
@@ -322,6 +408,94 @@ static void tst_finite_set_size_domain_bound() {
     }
     Z3_solver_dec_ref(ctx, solver);
     Z3_del_context(ctx);
+}
+
+static void tst_finite_set_size_combined_domain_bound() {
+    struct test_case {
+        char const* spec;
+        char const* expected;
+    };
+    test_case const cases[] = {
+        {
+            "(declare-const A (FiniteSet Bool))(declare-const B (FiniteSet Bool))"
+            "(assert (= (set.size A) 2))(assert (= (set.size B) 2))"
+            "(assert (= (set.size (set.intersect A B)) 0))(check-sat)",
+            "unsat\n"
+        },
+        {
+            "(declare-const A (FiniteSet Bool))(declare-const B (FiniteSet Bool))"
+            "(assert (= (set.size A) 2))(assert (= (set.size B) 2))"
+            "(assert (not (= A B)))(check-sat)",
+            "unsat\n"
+        },
+        {
+            "(declare-const A (FiniteSet Bool))(declare-const B (FiniteSet Bool))"
+            "(assert (= (set.size A) 2))(assert (= (set.size B) 2))"
+            "(assert (= (set.size (set.intersect A B)) 2))(check-sat)",
+            "sat\n"
+        },
+        {
+            "(declare-const A (FiniteSet (_ BitVec 1)))(declare-const B (FiniteSet (_ BitVec 1)))"
+            "(assert (= (set.size A) 2))(assert (= (set.size B) 2))"
+            "(assert (= (set.size (set.intersect A B)) 0))(check-sat)",
+            "unsat\n"
+        },
+        {
+            "(declare-const A (FiniteSet Bool))(declare-const B (FiniteSet Bool))(declare-const C (FiniteSet Bool))"
+            "(assert (= (set.size A) 1))(assert (= (set.size B) 1))(assert (= (set.size C) 1))"
+            "(assert (= (set.size (set.intersect A B)) 0))"
+            "(assert (= (set.size (set.intersect A C)) 0))"
+            "(assert (= (set.size (set.intersect B C)) 0))(check-sat)",
+            "unsat\n"
+        },
+        {
+            "(declare-const A (FiniteSet Bool))(declare-const B (FiniteSet Bool))(declare-const C (FiniteSet Bool))"
+            "(assert (= (set.size A) 1))(assert (= (set.size B) 1))(assert (= (set.size C) 1))"
+            "(assert (distinct A B C))(check-sat)",
+            "unsat\n"
+        },
+        {
+            "(declare-const A (FiniteSet Bool))(declare-const B (FiniteSet Bool))"
+            "(assert (= (set.size A) 1))(assert (= (set.size B) 1))"
+            "(assert (not (= A B)))(check-sat)",
+            "sat\n"
+        },
+        {
+            "(declare-datatype E ((e0) (e1) (e2)))"
+            "(declare-const A (FiniteSet E))(declare-const B (FiniteSet E))"
+            "(assert (= (set.size A) 2))(assert (= (set.size B) 2))"
+            "(assert (= (set.size (set.intersect A B)) 0))(check-sat)",
+            "unsat\n"
+        },
+        {
+            "(declare-datatype E ((e0) (e1) (e2)))"
+            "(declare-const A (FiniteSet E))(declare-const B (FiniteSet E))"
+            "(assert (= (set.size A) 2))(assert (= (set.size B) 2))"
+            "(assert (= (set.size (set.intersect A B)) 1))(check-sat)",
+            "sat\n"
+        },
+        {
+            "(declare-const A (FiniteSet Bool))(declare-const B (FiniteSet Bool))"
+            "(declare-const X (FiniteSet Int))"
+            "(assert (= (set.size A) 2))(assert (= (set.size B) 2))"
+            "(assert (= (set.size (set.intersect A B)) 2))"
+            "(assert (= (set.size X) 100))(check-sat)",
+            "sat\n"
+        },
+        {
+            "(declare-const A (FiniteSet Bool))(declare-const B (FiniteSet Bool))"
+            "(declare-const X (FiniteSet Int))"
+            "(assert (= (set.size A) 2))(assert (= (set.size B) 2))"
+            "(assert (= (set.size (set.intersect A B)) 0))"
+            "(assert (= (set.size X) 100))(check-sat)",
+            "unsat\n"
+        },
+    };
+    for (auto const& test : cases) {
+        Z3_context ctx = Z3_mk_context(nullptr);
+        ENSURE(std::string(Z3_eval_smtlib2_string(ctx, test.spec)) == test.expected);
+        Z3_del_context(ctx);
+    }
 }
 
 static void tst_finite_set_size_members() {
@@ -394,6 +568,27 @@ static void tst_finite_set_size_union_singletons() {
     Z3_del_config(cfg);
 }
 
+static void tst_seq_replace_all_finite_set_values() {
+    Z3_config cfg = Z3_mk_config();
+    Z3_context ctx = Z3_mk_context(cfg);
+    Z3_del_config(cfg);
+    Z3_solver solver = Z3_mk_solver(ctx);
+    Z3_solver_inc_ref(ctx, solver);
+    Z3_solver_from_string(ctx, solver, R"(
+        (define-sort S () (FiniteSet Int))
+        (define-fun a () S (set.union (set.singleton 1) (set.singleton 2)))
+        (define-fun b () S (set.union (set.singleton 2) (set.singleton 1)))
+        (define-fun empty () (Seq S) (as seq.empty (Seq S)))
+        (assert (distinct
+            (seq.replace_all (seq.unit a) (seq.unit b) empty)
+            empty))
+    )");
+    // a and b denote the same finite set, so replacing b in [a] yields [].
+    ENSURE(Z3_solver_check(ctx, solver) == Z3_L_FALSE);
+    Z3_solver_dec_ref(ctx, solver);
+    Z3_del_context(ctx);
+}
+
 static void tst_finite_set_size_regressions() {
     char const* cases[] = {
         "(declare-const A (FiniteSet Int))"
@@ -419,6 +614,45 @@ static void tst_finite_set_size_regressions() {
         Z3_solver_from_string(ctx, solver, cases[i]);
         ENSURE(Z3_solver_check(ctx, solver) == (i == 2 ? Z3_L_TRUE : Z3_L_FALSE));
     }
+
+    // #12279: a cardinality bound learned while A = B must not survive into a branch where A != B.
+    Z3_solver_reset(ctx, solver);
+    Z3_solver_from_string(ctx, solver,
+        "(declare-const A (FiniteSet Int))(declare-const B (FiniteSet Int))"
+        "(declare-const x Int)(declare-const y Int)(declare-const b Bool)"
+        "(assert (set.in x A))(assert (set.in y B))(assert (distinct x y))"
+        "(assert (= (set.size A) 1))(assert (= (set.size B) 1))"
+        "(assert (or (and b (= A B)) (and (not b) (distinct A B))))");
+    ENSURE(Z3_solver_check(ctx, solver) == Z3_L_TRUE);
+    Z3_solver_push(ctx, solver);
+    Z3_solver_from_string(ctx, solver, "(assert b)");
+    ENSURE(Z3_solver_check(ctx, solver) == Z3_L_FALSE);
+    Z3_solver_pop(ctx, solver, 1);
+    ENSURE(Z3_solver_check(ctx, solver) == Z3_L_TRUE);
+
+    // A single member already bounds the size from below.
+    Z3_solver_reset(ctx, solver);
+    Z3_solver_from_string(ctx, solver,
+        "(declare-const x Int)(declare-const y Int)"
+        "(declare-const A (FiniteSet Int))(declare-const B (FiniteSet Int))"
+        "(assert (set.in x A))(assert (set.in y B))"
+        "(assert (= (+ (set.size A) (set.size B)) (+ 1 (set.size (set.intersect A B)))))");
+    ENSURE(Z3_solver_check(ctx, solver) == Z3_L_TRUE);
+    for (auto constraint : { "(assert (distinct x y))", "(assert (< x y))" }) {
+        Z3_solver_push(ctx, solver);
+        Z3_solver_from_string(ctx, solver, constraint);
+        ENSURE(Z3_solver_check(ctx, solver) == Z3_L_FALSE);
+        Z3_solver_pop(ctx, solver, 1);
+        ENSURE(Z3_solver_check(ctx, solver) == Z3_L_TRUE);
+    }
+
+    Z3_solver_reset(ctx, solver);
+    Z3_solver_from_string(ctx, solver,
+        "(declare-const A (FiniteSet Int))(declare-const B (FiniteSet Int))"
+        "(declare-const x Int)(declare-const y Int)"
+        "(assert (set.in x A))(assert (set.in y B))(assert (distinct x y))"
+        "(assert (= (set.size A) 1))(assert (= (set.size B) 1))(assert (distinct A B))");
+    ENSURE(Z3_solver_check(ctx, solver) == Z3_L_TRUE);
     for (unsigned relevancy = 0; relevancy <= 2; ++relevancy) {
         Z3_config cfg = Z3_mk_config();
         Z3_context ctx = Z3_mk_context(cfg);
@@ -440,6 +674,140 @@ static void tst_finite_set_size_regressions() {
     }
     Z3_solver_dec_ref(ctx, solver);
     Z3_del_context(ctx);
+}
+
+static void tst_finite_set_size_incremental() {
+    struct test_case {
+        char const* spec;
+        char const* expected;
+    };
+    test_case const cases[] = {
+        {
+            "(push 1)"
+            "(declare-const C (FiniteSet Int))(assert (= (set.size C) 1))(check-sat)"
+            "(declare-const A (FiniteSet Int))(declare-const B (FiniteSet Int))"
+            "(assert (= (set.size A) 2))(assert (= (set.size B) 2))"
+            "(assert (= (set.size (set.union A B)) 2))(assert (= (set.size (set.intersect A B)) 1))"
+            "(check-sat)",
+            "sat\nunsat\n"
+        },
+        {
+            "(push 1)"
+            "(declare-const C (FiniteSet Int))(assert (= (set.size C) 1))(check-sat)"
+            "(declare-const A (FiniteSet Int))(declare-const B (FiniteSet Int))"
+            "(assert (= (set.size A) 100))(assert (= (set.size B) 100))"
+            "(assert (= (set.size (set.union A B)) 100))(assert (= (set.size (set.intersect A B)) 0))"
+            "(check-sat)",
+            "sat\nunsat\n"
+        },
+        {
+            "(push 1)"
+            "(declare-const A (FiniteSet Int))(declare-const B (FiniteSet Int))"
+            "(assert (= (set.size A) 100))(assert (= (set.size B) 100))"
+            "(assert (= (set.size (set.union A B)) 100))(check-sat)"
+            "(assert (not (= A B)))(check-sat)",
+            "sat\nunsat\n"
+        },
+        {
+            "(push 1)"
+            "(declare-const A (FiniteSet Int))(declare-const B (FiniteSet Int))"
+            "(assert (= (set.size A) 1))(assert (= (set.size B) 1))"
+            "(assert (= (set.size (set.union A B)) 2))(check-sat)"
+            "(assert (= A B))(check-sat)",
+            "sat\nunsat\n"
+        },
+        {
+            "(push 1)"
+            "(declare-const A (FiniteSet Int))(declare-const B (FiniteSet Int))"
+            "(assert (= (set.size (set.union A B)) 2))(check-sat)"
+            "(assert (= (set.size A) 5))(check-sat)",
+            "sat\nunsat\n"
+        },
+        {
+            "(push 1)"
+            "(declare-const A (FiniteSet Int))(declare-const B (FiniteSet Int))"
+            "(assert (= (set.size A) 1))(assert (= (set.size B) 1))"
+            "(assert (= (set.size (set.union A B)) 1))(check-sat)"
+            "(assert (set.in 1 A))(assert (not (set.in 1 B)))(check-sat)",
+            "sat\nunsat\n"
+        },
+        {
+            "(push 1)"
+            "(declare-const C (FiniteSet Int))(assert (= (set.size C) 1))(check-sat)"
+            "(declare-const A (FiniteSet Int))(declare-const B (FiniteSet Int))"
+            "(assert (= (set.size A) 2))(assert (= (set.size B) 2))"
+            "(assert (= (set.size (set.union A B)) 3))(check-sat)"
+            "(push 1)(assert (= (set.size (set.intersect A B)) 0))(check-sat)(pop 1)"
+            "(assert (= (set.size (set.intersect A B)) 1))(check-sat)",
+            "sat\nsat\nunsat\nsat\n"
+        },
+        // a set with a size constraint is an element of another set
+        {
+            "(declare-const A (FiniteSet Int))(declare-const S (FiniteSet (FiniteSet Int)))"
+            "(assert (= (set.size A) 1))(assert (set.in A S))(check-sat)",
+            "sat\n"
+        },
+        {
+            "(push 1)"
+            "(declare-const A (FiniteSet Int))(declare-const S (FiniteSet (FiniteSet Int)))"
+            "(assert (= (set.size A) 1))(check-sat)(assert (set.in A S))(check-sat)"
+            "(assert (= (set.size S) 0))(check-sat)",
+            "sat\nsat\nunsat\n"
+        },
+    };
+    for (auto const& test : cases) {
+        Z3_context ctx = Z3_mk_context(nullptr);
+        ENSURE(std::string(Z3_eval_smtlib2_string(ctx, test.spec)) == test.expected);
+        Z3_del_context(ctx);
+    }
+}
+
+// A size lemma that was learned while x = y must not be used when x != y.
+static void tst_finite_set_size_element_eq() {
+    for (char const* sort : { "Int", "String", "(_ BitVec 8)" }) {
+        std::string spec = std::string("(define-sort T () ") + sort + ")"
+            "(declare-const s (FiniteSet T))(declare-const x T)(declare-const y T)(declare-const p Bool)"
+            "(assert (set.in x s))(assert (or (= x y) p))"
+            "(assert (distinct 0 (set.size (set.difference (set.singleton y) s))))(check-sat)";
+        Z3_context ctx = Z3_mk_context(nullptr);
+        ENSURE(std::string(Z3_eval_smtlib2_string(ctx, spec.c_str())) == "sat\n");
+        Z3_del_context(ctx);
+    }
+}
+
+static void tst_finite_set_size_relevancy() {
+    char const* cases[] = {
+        "(declare-const g Bool)(declare-const A (FiniteSet Bool))"
+        "(assert (=> g (= (set.size A) 3)))",
+        "(declare-const g Bool)(declare-const A (FiniteSet Int))"
+        "(assert (or g (= (set.size A) 3)))",
+        "(declare-const g Bool)(declare-const A (FiniteSet Bool))"
+        "(assert (ite g (= (set.size A) 3) true))",
+        "(declare-const g Bool)(declare-const A (FiniteSet Bool))"
+        "(declare-const B (FiniteSet Bool))"
+        "(assert (= (set.size B) 1))"
+        "(assert (=> g (= (set.size A) 3)))",
+    };
+    for (unsigned relevancy = 0; relevancy <= 2; ++relevancy) {
+        for (auto spec : cases) {
+            Z3_config cfg = Z3_mk_config();
+            Z3_context ctx = Z3_mk_context(cfg);
+            Z3_del_config(cfg);
+            std::string input = "(set-option :smt.relevancy " + std::to_string(relevancy) + ")"
+                + spec + "(check-sat)";
+            ENSURE(std::string(Z3_eval_smtlib2_string(ctx, input.c_str())) == "sat\n");
+            Z3_del_context(ctx);
+        }
+        Z3_config cfg = Z3_mk_config();
+        Z3_context ctx = Z3_mk_context(cfg);
+        Z3_del_config(cfg);
+        std::string input = "(set-option :smt.relevancy " + std::to_string(relevancy) + ")"
+            "(declare-const g Bool)(declare-const A (FiniteSet Bool))"
+            "(assert (=> g (= (set.size A) 3)))"
+            "(check-sat)(push)(assert g)(check-sat)(pop)(check-sat)";
+        ENSURE(std::string(Z3_eval_smtlib2_string(ctx, input.c_str())) == "sat\nunsat\nsat\n");
+        Z3_del_context(ctx);
+    }
 }
 
 static void tst_finite_set_quantified_membership() {
@@ -696,8 +1064,10 @@ static void tst_finite_set_lambda_predicates(bool reuse_witness) {
     Z3_ast zero = Z3_mk_int(ctx, 0, int_sort);
     Z3_ast negative = Z3_mk_lt(ctx, variable, zero);
     Z3_ast complement = Z3_mk_lambda(ctx, 1, &int_sort, &name, negative);
-    Z3_ast lhs = Z3_mk_array_default(ctx, predicate);
-    Z3_ast rhs = Z3_mk_array_default(ctx, complement);
+    // Compare pointwise: array defaults of lambdas over Int are unconstrained.
+    Z3_ast k = Z3_mk_const(ctx, Z3_mk_string_symbol(ctx, "k"), int_sort);
+    Z3_ast lhs = Z3_mk_select(ctx, predicate, k);
+    Z3_ast rhs = Z3_mk_select(ctx, complement, k);
     Z3_solver_push(ctx, solver);
     Z3_solver_assert(ctx, solver, Z3_mk_eq(ctx, lhs, rhs));
     ENSURE(Z3_solver_check(ctx, solver) == Z3_L_FALSE);
@@ -862,7 +1232,7 @@ static void tst_finite_set_simplify() {
 }
 
 static void tst_finite_set_rewriter_state(bool proofs) {
-    ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+    ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
     reg_decl_plugins(m);
     finite_set_util fs(m);
     arith_util arith(m);
@@ -957,11 +1327,19 @@ void tst_finite_set() {
     tst_finite_set_is_value();
     tst_finite_set_is_fully_interp();
     tst_finite_set_sort_size();
+    tst_finite_set_merged_members();
+    tst_finite_set_range_interval();
+    tst_finite_set_distinct_finite_domain();
     tst_finite_set_size_domain_bound();
+    tst_finite_set_size_combined_domain_bound();
     tst_finite_set_size_members();
     tst_finite_set_size_three_members();
     tst_finite_set_size_union_singletons();
+    tst_finite_set_size_relevancy();
+    tst_finite_set_size_incremental();
+    tst_finite_set_size_element_eq();
     tst_finite_set_size_regressions();
+    tst_seq_replace_all_finite_set_values();
     tst_finite_set_quantified_membership();
     tst_finite_set_lambda_filter();
     tst_finite_set_lambda_predicates(false);

@@ -1,0 +1,13 @@
+{
+ "rule": "asserted",
+ "description": "an exclusive or asserted with both sides true",
+ "expect": {
+  "scripts": {
+   "atom over Bool": "ACCEPT",
+   "xor": "ACCEPT"
+  },
+  "verified": {
+   "atom over Bool": "ACCEPT"
+  }
+ }
+}

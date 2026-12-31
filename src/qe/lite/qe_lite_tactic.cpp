@@ -40,11 +40,12 @@ Revision History:
 
 namespace qel {
 
-    bool occurs_var(unsigned idx, expr* e) {
+    // mark: expressions known to not contain idx. Can be reused between calls with
+    // the same idx, provided that all the previous calls returned false.
+    bool occurs_var(unsigned idx, expr* e, ast_mark& mark) {
         if (is_ground(e)) return false;
         ptr_buffer<expr> todo;
         todo.push_back(e);
-        ast_mark mark;
         while (!todo.empty()) {
             expr* e = todo.back();
             todo.pop_back();
@@ -59,10 +60,16 @@ namespace qel {
             }
             else if (is_quantifier(e)) {
                 quantifier* q = to_quantifier(e);
-                if (occurs_var(idx + q->get_num_decls(), q->get_expr())) return true;
+                ast_mark body_mark; // idx is different inside the quantifier
+                if (occurs_var(idx + q->get_num_decls(), q->get_expr(), body_mark)) return true;
             }
         }
         return false;
+    }
+
+    bool occurs_var(unsigned idx, expr* e) {
+        ast_mark mark;
+        return occurs_var(idx, e, mark);
     }
 
     class eq_der {
@@ -753,7 +760,7 @@ namespace qel {
         ast_manager&             m;
         array_util               a;
         is_variable_proc*        m_is_variable;
-        ptr_vector<expr>         m_todo;
+        used_vars                m_used_vars;
         expr_mark                m_visited;
 
         bool is_variable(expr * e) const {
@@ -761,7 +768,8 @@ namespace qel {
         }
 
         void mark_all(expr* e) {
-            for_each_expr(*this, m_visited, e);
+            // Collect free variable indices relative to the enclosing binder.
+            m_used_vars.process(e);
         }
 
         void mark_all(expr_ref_vector const& fmls, unsigned j) {
@@ -792,12 +800,12 @@ namespace qel {
                 if (!is_variable(A)) {
                     return false;
                 }
-                m_visited.reset();
+                m_used_vars.reset();
                 for (unsigned j = 1; j < a1->get_num_args(); ++j) {
                     mark_all(a1->get_arg(j));
                 }
                 mark_all(e2);
-                if (m_visited.is_marked(A)) {
+                if (m_used_vars.contains(to_var(A)->get_idx())) {
                     return false;
                 }
                 ptr_vector<expr> args;
@@ -845,6 +853,7 @@ namespace qel {
                     to_app(a1)->get_num_args() == to_app(a2)->get_num_args()) {
                     expr* e1 = to_app(a1)->get_arg(0);
                     expr* e2 = to_app(a2)->get_arg(0);
+                    m_used_vars.reset();
                     m_visited.reset();
                     mark_all(conjs, i);
                     mark_all(e1);
@@ -858,9 +867,13 @@ namespace qel {
                         if (x != y) {
                             return false;
                         }
+                        if (m_used_vars.contains(to_var(x)->get_idx())) {
+                            return false;
+                        }
                         if (m_visited.is_marked(x)) {
                             return false;
                         }
+                        m_visited.mark(x, true);
                     }
                     conjs[i] = m.mk_not(m.mk_eq(e1, e2));
                     return true;
@@ -884,8 +897,6 @@ namespace qel {
                 solve_neq_select(fmls, i, fmls[i].get());
             }
         }
-
-        void operator()(expr* e) {}
 
         void set_is_variable_proc(is_variable_proc& proc) { m_is_variable = &proc;}
 
@@ -1136,8 +1147,8 @@ namespace fm {
             m.dec_ref(c->m_dep);
             m_sub_todo.erase(*c);
             m_id_gen.recycle(c->m_id);
-            c->~constraint();
             unsigned sz = constraint::get_obj_size(c->m_num_lits, c->m_num_vars);
+            c->~constraint();
             m_allocator.deallocate(sz, c);
         }
 
@@ -2225,6 +2236,11 @@ class qe_lite::impl {
                                expr * const * new_no_patterns,
                                expr_ref & result,
                                proof_ref & result_pr) {
+            if (m_imp.try_expand_datatype_singleton(q, new_body, result)) {
+                if (m.proofs_enabled())
+                    result_pr = m.mk_rewrite(q, result);
+                return true;
+            }
             result = new_body;
             if (is_forall(q)) {
                 result = m.mk_not(result);
@@ -2269,6 +2285,36 @@ class qe_lite::impl {
         }
     };
 
+    bool try_expand_datatype_singleton(quantifier* q, expr* body, expr_ref& result) {
+        expr* lhs = nullptr, *rhs = nullptr;
+        if (!is_forall(q) || q->get_num_decls() != 1 || q->get_num_patterns() ||
+            q->get_num_no_patterns() || !m.is_eq(body, lhs, rhs))
+            return false;
+        if (!is_var(lhs))
+            std::swap(lhs, rhs);
+        if (!is_var(lhs) || to_var(lhs)->get_idx() != 0 || !is_ground(rhs))
+            return false;
+
+        sort* s = q->get_decl_sort(0);
+        datatype_util dt(m);
+        if (!dt.is_datatype(s) || !dt.is_declared(s) || m.is_fully_interp(s) ||
+            dt.is_recursive(s) || dt.get_datatype_num_constructors(s) != 1)
+            return false;
+
+        // A single-constructor datatype is a singleton exactly when each field sort is a singleton.
+        func_decl* ctor = dt.get_datatype_constructors(s)->get(0);
+        expr_ref_vector fields(m);
+        for (func_decl* acc : *dt.get_constructor_accessors(ctor)) {
+            sort* field = acc->get_range();
+            symbol name = acc->get_name();
+            expr_ref value(m.mk_app(acc, rhs), m);
+            expr_ref eq(m.mk_eq(m.mk_var(0, field), value), m);
+            fields.push_back(m.mk_forall(1, &field, &name, eq, q->get_weight(), q->get_qid(), q->get_skid()));
+        }
+        result = m.mk_and(fields);
+        return true;
+    }
+
     class elim_star : public rewriter_tpl<elim_cfg> {
         elim_cfg m_cfg;
     public:
@@ -2300,9 +2346,16 @@ private:
         return width >= 32 || num_forbidden < (1u << width);
     }
 
-    bool collect_negative_equalities(expr* e, unsigned index, bool positive, obj_hashtable<app>& equalities) {
+    bool collect_negative_equalities(expr* e, unsigned index, bool positive, obj_hashtable<app>& equalities,
+                                     ast_mark (&visited)[2], ast_mark& no_var) {
         if (is_ground(e))
             return true;
+        // e may be a DAG; visit each expression once per polarity.
+        // We stop as soon as a call returns false.
+        if (visited[positive].is_marked(e))
+            return true;
+        visited[positive].mark(e, true);
+        tactic::checkpoint(m);
         if (is_var(e))
             return to_var(e)->get_idx() != index;
         if (is_quantifier(e)) {
@@ -2314,10 +2367,10 @@ private:
         app* a = to_app(e);
         expr* arg = nullptr;
         if (m.is_not(a, arg))
-            return collect_negative_equalities(arg, index, !positive, equalities);
+            return collect_negative_equalities(arg, index, !positive, equalities, visited, no_var);
         if (m.is_and(a) || m.is_or(a)) {
             for (expr* arg : *a)
-                if (!collect_negative_equalities(arg, index, positive, equalities))
+                if (!collect_negative_equalities(arg, index, positive, equalities, visited, no_var))
                     return false;
             return true;
         }
@@ -2328,13 +2381,13 @@ private:
             bool rhs_is_var = is_var(rhs) && to_var(rhs)->get_idx() == index;
             if (lhs_is_var != rhs_is_var) {
                 expr* value = lhs_is_var ? rhs : lhs;
-                if (!positive && !qel::occurs_var(index, value)) {
-                    equalities.insert(a);
-                    return true;
-                }
+                if (positive || qel::occurs_var(index, value, no_var))
+                    return false;
+                equalities.insert(a);
+                return true;
             }
         }
-        return !qel::occurs_var(index, e);
+        return !qel::occurs_var(index, e, no_var);
     }
 
     bool eliminate_diseq_vars(quantifier* q, expr_ref& body) {
@@ -2342,7 +2395,8 @@ private:
         bool changed = false;
         for (unsigned i = 0; i < q->get_num_decls(); ++i) {
             obj_hashtable<app> equalities;
-            if (collect_negative_equalities(body, i, true, equalities) &&
+            ast_mark visited[2], no_var;
+            if (collect_negative_equalities(body, i, true, equalities, visited, no_var) &&
                 !equalities.empty() &&
                 has_fresh_value(q->get_decl_sort(q->get_num_decls() - i - 1), equalities.size())) {
                 for (app* eq : equalities)

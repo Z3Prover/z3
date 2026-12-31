@@ -1,7 +1,18 @@
 name = "z3_proofs"
 version = "0.1.0"
-defaultTargets = ["Z3Proofs"]
+defaultTargets = ["Z3Proofs", "Z3SeqProofs"]
 moreLeanArgs = ["--trust=0", "-DwarningAsError=true", "--memory=8192"]
 
 [[lean_lib]]
 name = "Z3Proofs"
+
+[[lean_lib]]
+name = "Z3SeqProofs"
+
+[[lean_lib]]
+name = "Z3Checker"
+precompileModules = true
+
+[[lean_exe]]
+name = "z3check"
+root = "Z3Checker.Main"

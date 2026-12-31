@@ -1,0 +1,9 @@
+{
+ "rule": "symm",
+ "description": "Congruence of a unary predicate, flipping the resulting equivalence.",
+ "expect": {
+  "scripts": {
+   "equivalence": "ACCEPT"
+  }
+ }
+}

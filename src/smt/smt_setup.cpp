@@ -33,7 +33,7 @@ Revision History:
 #include "smt/theory_dummy.h"
 #include "smt/theory_dl.h"
 #include "smt/theory_seq_empty.h"
-#include "smt/theory_seq.h"
+#include "smt/theory_nseq.h"
 #include "smt/theory_char.h"
 #include "smt/theory_special_relations.h"
 #include "smt/theory_sls.h"
@@ -50,7 +50,8 @@ namespace smt {
         m_context(c),
         m_manager(c.get_manager()),
         m_params(params),
-        m_already_configured(false) {
+        m_already_configured(false),
+        m_setup_failed(false) {
     }
 
     void setup::operator()(config_mode cm) {
@@ -62,22 +63,53 @@ namespace smt {
         //    m_params.m_model_compact = false;
         // }
         TRACE(setup, tout << "configuring logical context, logic: " << m_logic << " " << cm << "\n";);
-        
-        m_already_configured = true;
-        
-        switch (cm) {
-        case CFG_BASIC: setup_unknown(); break;
-        case CFG_LOGIC: setup_default(); break;
-        case CFG_AUTO:  setup_auto_config(); break;
-        }
-        setup_card();
-        setup_sls();
 
+        if (m_setup_failed)
+            throw default_exception("the logical context cannot be configured because an earlier configuration failed, use a new solver");
+
+        // reject invalid parameters before theories are registered.
+        validate_params();
+
+        // a failed setup restores the parameters and leaves the context unconfigured.
+        smt_params saved_params(m_params);
+        unsigned num_theories = m_context.theories().size();
+        m_already_configured = true;
+
+        try {
+            switch (cm) {
+            case CFG_BASIC: setup_unknown(); break;
+            case CFG_LOGIC: setup_default(); break;
+            case CFG_AUTO:  setup_auto_config(); break;
+            }
+            setup_card();
+            setup_sls();
+        }
+        catch (...) {
+            m_already_configured = false;
+            m_params = saved_params;
+            // Theories cannot be unregistered. A context that registered some of them is not
+            // configured again: a later setup would keep them, with the parameters of this one.
+            if (m_context.theories().size() != num_theories)
+                m_setup_failed = true;
+            throw;
+        }
+    }
+
+    void setup::validate_params() const {
+        m_params.validate_string_solver(m_params.m_string_solver);
+        if (m_params.m_array_mode == AR_MODEL_BASED)
+            throw default_exception("The model-based array theory solver is deprecated");
     }
 
     void setup::setup_ff() {
         setup_bv();
         m_context.register_plugin(alloc(theory_ff, m_context));
+    }
+
+    // NB. setup_QF_DT registers datatypes, bit-vectors and recursive functions only. 
+    static bool has_non_datatype_theory(static_features const& st) {
+        return st.m_has_fpa || st.m_has_arrays || st.m_has_int || st.m_has_real ||
+               st.m_has_str || st.m_has_seq_non_str || st.m_has_ff || st.m_has_sr;
     }
 
     void setup::setup_default() {
@@ -109,8 +141,6 @@ namespace smt {
             setup_QF_AUFBV();
         else if (m_logic == "QF_UFBV")
             setup_QF_AUFBV();
-        else if (m_logic == "QF_BVRE")
-            setup_QF_BVRE();
         else if (m_logic == "AUFLIA")
             setup_AUFLIA();
         else if (m_logic == "AUFLIRA")
@@ -139,10 +169,10 @@ namespace smt {
             setup_QF_FP();
         else if (m_logic == "QF_FPBV" || m_logic == "QF_BVFP")
             setup_QF_FPBV();
-        else if (m_logic == "QF_S" || m_logic == "QF_SLIA")
+        else if (m_logic == "QF_S")
             setup_QF_S();
-        else if (m_logic == "QF_DT")
-            setup_QF_DT();
+        else if (m_logic == "QF_DT") 
+             setup_QF_DT();        
         else if (m_logic == "QF_FF" || m_logic == "QF_FFA")
             setup_ff();
         else
@@ -167,6 +197,12 @@ namespace smt {
             st.collect(fmls.size(), fmls.data());
             TRACE(setup, st.display_primitive(tout););
             IF_VERBOSE(1000, st.display_primitive(verbose_stream()););
+            // Labels are only eliminated by NNF preprocessing, which several logic
+            // configurations disable; keep it enabled by using the configuration for ALL.
+            if (st.m_has_labels) {
+                setup_unknown();
+                return;
+            }
             if (m_logic == "QF_UF") 
                 setup_QF_UF(st);
             else if (m_logic == "QF_RDL")
@@ -185,11 +221,9 @@ namespace smt {
                 setup_QF_UFLRA();
             else if (m_logic == "QF_AX")
                 setup_QF_AX(st);
-            else if (m_logic == "QF_BVRE")
-                 setup_QF_BVRE();
             else if (m_logic == "QF_AUFLIA")
                 setup_QF_AUFLIA(st);
-            else if (m_logic == "QF_S" || m_logic == "QF_SLIA")
+            else if (m_logic == "QF_S")
                 setup_QF_S();
             else if (m_logic == "AUFLIA")
                 setup_AUFLIA(st);
@@ -211,8 +245,12 @@ namespace smt {
                 setup_AUFLIRA();
             else if (m_logic == "UFNIA")
                 setup_UFNIA();
-            else if (m_logic == "QF_DT")
-                setup_QF_DT();
+            else if (m_logic == "QF_DT") {
+                if (has_non_datatype_theory(st))
+                    setup_unknown();
+                else
+                    setup_QF_DT();
+            }
             else if (m_logic == "LRA")
                 setup_LRA();
             else if (m_logic == "QF_FF" || m_logic == "QF_FFA")
@@ -233,14 +271,9 @@ namespace smt {
 
     void setup::setup_QF_DT() {
         setup_QF_UF();
+        setup_QF_BV();
         setup_datatypes();
         setup_recfuns();
-    }
-
-    void setup::setup_QF_BVRE() {
-        setup_QF_BV();
-        setup_QF_LIA();
-        setup_seq();
     }
 
     void setup::setup_QF_UF(static_features const & st) {        
@@ -266,6 +299,7 @@ namespace smt {
     static bool is_diff_logic(static_features const & st) {
         return 
             is_in_diff_logic(st) && 
+            st.m_num_non_linear == 0 &&
             (st.m_num_diff_ineqs > 0 || st.m_num_diff_eqs > 0 || st.m_num_diff_terms > 0)
             ;
     }
@@ -407,7 +441,7 @@ namespace smt {
         if (st.m_num_uninterpreted_functions == 0) {
             m_params.m_arith_eq2ineq        = true;
             m_params.m_arith_propagate_eqs  = false;
-            if (st.is_dense()) {
+            if (!m_params.m_arith_auto_config_simplex && st.is_dense()) {
                 m_params.m_arith_small_lemma_size = 128;
                 m_params.m_lemma_gc_half          = true;
                 m_params.m_restart_strategy       = RS_GEOMETRIC;
@@ -463,6 +497,9 @@ namespace smt {
         TRACE(setup, tout << "QF_LIA setup\n";);
         m_params.setup_QF_LIA(st);
         setup_lra_arith();
+        // Tactics such as eq2bv can introduce bit-vectors into an LIA goal.
+        if (st.m_has_bv)
+            setup_bv();
     }
 
     void setup::setup_QF_UFLIA() {
@@ -517,6 +554,8 @@ namespace smt {
         m_params.setup_QF_AUFLIA(st);
         setup_i_arith();
         setup_arrays();
+        if (st.m_has_bv)
+            setup_bv();
     }
 
     void setup::setup_AUFLIA(bool simple_array) {
@@ -573,25 +612,17 @@ namespace smt {
     }
 
     void setup::setup_QF_S() {
-        if (m_params.m_string_solver == "seq") {
+        if (m_params.m_string_solver == "seq" || m_params.m_string_solver == "nseq" ||
+            m_params.m_string_solver == "auto") {
+            // Sequence axioms can introduce arithmetic and bit-vector terms.
             setup_unknown();
         }
-        else if (m_params.m_string_solver == "char") {
-            setup_QF_BV();
-            setup_char();
-        }
-        else if (m_params.m_string_solver == "auto") {
-            setup_unknown();
-        }
- 
         else if (m_params.m_string_solver == "empty") {
-            setup_seq();
-        }
-        else if (m_params.m_string_solver == "none") {
-            // don't register any solver.
+            setup_seq_empty();
         }
         else {
-            throw default_exception("invalid parameter for smt.string_solver, valid options are 'seq', 'auto'");
+            // don't register any solver.
+            SASSERT(m_params.m_string_solver == "none");
         }
         // m_params.m_phase_selection = PS_ALWAYS_TRUE;
     }
@@ -640,7 +671,9 @@ namespace smt {
         bool fixnum = st.arith_k_sum_is_small() && m_params.m_arith_fixnum;
         bool int_only = !st.m_has_rational && !st.m_has_real && m_params.m_arith_int_only;
         auto mode = m_params.m_arith_mode;
-        if (m_logic == "QF_LIA") {
+        if (m_logic == "QF_LIA" ||
+            (m_params.m_arith_auto_config_simplex &&
+             (mode == arith_solver_id::AS_DIFF_LOGIC || mode == arith_solver_id::AS_DENSE_DIFF_LOGIC))) {
             mode = arith_solver_id::AS_NEW_ARITH;
         }
         switch(mode) {
@@ -711,7 +744,8 @@ namespace smt {
         switch (m_params.m_bv_solver) {
         case 2:
             m_context.register_plugin(alloc(smt::theory_intblast, m_context));
-            setup_lra_arith();
+            if (!m_context.get_theory(m_manager.mk_family_id("arith")))
+                setup_lra_arith();
             return;
         default:
             break;
@@ -735,8 +769,8 @@ namespace smt {
             m_context.register_plugin(alloc(smt::theory_array, m_context));
             break;
         case AR_MODEL_BASED:
-             throw default_exception("The model-based array theory solver is deprecated");
-            break;
+            // rejected by validate_params before any theory is registered
+            throw default_exception("The model-based array theory solver is deprecated");
         case AR_FULL:
             m_context.register_plugin(alloc(smt::theory_array_full, m_context));
             break;
@@ -760,20 +794,16 @@ namespace smt {
 
     void setup::setup_seq_str(static_features const & st) {
         // check params for what to do here when it's ambiguous
-        if (m_params.m_string_solver == "seq") {
-            setup_seq();
-        } 
+        if (m_params.m_string_solver == "seq" || m_params.m_string_solver == "nseq" ||
+            m_params.m_string_solver == "auto") {
+            setup_nseq();
+        }
         else if (m_params.m_string_solver == "empty") {
-            setup_seq();
+            setup_seq_empty();
         }
-        else if (m_params.m_string_solver == "none") {
-            // don't register any solver.
-        }
-        else if (m_params.m_string_solver == "auto") {            
-                setup_seq();
-        } 
         else {
-            throw default_exception("invalid parameter for smt.string_solver, valid options are 'seq', 'auto'");
+            // don't register any solver.
+            SASSERT(m_params.m_string_solver == "none");
         }
     }
 
@@ -791,8 +821,13 @@ namespace smt {
         m_context.register_plugin(alloc(theory_fpa, m_context));
     }
 
-    void setup::setup_seq() {
-        m_context.register_plugin(alloc(smt::theory_seq, m_context));
+    void setup::setup_seq_empty() {
+        m_context.register_plugin(alloc(smt::theory_seq_empty, m_context));
+        setup_char();
+    }
+
+    void setup::setup_nseq() {
+        m_context.register_plugin(alloc(smt::theory_nseq, m_context));
         setup_char();
     }
 

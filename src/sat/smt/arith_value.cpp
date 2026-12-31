@@ -39,6 +39,27 @@ namespace arith {
         return n && as->get_value(n, _val) && a.is_numeral(_val, val);
     }
 
+    bool arith_value::get_bound(expr* e, rational& value, bool& strict, bool lower) {
+        init();
+        enode* n = s.get_enode(e);
+        if (!as || !n)
+            return false;
+        bool found = false;
+        for (enode* sibling : euf::enode_class(n)) {
+            rational candidate;
+            bool candidate_strict;
+            if (!as->get_bound(sibling, candidate, candidate_strict, lower))
+                continue;
+            if (!found || (lower ? candidate > value : candidate < value) ||
+                (candidate == value && candidate_strict)) {
+                value = candidate;
+                strict = candidate_strict;
+            }
+            found = true;
+        }
+        return found;
+    }
+
 #if 0
     bool arith_value::get_lo_equiv(expr* e, rational& lo, bool& is_strict) {
         if (!s.get_enode(e))

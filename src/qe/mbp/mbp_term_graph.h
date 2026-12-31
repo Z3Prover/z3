@@ -24,6 +24,7 @@ Notes:
 --*/
 #pragma once
 
+#include "ast/array_decl_plugin.h"
 #include "ast/ast.h"
 #include "ast/expr_functors.h"
 #include "ast/is_variable_test.h"
@@ -83,6 +84,7 @@ class term_graph {
         bool operator()(term const *a, term const *b) const;
     };
     ast_manager &           m;
+    array_util              m_array_util;
     ptr_vector<term>        m_terms;
     expr_ref_vector         m_lits;
     u_map<term*>            m_app2term;

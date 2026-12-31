@@ -1,0 +1,5 @@
+{
+ "rule": "lemma",
+ "description": "Discharge a guard over a direct datatype conflict between nullary and binary constructors.",
+ "expect": {}
+}

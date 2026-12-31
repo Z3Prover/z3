@@ -174,6 +174,22 @@ namespace {
         ENSURE(star4.residues_mod(3) == 0x7);
         ENSURE(star4.residues_mod(0) == 0);
     }
+
+    static void tst_gcd_near_uint_max() {
+        // An unbounded value whose scan window passes UINT_MAX: the even lengths
+        // from UINT_MAX - 1 on.  gcd() used to wrap around and never return.
+        len_abs even_tail(UINT_MAX - 1, UINT_MAX, 2, 0x1);
+        ENSURE(even_tail.gcd() == 2);
+        // The value of ((aa){2^31-1} (aa)*), whose star rex::info computes.
+        len_abs two = len_abs::exact(2);
+        len_abs body = two.loop(2147483647u, 2147483647u).concat(two.star());
+        ENSURE(body == even_tail);
+        len_abs outer = body.star();
+        ENSURE(outer.period() == 2 && outer.residues() == 0x1);
+        // A bounded window that ends below UINT_MAX is scanned as before.
+        len_abs odd_top(UINT_MAX - 2, UINT_MAX - 1, 2, 0x2);
+        ENSURE(odd_top.gcd() == UINT_MAX - 2);
+    }
 }
 
 void tst_len_abs() {
@@ -186,5 +202,6 @@ void tst_len_abs() {
     tst_loop_and_opt();
     tst_emptiness_needs_a_full_window();
     tst_residues_mod();
+    tst_gcd_near_uint_max();
     std::cout << "tst_len_abs: all tests passed\n";
 }

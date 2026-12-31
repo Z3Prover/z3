@@ -1,0 +1,6 @@
+(declare-const x (_ FloatingPoint 8 24))
+(declare-const y (_ FloatingPoint 8 24))
+(declare-fun p (Bool) Bool)
+(assert (p (fp.eq x y)))
+(assert (not (p (fp.eq y x))))
+(check-sat)

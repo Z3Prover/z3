@@ -114,6 +114,7 @@ void psort::cache(pdecl_manager & m, sort * const * s, sort * r) {
     if (!m_inst_cache)
         m_inst_cache = m.mk_inst_cache(m_num_params);
     m_inst_cache->insert(m, s, r);
+    m.trail_cache(this);
 }
 
 sort * psort::find(sort * const * s) const {
@@ -290,6 +291,7 @@ void psort_decl::cache(pdecl_manager & m, sort * const * s, sort * r) {
     if (!m_inst_cache)
         m_inst_cache = m.mk_inst_cache(m_num_params);
     m_inst_cache->insert(m, s, r);
+    m.trail_cache(this);
 }
 
 sort * psort_decl::find(sort * const * s) {
@@ -749,8 +751,17 @@ void pdecl_manager::notify_datatype(sort *r, psort_decl* p, unsigned n, sort* co
     }
 }
 
+void pdecl_manager::trail_cache(pdecl * p) {
+    // Top-level caches outlive all scopes; only scoped insertions need rollback.
+    if (!m_cache_lim.empty()) {
+        inc_ref(p);
+        m_cache_trail.push_back(p);
+    }
+}
+
 void pdecl_manager::push() {
     m_notified_lim.push_back(m_notified_trail.size());
+    m_cache_lim.push_back(m_cache_trail.size());
     m_datatypes_lim.push_back(m_datatypes_trail.size());
 }
 
@@ -762,6 +773,15 @@ void pdecl_manager::pop(unsigned n) {
     }
     m_notified_trail.shrink(new_sz);
     m_notified_lim.shrink(m_notified_lim.size() - n);
+
+    new_sz = m_cache_lim[m_cache_lim.size() - n];
+    for (unsigned i = m_cache_trail.size(); i-- > new_sz; ) {
+        pdecl * p = m_cache_trail[i];
+        p->reset_cache(*this);
+        dec_ref(p);
+    }
+    m_cache_trail.shrink(new_sz);
+    m_cache_lim.shrink(m_cache_lim.size() - n);
     
     new_sz = m_datatypes_lim[m_datatypes_lim.size() - n];
     if (new_sz != m_datatypes_trail.size()) {
@@ -940,6 +960,8 @@ pdecl_manager::pdecl_manager(ast_manager & m):
 }
 
 pdecl_manager::~pdecl_manager() {
+    for (pdecl * p : m_cache_trail)
+        dec_ref(p);
     dec_ref(m_list);
     reset_sort_info();
     for (auto const& kv : m_sort2psort) {

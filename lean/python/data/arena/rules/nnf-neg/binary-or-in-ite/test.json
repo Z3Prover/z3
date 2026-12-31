@@ -1,0 +1,6 @@
+{
+ "rule": "nnf-neg",
+ "description": "A negative ITE branch visits a binary disjunction and builds a conjunction of two dualized existentials.",
+ "expect": {},
+ "required_classes": ["or"]
+}

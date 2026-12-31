@@ -408,6 +408,14 @@ namespace smt2 {
             return n.get_unsigned();
         }
 
+        // indices are stored as int parameters
+        unsigned curr_index() {
+            unsigned u = curr_unsigned();
+            if (u > static_cast<unsigned>(INT_MAX))
+                throw parser_exception("invalid index, index is too big to fit in a signed machine integer");
+            return u;
+        }
+
 
         bool curr_is_identifier() const { return curr() == scanner::SYMBOL_TOKEN; }
         bool curr_is_keyword() const { return curr() == scanner::KEYWORD_TOKEN; }
@@ -418,21 +426,23 @@ namespace smt2 {
         bool curr_is_float() const { return curr() == scanner::FLOAT_TOKEN; }
         bool curr_is_bv() const { return curr() == scanner::BV_TOKEN; }
 
-        bool curr_id_is_underscore() const { SASSERT(curr_is_identifier()); return curr_id() == m_underscore; }
-        bool curr_id_is_as() const { SASSERT(curr_is_identifier()); return curr_id() == m_as; }
+        // A reserved word is a token on its own; a quoted symbol such as |_| or |let| is just a symbol.
+        bool curr_id_is_reserved_word(symbol const & w) const { SASSERT(curr_is_identifier()); return curr_id() == w && !m_scanner.is_quoted(); }
+        bool curr_id_is_underscore() const { return curr_id_is_reserved_word(m_underscore); }
+        bool curr_id_is_as() const { return curr_id_is_reserved_word(m_as); }
         bool curr_id_is_reserved() const { return curr_id_is_underscore() || curr_id_is_as(); }
-        bool curr_id_is_match() const { SASSERT(curr_is_identifier()); return curr_id() == m_match; }
+        bool curr_id_is_match() const { return curr_id_is_reserved_word(m_match); }
         bool curr_id_is_case() const { return curr_id() == m_case; }
-        bool curr_id_is_forall() const { SASSERT(curr_is_identifier()); return curr_id() == m_forall; }
-        bool curr_id_is_exists() const { SASSERT(curr_is_identifier()); return curr_id() == m_exists; }
-        bool curr_id_is_lambda() const { SASSERT(curr_is_identifier()); return curr_id() == m_lambda; }
+        bool curr_id_is_forall() const { return curr_id_is_reserved_word(m_forall); }
+        bool curr_id_is_exists() const { return curr_id_is_reserved_word(m_exists); }
+        bool curr_id_is_lambda() const { return curr_id_is_reserved_word(m_lambda); }
         bool curr_id_is_choice() const {
             SASSERT(curr_is_identifier());
             return curr_id() == m_choice;
         }
         
-        bool curr_id_is_bang() const { SASSERT(curr_is_identifier()); return curr_id() == m_bang; }
-        bool curr_id_is_let() const { SASSERT(curr_is_identifier()); return curr_id() == m_let; }
+        bool curr_id_is_bang() const { return curr_id_is_reserved_word(m_bang); }
+        bool curr_id_is_let() const { return curr_id_is_reserved_word(m_let); }
         bool curr_id_is_root_obj() const { SASSERT(curr_is_identifier()); return curr_id() == m_root_obj; }
         void check_lparen(char const * msg) { if (!curr_is_lparen()) throw parser_exception(msg); }
         void check_lparen_next(char const * msg) { check_next(scanner::LEFT_PAREN, msg); }
@@ -653,7 +663,7 @@ namespace smt2 {
             sbuffer<unsigned> args;
             while (!curr_is_rparen()) {
                 check_int("invalid indexed sort, integer or ')' expected");
-                unsigned u = curr_unsigned();
+                unsigned u = curr_index();
                 args.push_back(u);
                 next();
             }
@@ -1641,12 +1651,12 @@ namespace smt2 {
             next();
             while (!curr_is_rparen()) {
                 if (curr_is_int() || curr_is_bv()) {
-                    if (!curr_numeral().is_unsigned()) {
-                        m_param_stack.push_back(parameter(curr_numeral()));                       
-                    }
-                    else {
-                        m_param_stack.push_back(parameter(curr_unsigned()));
-                    }
+                    // indices that do not fit in an int parameter are kept as rationals
+                    rational n = curr_numeral();
+                    if (n.is_int32())
+                        m_param_stack.push_back(parameter(n.get_int32()));
+                    else
+                        m_param_stack.push_back(parameter(n));
                     next();
                 }
                 else if (curr_is_float()) {
@@ -2905,7 +2915,7 @@ namespace smt2 {
                     next();
                     while (!curr_is_rparen()) {
                         check_int("invalid indexed function declaration reference, integer or ')' expected");
-                        unsigned u = curr_unsigned();
+                        unsigned u = curr_index();
                         indices.push_back(u);
                         next();
                     }
@@ -3260,6 +3270,7 @@ namespace smt2 {
 			m_bv_util = nullptr;
 			m_arith_util = nullptr;
 			m_seq_util = nullptr;
+			m_datatype_util = nullptr;
 			m_pattern_validator = nullptr;
 			m_var_shifter = nullptr;
             m_symbol_stack      .reset();

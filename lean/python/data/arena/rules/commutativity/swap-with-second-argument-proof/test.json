@@ -1,0 +1,9 @@
+{
+ "rule": "commutativity",
+ "description": "Only the second crossed argument requires a congruence premise before the swap.",
+ "expect": {
+  "scripts": {
+   "= over Bool": "ACCEPT"
+  }
+ }
+}

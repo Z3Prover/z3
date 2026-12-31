@@ -5,6 +5,7 @@ from collections import Counter
 import hashlib
 import io
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -25,8 +26,10 @@ UNSAT = b"; original source and license\n(set-info :status unsat)\n(assert false
 class CheckerSamplingTests(unittest.TestCase):
     def test_extended_cohort_matches_fixed_inputs_and_workflow_count(self):
         root = Path(__file__).resolve().parents[2]
-        corpus = root / "fstar" / "benchmarks" / "smtlib-sample"
+        corpus = Path(os.environ.get("Z3TEST_DIR", root / "z3test")) / "regressions/fstar-checker/smtlib-sample"
         manifest = corpus / "manifest.json"
+        if not manifest.is_file():
+            self.skipTest("requires the z3test F* checker benchmark corpus (set Z3TEST_DIR)")
         document = json.loads(manifest.read_text(encoding="utf-8"))
         counts = {entry["logic"]: count for entry, count in sampler.archive_specs(document)}
         self.assertEqual(counts, {
@@ -42,7 +45,7 @@ class CheckerSamplingTests(unittest.TestCase):
         for path in paths:
             self.assertRegex(path.read_bytes(), sampler.STATUS)
             # Leave room for the checkout directory under Windows MAX_PATH (260).
-            self.assertLessEqual(len(path.relative_to(root).as_posix()), 180)
+            self.assertLessEqual(len(path.relative_to(corpus.parents[2]).as_posix()), 180)
         workflow = (root / ".github" / "workflows" / "pulse-checker-regressions.yml").read_text()
         self.assertIn(f"--expected-cases {sum(counts.values()) - counts['QF_BV']} ", workflow)
         self.assertIn("--skip-logic QF_BV ", workflow)
@@ -219,6 +222,88 @@ class CheckerSamplingTests(unittest.TestCase):
             with patch.dict("os.environ", {"SAMPLER_OUTCOME": "failure"}):
                 runner.report(output)
             self.assertIn("Benchmark sampling: **failure**", (output / "report.md").read_text())
+
+    def test_rate_limited_download_backs_off_then_gives_up(self):
+        entry = {"logic": "QF_DT", "url": "https://zenodo.org/a"}
+        failure = subprocess.CalledProcessError(22, ["curl"])
+        delays = []
+        with patch.object(sampler.subprocess, "run", side_effect=[failure, failure, None]) as run, \
+                contextlib.redirect_stdout(io.StringIO()):
+            sampler.download_archive(Path("archive"), entry, 60, sleep=delays.append)
+        self.assertEqual((run.call_count, delays), (3, [30, 60]))
+        delays.clear()
+        with patch.object(sampler.subprocess, "run", side_effect=failure) as run, \
+                contextlib.redirect_stdout(io.StringIO()):
+            with self.assertRaises(subprocess.CalledProcessError):
+                sampler.download_archive(Path("archive"), entry, 60, sleep=delays.append)
+        self.assertEqual(run.call_count, sampler.DOWNLOAD_ATTEMPTS)
+        self.assertEqual(delays, [30, 60, 120, 240, 300])
+
+    def test_unavailable_archive_is_reported_and_remaining_logics_are_sampled(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path, entry = self.archive(directory, [
+                (f"non-incremental/QF_DT/{index}.smt2", UNSAT) for index in range(3)])
+            _, missing = self.archive(
+                directory, [("non-incremental/QF_BV/a.smt2", UNSAT)], logic="QF_BV")
+            manifest = Path(directory) / "source.json"
+            manifest.write_text(json.dumps({
+                "schema_version": 1, "source": "https://zenodo.org/records/16740866",
+                "per_logic": 2, "archives": [missing, entry]}))
+            output = Path(directory) / "sample"
+
+            def download(destination, spec, timeout):
+                if spec["logic"] == "QF_BV":
+                    raise subprocess.CalledProcessError(22, ["curl"])
+                shutil.copyfile(path, destination)
+
+            with patch.object(sampler, "download_archive", side_effect=download), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                sampler.prepare_sample(manifest, output, "seed", 60, skip_unavailable=True)
+            document = json.loads((output / "manifest.json").read_text())
+            self.assertEqual(document["per_logic"], {"QF_DT": 2})
+            self.assertEqual([row["logic"] for row in document["archives"]], ["QF_DT"])
+            self.assertEqual(document["unavailable"], [
+                {"logic": "QF_BV", "url": missing["url"], "reason": "download failed (exit 22)"}])
+            paths, discovered = runner.discover(output, ".", 0)
+            self.assertEqual(discovered, 2)
+            metadata = runner.verify_manifest(output, ".", output / "manifest.json", paths)
+            report = Path(directory) / "report"
+            report.mkdir()
+            (report / "selection.json").write_text(json.dumps({
+                "paths": [p.relative_to(output).as_posix() for p in paths], **metadata}))
+            runner.report(report)
+            self.assertIn("**Not evaluated:** QF_BV archive unavailable (download failed (exit 22)).",
+                          (report / "report.md").read_text())
+
+    def test_archive_cache_downloads_once_and_replaces_corrupt_entries(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path, entry = self.archive(directory, [("non-incremental/QF_DT/a.smt2", UNSAT)])
+            manifest = Path(directory) / "source.json"
+            manifest.write_text(json.dumps({
+                "schema_version": 1, "source": "https://zenodo.org/records/16740866",
+                "per_logic": 1, "archives": [entry]}))
+            cache = Path(directory) / "cache"
+
+            def download(destination, spec, timeout):
+                shutil.copyfile(path, destination)
+
+            def sample(name):
+                with patch.object(sampler, "download_archive", side_effect=download) as fetch, \
+                        contextlib.redirect_stdout(io.StringIO()):
+                    sampler.prepare_sample(manifest, Path(directory) / name, "seed", 60,
+                                           archive_cache=cache)
+                return fetch.call_count
+
+            self.assertEqual(sample("first"), 1)
+            cached = cache / f"{entry['sha256']}.tar.zst"
+            self.assertEqual(sampler.file_sha256(cached), entry["sha256"])
+            self.assertEqual(sample("second"), 0)
+            cached.write_bytes(b"corrupt")
+            self.assertEqual(sample("third"), 1)
+            self.assertEqual(sampler.file_sha256(cached), entry["sha256"])
+            self.assertEqual([p.name for p in cache.iterdir()], [cached.name])
+            self.assertEqual((Path(directory) / "first" / "manifest.json").read_text(),
+                             (Path(directory) / "third" / "manifest.json").read_text())
 
     def test_archive_configuration_rejects_unpinned_or_nonzenodo_sources(self):
         with tempfile.TemporaryDirectory() as directory:

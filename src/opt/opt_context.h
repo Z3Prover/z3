@@ -194,7 +194,7 @@ namespace opt {
         unsigned                     m_model_counter;
         obj_map<func_decl, unsigned> m_objective_fns;
         obj_map<func_decl, expr*>    m_objective_orig;
-        func_decl_ref_vector         m_objective_refs;
+        ast_ref_vector               m_objective_refs;
         expr_ref_vector              m_core;
         obj_map<expr, expr*>         m_elim_quantifiers_cache;
         expr_ref_vector              m_elim_quantifiers_pinned;
@@ -244,7 +244,7 @@ namespace opt {
         void get_labels(svector<symbol> & r) override;
         void get_unsat_core(expr_ref_vector & r) override;
         std::string reason_unknown() const override;
-        void set_reason_unknown(char const* msg) override { m_unknown = msg; }        
+        void set_reason_unknown(char const* msg) override;
 
         void display_assignment(std::ostream& out) override;
         bool is_pareto() override { return m_pareto.get() != nullptr; }

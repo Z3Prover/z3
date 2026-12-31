@@ -42,7 +42,6 @@ Notes:
 #include "ast/ast_util.h"
 #include "ast/well_sorted.h"
 #include "ast/for_each_expr.h"
-#include "ast/array_peq.h"
 
 namespace {
 struct th_rewriter_cfg : public default_rewriter_cfg {
@@ -80,6 +79,7 @@ struct th_rewriter_cfg : public default_rewriter_cfg {
     bool                m_push_ite_arith = true;
     bool                m_push_ite_bv = true;
     bool                m_ignore_patterns_on_ground_qbody = true;
+    bool                m_opaque_ubv2int = false;
     bool                m_rewrite_patterns = true;
     bool                m_enable_der = true;
     bool                m_nested_der = false;
@@ -101,6 +101,7 @@ struct th_rewriter_cfg : public default_rewriter_cfg {
         m_ignore_patterns_on_ground_qbody = p.ignore_patterns_on_ground_qbody();
         m_rewrite_patterns = p.rewrite_patterns();
         m_enable_der     = p.enable_der();
+        m_opaque_ubv2int = p.opaque_ubv2int();
         m_nested_der     = _p.get_bool("nested_der", false);
         m_push_quantifiers = _p.get_bool("push_quantifiers", false);
     }
@@ -191,7 +192,7 @@ struct th_rewriter_cfg : public default_rewriter_cfg {
                 if (st != BR_FAILED)
                     return st;
             }
-            if ((k == OP_AND || k == OP_OR) && m_seq_rw.u().has_re()) {
+            if ((k == OP_AND || k == OP_OR || k == OP_NOT) && m_seq_rw.u().has_re()) {
                 st = m_seq_rw.mk_bool_app(f, num, args, result);
                 if (st != BR_FAILED)
                     return st;
@@ -677,10 +678,6 @@ struct th_rewriter_cfg : public default_rewriter_cfg {
             else
                 st = pull_ite(result);
         }
-        if (st == BR_FAILED && f->get_family_id() == null_family_id && is_partial_eq(f)) {
-            st = m_ar_rw.mk_app_core(f,  num, args, result);
-        }
-
         CTRACE(th_rewriter_step, st != BR_FAILED,
                tout << f->get_name() << "\n";
                for (unsigned i = 0; i < num; ++i) tout << mk_ismt2_pp(args[i], m()) << "\n";
@@ -724,7 +721,7 @@ struct th_rewriter_cfg : public default_rewriter_cfg {
     }
 
     br_status extended_bv_eq(expr* a, expr* b, expr_ref& result) {
-        if (m_bv_util.is_ubv2int(a) || m_bv_util.is_ubv2int(b))
+        if (!m_opaque_ubv2int && (m_bv_util.is_ubv2int(a) || m_bv_util.is_ubv2int(b)))
             return m_bv_rw.mk_eq_bv2int(a, b, result);
         return BR_FAILED;        
     }
@@ -1023,6 +1020,12 @@ struct th_rewriter_cfg : public default_rewriter_cfg {
 
     void reset() {
         m_subst = nullptr;
+    }
+
+    // With m_opaque_ubv2int, ubv2int(e) is an integer variable whose name is the term e.
+    // Rewriting e, even to an equal term, would replace it by another variable.
+    bool pre_visit(expr * t) {
+        return !m_opaque_ubv2int || !m_bv_util.is_ubv2int(t);
     }
 
     bool get_subst(expr * s, expr * & t, proof * & pr) {

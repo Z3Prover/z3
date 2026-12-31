@@ -17,7 +17,9 @@ Notes:
 --*/
 
 #include<signal.h>
+#include<algorithm>
 #include "util/tptr.h"
+#include "util/env_params.h"
 #include "util/cancel_eh.h"
 #include "util/scoped_ctrl_c.h"
 #include "util/dec_ref_util.h"
@@ -359,7 +361,7 @@ ast_manager * ast_context_params::mk_ast_manager() {
     if (m_manager)
         return m_manager;
     ast_manager * r = alloc(ast_manager,
-                            m_proof ? PGM_ENABLED : PGM_DISABLED,
+                            ast_config{m_proof ? PGM_ENABLED : PGM_DISABLED, false, m_ignore_binder_names},
                             m_trace ? m_trace_file_name.c_str() : nullptr);
     if (m_smtlib2_compliant)
         r->enable_int_real_coercions(false);
@@ -699,6 +701,7 @@ cmd_context::~cmd_context() {
     m_mcs.reset();
     m_solver = nullptr;
     m_check_sat_result = nullptr;
+    restore_global_params();
 }
 
 void cmd_context::set_cancel(bool f) {
@@ -725,6 +728,41 @@ void cmd_context::set_opt(opt_wrapper* opt) {
     m_opt->set_logic(m_logic);
     if (m_preferred)
         m_opt->set_preferred(m_preferred.get());
+}
+
+void cmd_context::set_global_param(symbol const & name, char const * value) {
+    std::string n = name.str();
+    if (m_restore_global_params &&
+        std::none_of(m_saved_global_params.begin(), m_saved_global_params.end(),
+                     [&](saved_global_param const & s) { return s.m_name == n; })) {
+        saved_global_param s;
+        s.m_name = n;
+        s.m_was_set = gparams::get_explicit_value(n.c_str(), s.m_value);
+        m_saved_global_params.push_back(std::move(s));
+    }
+    gparams::set(name, value);
+    env_params::updt_params();
+    global_params_updated();
+}
+
+// Undo set-option updates in reverse order, so the first recorded state of a parameter wins
+// also when it was set under different spellings.
+void cmd_context::restore_global_params() {
+    if (m_saved_global_params.empty())
+        return;
+    for (auto it = m_saved_global_params.rbegin(); it != m_saved_global_params.rend(); ++it) {
+        try {
+            if (it->m_was_set)
+                gparams::set(it->m_name.c_str(), it->m_value.c_str());
+            else
+                gparams::unset(it->m_name.c_str());
+        }
+        catch (z3_exception &) {
+            // the value was accepted before, so this is not expected
+        }
+    }
+    m_saved_global_params.clear();
+    env_params::updt_params();
 }
 
 void cmd_context::global_params_updated() {
@@ -1431,7 +1469,7 @@ bool cmd_context::try_mk_macro_app(symbol const & s, unsigned num_args, expr * c
               tout << "s: " << s << "\n";
               tout << "body:\n" << mk_ismt2_pp(_t, m()) << "\n";
               tout << "args:\n"; for (unsigned i = 0; i < num_args; ++i) tout << mk_ismt2_pp(args[i], m()) << "\n" << mk_pp(args[i]->get_sort(), m()) << "\n";);
-        scoped_rlimit no_limit(m().limit(), 0);
+        scoped_suspend_rlimit no_limit(m().limit());
         result = rev_subst()(_t, coerced_args);
         if (well_sorted_check_enabled() && !is_well_sorted(m(), result))
             throw cmd_exception("invalid macro application, sort mismatch ", s);
@@ -1772,7 +1810,7 @@ void cmd_context::reset(bool finalize) {
 }
 
 void cmd_context::assert_expr(expr * t) {
-    scoped_rlimit no_limit(m().limit(), 0);
+    scoped_suspend_rlimit no_limit(m().limit());
     if (!m_check_logic(t))
         throw cmd_exception(m_check_logic.get_last_error());
     m_check_sat_result = nullptr;
@@ -1791,7 +1829,7 @@ void cmd_context::assert_expr(symbol const & name, expr * t) {
         assert_expr(t);
         return;
     }
-    scoped_rlimit no_limit(m().limit(), 0);
+    scoped_suspend_rlimit no_limit(m().limit());
 
     m_check_sat_result = nullptr;
     m().inc_ref(t);
@@ -1824,9 +1862,12 @@ void cmd_context::push() {
     scoped_ctrl_c ctrlc(eh);
     scoped_timer timer(timeout, &eh);
     scoped_rlimit _rlimit(m().limit(), m_params.rlimit());
+    bool solver_pushed = false;
     try {
-        if (m_solver) 
+        if (m_solver) {
             m_solver->push();
+            solver_pushed = true;
+        }
         if (m_opt)
             m_opt->push();
     }
@@ -1834,6 +1875,14 @@ void cmd_context::push() {
         throw ex;
     }
     catch (z3_exception & ex) {
+        // The solver did not create the scope. Retract it here as well: assertions that are
+        // added to it would otherwise remain in the solver after the scope is popped.
+        if (solver_pushed)
+            m_solver->pop(1);
+        m_mcs.pop_back();
+        if (!m_global_decls)
+            pm().pop(1);
+        m_scopes.pop_back();
         throw cmd_exception(ex.what());
     }
 }

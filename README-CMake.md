@@ -147,7 +147,7 @@ The most commonly useful options are:
 | --- | --- | --- |
 | `BUILD_SHARED_LIBS` | `ON` | Build shared rather than static libraries. |
 | `Z3_BUILD_EXECUTABLE` | `ON` at top level | Build the `z3` command-line executable. |
-| `Z3_BUILD_TEST_EXECUTABLES` | `ON` at top level | Build Z3's test executables. |
+| `Z3_BUILD_TEST_EXECUTABLES` | `ON` at top level | Build Z3's test executables and run OCaml binding tests when bindings are enabled. |
 | `Z3_ENABLE_EXAMPLE_TARGETS` | `ON` at top level | Add targets for the API examples. |
 | `Z3_USE_LIB_GMP` | `OFF` | Use GMP instead of Z3's internal multiprecision implementation. |
 | `Z3_SINGLE_THREADED` | `OFF` | Build without thread-safety support. |

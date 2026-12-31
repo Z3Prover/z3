@@ -40,7 +40,7 @@ expr_ref parikh::mk_sk(char const* name, std::initializer_list<expr*> args, sort
     return expr_ref(m_util.mk_skolem(symbol(name), static_cast<unsigned>(args.size()), args.begin(), range), m);
 }
 
-expr_ref parikh::num(int i) {
+expr_ref parikh::num(unsigned i) {
     return expr_ref(m_autil.mk_int(i), m);
 }
 
@@ -69,9 +69,9 @@ void parikh::push_impl(expr_ref_vector& defs, expr* cond, expr* e) {
 
 // true the first time a symbol is seen, so that its definition is emitted once
 bool parikh::fresh(expr* key) {
-    if (m_defined.contains(key))
+    if (m_defined.is_marked(key))
         return false;
-    m_defined.insert(key);
+    m_defined.mark(key);
     m_pinned.push_back(key);
     return true;
 }
@@ -545,10 +545,10 @@ unsigned parikh::compute_length_stride(expr* re) {
     if (m_util.re.is_epsilon(re))
         return 0;
 
-    // to_re(concrete_string): fixed-length, no modular constraint needed.
+    // Symbolic literals need not have a fixed length across interpretations.
     if (m_util.re.is_to_re(re, s)) {
-        // min_length == max_length, covered by bounds.
-        return 0;
+        unsigned max_len = m_util.str.max_length(s);
+        return max_len != UINT_MAX && m_util.str.min_length(s) == max_len ? 0 : 1;
     }
 
     // Single character: range, full_char - fixed length 1.
@@ -704,8 +704,14 @@ void parikh::membership_constraints(expr* str, expr* re, expr_ref_vector& out) {
 expr_ref parikh::mk_count_var(expr_ref_vector& out, expr* str_key, expr* root_re, unsigned& idx) {
     // Deterministic Skolem term keyed on the membership + a per-encoding DFS
     // index: re-encoding the same membership reuses the same counters.
+    // The role of an index depends on the structure of root_re, not on its
+    // language. The id of root_re keeps the counters of distinct terms apart
+    // when a solver equates the terms (A* = (AA)* | A(AA)*), as congruence
+    // would otherwise identify counters with different roles. root_re stays
+    // an argument so the id cannot be reused while the counter is alive.
+    auto id_ref = num(root_re->get_id());
     auto idx_ref = num(idx++);
-    expr_ref c = mk_sk("seq.rc", { str_key, root_re, idx_ref.get() }, m_autil.mk_int());
+    expr_ref c = mk_sk("seq.rc", { str_key, root_re, id_ref.get(), idx_ref.get() }, m_autil.mk_int());
     out.push_back(m_autil.mk_ge(c, num(0)));
     return c;
 }

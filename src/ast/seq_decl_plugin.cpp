@@ -395,6 +395,19 @@ func_decl* seq_decl_plugin::mk_func_decl(decl_kind k, unsigned num_parameters, p
     ast_manager& m = *m_manager;
     sort_ref rng(m);
     switch(k) {
+    case OP_SEQ_PROOF: {
+        if (num_parameters != 1 || !parameters[0].is_symbol())
+            m.raise_exception("seq.proof expects one rule symbol parameter");
+        if (arity == 0 || domain[arity - 1] != m.mk_bool_sort())
+            m.raise_exception("seq.proof expects a Boolean conclusion");
+        for (unsigned i = 0; i + 1 < arity; ++i)
+            if (domain[i] != m.mk_proof_sort())
+                m.raise_exception("seq.proof expects proof premises");
+        if (range && range != m.mk_proof_sort())
+            m.raise_exception("seq.proof produces a proof");
+        return m.mk_func_decl(symbol("seq.proof"), arity, domain, m.mk_proof_sort(),
+                              func_decl_info(m_family_id, k, num_parameters, parameters));
+    }
     case OP_SEQ_EMPTY:
         match(*m_sigs[k], arity, domain, range, rng);
         if (rng == m_string) {
@@ -722,6 +735,15 @@ app* seq_decl_plugin::mk_char(unsigned u) {
     return get_char_plugin().mk_char(u);
 }
 
+proof* seq_util::mk_proof(symbol const& rule, unsigned num_premises, proof* const* premises, expr* fact) {
+    ptr_buffer<expr> args;
+    for (unsigned i = 0; i < num_premises; ++i)
+        args.push_back(premises[i]);
+    args.push_back(fact);
+    parameter param(rule);
+    return m.mk_app(m_fid, OP_SEQ_PROOF, 1, &param, args.size(), args.data());
+}
+
 bool seq_decl_plugin::is_considered_uninterpreted(func_decl * f) {
     seq_util util(*m_manager);
     return util.str.is_nth_u(f);
@@ -1037,6 +1059,16 @@ bool seq_util::str::is_unit_string(expr const* s, expr_ref& c) const {
     return false;
 }
 
+bool seq_util::str::is_unit_string(expr const* s, unsigned& c) const {
+    zstring z;
+    expr* ch = nullptr;
+    if (is_string(s, z) && z.length() == 1) {
+        c = z[0];
+        return true;
+    }
+    return is_unit(s, ch) && u.is_const_char(ch, c);
+}
+
 void seq_util::str::get_concat_units(expr* e, expr_ref_vector& es) const {
     expr* e1, *e2;
     while (is_concat(e, e1, e2)) {
@@ -1193,13 +1225,14 @@ app* seq_util::rex::mk_power(expr* r, unsigned n) {
 }
 
 
+// Loop bounds are unsigned values stored in int parameters; is_loop reads them back as unsigned.
 app* seq_util::rex::mk_loop(expr* r, unsigned lo) {
-    parameter param(lo);
+    parameter param(static_cast<int>(lo));
     return m.mk_app(m_fid, OP_RE_LOOP, 1, &param, 1, &r);
 }
 
 app* seq_util::rex::mk_loop(expr* r, unsigned lo, unsigned hi) {
-    parameter params[2] = { parameter(lo), parameter(hi) };
+    parameter params[2] = { parameter(static_cast<int>(lo)), parameter(static_cast<int>(hi)) };
     return m.mk_app(m_fid, OP_RE_LOOP, 2, params, 1, &r);
 }
 
@@ -1218,7 +1251,7 @@ expr* seq_util::rex::mk_loop_proper(expr* r, unsigned lo, unsigned hi)
         // do not create a loop unless it actually is a loop
         return r;
     }
-    parameter params[2] = { parameter(lo), parameter(hi) };
+    parameter params[2] = { parameter(static_cast<int>(lo)), parameter(static_cast<int>(hi)) };
     return m.mk_app(m_fid, OP_RE_LOOP, 2, params, 1, &r);
 }
 
@@ -1717,13 +1750,35 @@ seq_util::rex::info seq_util::rex::get_info_rec(expr* e) const {
     auto result = get_cached_info(e);
     if (result.is_valid())
         return result;
-    if (!is_app(e))
-        result = unknown_info;
-    else 
-        result = mk_info_rec(to_app(e));
-    m_infos.setx(e->get_id(), result, invalid_info);
-    STRACE(re_info, tout << "compute_info(" << pp(u.re, e, false) << ")=" << result << std::endl;);
-    return result;
+    // Compute the infos of the regex arguments bottom up with an explicit stack, so that
+    // mk_info_rec only finds cached arguments and the depth of the C++ stack does not
+    // grow with the nesting depth of e (derivatives can nest regexes very deeply).
+    ptr_buffer<expr> todo;
+    todo.push_back(e);
+    while (!todo.empty()) {
+        expr* t = todo.back();
+        if (get_cached_info(t).is_valid()) {
+            todo.pop_back();
+            continue;
+        }
+        bool pending = false;
+        // mk_info_rec does not look at the arguments of other terms
+        if (u.m.is_ite(t) || (is_app(t) && to_app(t)->get_family_id() == u.get_family_id() && !is_derivative(t))) {
+            for (expr* arg : *to_app(t)) {
+                if (u.is_re(arg) && !get_cached_info(arg).is_valid()) {
+                    todo.push_back(arg);
+                    pending = true;
+                }
+            }
+        }
+        if (pending)
+            continue;
+        todo.pop_back();
+        result = is_app(t) ? mk_info_rec(to_app(t)) : unknown_info;
+        m_infos.setx(t->get_id(), result, invalid_info);
+        STRACE(re_info, tout << "compute_info(" << pp(u.re, t, false) << ")=" << result << std::endl;);
+    }
+    return get_cached_info(e);
 }
 
 /*
@@ -1752,24 +1807,20 @@ seq_util::rex::info seq_util::rex::mk_info_rec(app* e) const {
             // A bound is concrete either as a length-1 string literal, or as the
             // equivalent (seq.unit (_ Char c)) term -- the shape produced internally,
             // e.g., during derivative/complement processing.
-            auto get_char = [&](expr* b, unsigned& code) {
-                zstring s;
-                expr* unit_arg = nullptr;
-                if (u.str.is_string(b, s) && s.length() == 1) {
-                    code = s[0];
-                    return true;
-                }
-                return u.str.is_unit(b, unit_arg) && u.is_const_char(unit_arg, code);
-            };
             unsigned clo = 0, chi = 0;
-            bool interpreted = get_char(e->get_arg(0), clo) && get_char(e->get_arg(1), chi);
+            bool interpreted = u.str.is_unit_string(e->get_arg(0), clo) &&
+                               u.str.is_unit_string(e->get_arg(1), chi);
             if (interpreted && clo <= chi)
                 return info(true, l_false, 1, 1, true);
             // Symbolic bounds are not suitable for ground-regex reasoning.
             return info(interpreted, l_false, 1, 1, false);
         }
         case OP_RE_FULL_CHAR_SET:
+            // Every sort is non-empty, so re.allchar denotes a non-empty set of words of
+            // length exactly one.
+            return info(true, l_false, 1, 1, true);
         case OP_RE_OF_PRED:
+            // Not classical, as the predicate may be unsatisfiable.
             //TBD: check if the character predicate contains uninterpreted symbols or is nonground or is unsat
             return info(true, l_false, 1, 1, false);
         case OP_RE_CONCAT:
@@ -2053,6 +2104,8 @@ seq_util::rex::info seq_util::rex::info::orelse(seq_util::rex::info const& i) co
 }
 
 seq_util::rex::info seq_util::rex::info::loop(unsigned lower, unsigned upper) const {
+    if (lower > upper)
+        return info(true, l_false, UINT_MAX, 0, false);
     if (is_known()) {
         lbool loop_nullable = (nullable == l_true || lower == 0 ? l_true : nullable);
         info r(interpreted, loop_nullable, 0, 0, classical);

@@ -1,0 +1,6 @@
+{
+ "rule": "nnf-neg",
+ "description": "A nested negative disjunction has three premises, including a ground child that does not need normalization.",
+ "expect": {},
+ "required_classes": ["or"]
+}

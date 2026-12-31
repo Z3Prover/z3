@@ -1,0 +1,9 @@
+{
+ "rule": "unit-resolution",
+ "description": "an equality and its negation over Int",
+ "expect": {
+  "scripts": {
+   "1 unit, to false": "ACCEPT"
+  }
+ }
+}

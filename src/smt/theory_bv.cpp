@@ -1116,6 +1116,10 @@ namespace smt {
     bool theory_bv::internalize_atom(app * atom, bool gate_ctx) {
         TRACE(bv, tout << "internalizing atom: " << mk_bounded_pp(atom, m) << "\n";);
         SASSERT(atom->get_family_id() == get_family_id());
+        // The bit-blaster throws when the resource limit is exhausted. The atom can be an argument of a term or of
+        // an atom that is registered already, and this one would stay without its definition. So the limit is
+        // suspended, as in internalize_term.
+        scoped_suspend_rlimit _suspend_cancel(m.limit());
         if (approximate_term(atom)) {
             return false;
         }
@@ -1553,8 +1557,15 @@ namespace smt {
                         enode_pair_vector eqs;
                         eqs.push_back({n1, get_arg(p, 0) });
                         eqs.push_back({n1, bv2int});
+                        // This equality follows from the integer arguments, not from
+                        // matching bits. Let the core notify us of the merge so
+                        // that we also propagate the equality to the bits.
+                        struct roundtrip_justification : ext_theory_eq_propagation_justification {
+                            using ext_theory_eq_propagation_justification::ext_theory_eq_propagation_justification;
+                            theory_id get_from_theory() const override { return null_theory_id; }
+                        };
                         justification * js = ctx.mk_justification(
-                            ext_theory_eq_propagation_justification(get_id(), ctx, 0, nullptr, eqs.size(), eqs.data(), p, bv2int_arg));
+                            roundtrip_justification(get_id(), ctx, 0, nullptr, eqs.size(), eqs.data(), p, bv2int_arg));
                         ctx.assign_eq(p, bv2int_arg, eq_justification(js));
                         break;
                     }                    

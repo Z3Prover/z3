@@ -1,0 +1,5 @@
+{
+ "rule": "hypothesis",
+ "description": "Assume arithmetic bounds on integer-valued bit weights after unsigned bit-vector conversion.",
+ "expect": {}
+}

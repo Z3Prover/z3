@@ -764,7 +764,7 @@ br_status arith_rewriter::mk_le_ge_eq_core(expr * arg1, expr * arg2, op_kind kin
     expr *orig_arg1 = arg1, *orig_arg2 = arg2;
     expr_ref new_arg1(m);
     expr_ref new_arg2(m);
-    bool arith_lhs = m_arith_lhs || (kind != EQ && m_arith_ineq_lhs);
+    bool arith_lhs = m_arith_lhs || m_arith_ineq_lhs;
     if ((is_zero(arg1) && is_reduce_power_target(arg2, kind == EQ)) ||
         (is_zero(arg2) && is_reduce_power_target(arg1, kind == EQ)))
         return reduce_power(arg1, arg2, kind, result);
@@ -1744,7 +1744,7 @@ br_status arith_rewriter::mk_mod_core(expr * arg1, expr * arg2, expr_ref & resul
             auto _seq1520_1 = m_util.mk_mod(y, m_util.mk_int(v2 / v1));
             result = m_util.mk_mul(_seq1520_0, _seq1520_1);
         }
-        return BR_REWRITE1;
+        return BR_REWRITE2;
     }
 
     // mod x -y = mod x y
@@ -1895,19 +1895,14 @@ br_status arith_rewriter::mk_ashr_core(unsigned sz, expr* arg1, expr* arg2, expr
     }
     if (is_num_x && is_num_y) {
         bool signx = x >= N/2;
-        rational d = div(x, rational::power_of_two(y.get_unsigned()));
-        SASSERT(y >= 0);
-        if (signx) {
-            if (y >= sz)
-                result = m_util.mk_int(N-1);
-            else
-                result = m_util.mk_int(d);
+        if (y >= sz) {
+            result = m_util.mk_int(signx ? N - 1 : rational(0));
         }
         else {
-            if (y >= sz) 
-                result = m_util.mk_int(0);
-            else 
-                result = m_util.mk_int(mod(d - rational::power_of_two(sz - y.get_unsigned()), N));
+            rational d = div(x, rational::power_of_two(y.get_unsigned()));
+            if (signx)
+                d = mod(d - rational::power_of_two(sz - y.get_unsigned()), N);
+            result = m_util.mk_int(d);
         }
         return BR_DONE;
     }

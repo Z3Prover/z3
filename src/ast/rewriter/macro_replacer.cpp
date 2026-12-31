@@ -134,11 +134,12 @@ void macro_replacer::operator()(expr* t, expr_dependency* dep_in, expr_ref& resu
     m_dep_exprs.reset();
     m.linearize(dep_in, m_dep_exprs);
     unsigned sz = m_trail.size();
+    expr_ref rewritten_dep(m);
     for (expr*& d : m_dep_exprs) {
-        exp(d, result);
-        if (result != d) {
-            d = result.get();
-            m_trail.push_back(result);
+        exp(d, rewritten_dep);
+        if (rewritten_dep != d) {
+            d = rewritten_dep.get();
+            m_trail.push_back(rewritten_dep);
         }
     }
     if (sz != m_trail.size()) {

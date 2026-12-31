@@ -48,9 +48,14 @@ class macro_manager {
     obj_hashtable<func_decl>         m_forbidden_set;
     func_decl_ref_vector             m_forbidden;
     obj_hashtable<func_decl>         m_unsafe_macros;
+    func_decl *                      m_no_expand = nullptr; // macro that is not expanded, see revert_unsafe_macros
+    obj_hashtable<func_decl>         m_no_interp_set; // macros without a macro interpretation, see revert_unsafe_macros
+    ptr_vector<func_decl>            m_no_interp;
+    family_id                        m_array_fid;
     struct scope {
         unsigned m_decls_lim;
         unsigned m_forbidden_lim;
+        unsigned m_no_interp_lim;
     };
     svector<scope>                   m_scopes;
 
@@ -58,6 +63,7 @@ class macro_manager {
 
     void restore_decls(unsigned old_sz);
     void restore_forbidden(unsigned old_sz);
+    void restore_no_interp(unsigned old_sz);
     bool occurs_in_recursive_definition(func_decl * f) const;
     
     struct macro_expander_cfg;
@@ -74,6 +80,8 @@ public:
     void pop_scope(unsigned num_scopes);
     void reset();
     void mark_forbidden(unsigned n, justified_expr const * exprs);
+    void mark_forbidden_non_array_parameters(unsigned n, justified_expr const * exprs);
+    void mark_forbidden_parameters(unsigned n, expr * const * exprs);
     bool is_forbidden(func_decl * d) const { return m_forbidden_set.contains(d); }
     obj_hashtable<func_decl> const & get_forbidden_set() const { return m_forbidden_set; }
     void display(std::ostream & out);
@@ -81,11 +89,13 @@ public:
     unsigned get_num_macros() const { return m_decls.size(); }
     unsigned get_first_macro_last_level() const { return m_scopes.empty() ? 0 : m_scopes.back().m_decls_lim; }
     func_decl * get_macro_func_decl(unsigned i) const { return m_decls.get(i); }
+    // returns nullptr if the model does not interpret the function by the macro, see revert_unsafe_macros
     func_decl * get_macro_interpretation(unsigned i, expr_ref & interp) const;
     quantifier * get_macro_quantifier(func_decl * f) const { quantifier * q = nullptr; m_decl2macro.find(f, q); return q; }
     void get_head_def(quantifier * q, func_decl * d, app * & head, expr_ref & def, bool& revert) const;
     void expand_macros(expr * n, proof * pr, expr_dependency * dep, expr_ref & r, proof_ref & new_pr, expr_dependency_ref & new_dep);
     obj_hashtable<func_decl>& unsafe_macros() { return m_unsafe_macros; }
+    void revert_unsafe_macros(vector<justified_expr> & new_fmls);
 
 };
 

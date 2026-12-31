@@ -1,0 +1,5 @@
+{
+ "rule": "log inst",
+ "description": "the instance P(3) of a universal formula",
+ "expect": {}
+}

@@ -94,13 +94,13 @@ namespace sls {
         bool repair_down_str_replace(app* e);
         bool repair_down_str_prefixof(app* e);
         bool repair_down_str_suffixof(app* e);
-        bool repair_down_str_itos(app* e);
+        bool repair_down_str_conversion(app* e);
+        bool repair_down_str_order(app* e);
         bool repair_down_str_stoi(app* e);
         bool repair_down_in_re(app* e);
 
         void repair_up_str_length(app* e);
         void repair_up_str_indexof(app* e);
-        void repair_up_str_itos(app* e);
         void repair_up_str_stoi(app* e);
 
         enum op_t {

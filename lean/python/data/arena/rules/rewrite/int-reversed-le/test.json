@@ -1,0 +1,9 @@
+{
+ "rule": "rewrite",
+ "description": "the integer bound (<= 1 x) is rewritten with the variable on the left",
+ "expect": {
+  "scripts": {
+   "<= over Int": "ACCEPT"
+  }
+ }
+}

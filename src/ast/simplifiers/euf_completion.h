@@ -129,6 +129,7 @@ namespace euf {
         ptr_vector<expr>       m_todo;
         enode_vector           m_args, m_reps, m_nodes_to_canonize;
         expr_ref_vector        m_canonical, m_eargs, m_expr_trail, m_consequences;
+        expr_ref_vector        m_replaced;   // sub-terms that canonization replaced by canonical terms
         proof_ref_vector       m_canonical_proofs;
         //        pattern_inference_rw   m_infer_patterns;
         bindings               m_bindings;
@@ -164,6 +165,7 @@ namespace euf {
         void add_egraph();
         void map_canonical();
         void read_egraph();
+        void add_definitions(unsigned sz);
         expr_ref canonize(expr* f, proof_ref& pr, expr_dependency_ref& dep);
         expr_ref canonize_fml(expr* f, proof_ref& pr, expr_dependency_ref& dep);
         expr_ref get_canonical(expr* f, proof_ref& pr, expr_dependency_ref& d);

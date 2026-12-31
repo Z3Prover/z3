@@ -43,7 +43,7 @@ namespace sat {
         // An empty clause that is the first conflict and is itself assumed
         // (a theory axiom whose hint gives no clause to propagate) has no
         // premises the trimmer can find: its core would be itself.
-        if (is_initial && m_conflict.empty() && m_clauses.find(cl).m_id == id)
+        if (is_initial && m_conflict.empty() && m_clauses.find(cl).m_first_id == id)
             throw default_exception("proof trimming: the empty clause is a theory axiom whose premises are unknown");
         m_result.push_back({id, unsigned_vector()});
         conflict_analysis_core(m_conflict, m_conflict_clause);
@@ -59,9 +59,9 @@ namespace sat {
             prune_trail(cl, clp);
             IF_VERBOSE(10, s.display(verbose_stream() << "\n"));
             del(cl, clp);
-            if (!in_core(cl)) 
+            if (!m_needed.contains(id))
                 continue;
-            IF_VERBOSE(4, verbose_stream() << cl << " in-core " << in_core(cl) << ": "; for (auto const& [k,v] : m_clauses) verbose_stream() << "{" << v.m_clauses << "} "; verbose_stream() << "\n");
+            IF_VERBOSE(4, verbose_stream() << cl << " in-core " << id << "\n");
 
             m_result.push_back({id, unsigned_vector()});
             m_in_deps.reset();
@@ -316,6 +316,9 @@ namespace sat {
     void proof_trim::insert_dep(unsigned dep) {
         if (m_in_deps.contains(dep))
             return;
+        if (dep >= m_result.back().first)
+            throw default_exception("proof trimming: a dependency does not precede its inference");
+        m_needed.insert(dep);
         m_in_deps.insert(dep);
         m_result.back().second.push_back(dep);
     }
@@ -347,30 +350,24 @@ namespace sat {
             strm << "proof trimming: internal error, the clause " << m_clause << " used by the proof was never added";
             throw default_exception(strm.str());
         }
-        auto& [clauses, id, in_core] = m_clauses.find(m_clause);
-        in_core = true;
-        insert_dep(id);
+        // The output has no deletions. The first occurrence proves the same
+        // clause even if propagation used a later copy or a deleted one.
+        // Still undo every attachment in trim(): probes use the original trail.
+        insert_dep(m_clauses.find(m_clause).m_first_id);
         if (m_clause.size() > 1 && l != null_literal && s.lvl(l) == 0) {
             for (auto lit : m_clause) {
                 if (s.lvl(lit) != 0)
                     continue;
                 m_clause2.reset();
                 m_clause2.push_back(s.value(lit) == l_false ? ~lit : lit);
-                auto& [clauses, id, in_core] = m_clauses.insert_if_not_there(m_clause2, {{}, UINT_MAX, true });
+                auto* entry = m_clauses.find_core(m_clause2);
                 // The unit may be the step under analysis itself when a
                 // probe re-derives its literal from earlier clauses; the
                 // proof does not depend on it then.
-                if (id != UINT_MAX && id >= m_result.back().first)
-                    continue;
-                in_core = true;
-                if (id != UINT_MAX)
-                    insert_dep(id);
+                if (entry && entry->get_data().m_value.m_first_id < m_result.back().first)
+                    insert_dep(entry->get_data().m_value.m_first_id);
             }
         }
-    }
-
-    bool proof_trim::in_core(literal_vector const& cl) const {
-        return m_clauses.find(cl).m_in_core;
     }
 
     void proof_trim::revive(literal_vector const& cl, clause* cp) {
@@ -402,7 +399,7 @@ namespace sat {
         auto* e = m_clauses.find_core(cl);
         if (!e)
             return false;
-        auto& [clauses, id, in_core] = e->get_data().m_value;
+        auto& clauses = e->get_data().m_value.m_clauses;
         if (clauses.empty()) // every copy already deleted, or a unit: the assignment stays
             return false;
         cp = clauses.back();
@@ -457,8 +454,9 @@ namespace sat {
             // The first empty clause stands for all: the core of an inferred
             // empty clause after an assumed one depends on the assumed one.
             // Like any clause, it is in the core only if the conflict uses it.
-            m_clauses.insert_if_not_there(m_clause, { {}, id, false });
-            m_trail.push_back({ id , m_clause, nullptr, true, is_initial });
+            literal_vector clause = clause_copy();
+            m_clauses.insert_if_not_there(clause, { {}, id });
+            m_trail.push_back({ id , std::move(clause), nullptr, true, is_initial });
             return;
         }
         if (m_has_conflict)
@@ -476,10 +474,11 @@ namespace sat {
         m_watched.append(m_clause);
         std::stable_partition(m_watched.begin(), m_watched.end(), [&](sat::literal lit) { return s.value(lit) != l_false; });
         auto* cl = s.mk_clause(m_watched, status::redundant());
-        auto& [clauses, id2, in_core] = m_clauses.insert_if_not_there(m_clause, { {}, id, m_clause.empty() });
+        literal_vector clause = clause_copy();
+        auto& clauses = m_clauses.insert_if_not_there(clause, { {}, id }).m_clauses;
         if (cl)
             clauses.push_back(cl);
-        m_trail.push_back({ id, m_clause, cl, true, is_initial });
+        m_trail.push_back({ id, std::move(clause), cl, true, is_initial });
 
         auto is_unit2 = [&]() {
             if (s.value(m_clause[0]) == l_false) 
@@ -547,7 +546,7 @@ namespace sat {
         normalize_clause();
         clause* cp = nullptr;
         if (detach(m_clause, cp))
-            m_trail.push_back({ 0, m_clause, cp, false, true });
+            m_trail.push_back({ 0, clause_copy(), cp, false, true });
     }
     
     void proof_trim::infer(unsigned id) {

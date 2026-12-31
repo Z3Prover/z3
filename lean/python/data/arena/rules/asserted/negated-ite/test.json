@@ -1,0 +1,17 @@
+{
+ "rule": "asserted",
+ "description": "a negated Boolean conditional refuted by both branches being true",
+ "expect": {
+  "scripts": {
+   "atom over Bool": "ACCEPT",
+   "ite": "ACCEPT"
+  },
+  "verified": {
+   "atom over Bool": "ACCEPT",
+   "ite": "ACCEPT"
+  }
+ },
+ "verified_instances": [
+  "(not (ite p q r))"
+ ]
+}

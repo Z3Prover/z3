@@ -65,6 +65,7 @@ namespace sat {
         unsigned m_bin_propagate;
         unsigned m_ter_propagate;
         unsigned m_decision;
+        unsigned m_stale_lowest;
         unsigned m_restart;
         unsigned m_gc_clause;
         unsigned m_del_clause;
@@ -557,9 +558,11 @@ namespace sat {
         double   m_simplify_mult = 1.5;
         bool     m_simplify_enabled = true;
         bool     m_restart_enabled = true;
+        bool_var m_stale_cursor = 0;  // no unassigned, non-eliminated variable below it
         bool guess(bool_var next);
         bool decide();
         bool_var next_var();
+        bool_var stale_lowest_var();
         lbool bounded_search();
         lbool basic_search();
         lbool search();

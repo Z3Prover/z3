@@ -1,0 +1,5 @@
+{
+ "rule": "elim-unused",
+ "description": "A positive existential drops its only binder, of Boolean sort.",
+ "expect": {}
+}

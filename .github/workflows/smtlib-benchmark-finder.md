@@ -50,7 +50,7 @@ safe-outputs:
     category: "Agentic Workflows"
     close-older-discussions: true
     expires: 90d
-  missing-tool:
+  report-missing-tool:
     create-issue: true
   noop:
     report-as-issue: false

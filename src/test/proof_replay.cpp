@@ -978,6 +978,51 @@ static void tst_trim_duplicate_binary_keeps_implied_literal() {
         ENSURE(dep < 6);
 }
 
+static void tst_trim_reintroduced_clause_uses_first_proof() {
+    for (bool binary : {false, true}) {
+        params_ref params;
+        reslimit limit;
+        sat::proof_trim trim(params, limit);
+        sat::literal p(trim.mk_var(), false), q(trim.mk_var(), false),
+            r(trim.mk_var(), false), x(trim.mk_var(), false);
+        auto clause = [&](std::initializer_list<sat::literal> literals) {
+            trim.init_clause();
+            for (auto lit : literals)
+                trim.add_literal(lit.var(), lit.sign());
+        };
+        auto copy = [&](std::initializer_list<sat::literal> tail) {
+            clause({~p, q});
+            if (!binary)
+                trim.add_literal(r.var(), r.sign());
+            for (auto lit : tail)
+                trim.add_literal(lit.var(), lit.sign());
+        };
+        copy({x}); trim.assume(0);
+        copy({~x}); trim.assume(1);
+        copy({}); trim.infer(2);       // RUP from 0 and 1
+        copy({}); trim.del();
+        copy({x}); trim.del();
+        copy({~x}); trim.del();
+        copy({}); trim.assume(3);      // only this copy is attached at conflict
+        clause({p}); trim.assume(4);
+        if (!binary) {
+            clause({~r}); trim.assume(5);
+        }
+        clause({~q}); trim.assume(6);
+        clause({}); trim.infer(7);
+        auto core = trim.trim();
+        ENSURE(core.size() == (binary ? 6u : 7u));
+        ENSURE(core[0].first == 0 && core[1].first == 1 && core[2].first == 2);
+        ENSURE(core[2].second.size() == 2 && core[2].second.contains(0) && core[2].second.contains(1));
+        ENSURE(core.back().first == 7 && core.back().second.contains(2));
+        for (auto const& [id, deps] : core) {
+            ENSURE(id != 3);
+            for (unsigned dep : deps)
+                ENSURE(dep < id && dep != 3);
+        }
+    }
+}
+
 // An inference that unit propagation over the preceding clauses cannot derive
 // is an error, not a step with made-up dependencies.
 static void tst_trim_rejects_underivable_inference() {
@@ -1218,13 +1263,85 @@ static void tst_trim_deletes_clauses_with_repeated_literals() {
     ENSURE(rejected);
 }
 
+// The trimmer reads every clause into one reused buffer, which keeps the
+// capacity of the widest clause read so far. It kept copies of the buffer, and
+// a vector copy allocates its source's capacity: after a clause of n literals
+// each later clause, a unit included, cost 2 n literals of accounted memory,
+// and z3's -memory limit stopped the trimmer on wide and gates (iter-167:
+// 9.8 GB accounted for a 1.1 GB process at 28,000 literals).
+static void tst_trim_memory_after_a_wide_clause() {
+    params_ref params;
+    reslimit limit;
+    unsigned const n = 2000;
+    unsigned long long const before = memory::get_allocation_size();
+    {
+        sat::proof_trim trim(params, limit);
+        sat::literal_vector atoms;
+        for (unsigned i = 0; i < n; ++i)
+            atoms.push_back(sat::literal(trim.mk_var(), false));
+        trim.init_clause();
+        for (auto atom : atoms)
+            trim.add_literal(atom.var(), true);
+        trim.assume(0);
+        for (unsigned i = 0; i < n; ++i) {
+            trim.init_clause();
+            trim.add_literal(atoms[i].var(), false);
+            trim.assume(i + 1);
+        }
+        unsigned long long const used = memory::get_allocation_size() - before;
+        // Copies at the buffer's capacity took 2 n^2 literals, 32 MB here.
+        ENSURE(used < n * n);
+        trim.init_clause();
+        trim.infer(n + 1);
+        ENSURE(trim.trim().size() == n + 2);
+    }
+}
+
+// The deletion path keeps a copy of the reused buffer on the trail too: after
+// a clause of n literals each deleted clause cost n literals of accounted
+// memory.
+static void tst_trim_memory_of_deletions_after_a_wide_clause() {
+    params_ref params;
+    reslimit limit;
+    unsigned const n = 2000;
+    sat::proof_trim trim(params, limit);
+    trim.init_clause();
+    for (unsigned i = 0; i < n; ++i)
+        trim.add_literal(trim.mk_var(), true);
+    trim.assume(0);
+    sat::literal_vector pairs;
+    for (unsigned i = 0; i < n; ++i) {
+        sat::literal b(trim.mk_var(), false), c(trim.mk_var(), false);
+        pairs.push_back(b);
+        pairs.push_back(c);
+        trim.init_clause();
+        trim.add_literal(b.var(), false);
+        trim.add_literal(c.var(), false);
+        trim.assume(i + 1);
+    }
+    unsigned long long const before = memory::get_allocation_size();
+    for (unsigned i = 0; i < n; ++i) {
+        trim.init_clause();
+        trim.add_literal(pairs[2 * i].var(), false);
+        trim.add_literal(pairs[2 * i + 1].var(), false);
+        trim.del();
+    }
+    unsigned long long const after = memory::get_allocation_size();
+    unsigned long long const used = after > before ? after - before : 0;
+    // Copies at the buffer's capacity took n^2 literals, 16 MB here.
+    ENSURE(used < n * n / 2);
+}
+
 void tst_proof_replay() {
+    tst_trim_memory_after_a_wide_clause();
+    tst_trim_memory_of_deletions_after_a_wide_clause();
     tst_trim_double_negation();
     tst_trim_deletes_clauses_with_repeated_literals();
     tst_trim_satisfied_clause();
     tst_trim_watches_literals_that_are_not_false();
     tst_trim_assumed_empty_clauses();
     tst_trim_duplicate_binary_keeps_implied_literal();
+    tst_trim_reintroduced_clause_uses_first_proof();
     tst_trim_rejects_underivable_inference();
     tst_trim_ignores_deletions_of_clauses_never_added();
     tst_is_extended_numeral();

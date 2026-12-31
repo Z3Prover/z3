@@ -310,6 +310,7 @@ bool macro_finder::expand_macros(expr_ref_vector const& exprs, proof_ref_vector 
 
 void macro_finder::operator()(expr_ref_vector const& exprs, proof_ref_vector const & prs, expr_dependency_ref_vector const & deps, expr_ref_vector & new_exprs, proof_ref_vector & new_prs, expr_dependency_ref_vector & new_deps) {
     TRACE(macro_finder, tout << "processing macros...\n";);
+    m_macro_manager.mark_forbidden_parameters(exprs.size(), exprs.data());
     expr_ref_vector   _new_exprs(m);
     proof_ref_vector  _new_prs(m);
     expr_dependency_ref_vector _new_deps(m);
@@ -370,17 +371,13 @@ bool macro_finder::expand_macros(unsigned num, justified_expr const * fmls, vect
 }
 
 void macro_finder::revert_unsafe_macros(vector<justified_expr>& new_fmls) {
-    auto& unsafe_macros = m_macro_manager.unsafe_macros();
-    for (auto* f : unsafe_macros) {
-        quantifier* q = m_macro_manager.get_macro_quantifier(f);
-        new_fmls.push_back(justified_expr(m, q, nullptr));
-    }
-    unsafe_macros.reset();
+    m_macro_manager.revert_unsafe_macros(new_fmls);
 }
 
 void macro_finder::operator()(unsigned n, justified_expr const* fmls, vector<justified_expr>& new_fmls) {
     m_macro_manager.unsafe_macros().reset();
     TRACE(macro_finder, tout << "processing macros...\n";);
+    m_macro_manager.mark_forbidden_non_array_parameters(n, fmls);
     vector<justified_expr> _new_fmls;
     if (expand_macros(n, fmls, _new_fmls)) {
         while (true) {

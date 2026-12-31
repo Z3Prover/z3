@@ -204,10 +204,7 @@ class simplifier_solver : public solver {
         m_assumptions.reset();
         for (expr* d : m_deps) 
             m_assumptions.push_back(d);
-        if (m.proofs_enabled())
-            s->assert_expr(m.mk_implies(mk_and(m_assumptions), de.fml()));
-        else
-            s->assert_expr(de.fml(), mk_and(m_assumptions));
+        s->assert_expr(m.mk_implies(mk_and(m_assumptions), de.fml()));
     }
 
     bool inconsistent() const {
@@ -247,13 +244,16 @@ public:
         m_cached_model = nullptr;
         m_cached_mc    = nullptr;
         proof_ref pr(m);
+        if (a) {
+            // s assumes a from here on, also when simplification drops t.
+            m_preprocess_state.freeze(a);
+            s->assert_expr(m.mk_true(), a);
+        }
         if (m.proofs_enabled()) {
             if (a) {
                 proof_ref assumption(m.mk_asserted(a), m);
                 proof_ref implication(m.mk_asserted(m.mk_implies(a, t)), m);
                 pr = m.mk_modus_ponens(assumption, implication);
-                // Register original labels, not compound dependencies that create fresh proxies.
-                s->assert_expr(m.mk_true(), a);
             }
             else
                 pr = m.mk_asserted(t);
@@ -271,10 +271,19 @@ public:
     void push() override { 
         expr_ref_vector none(m);
         flush(none);
+        // push the solver first: no scope is created here if it throws.
+        s->push();
         m_preprocess_state.push();
-        m_preprocess.push();
+        try {
+            m_preprocess.push();
+        }
+        catch (...) {
+            // m_preprocess retracts its own partial scopes; retract the others.
+            m_preprocess_state.pop(1);
+            s->pop(1);
+            throw;
+        }
         m_preprocess_state.m_trail.push(restore_vector(m_fmls));
-        s->push(); 
     }
 
     void pop(unsigned n) override { 
@@ -348,6 +357,8 @@ public:
     }
 
     solver* translate(ast_manager& m, params_ref const& p) override { 
+        if (get_scope_level() > 0)
+            throw default_exception("Cloning contexts within a user-scope is not allowed");
         ast_translation tr(get_manager(), m);
         solver* new_s = s->translate(m, p);
         SASSERT(s->get_num_assertions() == new_s->get_num_assertions());
@@ -498,8 +509,9 @@ public:
         return r;
     }
     
-    // todo flush?
     expr_ref_vector cube(expr_ref_vector& vars, unsigned backtrack_level) override { 
+        expr_ref_vector none(m);
+        flush(none);
         return s->cube(vars, backtrack_level); 
     }
 

@@ -1,0 +1,5 @@
+{
+ "rule": "der",
+ "description": "Break a cycle by dropping one definition from the elimination order and leaving its rewritten guard.",
+ "expect": {}
+}

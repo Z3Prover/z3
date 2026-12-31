@@ -1,0 +1,93 @@
+{
+  "schema_version": 1,
+  "run_id": 47557796945,
+  "attempt": 1,
+  "source_sha": "2330c93b7647feac4955824644114c0920fba521",
+  "origin": "retained-scope-artifacts-cross-checked-with-immutable-baselines",
+  "latest_baseline": {
+    "run_id": 47604692809,
+    "attempt": 1,
+    "source_sha": "1af9d0a988724167c0ac2b6b7e5bccb35b84e11b",
+    "control_sha": "1af9d0a988724167c0ac2b6b7e5bccb35b84e11b",
+    "origin": "immutable-pre-agent-scope-analysis",
+    "attempted_inputs": 583,
+    "skipped_accepted": 0,
+    "scope_complete": false,
+    "input_statuses": {"ACCEPT": 347, "PARTIAL": 46, "UNKNOWN": 60, "TIMEOUT": 130},
+    "measurements": {
+      "accepted_queries": 3516,
+      "partial_queries": 103,
+      "rejected_queries": 0,
+      "unknown_queries": 122,
+      "completed_inputs": 393,
+      "phase_reported_proofs": 7116,
+      "timeout_total": 165,
+      "timeout_solve": 63,
+      "timeout_marshal": 42,
+      "timeout_check": 53,
+      "timeout_diagnostics": 0,
+      "timeout_unattributed": 7,
+      "solve_ms": 238627.542,
+      "marshal_ms": 361191.975,
+      "check_ms": 429515.609,
+      "wall_seconds": 1853.3402725710125,
+      "timeout_check_seconds": 85.54600143432617
+    },
+    "evidence": [
+      {"lane": "fstar-1", "artifact_id": 15970687264, "baseline_analysis_sha256": "d66d9a5c270b005af68b20a1f975dc1729df840e2a22e2108d6b8986a109a008"},
+      {"lane": "fstar-2", "artifact_id": 15970002824, "baseline_analysis_sha256": "4206ae8e6b94249ab2507bcd2608e60bf98be260976f5e2dd6c5fc016b18768d"},
+      {"lane": "fstar-3", "artifact_id": 15969947838, "baseline_analysis_sha256": "b944d3cc15032294b4582e39578ba5211cdc86c3988dd119ab0a9d60032b7776"},
+      {"lane": "fstar-4", "artifact_id": 15969943194, "baseline_analysis_sha256": "a4ab650410fc09f1e2f1e03dc5a6163658de01e48b303384fca340a1a019029c"}
+    ],
+    "comparability": "All four assigned scopes, not candidate gains or completion. Worker toolchain/binary identities differ. UNKNOWN classification can overlap with a measured input-session deadline. Preserve earlier cohorts unchanged."
+  },
+  "integrated_validation": {
+    "run_id": 47594485521,
+    "base_sha": "1fc200e8eeff0ac547b4301075b7b6c030e58e83",
+    "source_sha": "1af9d0a988724167c0ac2b6b7e5bccb35b84e11b",
+    "tree_sha": "9adfa1b8012edda60a0758f67ca0a5e6aa27617a",
+    "plan_sha256": "1e5b76b86c08bf8e4c0ec93754170d4f5c580989678a5e98d2bb88ddfdbc61d4",
+    "patch_sha256": "4cddb07cf984bab84a6374261ccf33d8d3ce27211e58babf1a7328e3fb8b6650",
+    "scope": "four identical complete selected inputs, seven UNSAT proof queries; not whole-corpus coverage",
+    "accepted_queries_before": 3,
+    "accepted_queries_after": 4,
+    "pending_before": 9,
+    "pending_after": 3,
+    "discharged_obligations": 6,
+    "partial_to_accept_queries": 1,
+    "query_changes": [
+      {"input": "queries-Pulse.Checker.Match-3.smt2", "sha256": "533bf5ba0eb9b104b97eb86192192c9c6713275836e942b84440a50fdbcfd7c3", "query": 1, "before_pending": 1, "after_pending": 0},
+      {"input": "queries-Pulse.Lib.BoundedIntegers-2.smt2", "sha256": "37f843069bf7913737323e540dc85497ee1f3943a77ba78ebafd14335dd0257b", "query": 1, "before_pending": 2, "after_pending": 1},
+      {"input": "queries-Pulse.Checker.Match-5.smt2", "sha256": "95d39ba2662d3c32152d13b7f286201f137f721eb2306b7b08249cc7583d6cc9", "query": 1, "before_pending": 4, "after_pending": 1},
+      {"input": "queries-Pulse.Checker-1.smt2", "sha256": "3f8f825ba14b158354b58b36063fd9dc33424ddb40356d0ef24002b2a60c1842", "query": 1, "before_pending": 2, "after_pending": 1}
+    ],
+    "phase_measurements": {"callbacks": 7, "markers": 35, "solve_ms": 577.966, "marshal_ms": 820.823, "check_ms": 6150.873, "input_deadlines": 0},
+    "successor_run_id": 47604692809,
+    "independently_certified": false
+  },
+  "measurements": {
+    "accepted_queries": 3527,
+    "partial_queries": 115,
+    "rejected_queries": 0,
+    "unknown_queries": 127,
+    "completed_inputs": 393,
+    "phase_reported_proofs": 7191,
+    "timeout_total": 164,
+    "timeout_solve": 0,
+    "timeout_marshal": 0,
+    "timeout_check": 0,
+    "timeout_diagnostics": 0,
+    "timeout_unattributed": 164,
+    "solve_ms": 229523.35100000002,
+    "marshal_ms": 355258.833,
+    "check_ms": 424633.5620000001,
+    "wall_seconds": 1849.024065938249,
+    "timeout_check_seconds": 0
+  },
+  "evidence": [
+    {"lane":"fstar-1","artifact":"pulse-swarm-result-fstar-1","results_sha256":"412670ec3e186e8716418e7685b67b325d28032f889b34c89046655a0cd8ae84"},
+    {"lane":"fstar-2","artifact":"pulse-swarm-result-fstar-2","results_sha256":"9b00b68a0f2b0c86eeabe69ca7cb7157e801b3037bb0c7195e26b18f2292c5d2"},
+    {"lane":"fstar-3","artifact":"pulse-swarm-result-fstar-3","results_sha256":"929793e235c26f237c8bdddd317fee562353d6693d4721f2b176ca144fc0e6ec"},
+    {"lane":"fstar-4","artifact":"pulse-swarm-result-fstar-4","results_sha256":"449f05cfd930a03e64c6c9345429dc82ad9fa5f5df32d51921556522b025f875"}
+  ]
+}

@@ -1,0 +1,6 @@
+{
+ "rule": "nnf-neg",
+ "description": "Negating a ternary conjunction uses three premises, mixing Skolemized universals with a dualized existential.",
+ "expect": {},
+ "required_classes": ["and"]
+}

@@ -94,7 +94,9 @@ Do we need full watch lists instead of 2-watch lists?
    State machine for literals: relevant(lit), assigned(lit)
 
 relevant(lit) transitions false -> true
-   if assigned(lit):     add to propagation queue
+   if assigned(lit):     add to propagation queue. The assignment was not passed on to
+                         the E-graph and the theories while lit was not relevant, so it
+                         is asserted to them when the queue is propagated.
    if not assigned(lit): no-op (or mark enodes as relevant)
 
 assigned(lit) transitions false -> true
@@ -126,8 +128,18 @@ namespace euf {
         sat::clause_vector                   m_clauses;           // clauses
         bool_vector                          m_roots;             // indicate if clause is a root
         vector<unsigned_vector>              m_occurs;            // where do literals occur
+        // Entry of the propagation queue, one of:
+        // - m_node:                 mark the node and its arguments relevant.
+        // - m_lit, !m_assert:       m_lit is true and relevant, propagate relevancy to the clauses in Defs.
+        // - m_lit, m_assert:        m_lit was assigned before it was set relevant. Assert it to the E-graph
+        //                           and the theories, which adds an entry of the previous kind.
+        struct queue_entry {
+            sat::literal m_lit;
+            euf::enode*  m_node;
+            bool         m_assert;
+        };
         unsigned                             m_qhead = 0;         // queue head for relevancy
-        svector<std::pair<sat::literal, euf::enode*>> m_queue;    // propagation queue for relevancy
+        svector<queue_entry>                 m_queue;             // propagation queue for relevancy
         euf::enode_vector                    m_stack, m_todo;
 
         void push_core() { m_lim.push_back(m_trail.size()); }
@@ -137,7 +149,7 @@ namespace euf {
 
         void propagate_relevant(sat::literal lit);
 
-        void add_to_propagation_queue(sat::literal lit);        
+        void add_to_propagation_queue(sat::literal lit, bool to_assert = false);
 
         void set_relevant(sat::literal lit);
 

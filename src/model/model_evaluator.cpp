@@ -102,9 +102,6 @@ struct evaluator_cfg : public default_rewriter_cfg {
         params_ref rp;
         rp.set_bool("unfold_recursive_functions", true);
         m_rec_rw.updt_params(rp);
-        params_ref sp;
-        sp.set_uint("max_power_expansion", UINT_MAX);
-        m_seq_rw.updt_params(sp);
         updt_params(p);
         //add_unspecified_function_models(md);
     }
@@ -126,6 +123,8 @@ struct evaluator_cfg : public default_rewriter_cfg {
                tout << "---->\n" << mk_ismt2_pp(result, m) << "\n";);
         return r;
     }
+
+    bool preserve_partial() const { return m_model.is_partial() && !m_model_completion; }
 
     // Try to use the entries to quickly evaluate the fi
     bool eval_fi(func_interp * fi, unsigned num, expr * const * args, expr_ref & result) {
@@ -480,17 +479,23 @@ struct evaluator_cfg : public default_rewriter_cfg {
             }
 
             if (!fi) {
+                if (preserve_partial())
+                    return BR_FAILED;
                 result = m_au.mk_numeral(rational(0), f->get_range());
                 return BR_DONE;
             }
         }
         else if (!fi && m_fpau.is_considered_uninterpreted(f, num, args)) {
+            if (preserve_partial())
+                return BR_FAILED;
             result = m.get_some_value(f->get_range());
             return BR_DONE;
         }
         else if (m_dt.is_accessor(f)) {
             expr* arg = args[0];
             if (m.is_value(arg) && !fi) {
+                if (preserve_partial())
+                    return BR_FAILED;
                 fi = alloc(func_interp, m, f->get_arity());
                 expr* val = m_model.get_some_value(f->get_range());
                 fi->set_else(val);
@@ -509,8 +514,11 @@ struct evaluator_cfg : public default_rewriter_cfg {
         }
 
         if (fi) {
-            if (fi->is_partial())
+            if (fi->is_partial()) {
+                if (preserve_partial())
+                    return eval_fi(fi, num, args, result) ? BR_REWRITE1 : BR_FAILED;
                 fi->set_else(m.get_some_value(f->get_range()));
+            }
 
             // the interpretation of a recursive function is its definition.
             bool is_rec = m_rec_rw.is_defined(f);
@@ -533,14 +541,18 @@ struct evaluator_cfg : public default_rewriter_cfg {
         return num_steps > m_max_steps;
     }
 
+    bool has_uninterpreted_sort(sort* s) const {
+        for (unsigned i = 0; i < m_model.get_num_uninterpreted_sorts(); ++i)
+            if (m_model.get_uninterpreted_sort(i) == s)
+                return true;
+        return false;
+    }
+
     br_status mk_array_eq(expr* a, expr* b, expr_ref& result) {
 
         if (a == b) {
             result = m.mk_true();
             return BR_DONE;
-        }
-        if (!m_array_equalities) {
-            return m_ar_rw.mk_eq_core(a, b, result);
         }
         TRACE(model_evaluator, tout << "mk_array_eq " << m_array_equalities << " "
             << mk_pp(a, m) << " " << mk_pp(b, m) << "\n";);
@@ -550,40 +562,25 @@ struct evaluator_cfg : public default_rewriter_cfg {
         expr_ref else1(m), else2(m);
         if (extract_array_func_interp(a, stores1, else1, args_are_unique1) &&
             extract_array_func_interp(b, stores2, else2, args_are_unique2)) {
+            // Symbolic indices may cover the whole domain even when their values are not known.
+            if (preserve_partial() && (!args_are_unique1 || !args_are_unique2))
+                return m_ar_rw.mk_eq_core(a, b, result);
             expr_ref_vector conj(m), args1(m), args2(m);
             // When the array domain is small and finite and the union of explicit
             // store indices already covers every domain element, the "else" (default)
             // values are never actually observed, so they need not agree.
-            bool small_domain_fully_covered = false;
-            if (args_are_unique1 && args_are_unique2 && !m.are_equal(else1, else2)) {
-                sort* asort = a->get_sort();
-                unsigned arity = get_array_arity(asort);
-                rational dom_size(1);
-                bool finite = true;
-                for (unsigned i = 0; finite && i < arity; ++i) {
-                    sort* d = get_array_domain(asort, i);
-                    if (d->is_infinite() || d->is_very_big()) 
-                        finite = false;
-                    else
-                        dom_size *= rational(d->get_num_elements().size(), rational::ui64());
-                }
-                if (finite && dom_size.is_unsigned() && (!stores1.empty() || !stores2.empty())) {
-                    args_hash ah(arity);
-                    args_eq   ae(arity);
-                    args_table seen(DEFAULT_HASHTABLE_INITIAL_CAPACITY, ah, ae);
-                    unsigned count = 0;
-                    for (auto& s : stores1) 
-                        if (!seen.contains(s.data())) { seen.insert(s.data()); ++count; }
-                    for (auto& s : stores2) 
-                        if (!seen.contains(s.data())) { seen.insert(s.data()); ++count; }
-                    if (rational(count) >= dom_size)
-                        small_domain_fully_covered = true;
-                }
-            }
+            lbool covered = l_false;
+            if (!m.are_equal(else1, else2))
+                covered = stores_cover_domain(a->get_sort(), stores1, stores2, args_are_unique1 && args_are_unique2);
+            // Keep the existing cheap array rewriter for general arrays.  It
+            // cannot compare arrays whose defaults differ, even when those
+            // defaults are unreachable on a fully covered finite domain.
+            if (covered == l_undef || (!m_array_equalities && covered != l_true))
+                return m_ar_rw.mk_eq_core(a, b, result);
             if (m.are_equal(else1, else2)) {
                 // no op
             }
-            else if (small_domain_fully_covered) {
+            else if (covered == l_true) {
                 // defaults are not observed on any domain element; no constraint needed
             }
             else if (m.are_distinct(else1, else2) && !(else1->get_sort()->get_info()->get_num_elements().is_finite())) {
@@ -642,6 +639,89 @@ struct evaluator_cfg : public default_rewriter_cfg {
     };
 
     typedef hashtable<expr*const*, args_hash, args_eq> args_table;
+
+    // Check if every element of the domain of array sort s is the index of a store.
+    lbool stores_cover_domain(sort* s, vector<expr_ref_vector> const& stores1, vector<expr_ref_vector> const& stores2,
+                              bool args_are_unique) {
+        if (stores1.empty() && stores2.empty())
+            return l_false;
+        unsigned arity = get_array_arity(s);
+        rational dom_size(1);
+        for (unsigned i = 0; i < arity; ++i) {
+            sort* d = get_array_domain(s, i);
+            if (d->is_infinite()) {
+                // Uninterpreted sorts are statically infinite, but a model may
+                // give them a finite universe.  Use that universe when deciding
+                // whether defaults are observable.
+                if (has_uninterpreted_sort(d))
+                    dom_size *= rational(m_model.get_universe(d).size(), rational::ui64());
+                else
+                    return l_false;
+            }
+            else if (d->is_very_big())
+                return l_false;
+            else
+                dom_size *= rational(d->get_num_elements().size(), rational::ui64());
+        }
+        if (dom_size.is_zero() || dom_size > rational(stores1.size() + stores2.size()))
+            return l_false;
+
+        args_hash ah(arity);
+        args_eq   ae(arity);
+        args_table seen(DEFAULT_HASHTABLE_INITIAL_CAPACITY, ah, ae);
+        ptr_vector<expr* const> indices;
+        for (auto const* stores : { &stores1, &stores2 }) {
+            for (auto const& store : *stores) {
+                if (!seen.contains(store.data())) {
+                    seen.insert(store.data());
+                    indices.push_back(store.data());
+                }
+            }
+        }
+        if (dom_size > rational(indices.size()))
+            return l_false;
+        if (args_are_unique)
+            return l_true;
+
+        // Different terms can denote the same index. Look for dom_size indices that are pairwise distinct.
+        // Each index is compared with fewer than dom_size others.
+        unsigned const max_dom_size = 1024;
+        if (dom_size > rational(max_dom_size))
+            return l_undef;
+        ptr_vector<expr* const> distinct;
+        lbool covered = l_false;
+        for (expr* const* index : indices) {
+            lbool is_new = l_true;
+            for (expr* const* other : distinct) {
+                lbool eq = compare_args(arity, index, other);
+                if (eq == l_true) {
+                    is_new = l_false;
+                    break;
+                }
+                if (eq == l_undef)
+                    is_new = l_undef;
+            }
+            if (is_new == l_true)
+                distinct.push_back(index);
+            else if (is_new == l_undef)
+                covered = l_undef;
+            if (rational(distinct.size()) == dom_size)
+                return l_true;
+        }
+        return covered;
+    }
+
+    lbool compare_args(unsigned arity, expr* const* args1, expr* const* args2) {
+        lbool eq = l_true;
+        for (unsigned i = 0; i < arity; ++i) {
+            switch (compare(args1[i], args2[i])) {
+            case l_false: return l_false;
+            case l_undef: eq = l_undef; break;
+            default: break;
+            }
+        }
+        return eq;
+    }
 
     br_status mk_array_eq_core(vector<expr_ref_vector> const& stores1, expr* else1,
                                vector<expr_ref_vector> const& stores2, expr* else2,
@@ -900,8 +980,8 @@ bool model_evaluator::are_equal(expr* s, expr* t) {
     if (m().are_equal(s, t)) return true;
     if (m().are_distinct(s, t)) return false;
     expr_ref t1(m()), t2(m());
-    eval(t, t1, true);
-    eval(s, t2, true);
+    if (!eval(t, t1, true) || !eval(s, t2, true))
+        return false;
     return m().are_equal(t1, t2);
 }
 

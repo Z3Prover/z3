@@ -56,7 +56,7 @@ namespace sls {
             return false;
         auto const* ineq = a.get_ineq(v);
         if (!ineq)
-            return false;
+            return ctx.is_true(v); // Leave atoms owned by other theories at their SAT assignment.
         return ineq->is_true();
     }    
 

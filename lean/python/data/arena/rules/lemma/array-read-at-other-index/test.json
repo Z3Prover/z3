@@ -1,0 +1,5 @@
+{
+ "rule": "lemma",
+ "description": "Discharge a branch after an index disequality propagates equality of reads outside a store.",
+ "expect": {}
+}

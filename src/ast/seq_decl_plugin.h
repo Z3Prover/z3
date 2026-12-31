@@ -113,6 +113,7 @@ enum seq_op_kind {
     _OP_REGEXP_FULL_CHAR,
     _OP_RE_IS_NULLABLE,
     _OP_SEQ_SKOLEM,
+    OP_SEQ_PROOF,
     LAST_SEQ_OP
 };
 
@@ -229,6 +230,11 @@ class seq_util {
 public:
 
     ast_manager& get_manager() const { return m; }
+    proof* mk_proof(symbol const& rule, unsigned num_premises, proof* const* premises, expr* fact);
+    proof* mk_proof(symbol const& rule, proof_ref_vector const& premises, expr* fact) {
+        return mk_proof(rule, premises.size(), premises.data(), fact);
+    }
+    bool is_proof(expr const* e) const { return is_app_of(e, m_fid, OP_SEQ_PROOF); }
     char_decl_plugin &get_char_plugin() const {
         return ch;
     }
@@ -357,6 +363,9 @@ public:
         bool is_mapi(expr const* n)      const { return is_app_of(n, m_fid, OP_SEQ_MAPI); }
         bool is_foldl(expr const* n)      const { return is_app_of(n, m_fid, OP_SEQ_FOLDL); }
         bool is_foldli(expr const* n)      const { return is_app_of(n, m_fid, OP_SEQ_FOLDLI); }
+        // Any higher-order application (seq.map/mapi/foldl/foldli). Their
+        // function parameter `f` is always the first argument, by construction.
+        bool is_ho_term(expr const* n)  const { return is_map(n) || is_mapi(n) || is_foldl(n) || is_foldli(n); }
         bool is_power(expr const* n)       const { return is_app_of(n, m_fid, OP_SEQ_POWER); }
         bool is_extract(expr const* n)  const { return is_app_of(n, m_fid, OP_SEQ_EXTRACT); }
         bool is_contains(expr const* n) const { return is_app_of(n, m_fid, OP_SEQ_CONTAINS); }
@@ -391,6 +400,12 @@ public:
         tests if s is a single character string(c) or a unit (c)
         */
         bool is_unit_string(expr const* s, expr_ref& c) const;
+
+        /*
+        tests if s is a single character string(c) or a unit (c) of a character literal c,
+        and returns the code of c
+        */
+        bool is_unit_string(expr const* s, unsigned& c) const;
 
         bool is_string_term(expr const * n) const {
             return u.is_string(n->get_sort());
@@ -463,7 +478,14 @@ public:
             unsigned min_length { 0 };
             /* Upper bound on the length of all accepted words, or UINT_MAX if unknown. */
             unsigned max_length { UINT_MAX };
-            /* Classical regular expression: does not use complement, intersection, diff, or the empty language (fail). */
+            /*
+              Classical regular expression: does not use complement, intersection, diff, xor,
+              re.of_pred, the empty language (fail), an empty loop, or a range that is empty
+              or has a non-concrete bound.
+              Only meaningful when is_known(). Then L(r) is non-empty under every
+              interpretation of the free constants of r and, if r is also interpreted,
+              min_length is the exact length of a shortest word of L(r).
+            */
             bool classical { true };
 
             /*

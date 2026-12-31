@@ -33,6 +33,7 @@
 #include "util/scoped_timer.h"
 #include "util/nat_set.h"
 #include "ast/ast_pp.h"
+#include "ast/bv_decl_plugin.h"
 #include "ast/proofs/proof_checker.h"
 #include "ast/proofs/lp_proof.h"
 #include "ast/rewriter/th_rewriter.h"
@@ -202,6 +203,14 @@ class theory_lra::imp {
     bool use_nra_model() const {
         return m_nla && m_nla->use_nra_model();
     }
+
+    bool nra_model_has_inf_int() const {
+        auto& am = m_nla->am();
+        for (unsigned j = 0; j < lp().column_count(); ++j)
+            if (lp().column_is_int(j) && !am.is_int(m_nla->am_value(j)))
+                return true;
+        return false;
+    }
     
     struct var_value_hash {
         imp & m_th;
@@ -326,7 +335,10 @@ class theory_lra::imp {
         }
         if (e) {
             literal lit = th.mk_eq(e, n, false);
-            ctx().add_relevancy_dependency(n, ctx().bool_var2expr(lit.var()));
+            if (params().m_arith_eager_underspecified)
+                ctx().mark_as_relevant(lit);
+            else
+                ctx().add_relevancy_dependency(n, ctx().bool_var2expr(lit.var()));
             if (proofs_enabled())
                 ctx().mk_th_axiom(get_id(), lit);
             else
@@ -720,6 +732,10 @@ class theory_lra::imp {
 
 
     bool reflect(app* n) const {
+        // A quantified ITE condition must be internalized as a gate by
+        // internalize_ite_term and need not have an enode.
+        if (m.is_ite(n) && is_quantifier(n->get_arg(0)))
+            return false;
         return params().m_arith_reflect || a.is_underspecified(n) ||
             a.is_complex(n) || a.is_real_part(n) || a.is_imag_part(n);
     }
@@ -1668,6 +1684,10 @@ public:
     }    
 
     bool m_model_is_initialized{ false };
+
+    // consecutive final checks that returned FC_CONTINUE after propagate_nla() made progress
+    unsigned m_nla_propagation_continues = 0;
+    static constexpr unsigned max_nla_propagation_continues = 16;
     
     void init_variable_values() {
         m_model_is_initialized = false;
@@ -1961,7 +1981,14 @@ public:
         IF_VERBOSE(12, verbose_stream() << "final-check " << lp().get_status() << "\n");
         lbool is_sat = l_true;
         SASSERT(lp().ax_is_correct());
-        propagate_nla(); 
+        // Let the search use what the nonlinear bound propagation derived before
+        // running the expensive nonlinear engines. The cap bounds a long series
+        // of small improvements.
+        if (propagate_nla() && m_nla_propagation_continues < max_nla_propagation_continues) {
+            ++m_nla_propagation_continues;
+            return FC_CONTINUE;
+        }
+        m_nla_propagation_continues = 0;
         if (!lp().is_feasible() || lp().has_changed_columns()) 
             is_sat = make_feasible();
         final_check_status st = FC_DONE;
@@ -1985,9 +2012,14 @@ public:
 
             switch (check_nla(level)) {
             case FC_DONE:
-                // Nonlinear bound optimization may invalidate integer feasibility.
-                if (!use_nra_model() && lp().has_inf_int())
-                    return FC_CONTINUE;
+                // Nonlinear bound optimization may leave integer columns fractional, and the
+                // NRA model copies the LP values of columns outside nlsat's cone of influence.
+                if (use_nra_model() ? nra_model_has_inf_int() : lp().has_inf_int()) {
+                    // check_lia repairs the LP solution in the next round.
+                    if (!use_nra_model() || lp().has_inf_int())
+                        return FC_CONTINUE;
+                    st = FC_GIVEUP;
+                }
                 break;
             case FC_CONTINUE:
                 return FC_CONTINUE;
@@ -2622,6 +2654,9 @@ public:
     void propagate_bounds_with_lp_solver() {
         if (!should_propagate()) 
             return;
+        // A cancelled run can leave infeasible columns in the basis, and they must not be pivoted out of it here.
+        if (lp().get_status() == lp::lp_status::CANCELLED)
+            return;
 
         m_bp.init();
         lp().propagate_bounds_for_touched_rows(m_bp);
@@ -2754,8 +2789,8 @@ public:
                 reset_evidence();
                 m_explanation.clear();
                 m_explanation.set_evidence(lp().explain_implied_bound(be, m_bp));
-                set_proof_params(m_bound, true);
             }
+            set_proof_params(m_bound, true, lit);
             CTRACE(arith, m_unassigned_bounds[v] == 0, tout << "missed bound\n";);
             TRACE(arith,
                   ctx().display_literals_verbose(tout, m_core);
@@ -2772,7 +2807,7 @@ public:
                     VERIFY(ctx().get_assignment(lit) == l_true);
                 });
             ++m_stats.m_bound_propagations1;
-            assign(lit, m_core, m_eqs, m_params);      
+            assign(lit, m_core, m_eqs, m_params, m_lp_proof);
         }
         
         if (should_refine_bounds() && first) 
@@ -2814,9 +2849,9 @@ public:
         reset_evidence();
         m_explanation.clear();
         m_explanation.set_evidence(lp().explain_implied_bound(be, m_bp));
-        set_proof_params(m_bound, true);
+        set_proof_params(m_bound, true, bound);
         ctx().mark_as_relevant(bound);
-        assign(bound, m_core, m_eqs, m_params);              
+        assign(bound, m_core, m_eqs, m_params, m_lp_proof);
     }
 
     bool add_eq(lpvar u, lpvar v, lp::explanation const& e, bool is_fixed) {
@@ -2849,7 +2884,8 @@ public:
 
     literal_vector m_core2;
 
-    void assign(literal lit, literal_vector const& core, svector<enode_pair> const& eqs, vector<parameter> const& ps) {
+    void assign(literal lit, literal_vector const& core, svector<enode_pair> const& eqs,
+                vector<parameter> const& ps, proof* pr = nullptr) {
         if (params().m_arith_validate)
             VERIFY(validate_assign(lit));
         if (params().m_arith_dump_lemmas)
@@ -2872,7 +2908,7 @@ public:
                 lit, ctx().mk_justification(
                     ext_theory_propagation_justification(
                         get_id(), ctx(), core.size(), core.data(), 
-                        eqs.size(), eqs.data(), lit, ps.size(), ps.data())));            
+                        eqs.size(), eqs.data(), lit, ps.size(), ps.data(), pr)));
         }
     }
 
@@ -2910,6 +2946,32 @@ public:
     }
 
 
+    // x is known to lie in [0, 2^sz) in every model, so (mod x 2^sz) = x.
+    bool is_bv_bounded(expr* x, unsigned sz) {
+        rational r;
+        unsigned sz2 = 0;
+        expr* u = nullptr, * v = nullptr;
+        if (a.is_numeral(x, r))
+            return !r.is_neg() && r < rational::power_of_two(sz);
+        bv_util bv(m);
+        if (bv.is_ubv2int(x, u))
+            return bv.get_bv_size(u) <= sz;
+        if (a.is_mod(x, u, v) && a.is_numeral(v, r))
+            return r.is_pos() && r <= rational::power_of_two(sz);
+        if (a.is_band(x, sz2, u, v) || a.is_shl(x, sz2, u, v) || a.is_lshr(x, sz2, u, v) || a.is_ashr(x, sz2, u, v))
+            return sz2 <= sz;
+        return false;
+    }
+
+    // (mod x 2^sz), or x itself when it is already in range.
+    expr_ref mk_bv_mod(expr* x, unsigned sz) {
+        if (is_bv_bounded(x, sz))
+            return expr_ref(x, m);
+        return expr_ref(a.mk_mod(x, a.mk_int(rational::power_of_two(sz))), m);
+    }
+
+    // The clauses below define n. They are added with mk_axiom, which marks literals as relevant.
+    // Arithmetic ignores the literals that are not relevant, and n would have no definition.
     bool check_bv_term(app* n) {
         unsigned sz = 0;
         expr* _x = nullptr, * _y = nullptr;
@@ -2932,11 +2994,13 @@ public:
         rational N = rational::power_of_two(sz);
         valx = mod(valx, N);
         valy = mod(valy, N);
-        expr_ref x(a.mk_mod(_x, a.mk_int(N)), m);
-        expr_ref y(a.mk_mod(_y, a.mk_int(N)), m);
+        expr_ref x = mk_bv_mod(_x, sz);
+        expr_ref y = mk_bv_mod(_y, sz);
         SASSERT(0 <= valn && valn < N);
         
         // x mod 2^{i + 1} >= 2^i means the i'th bit is 1.
+        // Bits of x and y are taken from _x and _y: for i < sz,
+        // (mod (mod t 2^sz) 2^{i+1}) = (mod t 2^{i+1}) for every integer t.
         auto bitof = [&](expr* x, unsigned i) { 
             expr_ref r(a.mk_mod(x, a.mk_int(rational::power_of_two(i+1))), m);
             r = a.mk_ge(r, a.mk_int(rational::power_of_two(i)));
@@ -2950,20 +3014,20 @@ public:
                 bool yb = valy.get_bit(i);
                 bool nb = valn.get_bit(i);
                 if (xb && yb && !nb) {
-                    literal lx = bitof(x, i);
-                    literal ly = bitof(y, i);
+                    literal lx = bitof(_x, i);
+                    literal ly = bitof(_y, i);
                     literal ln = bitof(n, i);
-                    ctx().mk_th_axiom(get_id(), ~lx, ~ly, ln);
+                    mk_axiom(~lx, ~ly, ln);
                 }
                 else if (nb && !xb) {
                     literal ln = bitof(n, i);
-                    literal lx = bitof(x, i);
-                    ctx().mk_th_axiom(get_id(), ~ln, lx);
+                    literal lx = bitof(_x, i);
+                    mk_axiom(~ln, lx);
                 }
                 else if (nb && !yb) {
                     literal ln = bitof(n, i);
-                    literal ly = bitof(y, i);
-                    ctx().mk_th_axiom(get_id(), ~ln, ly);
+                    literal ly = bitof(_y, i);
+                    mk_axiom(~ln, ly);
                 }
                 else
                     continue;
@@ -2980,7 +3044,7 @@ public:
             sat::literal eq = th.mk_eq(n, a.mk_mod(lhs, rhs), false);
             if (ctx().get_assignment(eq) == l_true)
                 return true;            
-            ctx().mk_th_axiom(get_id(), ~th.mk_eq(y, a.mk_int(k), false), eq);
+            mk_axiom(~th.mk_eq(y, a.mk_int(k), false), eq);
             IF_VERBOSE(2, verbose_stream() << "shl: " << mk_bounded_pp(n, m) << " " << valn << " := " << valx << " << " << valy << "\n");
             return false;
         }
@@ -2992,7 +3056,7 @@ public:
             sat::literal eq = th.mk_eq(n, a.mk_idiv(x, a.mk_int(rational::power_of_two(k))), false);
             if (ctx().get_assignment(eq) == l_true)
                 return true;            
-            ctx().mk_th_axiom(get_id(), ~th.mk_eq(y, a.mk_int(k), false), eq);
+            mk_axiom(~th.mk_eq(y, a.mk_int(k), false), eq);
             IF_VERBOSE(2, verbose_stream() << "lshr: " << mk_bounded_pp(n, m) << " " << valn << " := " << valx << " >>l " << valy << "\n");
             return false;
         }
@@ -3027,7 +3091,7 @@ public:
                 ctx().mark_as_relevant(signx);
                 return false;
             }
-            ctx().mk_th_axiom(get_id(), ~th.mk_eq(y, a.mk_int(k), false), ~signx, eq); 
+            mk_axiom(~th.mk_eq(y, a.mk_int(k), false), ~signx, eq); 
             return false;
         }
         return true;
@@ -3048,13 +3112,13 @@ public:
         expr* _x = nullptr, * _y = nullptr;
         VERIFY(a.is_band(n, sz, _x, _y) || a.is_shl(n, sz, _x, _y) || a.is_ashr(n, sz, _x, _y) || a.is_lshr(n, sz, _x, _y));
         rational N = rational::power_of_two(sz);
-        expr_ref x(a.mk_mod(_x, a.mk_int(N)), m);
-        expr_ref y(a.mk_mod(_y, a.mk_int(N)), m);
+        expr_ref x = mk_bv_mod(_x, sz);
+        expr_ref y = mk_bv_mod(_y, sz);
 
         // 0 <= n < 2^sz
         
-        ctx().mk_th_axiom(get_id(), mk_literal(a.mk_ge(n, a.mk_int(0))));
-        ctx().mk_th_axiom(get_id(), mk_literal(a.mk_le(n, a.mk_int(N - 1))));
+        mk_axiom(mk_literal(a.mk_ge(n, a.mk_int(0))));
+        mk_axiom(mk_literal(a.mk_le(n, a.mk_int(N - 1))));
 
         if (a.is_band(n)) {
                        
@@ -3064,45 +3128,45 @@ public:
 
             literal x_ge_0 = mk_literal(a.mk_ge(x, a.mk_int(0)));
             literal n_le_x = mk_literal(a.mk_le(n, x));
-            ctx().mk_th_axiom(get_id(), ~x_ge_0, n_le_x);
+            mk_axiom(~x_ge_0, n_le_x);
             literal y_ge_0 = mk_literal(a.mk_ge(y, a.mk_int(0)));
             literal n_le_y = mk_literal(a.mk_le(n, y));
-            ctx().mk_th_axiom(get_id(), ~y_ge_0, n_le_y);
+            mk_axiom(~y_ge_0, n_le_y);
         }
         else if (a.is_shl(n)) {
             // y >= sz => n = 0
             // y = 0 => n = x
             literal y_ge_sz = mk_literal(a.mk_ge(y, a.mk_int(sz)));
             literal n_eq_0 = mk_literal(m.mk_eq(n, a.mk_int(0)));
-            ctx().mk_th_axiom(get_id(), ~y_ge_sz, n_eq_0);
+            mk_axiom(~y_ge_sz, n_eq_0);
             literal y_eq_0 = mk_literal(a.mk_eq(y, a.mk_int(0)));
             literal n_eq_x = mk_literal(m.mk_eq(n, x));
-            ctx().mk_th_axiom(get_id(), ~y_eq_0, n_eq_x);
+            mk_axiom(~y_eq_0, n_eq_x);
         }
         else if (a.is_lshr(n)) {
             // y >= sz => n = 0
             // y = 0 => n = x
             literal y_ge_sz = mk_literal(a.mk_ge(y, a.mk_int(sz)));
             literal n_eq_0 = mk_literal(m.mk_eq(n, a.mk_int(0)));
-            ctx().mk_th_axiom(get_id(), ~y_ge_sz, n_eq_0);
+            mk_axiom(~y_ge_sz, n_eq_0);
             literal y_eq_0 = mk_literal(a.mk_eq(y, a.mk_int(0)));
             literal n_eq_x = mk_literal(m.mk_eq(n, x));
-            ctx().mk_th_axiom(get_id(), ~y_eq_0, n_eq_x);
+            mk_axiom(~y_eq_0, n_eq_x);
         }
         else if (a.is_ashr(n)) {
             // y >= sz & x < 2^{sz-1} => n = 0
             // y >= sz & x >= 2^{sz-1} => n = -1
             // y = 0 => n = x
             auto signx = mk_literal(a.mk_ge(x, a.mk_int(N/2)));
-            expr_ref y_mod(a.mk_mod(y, a.mk_int(N)), m);
-            literal y_ge_sz = mk_literal(a.mk_ge(y_mod, a.mk_int(sz)));
+            // y is already reduced modulo N.
+            literal y_ge_sz = mk_literal(a.mk_ge(y, a.mk_int(sz)));
             literal n_eq_0 = mk_literal(m.mk_eq(n, a.mk_int(0)));
-            ctx().mk_th_axiom(get_id(), ~y_ge_sz, signx, n_eq_0);
+            mk_axiom(~y_ge_sz, signx, n_eq_0);
             literal n_eq_max = mk_literal(m.mk_eq(n, a.mk_int(N-1)));
-            ctx().mk_th_axiom(get_id(), ~y_ge_sz, ~signx, n_eq_max);
-            literal y_eq_0 = mk_literal(a.mk_eq(y_mod, a.mk_int(0)));
+            mk_axiom(~y_ge_sz, ~signx, n_eq_max);
+            literal y_eq_0 = mk_literal(a.mk_eq(y, a.mk_int(0)));
             literal n_eq_x = mk_literal(m.mk_eq(n, x));
-            ctx().mk_th_axiom(get_id(), ~y_eq_0, n_eq_x);
+            mk_axiom(~y_eq_0, n_eq_x);
         }
         else
             UNREACHABLE();
@@ -3937,7 +4001,7 @@ public:
         m_lp_proof = nullptr;
     }
 
-    proof_ref mk_lp_proof(lp::evidence_manager::proof_expression const& evidence) {
+    proof_ref mk_lp_proof(lp::evidence_manager::proof_expression const& evidence, expr* expected_fact) {
         expr_ref_vector variables(m);
         variables.resize(evidence.variables.size());
         auto const& deps = lp().dep_manager();
@@ -3976,7 +4040,8 @@ public:
         if (!lp::bind_evidence_inputs(m, evidence, variables, premises, inputs))
             return proof_ref(m);
         proof_ref result = lp::mk_evidence_proof(m, evidence, variables, inputs);
-        if (result && !m.is_false(m.get_fact(result)))
+        if (result && (m.is_false(expected_fact) ? !m.is_false(m.get_fact(result))
+                                                  : m.get_fact(result) != expected_fact))
             result = nullptr;
         return result;
     }
@@ -3989,19 +4054,22 @@ public:
     // set_evidence has filled m_core and m_eqs from exactly this explanation
     // (set_evidence skips the same constraint indices). Without coefficients
     // a proof consumer cannot replay the step.
-    void set_proof_params(symbol const& hint, bool with_consequent) {
+    void set_proof_params(symbol const& hint, bool with_consequent, literal consequent = null_literal) {
         m_params.reset();
+        m_lp_proof = nullptr;
         if (!proofs_enabled())
             return;
+        lp::evidence_manager::proof_expression proof;
         if (hint == m_farkas) {
-            vector<std::pair<lp::constraint_index, lp::mpq>> coefficients;
-            lp::evidence_manager::proof_expression proof;
             lp().dep_manager().reconstruct(m_explanation.evidence(), proof);
             if (proof.check()) {
-                m_lp_proof = mk_lp_proof(proof);
+                m_lp_proof = mk_lp_proof(proof, m.mk_false());
                 if (m_lp_proof)
                     return;
             }
+        }
+        if (hint == m_farkas) {
+            vector<std::pair<lp::constraint_index, lp::mpq>> coefficients;
             if (!m_explanation.evidence() ||
                 !lp().dep_manager().linearize_coefficients(m_explanation.evidence(), lp::mpq(1), coefficients) ||
                 !proof.check()) {
@@ -4029,13 +4097,26 @@ public:
         if (with_consequent)
             m_params.push_back(parameter(rational(1)));
         SASSERT(m_params.size() == 1 + m_core.size() + m_eqs.size() + (with_consequent ? 1 : 0));
-        if (hint == m_farkas && !check_farkas_conflict()) {
+        // A propagation may use integer or nonlinear LP evidence that cannot
+        // be flattened into a direct Farkas combination. Export its replayable
+        // derivation only when the cheap coefficient check fails.
+        if (hint == m_bound && consequent != null_literal && !check_farkas_certificate(consequent)) {
+            lp().dep_manager().reconstruct(m_explanation.evidence(), proof);
+            if (proof.check()) {
+                expr_ref expected_fact(m);
+                ctx().literal2expr(consequent, expected_fact);
+                m_lp_proof = mk_lp_proof(proof, expected_fact);
+                if (m_lp_proof)
+                    m_params.reset();
+            }
+        }
+        if (hint == m_farkas && !check_farkas_certificate(null_literal)) {
             m_params.reset();
             m_params.push_back(parameter(symbol("unsupported")));
         }
     }
 
-    bool check_farkas_conflict() {
+    bool check_farkas_certificate(literal consequent) {
         proof_checker checker(m);
         expr_ref sum(m), fact(m);
         bool strict = false;
@@ -4060,6 +4141,19 @@ public:
             if (!checker.check_arith_literal(true, to_app(fact), coefficient, sum, strict))
                 return false;
         }
+        if (consequent != null_literal) {
+            if (index >= m_params.size())
+                return false;
+            rational coefficient = scale * m_params[index++].get_rational();
+            if (coefficient.is_neg())
+                return false;
+            ctx().literal2expr(~consequent, fact);
+            if (!is_app(fact) ||
+                !checker.check_arith_literal(true, to_app(fact), coefficient, sum, strict))
+                return false;
+        }
+        if (index != m_params.size())
+            return false;
         if (!sum)
             return false;
         expr_ref zero(a.mk_numeral(rational(0), sum->get_sort()), m);
@@ -4288,8 +4382,17 @@ public:
     }
 
     bool get_value(enode* n, rational& val) {
-        theory_var v = n->get_th_var(get_id());            
+        theory_var v = n->get_th_var(get_id());
         if (!is_registered_var(v)) return false;
+        // When nlsat certified the model, the LP values of the columns in its cone
+        // need not satisfy the nonlinear constraints; mk_value uses the NRA values,
+        // and so must other theories that read arithmetic values (e.g., intblast).
+        if (use_nra_model()) {
+            auto const& an = nl_value(v, m_nla->tmp1());
+            if (!m_nla->am().to_rational(an, val))
+                return false;
+            return !is_int(n) || val.is_int();
+        }
         lpvar vi = get_lpvar(v);
         if (lp().has_value(vi, val)) {
             TRACE(arith, tout << expr_ref(n->get_expr(), m) << " := " << val << "\n";);
@@ -4663,24 +4766,27 @@ public:
         inf_eps lp_val_no_eps(lp_val.get_infinity(), inf_rational(lp_val.get_rational()));
         switch (nla_st) {
         case FC_DONE:
-            // NLA satisfied: keep the optimal assignment, return LP value
-            blocker = mk_gt(v);
+            // NLA satisfied: return the LP value with a blocker for that value.
+            // The column of v cannot be used for the blocker: check_nla can
+            // re-solve the LP (bound optimization of the monomial variables),
+            // and with a model from nlsat the LP columns are not a model.
+            // A blocker above the returned value lets the optimizer refute
+            // the gap between them and report the returned value as optimal.
+            blocker = mk_gt(v, lp_ival);
             result = lp_val_no_eps;
             st = lp::lp_status::FEASIBLE;
             return true;
         case FC_CONTINUE:
-            // NLA found the LP optimum violates nonlinear constraints.
-            // Restore x but return the LP optimum value and blocker
-            // as a bound for the optimizer to validate via check_bound().
+        case FC_GIVEUP:
+            // NLA found the LP optimum violates nonlinear constraints, or it
+            // could not decide. Restore x but return the LP optimum value and
+            // blocker as a bound for the optimizer to validate via check_bound().
+            // An undecided NLA check does not make the objective unbounded.
             lp().restore_x();
             blocker = mk_gt(v, lp_ival);
             result = lp_val_no_eps;
             st = lp::lp_status::FEASIBLE;
             return true;
-        case FC_GIVEUP:
-            lp().restore_x();
-            st = lp::lp_status::UNBOUNDED;
-            return false;
         }
         UNREACHABLE();
         return false;
@@ -4731,12 +4837,8 @@ public:
         return max_result(v, vi, term_max, st, blocker);
     }
 
-    expr_ref mk_gt(theory_var v) {
-        lp::impq val = get_ivalue(v);
-        return mk_gt(v, val);
-    }
-
-    // Overload: create blocker from a saved impq value (used when x has been restored)
+    // Create a blocker from a saved impq value. The current column of v is not
+    // used: x may have been restored or changed since the value was computed.
     expr_ref mk_gt(theory_var v, lp::impq const& val) {
         expr* obj = get_expr(v);
         rational r = val.x;

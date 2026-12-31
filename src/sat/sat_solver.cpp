@@ -105,6 +105,12 @@ namespace sat {
     }
 
     void solver::set_extension(extension* ext) {
+        // push() records m_vars_lim, and pop() reads it back, only when there is an extension.
+        // Record it here for the search scopes that were opened without one, so that popping
+        // them frees none of the variables created so far, the same as without an extension.
+        if (!m_ext && ext)
+            for (unsigned i = num_scopes(); i-- > 0;)
+                m_vars_lim.push(m_active_vars.size());
         m_ext = ext;
         if (ext) {
             ext->set_solver(this);
@@ -258,6 +264,8 @@ namespace sat {
         m_watches[2*v+1].reset();
         m_assignment[2*v] = l_undef;
         m_assignment[2*v+1] = l_undef;
+        if (v < m_stale_cursor)
+            m_stale_cursor = v;
         m_justification[v] = justification(UINT_MAX);
         m_decision[v] = dvar;
         m_eliminated[v] = false;
@@ -1202,6 +1210,14 @@ namespace sat {
     }
 
     lbool solver::cube(bool_var_vector& vars, literal_vector& lits, unsigned backtrack_level) {
+        if (backtrack_level == 0) {
+            // start a new enumeration
+            dealloc(m_cuber);
+            m_cuber = nullptr;
+            backtrack_level = UINT_MAX;
+        }
+        if (m_cuber && m_cuber->num_vars() > num_vars())
+            throw solver_exception("the scope of the enumeration of cubes was closed");
         bool is_first = !m_cuber;
         if (is_first) {
             m_cuber = alloc(lookahead, *this);
@@ -1684,6 +1700,40 @@ namespace sat {
         m_par_syncing_clauses = false;
     }
 
+    // When the best variable by activity has not been bumped for a while
+    // (its activity is below the increment divided by 2^10, about 70
+    // conflicts at the default decay), activities no longer say much about
+    // which variable to decide. Decide the lowest-index unassigned variable
+    // then. A cursor keeps the lowest index that may be unassigned; it moves
+    // back when variables are unassigned.
+    bool_var solver::stale_lowest_var() {
+        // Before the first conflict every activity is zero; keep the heap's
+        // order for that first dive.
+        if (m_conflicts_since_init == 0)
+            return null_bool_var;
+        while (!m_case_split_queue.empty()) {
+            bool_var v = m_case_split_queue.min_var();
+            if (value(v) == l_undef && !was_eliminated(v))
+                break;
+            m_case_split_queue.next_var();
+        }
+        if (m_case_split_queue.empty())
+            return null_bool_var;
+        bool_var top = m_case_split_queue.min_var();
+        if ((static_cast<uint64_t>(m_activity[top]) << 10) >= m_activity_inc)
+            return null_bool_var;
+        DEBUG_CODE(for (bool_var w = 0; w < m_stale_cursor && w < num_vars(); ++w)
+                       SASSERT(value(w) != l_undef || was_eliminated(w)););
+        for (; m_stale_cursor < num_vars(); ++m_stale_cursor) {
+            bool_var v = m_stale_cursor;
+            if (value(v) == l_undef && !was_eliminated(v)) {
+                ++m_stats.m_stale_lowest;
+                return v;
+            }
+        }
+        return null_bool_var;
+    }
+
     bool_var solver::next_var() {
         bool_var next;
 
@@ -1693,6 +1743,12 @@ namespace sat {
             next = m_rand() % num_vars();
             TRACE(random_split, tout << "next: " << next << " value(next): " << value(next) << "\n";);
             if (value(next) == l_undef && !was_eliminated(next))
+                return next;
+        }
+
+        if (m_config.m_stale_lowest && m_config.m_branching_heuristic == BH_VSIDS) {
+            next = stale_lowest_var();
+            if (next != null_bool_var)
                 return next;
         }
 
@@ -1828,8 +1884,15 @@ namespace sat {
     }
 
     lbool solver::search() {
-        if (!m_ext || !m_ext->tracking_assumptions())
-            return basic_search();
+        if (!m_ext || !m_ext->tracking_assumptions()) {
+            lbool r = basic_search();
+            // The extension can start tracking assumptions during the search: the recfun solver is
+            // created when the first recursive function is internalized, and its round limit is
+            // assumed from the next time the assumptions are re-initialized. A conflict with such
+            // an assumption is not a conflict of the caller: it starts the next round below.
+            if (r != l_false || !m_ext || !m_ext->tracking_assumptions() || !m_ext->should_research(m_core))
+                return r;
+        }
         while (true) {
             // Private theory phases must preserve the caller's assumptions.
             pop(scope_lvl());
@@ -2011,6 +2074,7 @@ namespace sat {
     }
 
     void solver::init_search() {
+        m_stale_cursor            = 0;
         m_model_is_current        = false;
         m_solver_canceled         = false;
         m_phase_counter           = 0;
@@ -3695,6 +3759,8 @@ namespace sat {
             m_assignment[(~l).index()] = l_undef;
             SASSERT(value(v) == l_undef);
             m_case_split_queue.unassign_var_eh(v);
+            if (v < m_stale_cursor)
+                m_stale_cursor = v;
             if (m_config.m_anti_exploration) {
                 m_canceled[v] = m_stats.m_conflicts;
             }
@@ -4799,6 +4865,7 @@ namespace sat {
         st.update("sat del clause", m_del_clause);
         st.update("sat conflicts", m_conflicts);
         st.update("sat decisions", m_decision);
+        st.update("sat stale lowest decisions", m_stale_lowest);
         st.update("sat propagations 2ary", m_bin_propagate);
         st.update("sat propagations 3ary", m_ter_propagate);
         st.update("sat propagations nary", m_propagate);

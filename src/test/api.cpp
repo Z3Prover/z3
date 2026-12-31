@@ -8,6 +8,12 @@ Copyright (c) 2015 Microsoft Corporation
 #include "api/z3_private.h"
 #include "cmd_context/cmd_context.h"
 #include "parsers/smt2/smt2parser.h"
+#include "ast/reg_decl_plugins.h"
+#include "ast/arith_decl_plugin.h"
+#include "ast/seq_decl_plugin.h"
+#include "params/smt_params.h"
+#include "smt/smt_kernel.h"
+#include <cstring>
 #include <iostream>
 #include "util/util.h"
 #include "util/trace.h"
@@ -48,6 +54,170 @@ static void test_solver_model_completion() {
     Z3_solver_dec_ref(ctx, solver);
     Z3_del_context(ctx);
     Z3_global_param_set("model.completion", "false");
+}
+
+static void test_partial_model_eval() {
+    Z3_config cfg = Z3_mk_config();
+    Z3_context ctx = Z3_mk_context(cfg);
+    Z3_context target = Z3_mk_context(cfg);
+    Z3_del_config(cfg);
+    Z3_solver solver = Z3_mk_simple_solver(ctx);
+    Z3_solver_inc_ref(ctx, solver);
+    Z3_params params = Z3_mk_params(ctx);
+    Z3_params_inc_ref(ctx, params);
+    Z3_params_set_bool(ctx, params, Z3_mk_string_symbol(ctx, "partial"), true);
+    Z3_solver_set_params(ctx, solver, params);
+    Z3_params_dec_ref(ctx, params);
+    ENSURE(Z3_solver_check(ctx, solver) == Z3_L_TRUE);
+    Z3_model partial = Z3_solver_get_model(ctx, solver);
+    Z3_model_inc_ref(ctx, partial);
+    Z3_sort reals = Z3_mk_real_sort(ctx);
+    Z3_ast zero = Z3_mk_int(ctx, 0, reals);
+    Z3_ast one = Z3_mk_int(ctx, 1, reals);
+    Z3_ast div = Z3_mk_div(ctx, one, zero);
+    Z3_ast value;
+    ENSURE(Z3_model_eval(ctx, partial, div, false, &value));
+    ENSURE(!Z3_is_numeral_ast(ctx, value));
+    ENSURE(Z3_model_eval(ctx, partial, div, true, &value));
+    ENSURE(Z3_is_eq_ast(ctx, value, zero));
+    ENSURE(Z3_model_eval(ctx, partial, div, false, &value));
+    ENSURE(!Z3_is_numeral_ast(ctx, value));
+
+    Z3_sort bools = Z3_mk_bool_sort(ctx);
+    Z3_ast x = Z3_mk_const(ctx, Z3_mk_string_symbol(ctx, "x"), bools);
+    Z3_ast y = Z3_mk_const(ctx, Z3_mk_string_symbol(ctx, "y"), bools);
+    Z3_ast all_zero = Z3_mk_const_array(ctx, bools, zero);
+    Z3_ast all_one = Z3_mk_const_array(ctx, bools, one);
+    Z3_ast store_x = Z3_mk_store(ctx, all_zero, x, one);
+    Z3_ast store_y = Z3_mk_store(ctx, store_x, y, one);
+    Z3_ast arrays_eq = Z3_mk_eq(ctx, store_y, all_one);
+    ENSURE(Z3_model_eval(ctx, partial, arrays_eq, false, &value));
+    Z3_solver check = Z3_mk_solver(ctx);
+    Z3_solver_inc_ref(ctx, check);
+    Z3_solver_assert(ctx, check, Z3_mk_xor(ctx, arrays_eq, value));
+    ENSURE(Z3_solver_check(ctx, check) == Z3_L_FALSE);
+    Z3_solver_dec_ref(ctx, check);
+
+    Z3_goal goal = Z3_mk_goal(ctx, true, false, false);
+    Z3_goal_inc_ref(ctx, goal);
+    Z3_model copied = Z3_goal_convert_model(ctx, goal, partial);
+    Z3_model_inc_ref(ctx, copied);
+    ENSURE(Z3_model_eval(ctx, copied, div, false, &value));
+    ENSURE(!Z3_is_numeral_ast(ctx, value));
+    Z3_model_dec_ref(ctx, copied);
+    Z3_goal_dec_ref(ctx, goal);
+
+    Z3_model translated = Z3_model_translate(ctx, partial, target);
+    Z3_model_inc_ref(target, translated);
+    Z3_ast target_div = Z3_translate(ctx, div, target);
+    ENSURE(Z3_model_eval(target, translated, target_div, false, &value));
+    ENSURE(!Z3_is_numeral_ast(target, value));
+    Z3_model_dec_ref(target, translated);
+
+    Z3_model ordinary = Z3_mk_model(ctx);
+    Z3_model_inc_ref(ctx, ordinary);
+    ENSURE(Z3_model_eval(ctx, ordinary, div, false, &value));
+    ENSURE(Z3_is_eq_ast(ctx, value, zero));
+    Z3_model_dec_ref(ctx, ordinary);
+    Z3_model_dec_ref(ctx, partial);
+    Z3_solver_dec_ref(ctx, solver);
+    Z3_del_context(target);
+    Z3_del_context(ctx);
+}
+
+static void test_partial_model_conversion() {
+    Z3_global_param_set("model.partial", "true");
+    Z3_config cfg = Z3_mk_config();
+    Z3_context ctx = Z3_mk_context(cfg);
+    Z3_del_config(cfg);
+    Z3_sort ints = Z3_mk_int_sort(ctx);
+    Z3_ast x = Z3_mk_const(ctx, Z3_mk_string_symbol(ctx, "x"), ints);
+    Z3_ast y = Z3_mk_const(ctx, Z3_mk_string_symbol(ctx, "y"), ints);
+    Z3_ast one = Z3_mk_int(ctx, 1, ints);
+    Z3_ast two = Z3_mk_int(ctx, 2, ints);
+    Z3_ast args[] = { two, y };
+    Z3_ast rhs = Z3_mk_mul(ctx, 2, args);
+    Z3_goal goal = Z3_mk_goal(ctx, true, false, false);
+    Z3_goal_inc_ref(ctx, goal);
+    Z3_goal_assert(ctx, goal, Z3_mk_eq(ctx, x, rhs));
+    Z3_goal_assert(ctx, goal, Z3_mk_ge(ctx, y, one));
+    Z3_tactic tactic = Z3_mk_tactic(ctx, "solve-eqs");
+    Z3_tactic_inc_ref(ctx, tactic);
+    Z3_apply_result result = Z3_tactic_apply(ctx, tactic, goal);
+    Z3_apply_result_inc_ref(ctx, result);
+    ENSURE(Z3_apply_result_get_num_subgoals(ctx, result) == 1);
+    Z3_goal subgoal = Z3_apply_result_get_subgoal(ctx, result, 0);
+    Z3_goal_inc_ref(ctx, subgoal);
+    Z3_model partial = Z3_goal_convert_model(ctx, subgoal, nullptr);
+    Z3_model_inc_ref(ctx, partial);
+    Z3_ast value;
+    ENSURE(Z3_model_eval(ctx, partial, x, false, &value));
+    ENSURE(Z3_is_eq_ast(ctx, value, rhs));
+    ENSURE(Z3_model_eval(ctx, partial, y, false, &value));
+    ENSURE(Z3_is_eq_ast(ctx, value, y));
+    Z3_model_dec_ref(ctx, partial);
+    Z3_goal_dec_ref(ctx, subgoal);
+    Z3_apply_result_dec_ref(ctx, result);
+    Z3_tactic_dec_ref(ctx, tactic);
+    Z3_goal_dec_ref(ctx, goal);
+    Z3_del_context(ctx);
+    Z3_global_param_set("model.partial", "false");
+}
+
+static void test_goal_model_conversion_enabled() {
+    Z3_config cfg = Z3_mk_config();
+    Z3_context ctx = Z3_mk_context(cfg);
+    Z3_del_config(cfg);
+    Z3_set_error_handler(ctx, [](Z3_context, Z3_error_code) {});
+    Z3_sort ints = Z3_mk_int_sort(ctx);
+    Z3_ast x = Z3_mk_const(ctx, Z3_mk_string_symbol(ctx, "x"), ints);
+    Z3_ast seven = Z3_mk_int(ctx, 7, ints);
+    Z3_tactic tactic = Z3_mk_tactic(ctx, "solve-eqs");
+    Z3_tactic_inc_ref(ctx, tactic);
+    Z3_probe probe = Z3_mk_probe(ctx, "produce-model");
+    Z3_probe_inc_ref(ctx, probe);
+    Z3_model input = Z3_mk_model(ctx);
+    Z3_model_inc_ref(ctx, input);
+
+    for (bool enabled : { false, true }) {
+        Z3_goal goal = Z3_mk_goal(ctx, enabled, false, false);
+        Z3_goal_inc_ref(ctx, goal);
+        Z3_goal_assert(ctx, goal, Z3_mk_eq(ctx, x, seven));
+        Z3_apply_result result = Z3_tactic_apply(ctx, tactic, goal);
+        Z3_apply_result_inc_ref(ctx, result);
+        ENSURE(Z3_apply_result_get_num_subgoals(ctx, result) == 1);
+        Z3_goal subgoal = Z3_apply_result_get_subgoal(ctx, result, 0);
+        Z3_goal_inc_ref(ctx, subgoal);
+        for (Z3_goal g : { goal, subgoal }) {
+            ENSURE(Z3_probe_apply(ctx, probe, g) == (enabled ? 1.0 : 0.0));
+            for (Z3_model m : { static_cast<Z3_model>(nullptr), input }) {
+                Z3_model converted = Z3_goal_convert_model(ctx, g, m);
+                if (!enabled) {
+                    ENSURE(!converted);
+                    ENSURE(Z3_get_error_code(ctx) == Z3_INVALID_ARG);
+                }
+                else {
+                    ENSURE(converted);
+                    ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+                    Z3_model_inc_ref(ctx, converted);
+                    if (g == subgoal) {
+                        Z3_ast value = nullptr;
+                        ENSURE(Z3_model_eval(ctx, converted, x, false, &value));
+                        ENSURE(Z3_is_eq_ast(ctx, value, seven));
+                    }
+                    Z3_model_dec_ref(ctx, converted);
+                }
+            }
+        }
+        Z3_goal_dec_ref(ctx, subgoal);
+        Z3_apply_result_dec_ref(ctx, result);
+        Z3_goal_dec_ref(ctx, goal);
+    }
+    ENSURE(Z3_model_get_num_consts(ctx, input) == 0);
+    Z3_model_dec_ref(ctx, input);
+    Z3_probe_dec_ref(ctx, probe);
+    Z3_tactic_dec_ref(ctx, tactic);
+    Z3_del_context(ctx);
 }
 
 void test_apps() {
@@ -318,6 +488,30 @@ void test_optimize_translate() {
     Z3_del_context(ctx1);
 }
 
+// A tracked constraint has no effect in a copy that does not know its literal.
+static void test_optimize_translate_tracked() {
+    Z3_config cfg = Z3_mk_config();
+    Z3_context ctx = Z3_mk_context(cfg);
+    Z3_context other = Z3_mk_context(cfg);
+    Z3_del_config(cfg);
+    Z3_optimize opt = Z3_mk_optimize(ctx);
+    Z3_optimize_inc_ref(ctx, opt);
+    Z3_sort int_sort = Z3_mk_int_sort(ctx), bool_sort = Z3_mk_bool_sort(ctx);
+    Z3_ast x = Z3_mk_const(ctx, Z3_mk_string_symbol(ctx, "x"), int_sort);
+    Z3_ast p = Z3_mk_const(ctx, Z3_mk_string_symbol(ctx, "p"), bool_sort);
+    Z3_ast q = Z3_mk_const(ctx, Z3_mk_string_symbol(ctx, "q"), bool_sort);
+    Z3_optimize_assert_and_track(ctx, opt, Z3_mk_gt(ctx, x, Z3_mk_int(ctx, 5, int_sort)), p);
+    Z3_optimize_assert_and_track(ctx, opt, Z3_mk_lt(ctx, x, Z3_mk_int(ctx, 3, int_sort)), q);
+    Z3_optimize copy = Z3_optimize_translate(ctx, opt, other);
+    Z3_optimize_inc_ref(other, copy);
+    ENSURE(Z3_optimize_check(other, copy, 0, nullptr) == Z3_L_FALSE);
+    ENSURE(Z3_ast_vector_size(other, Z3_optimize_get_unsat_core(other, copy)) == 2);
+    Z3_optimize_dec_ref(other, copy);
+    Z3_optimize_dec_ref(ctx, opt);
+    Z3_del_context(other);
+    Z3_del_context(ctx);
+}
+
 static void test_optimize_arith_params();
 
 void test_strict_real_maximize() {
@@ -392,6 +586,45 @@ void test_strict_real_maximize_disjunction() {
     Z3_del_context(ctx);
 }
 
+// The propagator requires that the registered bit-vector terms x and (ite c y z) are 0.
+// When a term has its value from an equal term, a conflict must not lose the condition of the equality.
+static void test_propagator_fixed_by_equal_term() {
+    Z3_context ctx = Z3_mk_context(nullptr);
+    Z3_solver solver = Z3_mk_simple_solver(ctx);
+    Z3_solver_inc_ref(ctx, solver);
+    auto push = [](void*, Z3_solver_callback) {};
+    auto pop = [](void*, Z3_solver_callback, unsigned) {};
+    auto fresh = [](void* user, Z3_context) { return user; };
+    auto fixed = [](void* user, Z3_solver_callback cb, Z3_ast term, Z3_ast value) {
+        Z3_context ctx = static_cast<Z3_context>(user);
+        unsigned v = 0;
+        ENSURE(Z3_get_numeral_uint(ctx, value, &v));
+        if (v != 0)
+            Z3_solver_propagate_consequence(ctx, cb, 1, &term, 0, nullptr, nullptr, Z3_mk_false(ctx));
+    };
+    Z3_solver_propagate_init(ctx, solver, ctx, push, pop, fresh);
+    Z3_solver_propagate_fixed(ctx, solver, fixed);
+    Z3_sort bv2 = Z3_mk_bv_sort(ctx, 2), b = Z3_mk_bool_sort(ctx);
+    auto mk_const = [&](char const* name, Z3_sort s) { return Z3_mk_const(ctx, Z3_mk_string_symbol(ctx, name), s); };
+    auto mk_num = [&](unsigned n) { return Z3_mk_unsigned_int(ctx, n, bv2); };
+    Z3_ast x = mk_const("x", bv2), y = mk_const("y", bv2), z = mk_const("z", bv2), t = mk_const("t", bv2);
+    Z3_ast p = mk_const("p", b), c = mk_const("c", b), not_c = Z3_mk_not(ctx, c);
+    Z3_solver_propagate_register(ctx, solver, x);
+    Z3_solver_propagate_register(ctx, solver, Z3_mk_ite(ctx, c, y, z));
+    Z3_solver_assert(ctx, solver, Z3_mk_implies(ctx, p, Z3_mk_eq(ctx, Z3_mk_bvadd(ctx, x, t), mk_num(0))));
+    Z3_solver_assert(ctx, solver, Z3_mk_bvult(ctx, mk_num(0), y));
+    ENSURE(Z3_solver_check_assumptions(ctx, solver, 1, &p) == Z3_L_TRUE);
+    for (unsigned i = 0; i < 4; ++i) {
+        // without p, t can have any value
+        Z3_ast t_is_i = Z3_mk_eq(ctx, t, mk_num(i));
+        ENSURE(Z3_solver_check_assumptions(ctx, solver, 1, &t_is_i) == Z3_L_TRUE);
+    }
+    ENSURE(Z3_solver_check_assumptions(ctx, solver, 1, &c) == Z3_L_FALSE);
+    ENSURE(Z3_solver_check_assumptions(ctx, solver, 1, &not_c) == Z3_L_TRUE);
+    Z3_solver_dec_ref(ctx, solver);
+    Z3_del_context(ctx);
+}
+
 static Z3_context g_last_error_ctx = nullptr;
 static Z3_error_code g_last_error_code = Z3_OK;
 static int g_error_handler_calls = 0;
@@ -400,6 +633,79 @@ static void custom_test_error_handler(Z3_context c, Z3_error_code e) {
     g_last_error_ctx = c;
     g_last_error_code = e;
     g_error_handler_calls++;
+}
+
+static void test_static_features_arith_eq() {
+    // Equalities whose numeral is not the second argument were not counted, so a
+    // difference-logic setup was selected for problems outside of it.
+    {
+        Z3_config cfg = Z3_mk_config();
+        Z3_context ctx = Z3_mk_context(cfg);
+        Z3_del_config(cfg);
+        std::string response = Z3_eval_smtlib2_string(ctx,
+            "(set-logic QF_UFIDL)\n"
+            "(declare-sort U 0)\n"
+            "(declare-const u U)\n"
+            "(declare-const v U)\n"
+            "(declare-const x Int)\n"
+            "(declare-const y Int)\n"
+            "(assert (= u v))\n"
+            "(assert (and (<= x 10) (<= x 11) (<= x 12) (<= x 13) (<= x 14) (<= x 15) (<= x 16) (<= x 17) (<= x 18)\n"
+            "             (<= x 19) (<= x 20) (<= x 21) (<= x 22) (<= x 23) (<= x 24) (<= x 25) (<= x 26) (<= x 27)))\n"
+            "(assert (or (= x (- y 4294967296)) (= x (- y 8589934592))))\n"
+            "(assert (< x y))\n"
+            "(check-sat)\n");
+        ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+        ENSURE(response == "sat\n");
+        Z3_del_context(ctx);
+    }
+    {
+        Z3_config cfg = Z3_mk_config();
+        Z3_context ctx = Z3_mk_context(cfg);
+        Z3_del_config(cfg);
+        std::string response = Z3_eval_smtlib2_string(ctx,
+            "(set-option :model_validate true)\n"
+            "(set-logic ALL)\n"
+            "(declare-sort U 0)(declare-const u U)(declare-const v U)(declare-const x Int)(declare-const y Int)\n"
+            "(assert (and (= u v) (<= x 10) (<= x 11) (<= x 12) (<= x 13) (<= x 14) (<= x 15) (<= x 16) (<= x 17) (<= x 18) (<= x 19) (<= x 20) (<= x 21) (<= x 22) (<= x 23) (<= x 24) (<= x 25) (<= x 26) (<= x 27) (<= x 28) (or (= x (- y 9223372036854775811)) (= y x))))\n"
+            "(check-sat)\n");
+        ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+        ENSURE(response == "sat\n");
+        Z3_del_context(ctx);
+    }
+    {
+        Z3_global_param_set("rewriter.flat", "false");
+        Z3_config cfg = Z3_mk_config();
+        Z3_context ctx = Z3_mk_context(cfg);
+        Z3_del_config(cfg);
+        std::string response = Z3_eval_smtlib2_string(ctx,
+            "(set-logic QF_NIA)\n"
+            "(declare-const M Int)\n"
+            "(assert (< M 0))\n"
+            "(assert (= 1 (* M (* 3 M))))\n"
+            "(check-sat)\n");
+        ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+        ENSURE(response == "unsat\n");
+        Z3_del_context(ctx);
+        Z3_global_param_set("rewriter.flat", "true");
+    }
+    {
+        Z3_global_param_set("rewriter.flat", "false");
+        Z3_config cfg = Z3_mk_config();
+        Z3_context ctx = Z3_mk_context(cfg);
+        Z3_del_config(cfg);
+        std::string response = Z3_eval_smtlib2_string(ctx,
+            "(set-option :model_validate true)\n"
+            "(set-logic QF_NIA)\n"
+            "(declare-const M Int)\n"
+            "(assert (< M 0))\n"
+            "(assert (= 12 (* M (* 3 M))))\n"
+            "(check-sat)\n");
+        ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+        ENSURE(response == "sat\n");
+        Z3_del_context(ctx);
+        Z3_global_param_set("rewriter.flat", "true");
+    }
 }
 
 static void test_error_handler() {
@@ -805,6 +1111,16 @@ static void test_zero_frequency_params() {
     }
 }
 
+static void test_bv_bounds2_propagate_eq() {
+    Z3_config cfg = Z3_mk_config();
+    Z3_context ctx = Z3_mk_context(cfg);
+    Z3_del_config(cfg);
+    std::string response = Z3_eval_smtlib2_string(ctx,
+        "(check-sat-using (using-params propagate-bv-bounds2 :propagate_eq true))\n");
+    ENSURE(response == "sat\n");
+    Z3_del_context(ctx);
+}
+
 static void test_eq2bv_recursive_definitions() {
     for (char const* value : {"0", "1", "2147483647", "2147483648", "4294967295"}) {
         for (bool equality : {false, true}) {
@@ -841,6 +1157,69 @@ static void test_eq2bv_recursive_definitions() {
     }
 }
 
+// eq2bv replaces color by a bit-vector. The solver sees the integer color again when an initial value or a preferred
+// formula mentions it. The value of color in the model must still come from the bit-vector.
+static void test_eq2bv_hints() {
+    for (char const* command : {
+            "(set-initial-value color 1)",
+            "(set-initial-value copy 1)",
+            "(set-initial-value price 5)",
+            "(set-initial-value (= color 1) true)",
+            "(prefer (= color 1))",
+            "(prefer (distinct color 1))"}) {
+        std::ostringstream input;
+        input <<
+            "(declare-const color Int)\n"
+            "(declare-const copy Int)\n"
+            "(declare-const price Int)\n"
+            "(declare-const cost Int)\n"
+            "(assert (>= color 0))\n"
+            "(assert (= copy color))\n"
+            "(assert (= price (ite (= color 1) 5 3)))\n"
+            "(assert (>= cost 0))\n"
+            "(minimize cost)\n"
+            "(assert-soft (distinct color 1))\n"
+            << command <<
+            "(check-sat)\n"
+            "(eval (and (distinct color 1) (= copy color) (= price 3)))\n"
+            "(assert (distinct color 0))\n"
+            "(check-sat)\n"
+            "(eval (and (distinct color 0 1) (= copy color) (= price 3)))\n";
+        Z3_config cfg = Z3_mk_config();
+        Z3_context ctx = Z3_mk_context(cfg);
+        Z3_del_config(cfg);
+        std::string response = Z3_eval_smtlib2_string(ctx, input.str().c_str());
+        ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+        ENSURE(response == "sat\ntrue\nsat\ntrue\n");
+        Z3_del_context(ctx);
+    }
+}
+
+static void test_dt2bv_under_qf_dt() {
+    // dt2bv turns the enumeration sort into bit-vectors. The SMT core then needs
+    // a bit-vector theory although the declared logic is QF_DT.
+    for (char const* check : {"(check-sat-using (then dt2bv smt))\n",
+                              "(check-sat-using (then dt2bv simplify smt))\n",
+                              "(check-sat)\n"}) {
+        std::string input =
+            "(set-logic QF_DT)\n"
+            "(declare-datatypes ((C 0)) (((r) (g) (b))))\n"
+            "(declare-fun c1 () C)\n"
+            "(declare-fun c2 () C)\n"
+            "(declare-fun c3 () C)\n"
+            "(declare-fun c4 () C)\n"
+            "(assert (distinct c1 c2 c3 c4))\n";
+        input += check;
+        Z3_config cfg = Z3_mk_config();
+        Z3_context ctx = Z3_mk_context(cfg);
+        Z3_del_config(cfg);
+        std::string response = Z3_eval_smtlib2_string(ctx, input.c_str());
+        ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+        ENSURE(response == "unsat\n");
+        Z3_del_context(ctx);
+    }
+}
+
 static void test_nary_probe() {
     // (+ a b c) and (* a b c) in user-written probes must combine each argument once.
     Z3_context ctx = Z3_mk_context(nullptr);
@@ -858,18 +1237,900 @@ static void test_nary_probe() {
     Z3_del_context(ctx);
 }
 
+static void test_char_and_u32string_range() {
+    Z3_config cfg = Z3_mk_config();
+    Z3_context ctx = Z3_mk_context(cfg);
+    Z3_del_config(cfg);
+    Z3_set_error_handler(ctx, [](Z3_context, Z3_error_code) {});
+
+    // Max valid Unicode code point in Z3 is 0x2FFFF.
+    Z3_ast ok_ch = Z3_mk_char(ctx, 0x2FFFF);
+    ENSURE(ok_ch != nullptr);
+    ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+
+    Z3_ast bad_ch = Z3_mk_char(ctx, 0x30000);
+    ENSURE(bad_ch == nullptr);
+    ENSURE(Z3_get_error_code(ctx) == Z3_INVALID_ARG);
+
+    unsigned ok_chars[2] = { 0x41, 0x2FFFF };
+    Z3_ast ok_str = Z3_mk_u32string(ctx, 2, ok_chars);
+    ENSURE(ok_str != nullptr);
+    ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+
+    unsigned bad_chars[2] = { 0x41, 0x30000 };
+    Z3_ast bad_str = Z3_mk_u32string(ctx, 2, bad_chars);
+    ENSURE(bad_str == nullptr);
+    ENSURE(Z3_get_error_code(ctx) == Z3_INVALID_ARG);
+
+    Z3_ast empty_str = Z3_mk_u32string(ctx, 0, nullptr);
+    ENSURE(empty_str != nullptr);
+    ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+
+    Z3_ast null_str = Z3_mk_u32string(ctx, 1, nullptr);
+    ENSURE(null_str == nullptr);
+    ENSURE(Z3_get_error_code(ctx) == Z3_INVALID_ARG);
+
+    Z3_del_context(ctx);
+}
+
+// Unsigned arguments that are stored as int parameters are rejected when they exceed INT_MAX.
+static void test_int_param_range() {
+    Z3_config cfg = Z3_mk_config();
+    Z3_context ctx = Z3_mk_context(cfg);
+    Z3_del_config(cfg);
+    Z3_set_error_handler(ctx, [](Z3_context, Z3_error_code) {});
+    unsigned const big = 2147483648u;
+    Z3_sort bv8 = Z3_mk_bv_sort(ctx, 8);
+    Z3_ast x = Z3_mk_const(ctx, Z3_mk_string_symbol(ctx, "x"), bv8);
+    Z3_ast b = Z3_mk_const(ctx, Z3_mk_string_symbol(ctx, "b"), Z3_mk_bool_sort(ctx));
+    Z3_ast t = Z3_mk_fpa_zero(ctx, Z3_mk_fpa_sort_single(ctx), false);
+    Z3_ast rm = Z3_mk_fpa_rne(ctx);
+    Z3_ast re = Z3_mk_re_full(ctx, Z3_mk_re_sort(ctx, Z3_mk_string_sort(ctx)));
+    auto expect_invalid = [&](void const* r) {
+        ENSURE(r == nullptr);
+        ENSURE(Z3_get_error_code(ctx) == Z3_INVALID_ARG);
+    };
+    expect_invalid(Z3_mk_bv_sort(ctx, big));
+    expect_invalid(Z3_mk_extract(ctx, big, 0, x));
+    expect_invalid(Z3_mk_extract(ctx, 7, big, x));
+    expect_invalid(Z3_mk_rotate_left(ctx, 4294967295u, x));
+    expect_invalid(Z3_mk_zero_ext(ctx, big, x));
+    expect_invalid(Z3_mk_int2bv(ctx, big, Z3_mk_int(ctx, 1, Z3_mk_int_sort(ctx))));
+    expect_invalid(Z3_mk_atmost(ctx, 1, &b, big));
+    expect_invalid(Z3_mk_atleast(ctx, 1, &b, big));
+    expect_invalid(Z3_mk_divides(ctx, Z3_mk_unsigned_int(ctx, big, Z3_mk_int_sort(ctx)), Z3_mk_int(ctx, 1, Z3_mk_int_sort(ctx))));
+    expect_invalid(Z3_mk_partial_order(ctx, bv8, big));
+    expect_invalid(Z3_mk_fpa_sort(ctx, 8, big));
+    expect_invalid(Z3_mk_fpa_to_ubv(ctx, rm, t, big));
+    expect_invalid(Z3_mk_re_power(ctx, re, big));
+    ENSURE(Z3_mk_rotate_left(ctx, 2147483647u, x) != nullptr);
+    ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+    Z3_del_context(ctx);
+}
+
+static void test_ignore_binder_names() {
+    for (char const* value : { "default", "false", "true" }) {
+        Z3_config cfg = Z3_mk_config();
+        if (strcmp(value, "default") != 0)
+            Z3_set_param_value(cfg, "ignore_binder_names", value);
+        Z3_context ctx = Z3_mk_context(cfg);
+        Z3_del_config(cfg);
+        Z3_solver solver = Z3_mk_solver(ctx);
+        Z3_solver_inc_ref(ctx, solver);
+        Z3_solver_from_string(ctx, solver,
+            "(declare-const p Bool)"
+            "(declare-fun P (Int Real) Bool)"
+            "(assert p)"
+            "(assert (=> p (exists ((a (Array Int Real))) (forall ((n Int)) (P n (select a n))))))"
+            "(assert (not (exists ((b (Array Int Real))) (forall ((m Int)) (P m (select b m))))))");
+        Z3_ast_vector assertions = Z3_solver_get_assertions(ctx, solver);
+        Z3_ast_vector_inc_ref(ctx, assertions);
+        Z3_ast implication = Z3_ast_vector_get(ctx, assertions, 1);
+        Z3_ast negation = Z3_ast_vector_get(ctx, assertions, 2);
+        Z3_ast q1 = Z3_get_app_arg(ctx, Z3_to_app(ctx, implication), 1);
+        Z3_ast q2 = Z3_get_app_arg(ctx, Z3_to_app(ctx, negation), 0);
+        bool enabled = strcmp(value, "true") == 0;
+        ENSURE(Z3_is_eq_ast(ctx, q1, q2) == enabled);
+        if (enabled) {
+            Z3_params params = Z3_mk_params(ctx);
+            Z3_params_inc_ref(ctx, params);
+            Z3_params_set_uint(ctx, params, Z3_mk_string_symbol(ctx, "rlimit"), 1000);
+            Z3_solver_set_params(ctx, solver, params);
+            ENSURE(Z3_solver_check(ctx, solver) == Z3_L_FALSE);
+            Z3_params_dec_ref(ctx, params);
+        }
+        Z3_ast_vector_dec_ref(ctx, assertions);
+        Z3_solver_dec_ref(ctx, solver);
+        Z3_del_context(ctx);
+    }
+}
+
+static void test_intblast_final_check_term_lifetime() {
+    Z3_context ctx = Z3_mk_context_rc(nullptr);
+    Z3_tactic smt = Z3_mk_tactic(ctx, "smt");
+    Z3_tactic_inc_ref(ctx, smt);
+    Z3_params p = Z3_mk_params(ctx);
+    Z3_params_inc_ref(ctx, p);
+    Z3_params_set_uint(ctx, p, Z3_mk_string_symbol(ctx, "bv.solver"), 2);
+    Z3_tactic configured = Z3_tactic_using_params(ctx, smt, p);
+    Z3_tactic_inc_ref(ctx, configured);
+    Z3_solver solver = Z3_mk_solver_from_tactic(ctx, configured);
+    Z3_solver_inc_ref(ctx, solver);
+    Z3_solver_from_string(ctx, solver,
+        "(declare-fun f32.to_real ((_ BitVec 32)) Real)"
+        "(declare-fun pia_0 () (Array (_ BitVec 68) (_ BitVec 32)))"
+        "(declare-fun pia_4 () (_ BitVec 32))"
+        "(assert (= (ite true (bvneg (select pia_0 #x00000000000000000)) #x7fffffff) #x00000000))"
+        "(assert (=> (= pia_4 #x7f800000) (and true true (bvslt pia_4 #x00000000)"
+        " (= (= (ite (bvuge pia_4 #x80000000) (bvneg (bvand pia_4 #x7fffffff))"
+        " (bvand pia_4 #x7fffffff)) #x00000000) (= (f32.to_real pia_4) 0.0)))))");
+    ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+    ENSURE(Z3_solver_check(ctx, solver) == Z3_L_TRUE);
+    Z3_solver_dec_ref(ctx, solver);
+    Z3_tactic_dec_ref(ctx, configured);
+    Z3_params_dec_ref(ctx, p);
+    Z3_tactic_dec_ref(ctx, smt);
+    Z3_del_context(ctx);
+}
+
+// Regression for #11957: repeated (then simplify solve-eqs (using-params smt :bv.solver 2))
+// checks on one reference-counted context used to corrupt reference counts of terms created
+// by the intblast final check and crash in theory_lra's internalize state destructor.
+static void test_intblast_repeated_tactic_checks() {
+    char const* spec =
+        "(declare-fun a0 () (_ BitVec 256))"
+        "(declare-fun b1 () (_ BitVec 160))"
+        "(declare-fun b2 () (_ BitVec 160))"
+        "(declare-fun s1 () (_ BitVec 160))"
+        "(declare-fun s2 () (_ BitVec 160))"
+        "(declare-fun op () (_ BitVec 160))"
+        "(declare-fun avs () (_ BitVec 160))"
+        "(declare-fun salt () (_ BitVec 256))"
+        "(declare-fun i2 () Int)"
+        "(declare-fun h ((_ BitVec 256) (_ BitVec 160) (_ BitVec 160) (_ BitVec 256) Int) (_ BitVec 256))"
+        "(declare-fun inv0 ((_ BitVec 256)) (_ BitVec 256))"
+        "(declare-fun inv1 ((_ BitVec 256)) (_ BitVec 160))"
+        "(declare-fun inv2 ((_ BitVec 256)) (_ BitVec 160))"
+        "(declare-fun inv3 ((_ BitVec 256)) (_ BitVec 256))"
+        "(assert (or (= b1 #x0000000000000000000000000000000000000000)"
+        " (and (bvugt b1 #x0000000000000000000000000000000000000011)"
+        " (not (= b1 #x0000000000000000000000000000000000000100)))))"
+        "(assert (or (= b2 #x0000000000000000000000000000000000000000)"
+        " (and (bvugt b2 #x0000000000000000000000000000000000000011)"
+        " (not (= b2 #x0000000000000000000000000000000000000100)))))"
+        "(assert (not (= s1 #x0000000000000000000000000000000000000000)))"
+        "(assert (not (= s2 b2)))"
+        "(assert (= avs s2))"
+        "(assert (<= i2 115792089237316195423570985008687907853269984665640564039457584007913129639935))"
+        "(assert (= (inv0 (h a0 op avs salt i2)) a0))"
+        "(assert (= (inv1 (h a0 op avs salt i2)) op))"
+        "(assert (= (inv2 (h a0 op avs salt i2)) avs))"
+        "(assert (= (inv3 (h a0 op avs salt i2)) salt))";
+
+    Z3_context ctx = Z3_mk_context_rc(nullptr);
+    Z3_params p = Z3_mk_params(ctx);
+    Z3_params_inc_ref(ctx, p);
+    Z3_params_set_uint(ctx, p, Z3_mk_string_symbol(ctx, "smt.bv.solver"), 2);
+    for (unsigned i = 0; i < 5; ++i) {
+        Z3_tactic simp = Z3_mk_tactic(ctx, "simplify");
+        Z3_tactic_inc_ref(ctx, simp);
+        Z3_tactic solve_eqs = Z3_mk_tactic(ctx, "solve-eqs");
+        Z3_tactic_inc_ref(ctx, solve_eqs);
+        Z3_tactic smt = Z3_mk_tactic(ctx, "smt");
+        Z3_tactic_inc_ref(ctx, smt);
+        Z3_tactic configured = Z3_tactic_using_params(ctx, smt, p);
+        Z3_tactic_inc_ref(ctx, configured);
+        Z3_tactic t1 = Z3_tactic_and_then(ctx, solve_eqs, configured);
+        Z3_tactic_inc_ref(ctx, t1);
+        Z3_tactic t = Z3_tactic_and_then(ctx, simp, t1);
+        Z3_tactic_inc_ref(ctx, t);
+        Z3_solver solver = Z3_mk_solver_from_tactic(ctx, t);
+        Z3_solver_inc_ref(ctx, solver);
+        Z3_solver_from_string(ctx, solver, spec);
+        ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+        ENSURE(Z3_solver_check(ctx, solver) == Z3_L_TRUE);
+        Z3_solver_dec_ref(ctx, solver);
+        Z3_tactic_dec_ref(ctx, t);
+        Z3_tactic_dec_ref(ctx, t1);
+        Z3_tactic_dec_ref(ctx, configured);
+        Z3_tactic_dec_ref(ctx, smt);
+        Z3_tactic_dec_ref(ctx, solve_eqs);
+        Z3_tactic_dec_ref(ctx, simp);
+    }
+    Z3_params_dec_ref(ctx, p);
+    Z3_del_context(ctx);
+}
+
+// The result of euf-completion must be equivalent to the asserted formulas.
+// It has to retain the equalities it uses to simplify formulas: a formula must not be
+// simplified away by a merge that it justifies itself, such as (or (not p) false) after (assert p),
+// nor by a merge that no formula of the result justifies.
+static void test_euf_completion_preserves_equivalence() {
+    struct { char const* spec; char const* expected; } cases[] = {
+        // the rewritten formula (not p) is merged with true.
+        { "(set-simplifier euf-completion)"
+          "(declare-const p Bool)"
+          "(assert p)"
+          "(assert (or (not p) false))"
+          "(check-sat)", "unsat\n" },
+        { "(set-option :model_validate true)"
+          "(set-simplifier euf-completion)"
+          "(declare-const p Bool)"
+          "(assert (or p false))"
+          "(check-sat)", "sat\n" },
+        { "(set-simplifier euf-completion)"
+          "(declare-fun x () String)"
+          "(declare-fun y () String)"
+          "(assert (str.in_re x (re.diff (re.* (str.to_re \"A\")) re.none)))"
+          "(assert (or (not (str.in_re x (re.* (str.to_re \"A\"))))"
+          " (str.in_re y (re.diff (re.* (str.to_re \"B\")) re.all))))"
+          "(check-sat)", "unsat\n" },
+        // arguments of formulas that are already true in later rounds have to be canonized.
+        { "(set-simplifier euf-completion)"
+          "(declare-fun u () String)"
+          "(declare-fun x () String)"
+          "(assert (= \"\" (str.++ u u)))"
+          "(assert (= (str.++ \"{\" u) (str.++ x \"\")))"
+          "(assert (str.in_re (str.++ x (str.++ x \"\")) (re.++ (re.* re.allchar) (re.++ (str.to_re \"3c\") (re.* re.allchar)))))"
+          "(check-sat)", "unsat\n" },
+        // the arithmetic plugin derives 2z = 2y from the two equations.
+        { "(set-option :model_validate true)"
+          "(set-simplifier euf-completion)"
+          "(declare-const x Int)"
+          "(declare-const y Int)"
+          "(declare-const z Int)"
+          "(assert (= (+ x (* 2 y)) 10))"
+          "(assert (= (+ x (* 2 z)) 10))"
+          "(assert (distinct y z))"
+          "(check-sat)", "unsat\n" },
+        // an equation between constants.
+        { "(set-option :model_validate true)"
+          "(set-simplifier euf-completion)"
+          "(declare-const a Int)"
+          "(declare-const b Int)"
+          "(assert (= a b))"
+          "(assert (> a 0))"
+          "(check-sat)", "sat\n" },
+        // the head of a conditional rule.
+        { "(set-option :model_validate true)"
+          "(set-simplifier euf-completion)"
+          "(declare-const a Int)"
+          "(declare-const b Int)"
+          "(declare-fun p (Int) Bool)"
+          "(assert (p a))"
+          "(assert (=> (p a) (= a b)))"
+          "(assert (> a 5))"
+          "(check-sat)", "sat\n" },
+        // an instance of a quantifier.
+        { "(set-option :model_validate true)"
+          "(set-simplifier euf-completion)"
+          "(declare-sort U)"
+          "(declare-const a U)"
+          "(declare-const b U)"
+          "(declare-fun p (U) Bool)"
+          "(assert (p a))"
+          "(assert (forall ((x U)) (! (=> (p x) (= x b)) :pattern ((p x)))))"
+          "(check-sat)", "sat\n" },
+        // a clause with an equality is a conditional rule: a = b follows only when q is false.
+        { "(set-option :model_validate true)"
+          "(set-simplifier euf-completion)"
+          "(declare-sort U)"
+          "(declare-const a U)"
+          "(declare-const b U)"
+          "(declare-const q Bool)"
+          "(assert q)"
+          "(assert (or q (= a b)))"
+          "(assert (distinct a b))"
+          "(check-sat)", "sat\n" },
+    };
+    for (auto const& c : cases) {
+        Z3_context ctx = Z3_mk_context(nullptr);
+        Z3_set_error_handler(ctx, nullptr);
+        std::string response = Z3_eval_smtlib2_string(ctx, c.spec);
+        ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+        ENSURE(response == c.expected);
+        Z3_del_context(ctx);
+    }
+}
+
+// With the option euf, this solver uses euf::solver, which has no node for p.
+static void test_initial_value_of_unused_constant() {
+    Z3_config cfg = Z3_mk_config();
+    Z3_context ctx = Z3_mk_context(cfg);
+    Z3_del_config(cfg);
+    Z3_solver s = Z3_mk_solver_for_logic(ctx, Z3_mk_string_symbol(ctx, "QF_FD"));
+    Z3_solver_inc_ref(ctx, s);
+    Z3_params params = Z3_mk_params(ctx);
+    Z3_params_inc_ref(ctx, params);
+    Z3_params_set_bool(ctx, params, Z3_mk_string_symbol(ctx, "sat.euf"), true);
+    Z3_solver_set_params(ctx, s, params);
+    Z3_params_dec_ref(ctx, params);
+    Z3_ast p = Z3_mk_const(ctx, Z3_mk_string_symbol(ctx, "p"), Z3_mk_bool_sort(ctx));
+    Z3_solver_set_initial_value(ctx, s, p, Z3_mk_true(ctx));
+    ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+    ENSURE(Z3_solver_check(ctx, s) == Z3_L_TRUE);
+    Z3_solver_dec_ref(ctx, s);
+    Z3_del_context(ctx);
+}
+
+// Issue #12003: the objectives and values of the last optimization must not
+// survive a pop.
+static void test_get_objectives_after_pop() {
+    auto mk_ctx = []() {
+        Z3_config cfg = Z3_mk_config();
+        Z3_context ctx = Z3_mk_context(cfg);
+        Z3_del_config(cfg);
+        Z3_set_error_handler(ctx, nullptr);
+        return ctx;
+    };
+
+    // A check-sat after the pop reports the objectives that are left.
+    struct { char const* spec; char const* expected; } cases[] = {
+        // all objectives popped, then a check without objectives: no objectives, no error
+        { "(declare-const x Int)(push 1)(maximize x)(assert (<= x 3))(check-sat)(pop 1)(check-sat)(get-objectives)",
+          "sat\nsat\n(objectives\n)\n" },
+        // an objective outside the scope survives and is optimized again
+        { "(declare-const x Int)(maximize x)(assert (<= x 5))(push 1)(assert (<= x 3))(check-sat)(get-objectives)"
+          "(pop 1)(check-sat)(get-objectives)",
+          "sat\n(objectives\n (x 3)\n)\nsat\n(objectives\n (x 5)\n)\n" },
+        // soft constraints added to an outer group inside the scope are retracted
+        { "(declare-const a Bool)(declare-const b Bool)(assert (not a))(assert (not b))(assert-soft a :id g :weight 2)"
+          "(push 1)(assert-soft b :id g :weight 3)(check-sat)(get-objectives)(pop 1)(check-sat)(get-objectives)",
+          "sat\n(objectives\n (g 5)\n)\nsat\n(objectives\n (g 2)\n)\n" },
+    };
+    for (auto const& c : cases) {
+        Z3_context ctx = mk_ctx();
+        std::string response = Z3_eval_smtlib2_string(ctx, c.spec);
+        ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+        if (response != c.expected)
+            std::cout << c.spec << "\n" << response << "\n";
+        ENSURE(response == c.expected);
+        Z3_del_context(ctx);
+    }
+
+    // Without a new check-sat, get-objectives does not report values after
+    // the pop, the same way get-model has no model then.
+    struct { char const* spec; char const* expected; } stale_cases[] = {
+        // an objective outside the scope
+        { "(declare-const x Int)(maximize x)(assert (<= x 5))(check-sat)(get-objectives)(push 1)(pop 1)",
+          "sat\n(objectives\n (x 5)\n)\n" },
+        // soft constraints outside the scope
+        { "(declare-const a Bool)(assert (not a))(assert-soft a :id g :weight 2)(check-sat)(get-objectives)(push 1)(pop 1)",
+          "sat\n(objectives\n (g 2)\n)\n" },
+        // the popped objective is replaced by another one
+        { "(declare-const x Int)(push 1)(maximize x)(assert (<= x 5))(check-sat)(get-objectives)(pop 1)"
+          "(maximize x)(assert (<= x 5))",
+          "sat\n(objectives\n (x 5)\n)\n" },
+    };
+    for (auto const& c : stale_cases) {
+        Z3_context ctx = mk_ctx();
+        std::string response = Z3_eval_smtlib2_string(ctx, c.spec);
+        ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+        ENSURE(response == c.expected);
+        response = Z3_eval_smtlib2_string(ctx, "(get-objectives)");
+        if (response.find("check-sat has not been called with latest objectives") == std::string::npos)
+            std::cout << c.spec << "\n" << response << "\n";
+        ENSURE(response.find("check-sat has not been called with latest objectives") != std::string::npos);
+        response = Z3_eval_smtlib2_string(ctx, "(check-sat)(get-objectives)");
+        ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+        ENSURE(response == c.expected);
+        Z3_del_context(ctx);
+    }
+
+    // The bounds of an objective are not available after a pop either.
+    Z3_context ctx = mk_ctx();
+    Z3_optimize opt = Z3_mk_optimize(ctx);
+    Z3_optimize_inc_ref(ctx, opt);
+    Z3_sort int_sort = Z3_mk_int_sort(ctx);
+    Z3_ast x = Z3_mk_const(ctx, Z3_mk_string_symbol(ctx, "x"), int_sort);
+    Z3_optimize_assert(ctx, opt, Z3_mk_le(ctx, x, Z3_mk_int(ctx, 5, int_sort)));
+    unsigned h = Z3_optimize_maximize(ctx, opt, x);
+    auto lower_is_5 = [&]() {
+        Z3_ast lower = Z3_optimize_get_lower(ctx, opt, h);
+        return Z3_get_error_code(ctx) == Z3_OK && lower && std::string(Z3_ast_to_string(ctx, lower)) == "5";
+    };
+    ENSURE(Z3_optimize_check(ctx, opt, 0, nullptr) == Z3_L_TRUE);
+    ENSURE(lower_is_5());
+    Z3_optimize_push(ctx, opt);
+    Z3_optimize_pop(ctx, opt);
+    ENSURE(!lower_is_5());
+    ENSURE(Z3_get_error_code(ctx) != Z3_OK);
+    ENSURE(Z3_optimize_check(ctx, opt, 0, nullptr) == Z3_L_TRUE);
+    ENSURE(lower_is_5());
+    Z3_optimize_dec_ref(ctx, opt);
+    Z3_del_context(ctx);
+}
+
+// The bound for n turns (> n 5) into false, and this simplifies the sum of the objective.
+static void test_optimize_min_of_sums() {
+    Z3_config cfg = Z3_mk_config();
+    Z3_context ctx = Z3_mk_context(cfg);
+    Z3_del_config(cfg);
+    std::string response = Z3_eval_smtlib2_string(ctx,
+        "(declare-const cost Int)\n"
+        "(declare-const n Int)\n"
+        "(declare-const p Bool)\n"
+        "(declare-const q Bool)\n"
+        "(assert (<= 0 n 1))\n"
+        "(assert (or (> n 5) (not q)))\n"
+        "(assert (>= cost (+ (ite p 1 0) (ite q 1 0) (ite (not q) 1 0))))\n"
+        "(minimize cost)\n"
+        "(check-sat)\n"
+        "(eval cost)\n");
+    ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+    ENSURE(response == "sat\n1\n");
+    Z3_del_context(ctx);
+}
+
+// Issue #12024: smt.string_solver=z3str3 was accepted although theory_str has been removed, and
+// other invalid values were reported but stored anyway. smt::setup rejected the value only when
+// the solver was configured at the first push, after it had marked the context as configured and
+// registered other theories. The push failed, so the command context had a scope that the solver
+// did not have, and later checks ran without a sequence theory: sat on unsatisfiable string
+// constraints, or a crash on assertions that outlived the declarations of their scope.
+static void test_invalid_string_solver() {
+    // The parameters are global (module) parameters: do not leak them to other tests.
+    struct restore_params {
+        ~restore_params() {
+            Z3_global_param_set("smt.string_solver", "nseq");
+            Z3_global_param_set("smt.phase_selection", "3");
+        }
+    };
+    auto string_solver = []() {
+        Z3_string value = nullptr;
+        return Z3_global_param_get("smt.string_solver", &value) && value ? std::string(value) : std::string();
+    };
+    auto last_line = [](std::string const& response) {
+        size_t start = response.size() < 2 ? std::string::npos : response.rfind('\n', response.size() - 2);
+        return start == std::string::npos ? response : response.substr(start + 1);
+    };
+    auto contains = [](std::string const& s, char const* t) { return s.find(t) != std::string::npos; };
+    auto eval = [](std::string const& spec, bool& error) {
+        Z3_context ctx = Z3_mk_context(nullptr);
+        Z3_set_error_handler(ctx, nullptr);
+        std::string response = Z3_eval_smtlib2_string(ctx, spec.c_str());
+        error = Z3_get_error_code(ctx) != Z3_OK;
+        Z3_del_context(ctx);
+        return response;
+    };
+    // unsat: s is the empty string
+    std::string const decls = "(declare-const r RegLan)(declare-const s String)";
+    std::string const fmls = "(assert (= r (str.to_re \"\")))(assert (str.in_re s r))(assert (>= (str.len s) 1))";
+    auto option = [](char const* value) { return std::string("(set-option :smt.string_solver ") + value + ")"; };
+    bool error = false;
+    { restore_params _defaults; }
+
+    // An invalid value is rejected by the set-option with the list of legal values. It is not
+    // stored: the solver that was selected before is used.
+    for (char const* value : { "z3str3", "char", "foo" }) {
+        for (char const* check : { "(push 1)(pop 1)(check-sat)", "(check-sat)", "(check-sat)(check-sat)" }) {
+            // the option is set before and after the declarations
+            for (std::string const& spec : { option(value) + decls + fmls + check, decls + option(value) + fmls + check }) {
+                restore_params _restore;
+                std::string response = eval(spec, error);
+                if (!error || last_line(response) != "unsat\n")
+                    std::cout << spec << "\n" << response << "\n";
+                ENSURE(error);
+                ENSURE(contains(response, (std::string("invalid value '") + value + "' for smt.string_solver").c_str()));
+                ENSURE(contains(response, "legal values are nseq, seq, auto, empty, none\""));
+                ENSURE(last_line(response) == "unsat\n");
+                ENSURE(string_solver() == "nseq");
+            }
+        }
+    }
+
+    // The second script of the issue: the assertion on x used to remain in the solver after
+    // the pop, without the datatype.
+    for (char const* value : { "z3str3", "foo" }) {
+        restore_params _restore;
+        std::string response = eval(option(value) + "(push 1)(declare-datatypes () ((S A B)))(declare-const x S)"
+                                    "(assert (= x A))(assert false)(pop 1)(check-sat)", error);
+        ENSURE(error);
+        ENSURE(last_line(response) == "sat\n");
+    }
+
+    // Other parameters are still rejected when the solver is set up, after a set-option that
+    // reports but stores the value. The solver is then not used with a part of its theories.
+    for (char const* check : { "(push 1)(pop 1)(check-sat)", "(check-sat)(check-sat)" }) {
+        restore_params _restore;
+        std::string response = eval(decls + "(set-option :smt.phase_selection 99)" + fmls + check, error);
+        ENSURE(error);
+        ENSURE(last_line(response) != "sat\n");
+    }
+    {
+        restore_params _restore;
+        std::string response = eval("(declare-const b Bool)(set-option :smt.phase_selection 99)(push 1)"
+                                    "(declare-datatypes () ((S A B)))(declare-const x S)(assert (= x A))(pop 1)(check-sat)", error);
+        ENSURE(error);
+        ENSURE(last_line(response) != "unsat\n");
+    }
+
+    // The legal values are accepted, also after declarations and around push and pop.
+    for (char const* value : { "nseq", "seq", "auto", "empty", "none" }) {
+        for (std::string const& spec : { option(value) + decls + fmls + "(push 1)(pop 1)(check-sat)",
+                                         decls + option(value) + fmls + "(push 1)(pop 1)(check-sat)",
+                                         option(value) + decls + fmls + "(check-sat)" }) {
+            restore_params _restore;
+            std::string response = eval(spec, error);
+            if (error)
+                std::cout << spec << "\n" << response << "\n";
+            ENSURE(!error);
+            if (strcmp(value, "empty") != 0 && strcmp(value, "none") != 0)
+                ENSURE(response == "unsat\n");
+        }
+    }
+
+    // Z3_solver_set_params: the invalid value is rejected, the solver is not modified.
+    for (char const* value : { "z3str3", "foo" }) {
+        Z3_context ctx = Z3_mk_context(nullptr);
+        Z3_set_error_handler(ctx, nullptr);
+        Z3_solver solver = Z3_mk_solver(ctx);
+        Z3_solver_inc_ref(ctx, solver);
+        Z3_solver_from_string(ctx, solver, (decls + fmls).c_str());
+        ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+        Z3_params params = Z3_mk_params(ctx);
+        Z3_params_inc_ref(ctx, params);
+        Z3_params_set_symbol(ctx, params, Z3_mk_string_symbol(ctx, "string_solver"), Z3_mk_string_symbol(ctx, value));
+        Z3_solver_set_params(ctx, solver, params);
+        ENSURE(Z3_get_error_code(ctx) != Z3_OK);
+        Z3_solver_push(ctx, solver);
+        ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+        Z3_solver_pop(ctx, solver, 1);
+        ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+        ENSURE(Z3_solver_check(ctx, solver) == Z3_L_FALSE);
+        Z3_params_dec_ref(ctx, params);
+        Z3_solver_dec_ref(ctx, solver);
+        Z3_del_context(ctx);
+    }
+
+    // Z3_solver_set_params before the solver is created: the parameters are checked when the
+    // solver is created. It is not created with an invalid value.
+    for (char const* value : { "z3str3", "foo" }) {
+        Z3_context ctx = Z3_mk_context(nullptr);
+        Z3_set_error_handler(ctx, nullptr);
+        Z3_solver solver = Z3_mk_solver(ctx);
+        Z3_solver_inc_ref(ctx, solver);
+        Z3_params params = Z3_mk_params(ctx);
+        Z3_params_inc_ref(ctx, params);
+        Z3_symbol name = Z3_mk_string_symbol(ctx, "string_solver");
+        Z3_params_set_symbol(ctx, params, name, Z3_mk_string_symbol(ctx, value));
+        Z3_solver_set_params(ctx, solver, params);
+        Z3_solver_from_string(ctx, solver, (decls + fmls).c_str());
+        ENSURE(Z3_get_error_code(ctx) != Z3_OK);
+        Z3_solver_push(ctx, solver);
+        ENSURE(Z3_get_error_code(ctx) != Z3_OK);
+        ENSURE(Z3_solver_check(ctx, solver) == Z3_L_UNDEF);
+        ENSURE(Z3_get_error_code(ctx) != Z3_OK);
+        // the solver is created once the value is legal
+        Z3_params_set_symbol(ctx, params, name, Z3_mk_string_symbol(ctx, "nseq"));
+        Z3_solver_set_params(ctx, solver, params);
+        ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+        Z3_solver_from_string(ctx, solver, "(declare-const r2 RegLan)(declare-const s2 String)(assert (= r2 (str.to_re \"\")))"
+                                           "(assert (str.in_re s2 r2))(assert (>= (str.len s2) 1))");
+        ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+        ENSURE(Z3_solver_check(ctx, solver) == Z3_L_FALSE);
+        Z3_params_dec_ref(ctx, params);
+        Z3_solver_dec_ref(ctx, solver);
+        Z3_del_context(ctx);
+    }
+
+    // Z3_global_param_set: the invalid value is not stored (a warning is printed).
+    for (char const* value : { "z3str3", "foo" }) {
+        restore_params _restore;
+        Z3_global_param_set("smt.string_solver", "seq");
+        Z3_global_param_set("smt.string_solver", value);
+        ENSURE(string_solver() == "seq");
+        Z3_context ctx = Z3_mk_context(nullptr);
+        ENSURE(ctx);
+        Z3_set_error_handler(ctx, nullptr);
+        Z3_solver solver = Z3_mk_solver(ctx);
+        Z3_solver_inc_ref(ctx, solver);
+        Z3_solver_from_string(ctx, solver, (decls + fmls).c_str());
+        ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+        Z3_solver_push(ctx, solver);
+        ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+        Z3_solver_pop(ctx, solver, 1);
+        ENSURE(Z3_solver_check(ctx, solver) == Z3_L_FALSE);
+        Z3_solver_dec_ref(ctx, solver);
+        Z3_del_context(ctx);
+    }
+
+    // smt::setup: a context that could not be configured stays unconfigured. Every push and check
+    // reports the error until the parameters are valid. The fields are set directly, they bypass
+    // the validation of parameters. The invalid parameters are rejected before any theory is
+    // registered, so the theories of the successful setup use the corrected parameters (with
+    // AS_NO_ARITH, a dummy arithmetic solver registered by the failed setup would remain).
+    for (unsigned k = 0; k < 3; ++k) {
+        ast_manager m;
+        reg_decl_plugins(m);
+        seq_util seq(m);
+        arith_util arith(m);
+        smt_params params;
+        if (k == 0)
+            params.m_string_solver = symbol("z3str3");
+        else
+            params.m_array_mode = AR_MODEL_BASED;
+        if (k == 2)
+            params.m_arith_mode = arith_solver_id::AS_NO_ARITH;
+        smt::kernel ctx(m, params);
+        expr_ref s(m.mk_const("s", seq.str.mk_string_sort()), m);
+        ctx.assert_expr(seq.str.mk_prefix(seq.str.mk_string("a"), s));
+        ctx.assert_expr(m.mk_eq(seq.str.mk_length(s), arith.mk_int(0)));
+        for (unsigned i = 0; i < 3; ++i) {
+            bool rejected = false;
+            try {
+                if (i < 2)
+                    ctx.push();
+                else
+                    ctx.check();
+            }
+            catch (z3_exception&) {
+                rejected = true;
+            }
+            ENSURE(rejected);
+        }
+        params.m_string_solver = symbol("nseq");
+        params.m_array_mode = AR_FULL;
+        params.m_arith_mode = arith_solver_id::AS_NEW_ARITH;
+        ctx.push();
+        ENSURE(ctx.check() == l_false);
+        ctx.pop(1);
+        ENSURE(ctx.check() == l_false);
+    }
+}
+
+// Issue #12024: a push that fails in the solver is not a scope of the command context either.
+// Assertions that were added after the failed push remained in the solver when the scope was
+// popped, in this case with a datatype that no longer existed.
+static void test_failed_push_is_retracted() {
+    Z3_context ctx = Z3_mk_context(nullptr);
+    Z3_set_error_handler(ctx, nullptr);
+    std::string response = Z3_eval_smtlib2_string(ctx,
+        "(declare-const b Bool)(declare-const c Bool)(assert (or b c))"
+        "(set-option :rlimit 1)(push 1)"
+        "(declare-datatypes () ((S A B)))(declare-const x S)(assert (= x A))"
+        "(pop 1)(set-option :rlimit 0)(check-sat)");
+    Z3_del_context(ctx);
+    Z3_global_param_set("rlimit", "0");
+    bool push_failed = response.find("push canceled") != std::string::npos;
+    if (!push_failed)
+        std::cout << "the push did not fail\n" << response << "\n";
+    ENSURE(push_failed);
+    ENSURE(response.find("invalid pop command") != std::string::npos);
+    ENSURE(response.size() >= 4 && response.substr(response.size() - 4) == "sat\n" &&
+           response.find("unsat") == std::string::npos);
+}
+
+// smt.seq.* parameters given to a solver or a tactic, rather than set globally, were ignored:
+// smt_params::updt_params did not update theory_seq_params.
+static void test_solver_seq_params() {
+    {
+        params_ref p;
+        p.set_bool("seq.monadic_leaf", false);
+        p.set_uint("seq.monadic_leaf_budget", 7);
+        p.set_sym("seq.regex_orientation", symbol("reversed"));
+        smt_params constructed(p);
+        smt_params updated;
+        updated.updt_params(p);
+        for (smt_params const* sp : { &constructed, &updated }) {
+            ENSURE(!sp->m_seq_monadic_leaf);
+            ENSURE(sp->m_seq_monadic_leaf_budget == 7);
+            ENSURE(sp->m_seq_regex_orientation == "reversed");
+        }
+        // an invalid value is rejected, it does not replace the valid one.
+        p.set_bool("seq.monadic_leaf", true);
+        p.set_sym("seq.regex_orientation", symbol("sideways"));
+        bool rejected = false;
+        try {
+            updated.updt_params(p);
+        }
+        catch (z3_exception&) {
+            rejected = true;
+        }
+        ENSURE(rejected);
+        ENSURE(!updated.m_seq_monadic_leaf);
+        ENSURE(updated.m_seq_regex_orientation == "reversed");
+    }
+
+    // mem_leaf_split (smt.seq.monadic_leaf, on by default) is asked on these memberships.
+    std::string const fmls =
+        "(declare-const x String)"
+        "(assert (str.in_re x (re.+ (str.to_re \"ab\"))))"
+        "(assert (str.in_re x (re.++ (re.* re.allchar) (str.to_re \"ba\") (re.* re.allchar))))";
+    auto leaf_asked = [](std::string const& stats) {
+        return stats.find("seq-mem-leaf-num-asked") != std::string::npos ||
+               stats.find("seq-mem-leaf-num-root-asked") != std::string::npos;
+    };
+    for (bool leaf : { true, false }) {
+        // check-sat-using: the parameters of the smt tactic.
+        {
+            Z3_context ctx = Z3_mk_context(nullptr);
+            std::string script = fmls + "(check-sat-using (using-params smt :seq.monadic_leaf " +
+                                 (leaf ? "true" : "false") + "))(get-info :all-statistics)";
+            std::string response = Z3_eval_smtlib2_string(ctx, script.c_str());
+            Z3_del_context(ctx);
+            ENSURE(response.rfind("sat\n", 0) == 0);
+            ENSURE(leaf_asked(response) == leaf);
+        }
+        // Z3_solver_set_params: the tactic solver, and smt_solver after a push.
+        for (bool incremental : { false, true }) {
+            Z3_context ctx = Z3_mk_context(nullptr);
+            Z3_set_error_handler(ctx, nullptr);
+            Z3_solver solver = Z3_mk_solver(ctx);
+            Z3_solver_inc_ref(ctx, solver);
+            Z3_params params = Z3_mk_params(ctx);
+            Z3_params_inc_ref(ctx, params);
+            Z3_params_set_bool(ctx, params, Z3_mk_string_symbol(ctx, "seq.monadic_leaf"), leaf);
+            Z3_solver_set_params(ctx, solver, params);
+            Z3_solver_from_string(ctx, solver, fmls.c_str());
+            if (incremental)
+                Z3_solver_push(ctx, solver);
+            ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+            ENSURE(Z3_solver_check(ctx, solver) == Z3_L_TRUE);
+            Z3_stats st = Z3_solver_get_statistics(ctx, solver);
+            Z3_stats_inc_ref(ctx, st);
+            ENSURE(leaf_asked(Z3_stats_to_string(ctx, st)) == leaf);
+            Z3_stats_dec_ref(ctx, st);
+            Z3_params_dec_ref(ctx, params);
+            Z3_solver_dec_ref(ctx, solver);
+            Z3_del_context(ctx);
+        }
+    }
+
+    // An invalid value given to an existing solver is rejected before the solver stores it:
+    // later updates and checks still succeed.
+    {
+        Z3_context ctx = Z3_mk_context(nullptr);
+        Z3_set_error_handler(ctx, nullptr);
+        Z3_solver solver = Z3_mk_solver(ctx);
+        Z3_solver_inc_ref(ctx, solver);
+        Z3_solver_from_string(ctx, solver, fmls.c_str());
+        ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+        Z3_params invalid = Z3_mk_params(ctx);
+        Z3_params_inc_ref(ctx, invalid);
+        Z3_params_set_symbol(ctx, invalid, Z3_mk_string_symbol(ctx, "seq.regex_orientation"),
+                             Z3_mk_string_symbol(ctx, "sideways"));
+        Z3_solver_set_params(ctx, solver, invalid);
+        ENSURE(Z3_get_error_code(ctx) != Z3_OK);
+        Z3_params valid = Z3_mk_params(ctx);
+        Z3_params_inc_ref(ctx, valid);
+        Z3_params_set_bool(ctx, valid, Z3_mk_string_symbol(ctx, "seq.monadic_leaf"), false);
+        Z3_solver_set_params(ctx, solver, valid);
+        ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+        Z3_solver_push(ctx, solver);
+        ENSURE(Z3_solver_check(ctx, solver) == Z3_L_TRUE);
+        ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+        Z3_params_dec_ref(ctx, valid);
+        Z3_params_dec_ref(ctx, invalid);
+        Z3_solver_dec_ref(ctx, solver);
+        Z3_del_context(ctx);
+    }
+}
+
+static void test_intblast_bit_operators();
+static void test_max_with_nl_blocker();
+static void test_max_with_nl_giveup();
+
+static void test_horn_non_unique_values() {
+    cmd_context commands;
+    std::ostringstream output;
+    commands.set_regular_stream(output);
+    commands.set_solver_factory(mk_smt_strategic_solver_factory());
+    std::istringstream script(R"(
+(set-logic HORN)
+(declare-fun P ((Array Int Int)) Bool)
+(assert (P (store ((as const (Array Int Int)) 0) 0 0)))
+(assert (=> (P ((as const (Array Int Int)) 0)) false))
+(check-sat)
+)");
+    ENSURE(parse_smt2_commands(commands, script));
+    ENSURE(output.str() == "unsat\n");
+}
+
+static void test_singleton_uninterpreted_sort() {
+    auto check = [](char const* script, char const* expected, bool allow_unknown = false) {
+        Z3_context ctx = Z3_mk_context(nullptr);
+        Z3_set_error_handler(ctx, nullptr);
+        std::string result = Z3_eval_smtlib2_string(ctx, script);
+        if (result != expected)
+            std::cout << result;
+        ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+        ENSURE(result == expected || (allow_unknown && result == "unknown\n"));
+        Z3_del_context(ctx);
+    };
+
+    check(R"(
+(declare-sort U 0)
+(declare-const a (Array Int U))
+(declare-const c (Array Int U))
+(assert (forall ((x (Array Int U))) (= x c)))
+(assert (forall ((y U)) (= (store a 0 y) a)))
+(check-sat)
+)", "sat\n", true);
+
+    check(R"(
+(set-logic AUFNIRA)
+(declare-sort U 0)
+(declare-fun f (Int) (Array Int U))
+(declare-fun p (Int) Bool)
+(declare-fun q (Int) Bool)
+(declare-const c (Array Int U))
+(assert (forall ((x Int)) (= (= (f x) c) (or (p x) (q x)))))
+(assert (forall ((x U) (y U)) (= x y)))
+(check-sat)
+)", "sat\n");
+
+    check(R"(
+(set-option :produce-models false)
+(declare-sort U 0)
+(declare-datatype Box ((box (content U))))
+(declare-const c Box)
+(declare-const d Box)
+(assert (forall ((x U) (y U)) (= x y)))
+(assert (not (= c d)))
+(check-sat)
+)", "unsat\n");
+
+    check(R"(
+(declare-sort U 0)
+(declare-datatype Box ((box (content U))))
+(declare-const c Box)
+(assert (forall ((x Box)) (= x c)))
+(check-sat-using (then qe-light smt))
+)", "sat\n");
+
+    check(R"(
+(declare-sort U 0)
+(declare-sort V 0)
+(declare-datatype Pair ((pair (first U) (second V))))
+(declare-const c Pair)
+(declare-const a V)
+(declare-const b V)
+(assert (forall ((x Pair)) (= c x)))
+(check-sat-using (then qe-light smt))
+(assert (distinct a b))
+(check-sat-using (then qe-light smt))
+)", "sat\nunsat\n");
+}
+
 void tst_api() {
+    test_horn_non_unique_values();
+    test_singleton_uninterpreted_sort();
+    test_char_and_u32string_range();
+    test_int_param_range();
+    test_euf_completion_preserves_equivalence();
+    test_ignore_binder_names();
+    test_intblast_final_check_term_lifetime();
+    test_intblast_repeated_tactic_checks();
+    test_intblast_bit_operators();
+    test_bv_bounds2_propagate_eq();
     test_eq2bv_recursive_definitions();
+    test_eq2bv_hints();
+    test_dt2bv_under_qf_dt();
     test_solver_model_completion();
+    test_partial_model_eval();
+    test_partial_model_conversion();
+    test_goal_model_conversion_enabled();
     test_apps();
     test_mk_app_polymorphic_arity();
     test_mk_quantifier_const_loose_bound_variables();
     test_bvneg();
+    test_static_features_arith_eq();
     test_mk_distinct();
     test_optimize_translate();
+    test_optimize_translate_tracked();
     test_optimize_arith_params();
+    test_get_objectives_after_pop();
+    test_initial_value_of_unused_constant();
+    test_invalid_string_solver();
+    test_optimize_min_of_sums();
+    test_failed_push_is_retracted();
+    test_solver_seq_params();
     test_strict_real_maximize();
     test_strict_real_maximize_disjunction();
+    test_propagator_fixed_by_equal_term();
+    test_max_with_nl_blocker();
+    test_max_with_nl_giveup();
     test_error_handler();
     test_apply_result_subgoal_bounds();
     test_apply_keep_sat_subgoals_command();
@@ -1144,6 +2405,108 @@ static void test_optimize_arith_params() {
 
     Z3_optimize_dec_ref(ctx, opt);
     Z3_del_context(ctx);
+}
+
+// Issue #12022: intblast (smt.bv.solver=2) has to translate mkbv, which bit-blasting leaves
+// behind in mixed floating-point and real constraints, bit2bool and the signed multiplication
+// overflow predicates. The translation used to stop in NOT_IMPLEMENTED_YET.
+static void test_intblast_bit_operators() {
+    scoped_global_param bv_solver("smt.bv.solver", "2");
+    scoped_global_param validate("model_validate", "true");
+    auto check = [](std::string const& spec, char const* expected) {
+        Z3_context ctx = Z3_mk_context(nullptr);
+        Z3_set_error_handler(ctx, nullptr);
+        std::string response = Z3_eval_smtlib2_string(ctx, spec.c_str());
+        if (Z3_get_error_code(ctx) != Z3_OK || response != expected)
+            std::cout << spec << "\n" << response << "\n";
+        ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+        ENSURE(response == expected);
+        Z3_del_context(ctx);
+    };
+
+    // The default tactic bit-blasts the encoding of to_fp and calls smt on terms with mkbv.
+    std::string to_fp = "(declare-fun r () Real)(assert (fp.isZero ((_ to_fp 8 24) RNE r)))";
+    check(to_fp + "(check-sat)", "sat\n");
+    check(to_fp + "(assert (> r 1.0))(check-sat)", "unsat\n");
+    {
+        // With sat.smt the model value of a mkbv term, here of the rounding mode, has to be a numeral.
+        scoped_global_param sat_smt("sat.smt", "true");
+        check("(declare-fun m () RoundingMode)(declare-fun s () Real)"
+              "(assert (fp.isZero ((_ to_fp 3 5) RTZ s)))(assert (not (= m RNA)))(check-sat)", "sat\n");
+    }
+
+    struct { char const* spec; char const* expected; } cases[] = {
+        // b_0 is the least significant bit of (mkbv b_0 ... b_{n-1})
+        { "(declare-fun p () Bool)(declare-fun q () Bool)(declare-fun x () (_ BitVec 3))"
+          "(assert (= x (mkbv p q (bvult x #b110))))(assert (= x #b101))", "sat\n" },
+        { "(declare-fun p () Bool)(declare-fun q () Bool)"
+          "(assert (= (mkbv p q q) #b001))(assert (not p))", "unsat\n" },
+        { "(declare-fun x () (_ BitVec 4))"
+          "(assert ((_ bit2bool 2) x))(assert (not ((_ bit2bool 0) x)))(assert (bvult x #x5))", "sat\n" },
+        { "(declare-fun x () (_ BitVec 4))"
+          "(assert ((_ bit2bool 3) x))(assert (bvult x #x8))", "unsat\n" },
+        { "(declare-fun x () (_ BitVec 4))(declare-fun y () (_ BitVec 4))"
+          "(assert (not (bvsmul_noovfl x y)))(assert (bvsmul_noudfl x y))", "sat\n" },
+        { "(declare-fun x () (_ BitVec 4))(declare-fun y () (_ BitVec 4))"
+          "(assert (not (bvsmul_noudfl x y)))(assert (bvsmul_noovfl x y))", "sat\n" },
+        // x in [-2,2] and y in [-3,3] cannot overflow or underflow 4 bits
+        { "(declare-fun x () (_ BitVec 4))(declare-fun y () (_ BitVec 4))"
+          "(assert (bvsle #xe x))(assert (bvsle x #x2))(assert (bvsle #xd y))(assert (bvsle y #x3))"
+          "(assert (bvsmulo x y))", "unsat\n" },
+    };
+    for (auto const& c : cases) {
+        // theory_intblast
+        check(std::string(c.spec) + "(check-sat-using smt)", c.expected);
+        // intblast::solver, used by the incremental solver of sat.smt
+        scoped_global_param sat_smt("sat.smt", "true");
+        check(std::string("(push)") + c.spec + "(check-sat)", c.expected);
+    }
+}
+
+// Maximizes x with random seeds 0..31 subject to (1 - x) * y = 1, y > 0 and the given constraints, which
+// only remove intervals below 1. x < 1 follows from the first two constraints and x can get arbitrarily
+// close to 1, so every random seed has to report 1 - epsilon.
+static void check_open_maximum_for_seeds(char const* gaps) {
+    std::string spec =
+        "(declare-const x Real)(declare-const y Real)"
+        "(assert (= (* (- 1.0 x) y) 1.0))(assert (> y 0.0))";
+    spec += gaps;
+    spec += "(maximize x)(check-sat)(get-objectives)";
+    char const* expected = "sat\n(objectives\n (x (+ 1.0 (* (- 1.0) epsilon)))\n)\n";
+    for (unsigned seed = 0; seed < 32; ++seed) {
+        scoped_global_param _seed("smt.random_seed", std::to_string(seed).c_str());
+        Z3_context ctx = Z3_mk_context(nullptr);
+        Z3_set_error_handler(ctx, nullptr);
+        std::string response = Z3_eval_smtlib2_string(ctx, spec.c_str());
+        if (Z3_get_error_code(ctx) != Z3_OK || response != expected)
+            std::cout << "smt.random_seed=" << seed << "\n" << response << "\n";
+        ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+        ENSURE(response == expected);
+        Z3_del_context(ctx);
+    }
+}
+
+// Issue #12054: theory_lra::max_with_nl returned the LP value saved before check_nla but built the
+// blocker from the column of x after it. For some seeds check_nla left that column 1 above the last
+// blocker (the model came from nlsat), the optimizer refuted the new blocker and reported the returned
+// value, 0.99994790..., as the maximum.
+static void test_max_with_nl_blocker() {
+    check_open_maximum_for_seeds(
+        "(assert (>= (* (- x 0.9) (- x 0.91)) 0.0))(assert (>= (* (- x 0.99) (- x 0.991)) 0.0))"
+        "(assert (>= (* (- x 0.999) (- x 0.9991)) 0.0))(assert (>= (* (- x 0.9999) (- x 0.99991)) 0.0))"
+        "(assert (>= (* (- x 0.99999) (- x 0.999991)) 0.0))");
+}
+
+// With random seed 3 check_nla gives up at an LP optimum of x = 69455/36352 - epsilon. max_with_nl
+// turned that into an unbounded LP, and the optimizer reported (x oo) with a model where x = 69455/75953.
+static void test_max_with_nl_giveup() {
+    check_open_maximum_for_seeds(
+        "(assert (>= (* (- x (/ 68567.0 1000000.0)) (- x (/ 41319721.0 100000000.0))) 0.0))"
+        "(assert (>= (* (- x (/ 391681.0 1000000.0)) (- x (/ 5808491.0 12500000.0))) 0.0))"
+        "(assert (>= (* (- x (/ 389343.0 500000.0)) (- x (/ 20905691.0 25000000.0))) 0.0))"
+        "(assert (>= (* (- x (/ 280299.0 1000000.0)) (- x (/ 70492259.0 100000000.0))) 0.0))"
+        "(assert (>= (* (- x (/ 19977.0 500000.0)) (- x (/ 12078183.0 50000000.0))) 0.0))"
+        "(assert (>= (* (- x (/ 725373.0 1000000.0)) (- x (/ 90937309.0 100000000.0))) 0.0))");
 }
 
 void tst_scaled_min() {

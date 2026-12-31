@@ -1,0 +1,10 @@
+{
+ "rule": "lemma",
+ "description": "all eight ternary clauses over three atoms",
+ "expect": {
+  "scripts": {
+   "2 hypotheses": "ACCEPT",
+   "3+ hypotheses": "ACCEPT"
+  }
+ }
+}

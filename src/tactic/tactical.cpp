@@ -47,6 +47,8 @@ class binary_tactical : public tactic {
 protected:
     tactic_ref      m_t1;
     tactic_ref      m_t2;
+    // false after a run of m_t1 or m_t2 that cleanup() has not passed on to them.
+    // Every operator() clears it before it runs them: a run that throws must be cleaned up too.
     bool            m_clean = true;
     
 public:
@@ -654,6 +656,7 @@ public:
     char const* name() const override { return "par_then"; }
 
     void operator()(goal_ref const & in, goal_ref_buffer& result) override {
+        m_clean = false;
         bool use_seq;
         use_seq = false;
         if (use_seq) {
@@ -911,6 +914,9 @@ tactic * par_and_then(unsigned num, tactic * const * ts) {
 class unary_tactical : public tactic {
 protected:
     tactic_ref m_t;
+    // false after a run of m_t that cleanup() has not passed on to it.
+    // An override of operator() runs m_t through unary_tactical::operator(), which clears it
+    // before the run: a run that throws (canceled, resource limit) must be cleaned up too.
     bool m_clean = true;
 
 
@@ -985,7 +991,7 @@ class repeat_tactical : public unary_tactical {
         {
             goal orig_in(g->m(), proofs_enabled, models_enabled, cores_enabled);
             orig_in.copy_from(*(g.get()));
-            m_t->operator()(g, r1);                                                            
+            unary_tactical::operator()(g, r1);
             if (r1.size() == 1 && is_equal(orig_in, *(r1[0]))) {
                 result.push_back(r1[0]);
                 return;                                                                                     
@@ -1083,7 +1089,7 @@ public:
     std::string display_tail() const override { return std::to_string(m_threshold); }
 
     void operator()(goal_ref const & in, goal_ref_buffer& result) override {
-        m_t->operator()(in, result);
+        unary_tactical::operator()(in, result);
         if (result.size() > m_threshold) {
             result.reset(); // assumes in is not strenthened to one of the branches
             throw tactic_exception("failed-if-branching tactical");
@@ -1112,8 +1118,9 @@ public:
     }
 
     void operator()(goal_ref const & in, goal_ref_buffer& result) override {
-        m_t->operator()(in, result);
+        unary_tactical::operator()(in, result);
         m_t->cleanup();
+        m_clean = true;
     }    
 
     tactic * translate(ast_manager & m) override { 
@@ -1141,7 +1148,7 @@ public:
         { 
             scoped_timer timer(m_timeout, &eh);
             try {
-                m_t->operator()(in, result);
+                unary_tactical::operator()(in, result);
             } catch (z3_error &ex) {
                 throw ex;
             } catch (tactic_exception &) {
@@ -1372,7 +1379,7 @@ public:
     
     void operator()(goal_ref const & in, goal_ref_buffer& result) override {
         scope _scope(m_name);
-        m_t->operator()(in, result);
+        unary_tactical::operator()(in, result);
     }
 
     tactic * translate(ast_manager & m) override { 
@@ -1393,6 +1400,7 @@ tactic * annotate_tactic(char const* name, tactic * t) {
 // See scope_tactic in tactical.h.
 class scope_tactical : public unary_tactical {
     std::string m_path;
+    bool        m_default_enabled;
     bool        m_enabled = true;
 
     enum class source { none, local, global };
@@ -1423,7 +1431,7 @@ class scope_tactical : public unary_tactical {
     // routed, if not null, receives the keys <rest> that were set.
     bool route(params_ref const & p, params_ref & new_p, source & enabled_src, svector<symbol> * routed = nullptr) const {
         new_p.copy(p);
-        bool enabled = true;
+        bool enabled = m_default_enabled;
         enabled_src = source::none;
         std::string rest;
         bool prefixed;
@@ -1483,7 +1491,7 @@ class scope_tactical : public unary_tactical {
     }
 
 public:
-    scope_tactical(char const * path, tactic * t) : unary_tactical(t), m_path(path) {
+    scope_tactical(char const * path, tactic * t, bool enabled) : unary_tactical(t), m_path(path), m_default_enabled(enabled) {
         // the global settings until the first updt_params
         params_ref new_p;
         source src;
@@ -1571,14 +1579,14 @@ public:
 
     tactic * translate(ast_manager & m) override {
         tactic * new_t = m_t->translate(m);
-        scope_tactical * r = alloc(scope_tactical, m_path.c_str(), new_t);
+        scope_tactical * r = alloc(scope_tactical, m_path.c_str(), new_t, m_default_enabled);
         r->m_enabled = m_enabled;
         return r;
     }
 };
 
-tactic * scope_tactic(char const * path, tactic * t) {
-    return alloc(scope_tactical, path, t);
+tactic * scope_tactic(char const * path, tactic * t, bool enabled) {
+    return alloc(scope_tactical, path, t, enabled);
 }
 
 class cond_tactical : public binary_tactical {
@@ -1694,7 +1702,7 @@ public:
             result.push_back(in.get());
         }
         else {
-            m_t->operator()(in, result);
+            unary_tactical::operator()(in, result);
         }
     }
 
@@ -1715,7 +1723,7 @@ public:
             result.push_back(in.get());
         }
         else {
-            m_t->operator()(in, result);
+            unary_tactical::operator()(in, result);
         }
     }
 
@@ -1735,7 +1743,7 @@ public:
             result.push_back(in.get());
         }
         else {
-            m_t->operator()(in, result);
+            unary_tactical::operator()(in, result);
         }
     }
 

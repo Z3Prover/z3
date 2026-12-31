@@ -1,0 +1,10 @@
+{
+ "rule": "lemma",
+ "description": "Discharge a branch after integer tightening makes its open interval inconsistent.",
+ "expect": {
+  "scripts": {
+   "1 hypothesis": "ACCEPT",
+   "2 hypotheses": "ACCEPT"
+  }
+ }
+}

@@ -36,7 +36,7 @@ public:
     
     void collect_param_descrs(param_descrs& r) override {
         th_rewriter::get_param_descrs(r);
-        r.insert("propagate-eq", CPK_BOOL, "propagate equalities from inequalities", "false");
+        r.insert("propagate_eq", CPK_BOOL, "propagate equalities from inequalities", "false");
     }
     
     bool assert_expr(expr * t, bool sign) override {

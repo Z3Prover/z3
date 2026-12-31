@@ -25,7 +25,6 @@ Notes:
 #include "ast/rewriter/var_subst.h"
 #include "params/array_rewriter_params.hpp"
 #include "util/util.h"
-#include "ast/array_peq.h"
 
 void array_rewriter::updt_params(params_ref const & _p) {
     array_rewriter_params p(_p);
@@ -44,8 +43,9 @@ void array_rewriter::get_param_descrs(param_descrs & r) {
 br_status array_rewriter::mk_app_core(func_decl * f, unsigned num_args, expr * const * args, expr_ref & result) {
     br_status st = BR_FAILED;
 
-    // BEGIN: rewrite rules for PEQs
-    if (is_partial_eq(f)) {
+    SASSERT(f->get_family_id() == get_fid());
+    switch (f->get_decl_kind()) {
+    case OP_PEQ: {
         SASSERT(num_args >= 2);
         expr *e0, *e1;
         e0 = args[0];
@@ -81,10 +81,6 @@ br_status array_rewriter::mk_app_core(func_decl * f, unsigned num_args, expr * c
         }
         return st;
     }
-    // END: rewrite rules for PEQs
-
-    SASSERT(f->get_family_id() == get_fid());
-    switch (f->get_decl_kind()) {
     case OP_SELECT:
         st = mk_select_core(num_args, args, result);
         break;

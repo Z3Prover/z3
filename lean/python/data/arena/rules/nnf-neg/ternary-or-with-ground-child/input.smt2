@@ -1,0 +1,8 @@
+(declare-fun P (Int) Bool)
+(declare-fun Q (Int) Bool)
+(declare-const g Bool)
+(declare-const h Bool)
+(assert (not (and g (or (exists ((x Int)) (P x)) (exists ((x Int)) (Q x)) h))))
+(assert g)
+(assert (P 0))
+(check-sat)

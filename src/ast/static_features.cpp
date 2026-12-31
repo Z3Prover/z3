@@ -83,6 +83,7 @@ void static_features::reset() {
     m_has_seq_non_str                      = false;
     m_has_arrays                           = false;
     m_has_ext_arrays                       = false;
+    m_has_labels                           = false;
     m_arith_k_sum                          .reset();
     m_num_arith_terms                      = 0;
     m_num_arith_eqs                        = 0;
@@ -107,10 +108,7 @@ void static_features::reset() {
 }
 
 void static_features::flush_cache() {
-    m_expr2depth.reset(); 
-    m_expr2or_and_depth.reset();
     m_expr2ite_depth.reset();
-    m_expr2formula_depth.reset();
 }
 
 
@@ -136,6 +134,13 @@ bool static_features::is_diff_atom(expr const * e) const {
     expr * rhs = to_app(e)->get_arg(1);
     if (!is_arith_expr(lhs) && !is_arith_expr(rhs) && !m.is_ite(lhs) && !m.is_ite(rhs)) 
         return true;    
+    rational r1, r2;
+    // x = y + k, k = x, x = k + y: both sides are difference terms
+    if (m.is_eq(e) && !m.is_ite(lhs) && !m.is_ite(rhs) && is_diff_term(lhs, r1) && is_diff_term(rhs, r2))
+        return true;
+    // (= k t) is (= t k)
+    if (m.is_eq(e) && is_numeral(lhs) && !is_numeral(rhs))
+        std::swap(lhs, rhs);
     if (!is_numeral(rhs)) 
         return false;    
     // lhs can be 'x' or '(+ x (* -1 y))' or '(+ (* -1 x) y)'
@@ -249,11 +254,22 @@ void static_features::update_core(expr * e) {
     if (is_numeral(e, r)) {
         if (!r.is_int())
             m_has_rational = true;
+        // every numeral counts for the size of the constants: the small-integer
+        // difference-logic solvers (arith_k_sum_is_small) must not see constants
+        // that are hidden inside terms such as (= x (- y K)).
+        acc_num(r);
     }
     if (_is_eq) {
         m_num_eqs++;
-        if (is_numeral(to_app(e)->get_arg(1))) {
-            acc_num(to_app(e)->get_arg(1));
+        // count every arithmetic equality: since the rewriter no longer moves terms to one
+        // side of =, (= c t) and (= t1 t2) are left as they are; is_diff_atom decides
+        // whether they are difference atoms.
+        expr* lhs = to_app(e)->get_arg(0), *rhs = to_app(e)->get_arg(1);
+        if (m_autil.is_int_real(lhs)) {
+            if (is_numeral(rhs))
+                acc_num(rhs);
+            else if (is_numeral(lhs))
+                acc_num(lhs);
             m_num_arith_eqs++;
             TRACE(diff_atom, tout << "diff_atom: " << is_diff_atom(e) << "\n" << mk_pp(e, m) << "\n";);
             if (is_diff_atom(e))
@@ -280,6 +296,8 @@ void static_features::update_core(expr * e) {
         m_has_ff = true;
     if (is_app(e) && to_app(e)->get_family_id() == m_srfid) 
         m_has_sr = true;
+    if (is_app(e) && to_app(e)->get_family_id() == m_lfid)
+        m_has_labels = true;
     if (!m_has_arrays && m_arrayutil.is_array(e)) 
         check_array(e->get_sort());
     if (!m_has_ext_arrays && m_arrayutil.is_array(e) && 
@@ -444,31 +462,18 @@ void static_features::post_process(expr * e, bool form_ctx, bool or_and_ctx, boo
 
     mark_post(e);
 
-    if (is_quantifier(e)) {
-        expr * body = to_quantifier(e)->get_expr();
-        set_depth(e, get_depth(body)+1);
+    if (is_quantifier(e))
         return;
-    }
-
-    unsigned depth = 0;
-    unsigned ite_depth = 0;
 
     auto [form_ctx_new, or_and_ctx_new, ite_ctx_new] = new_ctx(e);
 
-    for (expr* arg : *to_app(e)) {
-        m.is_not(arg, arg);
-        SASSERT(is_marked_post(arg));
-        depth        = std::max(depth, get_depth(arg));
-        if (ite_ctx_new)
-            ite_depth    = std::max(ite_depth, get_ite_depth(arg));
-    }
-
-    depth++;
-    set_depth(e, depth);
-    if (depth > m_max_depth)
-        m_max_depth = depth;
-    
     if (ite_ctx_new) {
+        unsigned ite_depth = 0;
+        for (expr* arg : *to_app(e)) {
+            m.is_not(arg, arg);
+            SASSERT(is_marked_post(arg));
+            ite_depth = std::max(ite_depth, get_ite_depth(arg));
+        }
         ite_depth++;
         if (!ite_ctx) {
             m_num_ite_trees++;
@@ -528,6 +533,7 @@ void static_features::process_root(expr * e) {
         return;
     }
     m_num_roots++;
+    m_max_depth = std::max(m_max_depth, get_depth(e));
     if (m.is_or(e)) {
         mark_post(e);
         m_num_clauses++;
@@ -536,19 +542,13 @@ void static_features::process_root(expr * e) {
         m_sum_clause_size += num_args;
         if (num_args == 2)
             m_num_bin_clauses++;
-        unsigned depth = 0;
         for (unsigned i = 0; i < num_args; ++i) {
             expr * arg = to_app(e)->get_arg(i);
             if (m.is_not(arg))
                 arg = to_app(arg)->get_arg(0);
             add_process(arg, true, true, false);
             process_all();
-            depth        = std::max(depth, get_depth(arg));
         }
-        depth++;
-        set_depth(e, depth);
-        if (depth > m_max_depth)
-            m_max_depth = depth;
         return;
     }
     if (!is_gate(e)) {
@@ -623,6 +623,7 @@ void static_features::display_primitive(std::ostream & out) const {
     out << "HAS_RATIONAL " << m_has_rational << "\n";
     out << "HAS_INT " << m_has_int << "\n";
     out << "HAS_REAL " << m_has_real << "\n";
+    out << "HAS_LABELS " << m_has_labels << "\n";
     out << "ARITH_K_SUM " << m_arith_k_sum << "\n";
     out << "NUM_ARITH_TERMS " << m_num_arith_terms << "\n";
     out << "NUM_ARITH_EQS " << m_num_arith_eqs << "\n";

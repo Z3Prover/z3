@@ -31,4 +31,38 @@ void tst_grobner() {
     for (unsigned i = 0; i < 1024; ++i)
         large *= rational(2);
     ENSURE(reduction_cost(large) > reduction_cost(rational(1)));
+
+    auto check_normalization = [&](rational const& leading, rational const& middle,
+                                   rational const& trailing, bool limited,
+                                   rational const& expected_leading, rational const& expected_middle,
+                                   rational const& expected_trailing) {
+        grobner g(m, dm);
+        g.set_weight(x, 3);
+        g.set_weight(y, 2);
+        g.set_weight(z, 1);
+        rational coeffs[] = { leading, middle, trailing };
+        expr* vars[] = { x, y, z };
+        if (limited) {
+            scoped_rlimit limit(m.limit(), 4);
+            g.assert_eq_0(3, coeffs, vars);
+        }
+        else {
+            g.assert_eq_0(3, coeffs, vars);
+        }
+        ptr_vector<grobner::equation> eqs;
+        g.get_equations(eqs);
+        ENSURE(eqs.size() == 1);
+        ENSURE(eqs[0]->get_num_monomials() == 3);
+        ENSURE(eqs[0]->get_monomial(0)->get_coeff() == expected_leading);
+        ENSURE(eqs[0]->get_monomial(1)->get_coeff() == expected_middle);
+        ENSURE(eqs[0]->get_monomial(2)->get_coeff() == expected_trailing);
+    };
+
+    check_normalization(rational(2), large, rational(4), false, rational(2), large, rational(4));
+    check_normalization(rational(2), rational(4), large, false, rational(2), rational(4), large);
+    check_normalization(large, rational(2), rational(4), false, large, rational(2), rational(4));
+    check_normalization(rational(2), rational(4), rational(6), false, rational(1), rational(2), rational(3));
+    check_normalization(rational(-1), large, rational(2), false, rational(1), -large, rational(-2));
+    check_normalization(rational(2), rational(4), rational(6), true, rational(2), rational(4), rational(6));
+    check_normalization(rational(-1), rational(4), rational(6), true, rational(-1), rational(4), rational(6));
 }

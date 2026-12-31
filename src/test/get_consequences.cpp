@@ -259,7 +259,7 @@ public:
 
 static void test_custom_simplifier_proof_contract() {
     for (bool proofs : { false, true }) {
-        ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+        ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
         reg_decl_plugins(m);
         params_ref p;
         expr_ref a = mk_bool(m, "custom_simplifier_a");
@@ -291,7 +291,7 @@ static void test_custom_simplifier_proof_contract() {
         }
     }
 
-    ast_manager m(PGM_ENABLED);
+    ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
     params_ref p;
     expr_ref a = mk_bool(m, "custom_supported_a");
@@ -417,7 +417,7 @@ public:
 static void test_split_proof_converters() {
     for (bool proofs : {false, true}) {
         for (unsigned composition : {0u, 1u, 2u}) {
-            ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+            ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
             reg_decl_plugins(m);
             unsigned parent_calls = 0, branch_calls = 0;
             goal_ref input = alloc(goal, m, proofs, true, false);

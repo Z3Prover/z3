@@ -1,0 +1,9 @@
+{
+ "rule": "th-lemma arith lp-input",
+ "description": "A lower bound on an Int sum contradicts upper bounds on its summands.",
+ "expect": {
+  "scripts": {
+   "Int, unit": "ACCEPT"
+  }
+ }
+}

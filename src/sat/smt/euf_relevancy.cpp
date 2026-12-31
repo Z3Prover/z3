@@ -117,9 +117,9 @@ namespace euf {
         }
     }
 
-    void relevancy::add_to_propagation_queue(sat::literal lit) {
+    void relevancy::add_to_propagation_queue(sat::literal lit, bool to_assert) {
         m_trail.push_back(std::make_pair(update::add_queue, lit.var()));
-        m_queue.push_back(std::make_pair(lit, nullptr));
+        m_queue.push_back({ lit, nullptr, to_assert });
     }
 
     void relevancy::set_relevant(sat::literal lit) {
@@ -196,11 +196,18 @@ namespace euf {
             return;
         m_trail.push_back(std::make_pair(update::set_qhead, m_qhead));
         while (m_qhead < m_queue.size() && !ctx.s().inconsistent() && ctx.get_manager().inc()) {
-            auto const& [lit, n] = m_queue[m_qhead++];
+            // the queue grows during propagation
+            auto [lit, n, to_assert] = m_queue[m_qhead++];
             SASSERT(n || lit != sat::null_literal);
             SASSERT(!n || lit == sat::null_literal);
             if (n)
                 propagate_relevant(n);
+            else if (to_assert) {
+                SASSERT(ctx.s().value(lit) == l_true);
+                SASSERT(is_relevant(lit));
+                // asserted(lit) is called back and adds lit to the queue for propagate_relevant.
+                ctx.asserted(lit);
+            }
             else 
                 propagate_relevant(lit);            
         }
@@ -222,9 +229,18 @@ namespace euf {
             return;
         TRACE(relevancy, tout << "mark #" << ctx.bpp(n) << "\n");
         m_trail.push_back(std::make_pair(update::add_queue, 0));
-        m_queue.push_back(std::make_pair(sat::null_literal, n));
+        m_queue.push_back({ sat::null_literal, n, false });
     }
 
+    /**
+    * Set lit relevant on behalf of a theory or because a root clause is added where
+    * lit is the true literal.
+    * If lit is assigned already, the assignment was not passed on to the E-graph and the theories:
+    * euf::solver::asserted ignores literals that are not relevant, and it is not called again by
+    * the SAT solver. The literal is therefore queued to be asserted by propagate().
+    * It is not asserted here because this function is called while clauses are added and terms are
+    * internalized, where theories are not prepared to receive assignments.
+    */
     void relevancy::mark_relevant(sat::literal lit) {
         TRACE(relevancy, tout << "mark " << lit << " " << is_relevant(lit) << " " << ctx.s().value(lit) << " lim: " << m_lim.size() << "\n");
         if (!m_enabled)
@@ -242,7 +258,7 @@ namespace euf {
         default:
             return;               
         }
-        add_to_propagation_queue(lit);
+        add_to_propagation_queue(lit, true);
     }
 
     void relevancy::propagate_relevant(sat::literal lit) {

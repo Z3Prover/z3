@@ -1,0 +1,5 @@
+{
+ "rule": "commutativity",
+ "description": "Swap equality on an algebraic datatype before choosing any constructor.",
+ "expect": {}
+}

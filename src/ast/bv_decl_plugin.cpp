@@ -441,6 +441,7 @@ bool bv_decl_plugin::get_extract_size(unsigned num_parameters, parameter const *
         num_parameters != 2 ||
         !parameters[0].is_int() ||
         !parameters[1].is_int() ||
+        parameters[1].get_int() < 0 ||
         parameters[1].get_int() > parameters[0].get_int() ||
         parameters[0].get_int() >= arg_sz) {
         return false;

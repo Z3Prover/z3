@@ -2166,8 +2166,8 @@ public:
                 expr_ref mod_eq(m), tmp1(m), tmp2(m);
                 
                 tmp2 = m_util.mk_numeral(bounds.nested_div_coeff(i), true);
-                tmp1 = m_util.m_arith.mk_mul(tmp2, z1);
-                tmp2 = m_util.m_arith.mk_sub(bounds.nested_div_term(i), z);
+                tmp1 = m_util.m_arith.mk_mul(tmp2, z);
+                tmp2 = m_util.m_arith.mk_sub(bounds.nested_div_term(i), z1);
                 tmp2 = m_util.m_arith.mk_add(tmp1, tmp2);
                 tmp1 = m_util.m_arith.mk_mod(tmp2, bounds.nested_div_atom(i)->get_arg(1));
 

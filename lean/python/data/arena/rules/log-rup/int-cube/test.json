@@ -1,0 +1,14 @@
+{
+ "rule": "log rup",
+ "description": "all eight sign combinations of three Int equalities are excluded, so binary clauses are learned",
+ "expect": {
+  "scripts": {
+   "Int, binary": "ACCEPT",
+   "Int, unit": "ACCEPT"
+  },
+  "verified": {
+   "Int, binary": "ACCEPT",
+   "Int, unit": "ACCEPT"
+  }
+ }
+}

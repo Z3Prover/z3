@@ -1,0 +1,5 @@
+{
+ "rule": "lemma",
+ "description": "Discharge a guard after a positive ground fact contradicts a dualized existential in its branch.",
+ "expect": {}
+}

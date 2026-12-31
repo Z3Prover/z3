@@ -7,7 +7,7 @@ Module Name:
 
 Abstract:
 
-    Total order on ASTs that does not depend on the internal ids.
+    Total order on ASTs based on structural properties, with internal ids as a fallback.
 
 Author:
 
@@ -63,14 +63,14 @@ bool lt(ast * n1, ast * n2) {
         check_symbol(to_sort(n1)->get_name(), to_sort(n2)->get_name());
         check_value(to_sort(n1)->get_num_parameters(), to_sort(n2)->get_num_parameters());
         num = to_sort(n1)->get_num_parameters();
-        SASSERT(num > 0);
         for (unsigned i = 0; i < num; ++i) {
             const parameter &p1 = to_sort(n1)->get_parameter(i);
             const parameter &p2 = to_sort(n2)->get_parameter(i);
             check_parameter(p1, p2);
         }
-        UNREACHABLE();
-        return false;
+        check_value(to_sort(n1)->get_family_id(), to_sort(n2)->get_family_id());
+        check_value(to_sort(n1)->get_decl_kind(), to_sort(n2)->get_decl_kind());
+        return n1->get_id() < n2->get_id();
     case AST_FUNC_DECL:
         check_symbol(to_func_decl(n1)->get_name(), to_func_decl(n2)->get_name());
         check_value(to_func_decl(n1)->get_arity(), to_func_decl(n2)->get_arity());

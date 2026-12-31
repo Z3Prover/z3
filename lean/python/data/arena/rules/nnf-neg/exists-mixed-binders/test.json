@@ -1,0 +1,5 @@
+{
+ "rule": "nnf-neg",
+ "description": "Negative existential dualization discards a sk_hack trigger that mentions both mixed-sort binders.",
+ "expect": {}
+}

@@ -40,6 +40,7 @@ namespace smt2 {
         int                m_pos;   // start position of the token
         // data
         symbol             m_id;
+        bool               m_quoted = false; // m_id was read as a quoted symbol |...|
         rational           m_number;
         unsigned           m_bv_size;
         // end of data
@@ -80,6 +81,7 @@ namespace smt2 {
         int get_line() const { return m_line; }
         int get_pos() const { return m_pos; }
         symbol const & get_id() const { return m_id; }
+        bool is_quoted() const { return m_quoted; }
         rational get_number() const { return m_number; }
         unsigned get_bv_size() const { return m_bv_size; }
         char const * get_string() const { return m_string.begin(); }

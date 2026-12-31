@@ -1,0 +1,9 @@
+{
+ "rule": "monotonicity",
+ "description": "Rewriting a double negation in the consequent of an implication.",
+ "expect": {
+  "scripts": {
+   "=>": "ACCEPT"
+  }
+ }
+}

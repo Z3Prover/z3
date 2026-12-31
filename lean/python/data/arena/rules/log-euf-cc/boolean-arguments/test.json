@@ -1,0 +1,12 @@
+{
+ "rule": "log euf cc",
+ "description": "p = q gives f(p) = f(q) for a Bool argument: one lemma from p and q both true, one from both false",
+ "expect": {
+  "scripts": {
+   "with applications": "ACCEPT"
+  },
+  "verified": {
+   "with applications": "ACCEPT"
+  }
+ }
+}

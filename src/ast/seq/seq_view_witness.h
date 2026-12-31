@@ -39,9 +39,16 @@ namespace seq {
             expr_ref m_var;
             view     m_view;
             void*    m_dependency;
+            unsigned m_tag;
 
-            assertion(expr* var, view const& v, void* dependency, ast_manager& m) :
-                m_var(var, m), m_view(v), m_dependency(dependency) {}
+            assertion(expr* var, view const& v, void* dependency, unsigned tag, ast_manager& m) :
+                m_var(var, m), m_view(v), m_dependency(dependency), m_tag(tag) {}
+        };
+
+        struct assertion_trail : public trail {
+            view_witness& m_owner;
+            assertion_trail(view_witness& owner) : m_owner(owner) {}
+            void undo() override { m_owner.shrink(m_owner.size() - 1); }
         };
 
         struct ivl_range {
@@ -68,14 +75,7 @@ namespace seq {
         using signature = std::vector<view::sig>;
 
         struct signature_hash {
-            size_t operator()(signature const& s) const {
-                uint64_t h = 1469598103934665603ull;
-                for (auto const& p : s) {
-                    h = (h ^ p.state) * 1099511628211ull;
-                    h = (h ^ p.target) * 1099511628211ull;
-                }
-                return static_cast<size_t>(h);
-            }
+            size_t operator()(signature const& s) const { return static_cast<size_t>(hash_sig_vector(s)); }
         };
 
         ast_manager&      m;
@@ -84,6 +84,7 @@ namespace seq {
         transition_mode   m_mode;
         vector<assertion> m_assertions;
         ptr_vector<void>  m_core;
+        unsigned_vector   m_core_tags;
         obj_map<expr, expr*> m_witnesses;
         expr_ref_vector   m_pin;
         expr_ref_vector   m_witness_pin;
@@ -106,6 +107,7 @@ namespace seq {
         expr_ref_pair_vector const& derivative_cofactors(expr* r);
         ivl_list const* interval_cofactors(expr* r, expr* v0);
         void reset_ivl_cache();
+        void reset_result();
         bool checkpoint();
         static void dedup_views(view_vector const& in, view_vector& out);
         static signature mk_signature(view_vector const& views);
@@ -116,11 +118,30 @@ namespace seq {
                      transition_mode mode = transition_mode::light_antimirov_tm);
         ~view_witness();
 
-        void add(expr* x, view const& v, void* dependency);
+        // `tag` is a label chosen by the caller and reported by core_tags();
+        // UINT_MAX means none.
+        void add(expr* x, view const& v, void* dependency, unsigned tag = UINT_MAX);
+        void add_untrailed(expr* x, view const& v, void* dependency, unsigned tag = UINT_MAX) {
+            reset_result();
+            m_assertions.push_back(assertion(x, v, dependency, tag, m));
+        }
+        unsigned size() const { return m_assertions.size(); }
+        // Undo add_untrailed() calls made since size() was `sz`; no add() may happen in between.
+        void shrink(unsigned sz) {
+            if (sz != size())
+                reset_result();
+            m_assertions.shrink(sz);
+        }
         lbool check();
         ptr_vector<void> core() const { return m_core; }
+        // Tags of the assertions in the last core, without duplicates.
+        unsigned_vector const& core_tags() const { return m_core_tags; }
         expr_ref materialize_witness(expr* x);
-        void set_enable_witness(bool f) { m_enable_witness = f; }
+        void set_enable_witness(bool f) {
+            if (f != m_enable_witness)
+                reset_result();
+            m_enable_witness = f;
+        }
         void set_enable_witnes(bool f) { set_enable_witness(f); }
         view_failure_reason get_failure_reason() const { return m_failure; }
 

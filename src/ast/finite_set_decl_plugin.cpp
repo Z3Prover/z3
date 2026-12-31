@@ -122,7 +122,10 @@ sort * finite_set_decl_plugin::mk_sort(decl_kind k, unsigned num_parameters, par
         }
         
         sort_info info(m_family_id, FINITE_SET_SORT, sz, num_parameters, parameters);
-        return m_manager->mk_sort(symbol("FiniteSet"), info);
+        sort * s = m_manager->mk_sort(symbol("FiniteSet"), info);
+        // The sort can exist with an old size, from before a datatype in it was declared.
+        s->set_num_elements(sz);
+        return s;
     }
     m_manager->raise_exception("unknown finite set sort");
     return nullptr;

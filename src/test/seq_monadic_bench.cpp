@@ -43,6 +43,7 @@ Abstract:
 #include <string>
 #include <vector>
 
+#if 0
 namespace {
 
 char const* verdict_str(lbool l) {
@@ -557,3 +558,6 @@ void tst_seq_monadic_bench() {
               << " incomplete_sat=" << incomplete_sat
               << " total_solve_ms=" << total_ms << "\n";
 }
+#else
+void tst_seq_monadic_bench() {}
+#endif

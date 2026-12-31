@@ -1,0 +1,5 @@
+{
+ "rule": "proof-bind",
+ "description": "Bind a positive NNF body over an array sort rather than a scalar sort.",
+ "expect": {}
+}

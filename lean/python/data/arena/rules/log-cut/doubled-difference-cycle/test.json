@@ -1,0 +1,12 @@
+{
+ "rule": "log cut",
+ "description": "a cycle of three doubled differences: each is at least 1 once divided by 2, and they sum to 0",
+ "expect": {
+  "scripts": {
+   "Int, ternary": "ACCEPT"
+  },
+  "verified": {
+   "Int, ternary": "ACCEPT"
+  }
+ }
+}

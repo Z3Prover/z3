@@ -1,0 +1,14 @@
+{
+ "rule": "log assume",
+ "description": "the input says f(y + 1) and Z3's input clause says f(1 + y): the argument of an application spelled another way",
+ "expect": {
+  "scripts": {
+   "Int, unit": "ACCEPT",
+   "Int, unit, with applications": "ACCEPT"
+  },
+  "verified": {
+   "Int, unit": "ACCEPT",
+   "Int, unit, with applications": "ACCEPT"
+  }
+ }
+}

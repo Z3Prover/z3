@@ -211,13 +211,15 @@ sort * fpa_decl_plugin::mk_float_sort(unsigned ebits, unsigned sbits) {
     }
 
     parameter ps[2] = { parameter(ebits), parameter(sbits) };
-    sort_size sz;
-    sz = sort_size::mk_very_big(); // TODO: refine
+    // 2^sbits values for each of the 2^ebits - 1 exponents of finite numbers, two infinities, and one NaN.
+    sort_size sz = sort_size::mk_very_big();
+    if (!sort_size::is_very_big_base2(ebits + sbits))
+        sz = sort_size((1ULL << (ebits + sbits)) - (1ULL << sbits) + 3);
     return m_manager->mk_sort(symbol("FloatingPoint"), sort_info(m_family_id, FLOATING_POINT_SORT, sz, 2, ps));
 }
 
 sort * fpa_decl_plugin::mk_rm_sort() {
-    return m_manager->mk_sort(symbol("RoundingMode"), sort_info(m_family_id, ROUNDING_MODE_SORT));
+    return m_manager->mk_sort(symbol("RoundingMode"), sort_info(m_family_id, ROUNDING_MODE_SORT, sort_size(5)));
 }
 
 sort * fpa_decl_plugin::mk_sort(decl_kind k, unsigned num_parameters, parameter const * parameters) {
@@ -939,6 +941,29 @@ bool fpa_decl_plugin::is_unique_value(app* e) const {
     default:
         return false;
     }
+}
+
+bool fpa_decl_plugin::are_distinct(app* a, app* b) const {
+    // mk_numeral_decl makes one declaration per value, so these are only equal to
+    // each other if they are the same term. They can be equal to an OP_FPA_FP term.
+    auto is_canonical = [&](app* e) {
+        if (e->get_family_id() != m_family_id)
+            return false;
+        switch (e->get_decl_kind()) {
+        case OP_FPA_NUM:
+        case OP_FPA_PLUS_INF:
+        case OP_FPA_MINUS_INF:
+        case OP_FPA_PLUS_ZERO:
+        case OP_FPA_MINUS_ZERO:
+        case OP_FPA_NAN:
+            return true;
+        default:
+            return false;
+        }
+    };
+    if (is_canonical(a) && is_canonical(b))
+        return a != b;
+    return decl_plugin::are_distinct(a, b);
 }
 
 fpa_util::fpa_util(ast_manager & m):

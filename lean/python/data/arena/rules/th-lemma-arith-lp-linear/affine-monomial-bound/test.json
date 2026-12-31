@@ -1,0 +1,5 @@
+{
+ "rule": "th-lemma arith lp-linear",
+ "description": "An LP-derived Real bound combines with monomial interval evidence in the final conflict.",
+ "expect": {"scripts": {"Bool, empty": "ACCEPT", "Real, unit": "ACCEPT"}}
+}

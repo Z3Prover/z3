@@ -8,10 +8,17 @@ Copyright (c) 2015 Microsoft Corporation
 // for SMT-LIB2.
 
 #include "api/z3.h"
+#include "ast/ast_pp_util.h"
+#include "ast/arith_decl_plugin.h"
 #include "ast/ast_smt2_pp.h"
+#include "ast/ast_smt_pp.h"
 #include "ast/bv_decl_plugin.h"
 #include "ast/reg_decl_plugins.h"
+#include "cmd_context/cmd_context.h"
+#include "parsers/smt2/smt2parser.h"
 #include "util/debug.h"
+#include <cstdio>
+#include <fstream>
 #include <iostream>
 #include <sstream>
 
@@ -369,7 +376,429 @@ void test_binary_concat_printing() {
 
 
 
+void test_quoted_symbol_printing() {
+    // Names that are not simple symbols have to be quoted to be read back.
+    for (char const* name : { "a b", "a'", "'a", "1a", "a.b?!", "forall", "_", "as", "check-sat",
+                              "a|b", "|a|b|", "a\\b", "|a\\b|", "|a", "a|" }) {
+        Z3_context ctx = Z3_mk_context(nullptr);
+        Z3_set_error_handler(ctx, setError);
+        is_error = false;
+        Z3_sort s = Z3_mk_uninterpreted_sort(ctx, Z3_mk_string_symbol(ctx, name));
+        Z3_ast x = Z3_mk_const(ctx, Z3_mk_string_symbol(ctx, name), s);
+        Z3_ast y = Z3_mk_const(ctx, Z3_mk_string_symbol(ctx, "y"), s);
+        Z3_ast eq = Z3_mk_eq(ctx, x, y);
+        Z3_solver solver = Z3_mk_simple_solver(ctx);
+        Z3_solver_inc_ref(ctx, solver);
+        Z3_solver_assert(ctx, solver, eq);
+        std::string const printed[] = {
+            Z3_solver_to_string(ctx, solver),
+            Z3_benchmark_to_smtlib_string(ctx, "", nullptr, nullptr, nullptr, 0, nullptr, eq) };
+        for (std::string const& str : printed) {
+            Z3_ast_vector parsed = Z3_parse_smtlib2_string(
+                ctx, str.c_str(), 0, nullptr, nullptr, 0, nullptr, nullptr);
+            ENSURE(!is_error && Z3_ast_vector_size(ctx, parsed) == 1);
+        }
+        Z3_solver_dec_ref(ctx, solver);
+        Z3_del_context(ctx);
+    }
+
+    // Different symbols keep different names, and a suffix stays inside the bars.
+    smt_renaming rn;
+    ENSURE(rn.get_symbol(symbol("a b"), false) == symbol("|a b|"));
+    ENSURE(rn.get_symbol(symbol("a b"), true) == symbol("|a b!1|"));
+    ENSURE(rn.get_symbol(symbol("a b"), true) == symbol("|a b!1|"));
+    ENSURE(rn.get_symbol(symbol("a b"), false) == symbol("|a b|"));
+    ENSURE(rn.get_symbol(symbol("|a b|"), false) == symbol("|a b!2|"));
+    ENSURE(rn.get_symbol(symbol("x"), false) == symbol("x"));
+    ENSURE(rn.get_symbol(symbol("x"), true) == symbol("x!1"));
+    ENSURE(rn.get_symbol(symbol("x!1"), false) == symbol("x!1!1"));
+
+    // abc and |abc| denote the same SMT-LIB symbol and are named apart.
+    ENSURE(rn.get_symbol(symbol("abc"), false) == symbol("abc"));
+    ENSURE(rn.get_symbol(symbol("|abc|"), false) == symbol("|abc!1|"));
+    // Reserved words are quoted; '|' and '\' cannot occur in any symbol.
+    ENSURE(rn.get_symbol(symbol("forall"), false) == symbol("|forall|"));
+    ENSURE(rn.get_symbol(symbol("a|b"), false) == symbol("|a_b|"));
+    ENSURE(rn.get_symbol(symbol("a\\b"), false) == symbol("|a_b!1|"));
+
+    {
+        Z3_context ctx = Z3_mk_context(nullptr);
+        Z3_set_error_handler(ctx, setError);
+        is_error = false;
+        Z3_ast a = Z3_mk_const(ctx, Z3_mk_string_symbol(ctx, "abc"), Z3_mk_bool_sort(ctx));
+        Z3_ast b = Z3_mk_const(ctx, Z3_mk_string_symbol(ctx, "|abc|"), Z3_mk_bool_sort(ctx));
+        Z3_ast f = Z3_mk_xor(ctx, a, b);
+        std::string str = Z3_benchmark_to_smtlib_string(ctx, "", nullptr, nullptr, nullptr, 0, nullptr, f);
+        Z3_solver solver = Z3_mk_simple_solver(ctx);
+        Z3_solver_inc_ref(ctx, solver);
+        Z3_ast_vector parsed = Z3_parse_smtlib2_string(ctx, str.c_str(), 0, nullptr, nullptr, 0, nullptr, nullptr);
+        ENSURE(!is_error && Z3_ast_vector_size(ctx, parsed) == 1);
+        Z3_solver_assert(ctx, solver, Z3_ast_vector_get(ctx, parsed, 0));
+        ENSURE(Z3_solver_check(ctx, solver) == Z3_L_TRUE);
+        Z3_solver_dec_ref(ctx, solver);
+        Z3_del_context(ctx);
+    }
+
+    // Functions named by reserved words are applied as (|forall| x), not parsed as binders.
+    for (char const* name : { "forall", "let", "_", "as", "!", "match", "lambda", "exists" }) {
+        Z3_context ctx = Z3_mk_context(nullptr);
+        Z3_set_error_handler(ctx, setError);
+        is_error = false;
+        Z3_sort b = Z3_mk_bool_sort(ctx);
+        Z3_func_decl f = Z3_mk_func_decl(ctx, Z3_mk_string_symbol(ctx, name), 1, &b, b);
+        Z3_ast x = Z3_mk_const(ctx, Z3_mk_string_symbol(ctx, "x"), b);
+        Z3_ast fx = Z3_mk_app(ctx, f, 1, &x);
+        Z3_solver solver = Z3_mk_simple_solver(ctx);
+        Z3_solver_inc_ref(ctx, solver);
+        Z3_solver_assert(ctx, solver, fx);
+        std::string const printed[] = {
+            Z3_solver_to_string(ctx, solver),
+            Z3_benchmark_to_smtlib_string(ctx, "", nullptr, nullptr, nullptr, 0, nullptr, fx) };
+        for (std::string const& str : printed) {
+            Z3_ast_vector parsed = Z3_parse_smtlib2_string(
+                ctx, str.c_str(), 0, nullptr, nullptr, 0, nullptr, nullptr);
+            ENSURE(!is_error && Z3_ast_vector_size(ctx, parsed) == 1);
+            ENSURE(Z3_is_app(ctx, Z3_ast_vector_get(ctx, parsed, 0)));
+        }
+        Z3_solver_dec_ref(ctx, solver);
+        Z3_del_context(ctx);
+    }
+}
+
+void test_duplicate_declaration_option() {
+    Z3_context ctx = Z3_mk_context(nullptr);
+    Z3_set_error_handler(ctx, nullptr);
+    auto eval = [ctx](char const* input, Z3_error_code expected) {
+        std::string result = Z3_eval_smtlib2_string(ctx, input);
+        ENSURE(Z3_get_error_code(ctx) == expected);
+        return result;
+    };
+
+    ENSURE(eval("(get-option :allow-duplicate-declarations)", Z3_OK) == "false\n");
+    ENSURE(eval("(declare-const x Int)", Z3_OK).empty());
+    ENSURE(eval("(declare-const x Int)", Z3_PARSER_ERROR).find("already declared") != std::string::npos);
+
+    ENSURE(eval("(set-option :allow-duplicate-declarations true)"
+                "(get-option :allow-duplicate-declarations)", Z3_OK) == "true\n");
+    ENSURE(eval("(declare-const x Int)"
+                "(declare-fun f (Int) Int)(declare-fun f (Int) Int)"
+                "(assert (= x 3))(check-sat)", Z3_OK) == "sat\n");
+    ENSURE(eval("(push)(declare-const y Int)(declare-const y Int)"
+                "(pop)(declare-const y Int)", Z3_OK).empty());
+    ENSURE(eval("(declare-const z UndefinedSort)", Z3_PARSER_ERROR)
+               .find("unknown sort") != std::string::npos);
+    ENSURE(eval("(declare-sort S 0)", Z3_OK).empty());
+    ENSURE(eval("(declare-sort S 0)", Z3_PARSER_ERROR)
+               .find("sort already declared/defined") != std::string::npos);
+
+    ENSURE(eval("(set-option :allow-duplicate-declarations 1)", Z3_PARSER_ERROR)
+               .find("option value") != std::string::npos);
+    ENSURE(eval("(set-option :allow-duplicate-declarations \"true\")", Z3_PARSER_ERROR)
+               .find("option value") != std::string::npos);
+    ENSURE(eval("(get-option :allow-duplicate-declarations)", Z3_OK) == "true\n");
+    ENSURE(eval("(set-option :allow-duplicate-declarations false)"
+                "(get-option :allow-duplicate-declarations)", Z3_OK) == "false\n");
+    ENSURE(eval("(declare-const x Int)", Z3_PARSER_ERROR).find("already declared") != std::string::npos);
+    Z3_del_context(ctx);
+
+    ctx = Z3_mk_context(nullptr);
+    Z3_set_error_handler(ctx, nullptr);
+    Z3_ast_vector assertions = Z3_parse_smtlib2_string(ctx,
+        "(set-option :allow-duplicate-declarations true)"
+        "(declare-const x Int)(declare-const x Int)(assert (= x 1))",
+        0, nullptr, nullptr, 0, nullptr, nullptr);
+    ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+    ENSURE(Z3_ast_vector_size(ctx, assertions) == 1);
+    Z3_parser_context parser = Z3_mk_parser_context(ctx);
+    Z3_parser_context_inc_ref(ctx, parser);
+    Z3_parser_context_from_string(ctx, parser,
+        "(set-option :allow-duplicate-declarations true)(declare-const y Int)");
+    ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+    assertions = Z3_parser_context_from_string(ctx, parser,
+        "(declare-const y Int)(assert (= y 1))");
+    ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+    ENSURE(Z3_ast_vector_size(ctx, assertions) == 1);
+    Z3_parser_context_dec_ref(ctx, parser);
+    Z3_del_context(ctx);
+}
+
+static void test_ast_pp_util_incremental_datatypes() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    cmd_context ctx(false, &m);
+    ctx.set_ignore_check(true);
+    char const* spec =
+        "(declare-datatypes ((A 0) (B 0) (C 0)) (\n"
+        "  ((mkA (a Int)))\n"
+        "  ((mkB (b A)))\n"
+        "  ((mkC (c A)))\n"
+        "))\n"
+        "(declare-datatypes ((M1 0) (M2 0)) (\n"
+        "  ((mkM1 (m1 M2)) (nilM1))\n"
+        "  ((mkM2 (m2 M1)) (nilM2))\n"
+        "))\n"
+        "(declare-datatypes ((Opt 1)) (\n"
+        "  (par (T) ((None) (Some (val T))))\n"
+        "))\n"
+        "(declare-const x A)\n"
+        "(declare-const y B)\n"
+        "(declare-const z C)\n"
+        "(declare-const v1 M1)\n"
+        "(declare-const v2 M2)\n"
+        "(declare-const o1 (Opt Int))\n"
+        "(declare-const o2 (Opt Bool))\n"
+        "(assert (= (a x) 1))\n"
+        "(assert (= (b y) x))\n"
+        "(assert (= v1 nilM1))\n"
+        "(assert (= v2 nilM2))\n"
+        "(assert (= o1 (Some 1)))\n"
+        "(assert (= o2 (Some true)))\n"
+        "(assert (= (c z) x))\n";
+    std::istringstream is(spec);
+    VERIFY(parse_smt2_commands(ctx, is));
+    VERIFY(ctx.assertions().size() == 7);
+
+    ast_pp_util pp(m);
+    std::ostringstream out;
+    // Emit each assertion's declarations incrementally across separate display_decls calls.
+    for (unsigned i = 0; i < 6; ++i) {
+        expr* f = ctx.assertions().get(i);
+        pp.collect(f);
+        pp.display_decls(out);
+        pp.display_assert(out, f);
+    }
+    // Also exercise push/pop around incremental datatype declarations.
+    out << "(push 1)\n";
+    pp.push();
+    pp.collect(ctx.assertions().get(6));
+    pp.display_decls(out);
+    pp.display_assert(out, ctx.assertions().get(6));
+    pp.pop(1);
+    out << "(pop 1)\n";
+    pp.collect(ctx.assertions().get(6));
+    pp.display_decls(out);
+    pp.display_assert(out, ctx.assertions().get(6));
+
+    ast_manager m2;
+    reg_decl_plugins(m2);
+    cmd_context ctx2(false, &m2);
+    ctx2.set_ignore_check(true);
+    std::istringstream is2(out.str());
+    VERIFY(parse_smt2_commands(ctx2, is2));
+}
+
+static void test_ast_pp_util_pop_removed_datatype() {
+    // Regression test: cmd_context pop frees datatype defs while an outliving
+    // ast_pp_util (as in proof logging) still holds the old sort in coll.
+    ast_manager m;
+    reg_decl_plugins(m);
+    cmd_context ctx(false, &m);
+    ctx.set_ignore_check(true);
+    ast_pp_util pp(m);
+    std::ostringstream out;
+
+    {
+        std::istringstream is(
+            "(declare-datatypes ((A 0)) (((mkA (a Int)))))\n"
+            "(declare-const x A)\n"
+            "(assert (= (a x) 1))\n");
+        VERIFY(parse_smt2_commands(ctx, is));
+        expr* f = ctx.assertions().get(0);
+        pp.collect(f);
+        pp.display_decls(out);
+    }
+    {
+        std::istringstream is(
+            "(push 1)\n"
+            "(declare-datatypes ((B 0)) (((mkB (b Int)))))\n"
+            "(declare-const y B)\n"
+            "(assert (= (b y) 2))\n");
+        VERIFY(parse_smt2_commands(ctx, is));
+        expr* f = ctx.assertions().get(1);
+        pp.collect(f);
+        pp.display_decls(out);
+    }
+    {
+        std::istringstream is(
+            "(pop 1)\n"
+            "(declare-datatypes ((C 0)) (((mkC (c Int)))))\n"
+            "(declare-const z C)\n"
+            "(assert (= (c z) 3))\n");
+        VERIFY(parse_smt2_commands(ctx, is));
+        expr* f = ctx.assertions().get(1);
+        pp.collect(f);
+        pp.display_decls(out);
+    }
+
+    ast_manager m2;
+    reg_decl_plugins(m2);
+    cmd_context ctx2(false, &m2);
+    ctx2.set_ignore_check(true);
+    std::istringstream is2(out.str());
+    VERIFY(parse_smt2_commands(ctx2, is2));
+}
+
+static void test_ast_pp_util_overloaded_const() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    arith_util au(m);
+    sort* int_s = au.mk_int();
+    sort* bool_s = m.mk_bool_sort();
+    sort* proof_s = m.mk_proof_sort();
+
+    sort* nla_dom[2] = { int_s, bool_s };
+    sort* pp_dom[2] = { proof_s, proof_s };
+    func_decl_ref nla2(m.mk_func_decl(symbol("nla"), 2, nla_dom, proof_s), m);
+    func_decl_ref nla0(m.mk_const_decl(symbol("nla"), proof_s), m);
+    func_decl_ref c1(m.mk_func_decl(symbol("c"), 1, &int_s, int_s), m);
+    func_decl_ref c0(m.mk_const_decl(symbol("c"), int_s), m);
+    func_decl_ref u0(m.mk_const_decl(symbol("u"), int_s), m);
+    func_decl_ref u1(m.mk_func_decl(symbol("u"), 1, &int_s, int_s), m);
+    func_decl_ref pair_proof(m.mk_func_decl(symbol("pair_proof"), 2, pp_dom, proof_s), m);
+
+    expr_ref e_nla2(m.mk_app(nla2.get(), au.mk_int(1), m.mk_true()), m);
+    expr_ref e_nla0(m.mk_const(nla0.get()), m);
+    expr_ref e_pair(m.mk_app(pair_proof.get(), e_nla2.get(), e_nla0.get()), m);
+    expr_ref e_c0(m.mk_const(c0.get()), m);
+    expr_ref e_c1(m.mk_app(c1.get(), e_c0.get()), m);
+    expr_ref e_u0(m.mk_const(u0.get()), m);
+    expr_ref e_u1(m.mk_app(u1.get(), e_u0.get()), m);
+    expr_ref e_eq(m.mk_eq(e_c1.get(), e_u0.get()), m);
+
+    ast_pp_util pp(m);
+    std::ostringstream out;
+    // Incremental semantics: 0-ary nla emitted before 2-ary nla is unambiguous bare.
+    pp.collect(e_nla0);
+    pp.display_decls(out);
+    std::ostringstream bare_nla;
+    pp.display_expr_def(bare_nla, e_nla0);
+    VERIFY(bare_nla.str() == "nla");
+
+    pp.collect(e_pair);
+    pp.collect(e_eq);
+    pp.display_decls(out);
+    pp.define_expr(out, e_pair);
+    pp.define_expr(out, e_eq);
+    out << "(define-const test_nla0 Proof ";
+    pp.display_expr_def(out, e_nla0) << ")\n";
+    out << "(define-const test_c0 Int ";
+    pp.display_expr_def(out, e_c0) << ")\n";
+    out << "(define-const test_u0 Int ";
+    pp.display_expr_def(out, e_u0) << ")\n";
+
+    std::string printed = out.str();
+    VERIFY(printed.find("(as nla Proof)") != std::string::npos);
+    VERIFY(printed.find("(as c Int)") != std::string::npos);
+    VERIFY(printed.find("(as u Int)") == std::string::npos);
+
+    // Popping an overload restores bare printing for u.
+    pp.push();
+    pp.collect(e_u1);
+    std::ostringstream scoped_out;
+    pp.display_decls(scoped_out);
+    std::ostringstream qual_u;
+    pp.display_expr_def(qual_u, e_u0);
+    VERIFY(qual_u.str() == "(as u Int)");
+    pp.pop(1);
+    std::ostringstream bare_u;
+    pp.display_expr_def(bare_u, e_u0);
+    VERIFY(bare_u.str() == "u");
+
+    ast_manager m2;
+    reg_decl_plugins(m2);
+    cmd_context ctx2(false, &m2);
+    ctx2.set_ignore_check(true);
+    std::istringstream is2(printed);
+    VERIFY(parse_smt2_commands(ctx2, is2));
+}
+
+static void test_ast_pp_util_param_ctor() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    cmd_context ctx(false, &m);
+    ctx.set_ignore_check(true);
+    char const* spec =
+        "(declare-datatypes ((Opt 1)) ((par (T) ((None) (Some (val T))))))\n"
+        "(declare-datatypes ((Unit 0)) (((unit))))\n"
+        "(declare-const w (Opt Bool))\n"
+        "(declare-const v (Opt Int))\n"
+        "(declare-const u Unit)\n"
+        "(assert (= w (as None (Opt Bool))))\n"
+        "(assert (= v (as None (Opt Int))))\n"
+        "(assert (= u unit))\n";
+    std::istringstream is(spec);
+    VERIFY(parse_smt2_commands(ctx, is));
+    VERIFY(ctx.assertions().size() == 3);
+
+    ast_pp_util pp(m);
+    std::ostringstream out;
+    for (unsigned i = 0; i < 3; ++i) {
+        expr* f = ctx.assertions().get(i);
+        pp.collect(f);
+        pp.display_decls(out);
+        pp.define_expr(out, f);
+    }
+
+    std::string printed = out.str();
+    VERIFY(printed.find("(as None (Opt Bool))") != std::string::npos);
+    VERIFY(printed.find("(as None (Opt Int))") != std::string::npos);
+    VERIFY(printed.find("(as unit Unit)") == std::string::npos);
+
+    ast_manager m2;
+    reg_decl_plugins(m2);
+    cmd_context ctx2(false, &m2);
+    ctx2.set_ignore_check(true);
+    std::istringstream is2(printed);
+    VERIFY(parse_smt2_commands(ctx2, is2));
+}
+
+static void test_solver_proof_log_printer() {
+    // Exercise the real solver.proof.log path end-to-end (sibling datatypes),
+    // then check the emitted proof log with Z3_eval_smtlib2_string.
+    std::string log_path = "smt2print_parse_proof_log.smt2";
+    std::remove(log_path.c_str());
+    char const* spec =
+        "(declare-datatypes ((A 0) (B 0)) (((mkA (a Int))) ((mkB (b A)))))\n"
+        "(declare-const x A)\n"
+        "(declare-const y B)\n"
+        "(assert (= (a x) 1))\n"
+        "(assert (not (= (a (b y)) 1)))\n"
+        "(assert (= (b y) x))\n"
+        "(check-sat)\n";
+
+    Z3_global_param_set("sat.euf", "true");
+    Z3_global_param_set("tactic.default_tactic", "smt");
+    Z3_global_param_set("solver.proof.log", log_path.c_str());
+    Z3_context ctx = Z3_mk_context(nullptr);
+    Z3_set_error_handler(ctx, setError);
+    is_error = false;
+    std::string resp = Z3_eval_smtlib2_string(ctx, spec);
+    Z3_del_context(ctx);
+    Z3_global_param_reset_all();
+    VERIFY(!is_error);
+    VERIFY(resp.find("unsat") != std::string::npos);
+
+    std::ifstream ifs(log_path);
+    VERIFY(ifs.good());
+    std::ostringstream buf;
+    buf << ifs.rdbuf();
+    ifs.close();
+    std::remove(log_path.c_str());
+    std::string log_content = buf.str();
+    VERIFY(!log_content.empty());
+
+    Z3_context ctx2 = Z3_mk_context(nullptr);
+    Z3_set_error_handler(ctx2, setError);
+    is_error = false;
+    std::string chk_resp = Z3_eval_smtlib2_string(ctx2, log_content.c_str());
+    Z3_del_context(ctx2);
+    VERIFY(!is_error);
+    VERIFY(chk_resp.find("(error") == std::string::npos);
+}
+
 void tst_smt2print_parse() {
+    test_duplicate_declaration_option();
+    test_quoted_symbol_printing();
     test_binary_concat_printing();
 
     // test basic datatypes  
@@ -461,6 +890,11 @@ void tst_smt2print_parse() {
     test_symbol_escape();
     test_builtin_signature_clash();
     test_logic_sort_namespace();
+    test_ast_pp_util_incremental_datatypes();
+    test_ast_pp_util_pop_removed_datatype();
+    test_ast_pp_util_overloaded_const();
+    test_ast_pp_util_param_ctor();
+    test_solver_proof_log_printer();
 
     // Regression test for GitHub issue #10815:
     // Internal bit-vector division and remainder operators emitted by simplify

@@ -1,18 +1,19 @@
-updates:
-- directory: /
-  ignore:
-  - dependency-name: "github/gh-aw-actions/**"
-  - dependency-name: "github/gh-aw-actions" # Managed by gh aw compile. Version-locked to the gh-aw compiler; do not bump.
-  package-ecosystem: github-actions
-  schedule:
-    interval: weekly
 version: 2
+updates:
   - package-ecosystem: "github-actions"
     directory: "/"
-    groups:
-      github-actions:
-        patterns: ["*"]
     schedule:
       interval: "weekly"
     cooldown:
       default-days: 7
+    groups:
+      github-actions:
+        patterns: ["*"]
+    ignore:
+      # gh-aw actions are managed by `gh aw compile` and are version-locked to
+      # the compiler that produced each .lock.yml. Bumping them without
+      # recompiling breaks the agentic workflows (see #11682).
+      - dependency-name: "github/gh-aw-actions/**"
+      - dependency-name: "github/gh-aw-actions"
+      - dependency-name: "github/gh-aw/**"
+      - dependency-name: "github/gh-aw"
