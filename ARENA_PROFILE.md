@@ -23397,3 +23397,27 @@ slow set arena time  f870ffb6 |########################################| 385 s
 ```
 
 bench_1002: arena 1.00 s -> 0.59 s (legacy 0.25 s). Random-sample swaps are Sage2 files that legacy times out on under every seed (bench_14012, bench_9704 were fortunate under f870ffb6; smaller canonical-sum gate counts now). Validation: test-arena rewrite_arena, arena_rewriter, arena_bv_sharing, arena_seq_rewriter, arena_theory_plugins all pass (wall 3.4 s for the first combined run). Timings are single cold runs per binary; batches did not overlap.
+## som products, unconstrained bvand/bit2bool: 2026-12-31
+
+Source: 68023498c + this push. Host: local Windows arm64, Ninja Release `build`, 8 workers, `-T:5`, 15 s kill; batches sequential, single cold run per binary.
+
+Gap analysis of CoZ3 run-1573 (arena-simplify @68023498, 40,833 solved; 45,078 s capped) vs run-1569 (simplify @6c9e7201, 41,040; 43,029 s): 708 lost / 501 gained (Sage2 385/375 is noise), 510 files 2x slower. Excess time on commonly solved files: spear/samba 335 s, Sage2 306 s, sage/app7 177 s, spear/inn 141 s, Sydr/master 130 s.
+
+Fixes:
+- arena bv `sum_of_monomials`: with `som` (and `flat`), a product of sums expands like legacy poly_rewriter, bounded by `som_blowup` x arity. The QF_BV preamble's `som` simplify step therefore proves wienand Distrib and Noetzli distributivity identities (`test_bv_som_distributes`).
+- `elim-uncnstr`: `bvand` of unconstrained arguments (x1 := r, others := all ones), as `bvor`; legacy rewrote bvand to bvnot/bvor, arena keeps bvand.
+- `elim-uncnstr` and `expr_inverter` (elim-uncnstr2): `(bit2bool i x)` with unconstrained x becomes a fresh Boolean r, x := (ite r 2^i 0); arena lowers 1-bit tests to bit2bool.
+
+| set (local, -T:5) | legacy simplify | arena 68023498 | arena this push |
+|---|---|---|---|
+| run-1573 lost files, non-Sage2 (323) | 321 / 682 s | 242 / 1242 s | 262 / 1113 s |
+| run-1573 slow files, non-Sage2 (260) | 260 / 93 s | 260 / 204 s | 258 / 209 s |
+| random QF_BV sample (1,000) | 906 / 721 s | 906 / 769 s | 906 / 775 s |
+
+```
+lost set solved  68023498 |##################################      | 242
+                 this     |#####################################   | 262
+                 legacy   |########################################| 321
+```
+
+Examples: Distrib64 timeout -> 0.03 s (legacy 0.19 s); brummayerbiere4 unconstrained01/02 timeout -> 0.2 s. Remaining: Noetzli identities, brummayerbiere3 min/max, spear inn/samba sat instances, Sydr extra divider. Validation: test-arena five arena suites, test-z3 elim_uncnstr, qfbv_default_params pass.

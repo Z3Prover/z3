@@ -6488,6 +6488,29 @@ static void test_shared_chain_link_is_reduced() {
     ENSURE(result == q);
 }
 
+// Like legacy poly_rewriter with som, products of sums expand to sums of monomials, so the
+// distributivity identity a*b + a*c = a*(b + c) is proved by rewriting.
+static void test_bv_som_distributes() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    bv_util bv(m);
+    expr_ref a(m.mk_const("som_a", bv.mk_sort(17)), m), b(m.mk_const("som_b", bv.mk_sort(17)), m);
+    expr_ref c(m.mk_const("som_c", bv.mk_sort(17)), m);
+    expr_ref lhs(bv.mk_bv_add(bv.mk_bv_mul(a, b), bv.mk_bv_mul(a, c)), m);
+    expr_ref rhs(bv.mk_bv_mul(a, bv.mk_bv_add(b, c)), m);
+    expr_ref fml(m.mk_eq(lhs, rhs), m);
+    params_ref p;
+    p.set_bool("som", true);
+    arena_rewriter rw(m, p);
+    expr_ref result(m);
+    rw(fml, result);
+    if (!m.is_true(result)) std::cerr << "som distribution: " << mk_pp(result, m) << "\n";
+    ENSURE(m.is_true(result));
+    arena_rewriter plain(m, params_ref());
+    plain(rhs, result);
+    ENSURE(bv.is_bv_mul(result));
+}
+
 // A shared sum stays opaque to collect; like legacy flattening, its summands still cancel
 // ((bvsub (bvadd x 16) x) --> 16) and merge offsets ((bvadd (bvadd x 1) 1) --> (bvadd x 2)).
 static void test_shared_sum_cancels() {
@@ -7385,6 +7408,7 @@ void tst_arena_rewriter() {
     test_forwarded_child_stays_private();
     test_shared_chain_link_is_reduced();
     test_shared_sum_cancels();
+    test_bv_som_distributes();
     test_extract_keeps_shared_ite();
     test_push_ite_skips_unary();
     test_bv_mul_normal_forms();

@@ -588,6 +588,19 @@ class bv_expr_inverter : public iexpr_inverter {
                 return true;
             }
             return false;
+        case OP_BIT2BOOL:
+            // (bit2bool i x) -> fresh, x := (ite fresh 2^i 0)
+            SASSERT(num == 1);
+            if (uncnstr(args[0])) {
+                mk_fresh_uncnstr_var_for(f, r);
+                if (m_mc) {
+                    sort* s = args[0]->get_sort();
+                    unsigned i = f->get_parameter(0).get_int();
+                    add_def(args[0], m.mk_ite(r, bv.mk_numeral(rational::power_of_two(i), s), bv.mk_zero(s)));
+                }
+                return true;
+            }
+            return false;
         case OP_BSHL:
         case OP_BASHR:
         case OP_BLSHR:

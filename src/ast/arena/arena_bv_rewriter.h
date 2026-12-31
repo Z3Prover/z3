@@ -6,6 +6,7 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/arena/arena_rewriter_plugin.h"
 #include "params/bv_rewriter_params.hpp"
 #include "params/bool_rewriter_params.hpp"
+#include "params/poly_rewriter_params.hpp"
 #include "util/params.h"
 
 namespace arena {
@@ -22,8 +23,8 @@ class bv_rewriter : public rewriter_plugin {
     cached_params<bool_rewriter_params> m_bool_params;
     bool_rewriter_params const& bool_params() const { return m_bool_params.get(*this); }
     struct options {
-        bool bit2bool = false, bv_extract_prop = false, bv_not_simpl = false, bv_sort_ac = false, elim_sign_ext = false, hi_div0 = false, mul2concat = false, split_concat_eq = false, flat = false, offset_sum = true;
-        unsigned lookahead_max_nodes = 0;
+        bool bit2bool = false, bv_extract_prop = false, bv_not_simpl = false, bv_sort_ac = false, elim_sign_ext = false, hi_div0 = false, mul2concat = false, split_concat_eq = false, flat = false, offset_sum = true, som = false;
+        unsigned lookahead_max_nodes = 0, som_blowup = 10;
     };
     mutable options m_options;
     mutable unsigned m_options_generation = 0, m_options_global = 0;
@@ -39,6 +40,10 @@ class bv_rewriter : public rewriter_plugin {
             m_options.mul2concat = p.mul2concat();
             m_options.split_concat_eq = p.split_concat_eq();
             m_options.flat = bool_params().flat();
+            poly_rewriter_params poly(*m_params);
+            // Like legacy poly_rewriter: sum-of-monomials form requires flattening.
+            m_options.som = poly.som() && m_options.flat;
+            m_options.som_blowup = poly.som_blowup();
             m_options.offset_sum = m_params->get_bool("arena_bv_offset_sum", true);
             m_options.lookahead_max_nodes = m_arena_params->lookahead_max_nodes();
         }
@@ -71,6 +76,7 @@ class bv_rewriter : public rewriter_plugin {
     node_id render(monomial const& term, unsigned w);
     node_id render(vector<monomial> const& terms, unsigned w);
     node_id polynomial(decl_kind kind, argument_view args, unsigned w);
+    bool sum_of_monomials(monomial const& product, unsigned arity, unsigned w, node_id& result);
     br_status normalize_eq(node_id lhs, node_id rhs, node_id& result);
     unsigned low_zeros(node_id n, unsigned depth) const;
     unsigned low_zeros(monomial const& term, unsigned w) const;

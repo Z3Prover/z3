@@ -726,6 +726,33 @@ class elim_uncnstr_tactic : public tactic {
                     return r;
                 }
                 return nullptr;
+            case OP_BIT2BOOL:
+                // (bit2bool i x) -> fresh, x := (ite fresh 2^i 0)
+                SASSERT(num == 1);
+                if (uncnstr(args[0])) {
+                    app * r;
+                    if (!mk_fresh_uncnstr_var_for(f, num, args, r))
+                        return r;
+                    if (m_mc) {
+                        sort * s = args[0]->get_sort();
+                        unsigned i = f->get_parameter(0).get_int();
+                        add_def(args[0], m().mk_ite(r, m_bv_util.mk_numeral(rational::power_of_two(i), s),
+                                                    m_bv_util.mk_numeral(rational(0), s)));
+                    }
+                    return r;
+                }
+                return nullptr;
+            case OP_BAND:
+                if (num > 0 && uncnstr(num, args)) {
+                    sort * s = args[0]->get_sort();
+                    app * r;
+                    if (!mk_fresh_uncnstr_var_for(f, num, args, r))
+                        return r;
+                    if (m_mc)
+                        add_defs(num, args, r, m_bv_util.mk_numeral(rational::power_of_two(m_bv_util.get_bv_size(s)) - 1, s));
+                    return r;
+                }
+                return nullptr;
             default:
                 return nullptr;
             }

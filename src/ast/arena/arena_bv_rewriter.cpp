@@ -610,6 +610,8 @@ bool bv_rewriter::sum_changes(argument_view args) const {
 node_id bv_rewriter::polynomial(decl_kind kind, argument_view args, unsigned w) {
     if (kind == OP_BMUL) {
         auto product = monomial_of(args, rational(1), w);
+        node_id expanded;
+        if (opt().som && sum_of_monomials(product, args.size(), w, expanded)) return expanded;
         // Like legacy mk_mul_hoist: (* x (bvshl z u)) --> (bvshl (* x z) u), so products that
         // differ only in where a shift sits share one normal form.
         for (unsigned i = 0; i < product.factors.size(); ++i) {
@@ -627,6 +629,60 @@ node_id bv_rewriter::polynomial(decl_kind kind, argument_view args, unsigned w) 
     collect(args, kind, w, terms);
     expand_shared(terms, w);
     return render(terms, w);
+}
+
+// Legacy poly_rewriter with som: (* (+ a b) c) --> (+ (* a c) (* b c)), giving up when the
+// expansion has more than som_blowup times as many monomials as the product has arguments.
+bool bv_rewriter::sum_of_monomials(monomial const& product, unsigned arity, unsigned w, node_id& result) {
+    struct choice { node_id n; bool negate; };
+    vector<vector<choice>> alternatives;
+    bool any = false;
+    unsigned total = 1, limit = opt().som_blowup * std::max(arity, 1u);
+    for (auto f : product.factors) {
+        vector<choice> options;
+        if (b.is_bv(f, OP_BADD) || b.is_bv(f, OP_BSUB)) {
+            bool subtract = b.is_bv(f, OP_BSUB);
+            for (unsigned i = 0; i < b.a.num_args(f); ++i) options.push_back({b.a.arg(f, i), subtract && i > 0});
+            any = true;
+        }
+        else options.push_back({f, false});
+        total *= options.size();
+        if (total > limit) return false;
+        alternatives.push_back(std::move(options));
+    }
+    if (!any || product.coefficient.is_zero()) return false;
+    rational modulus = pow2(w);
+    vector<monomial> terms;
+    unsigned_vector it(alternatives.size(), 0u);
+    sbuffer<node_id, 4> chosen;
+    while (true) {
+        if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+        chosen.reset();
+        rational coefficient = product.coefficient;
+        for (unsigned i = 0; i < alternatives.size(); ++i) {
+            auto const& c = alternatives[i][it[i]];
+            chosen.push_back(c.n);
+            if (c.negate) coefficient.neg();
+        }
+        auto term = monomial_of(chosen, coefficient, w);
+        monomial* prior = nullptr;
+        for (auto& t : terms) {
+            if (t.factors.size() != term.factors.size()) continue;
+            bool same = true;
+            for (unsigned i = 0; same && i < term.factors.size(); ++i) same = b.equal(t.factors[i], term.factors[i]);
+            if (same) { prior = &t; break; }
+        }
+        if (prior) prior->coefficient = mod(prior->coefficient + term.coefficient, modulus);
+        else terms.push_back(std::move(term));
+        unsigned i = 0;
+        for (; i < it.size(); ++i) {
+            if (++it[i] < alternatives[i].size()) break;
+            it[i] = 0;
+        }
+        if (i == it.size()) break;
+    }
+    result = render(terms, w);
+    return true;
 }
 
 bool bv_rewriter::shared_sum(node_id n) const {
