@@ -44,16 +44,13 @@ namespace opt {
         unsigned         m_nlsat_supremum_rlimit = 100000;
         bool             m_lex_after_unbounded = true;
         bool             m_unbounded_curve = true;
-        // A bound r + k*epsilon was asserted for an optimum that no model attains.
-        // Only set for the basic engine and an arithmetic solver with exact maxima.
-        bool             m_open_commitment = false;
-        app_ref          m_epsilon;
+        unsigned         m_epsilon_bits = 0; // 2^-m_epsilon_bits is far below the values of the problem
         model_ref        m_model, m_best_model;
         svector<symbol>  m_labels;
         sref_vector<model> m_models;
     public:
         optsmt(ast_manager& m, context& ctx): 
-            m(m), m_context(ctx), m_s(nullptr), m_objs(m), m_lower_fmls(m), m_epsilon(m) {}
+            m(m), m_context(ctx), m_s(nullptr), m_objs(m), m_lower_fmls(m) {}
 
         void setup(opt_solver& solver);
 
@@ -73,9 +70,10 @@ namespace opt {
 
         unsigned get_num_objectives() const { return m_objs.size(); }
         void commit_assignment(unsigned index);
-        bool has_open_commitment() const { return m_open_commitment; }
         objective_value get_lower(unsigned index) const;
         objective_value get_upper(unsigned index) const;
+        // The optimum is a supremum r - epsilon that is not attained.
+        bool    is_open(unsigned i) const { return lower(i).is_finite() && !lower(i).get_infinitesimal().is_zero(); }
         // A finite, unattained limit certified by the nlsat-cell engine.
         bool    has_open_bound(unsigned index) const {
             return m_lower[index].exact_finite() && m_lower[index].has_infinitesimal();
@@ -96,6 +94,10 @@ namespace opt {
 
         enum class nlsat_outcome { no_result, certified, incomplete };
 
+        unsigned num_open(unsigned n) const { unsigned k = 0; for (unsigned i = 0; i < n; ++i) k += is_open(i); return k; }
+        void set_epsilon_bits();
+        objective_value to_epsilon(unsigned i, objective_value const& v) const;
+
         void get_base_model();
 
         inf_eps const& lower(unsigned index) const { return m_lower[index].rational_bound(); }
@@ -110,14 +112,6 @@ namespace opt {
         lbool refine_real_objective(unsigned idx, bool is_maximize, inf_eps const& hi, bool smt_gave_up);
         lbool bisect(unsigned idx, bool is_maximize, inf_eps hi);
         nlsat_outcome nlsat_cells(unsigned idx, bool is_maximize, inf_eps const& hi);
-        // The factor of epsilon for an open optimum of objective i. The distance of a later
-        // objective is much smaller than that of an earlier one.
-        rational distance(unsigned i) const { return rational::power_of_two(256 * (m_objs.size() - i)); }
-        rational distance_part(rational const& k, rational* lead = nullptr) const;
-        rational eps_increment(rational const& k, rational const& step) const;
-        objective_value printed(objective_value const& v) const;
-        void commit_literally(unsigned i, inf_eps const& v);
-        void maximize_slice(unsigned idx, inf_eps& value);
         bool prove_unbounded_above(unsigned idx, unsigned rlimit_budget, sref_vector<model> const& recent_models);
 
         lbool reaches_infinity(unsigned idx, model_ref& witness);

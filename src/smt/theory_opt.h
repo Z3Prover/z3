@@ -33,9 +33,6 @@ namespace smt {
         virtual ~theory_opt() = default;
         virtual inf_eps value(theory_var) = 0;
         virtual inf_eps maximize(theory_var v, expr_ref& blocker) = 0;
-        // Is a value that maximize returns, if a model attains it, the maximum of the
-        // current Boolean branch, and does mk_ge take r + k*epsilon literally?
-        virtual bool has_exact_maximum() const { return false; }
         struct upper_bound {
             rational value;
             // Otherwise the certificate depends on the current Boolean branch.

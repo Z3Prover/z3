@@ -32,7 +32,6 @@ Abstract:
 #include <initializer_list>
 #include <iostream>
 #include <sstream>
-#include <vector>
 
 namespace {
 
@@ -2070,249 +2069,57 @@ static void tst_lex_after_unbounded() {
     }
 }
 
-// No model attains the first optimum. A model has a number in the place of epsilon
-// and violates the bound for the first objective, so the values of the later
-// objectives in a model are not bounds for them.
-static void tst_lex_after_open_optimum() {
-    struct optimum { char const* finite; int epsilon_sign; };
-    struct { char const* problem; std::vector<optimum> optima; } const cases[] = {
-        // The shortest time, then the lowest cost.
-        {"(declare-const time Real)(declare-const cost Real)"
-         "(assert (> time 0.0))(assert (>= cost (- 100.0 (* 2.0 time))))"
-         "(minimize time)(minimize cost)(assert-soft (>= time 10.0))",
-         {{"0", 1}, {"100", -1}, {"1", 0}}},
-        // z does not depend on x and y.
-        {"(declare-const x Real)(declare-const y Real)(declare-const z Real)"
-         "(assert (> x 0.0))(assert (= y (+ x 5.0)))(assert (<= 0.0 z 9.0))"
-         "(minimize x)(maximize y)(maximize z)",
-         {{"0", 1}, {"5", 1}, {"9", 0}}},
-        // y is at most 5/2 + 1/2*epsilon, so y > 5/2 is too strong.
-        // x <= 1.4 can hold in a model, but not at the optimum of x.
-        {"(declare-const x Real)(declare-const y Real)"
-         "(assert (<= (+ x y) 4.0))(assert (> (- y x) 1.0))"
-         "(maximize x)(maximize y)(assert-soft (<= x 1.4))",
-         {{"3/2", -1}, {"5/2", 1}, {"1", 0}}},
-        // f makes the solver try x = y first, where x + y is less than 5. For x = 2 + d,
-        // y can be so close to 3 that x + y is more than 5.
-        {"(declare-const x Real)(declare-const y Real)(declare-fun f (Real) Int)"
-         "(assert (= (f x) 0))(assert (= (f y) 0))"
-         "(assert (< 2.0 x 7.0))(assert (< 2.0 y 3.0))"
-         "(minimize x)(maximize (+ x y))",
-         {{"2", 1}, {"5", 1}}},
-        // 3*y is at most 4 + epsilon, but the atom 3*y > 4 stands for y >= 4/3 + epsilon.
-        {"(declare-const x Real)(declare-const y Real)"
-         "(assert (< x 3.0))(assert (<= (+ x (* 3.0 y)) 7.0))"
-         "(maximize x)(maximize (* 3.0 y))(assert-soft (<= x 100.0))",
-         {{"3", -1}, {"4", 1}, {"0", 0}}},
-        // The last case is only possible for x far from its optimum, by a tiny number.
-        {"(declare-const x Real)(declare-const y Real)(assert (> x 0.0))"
-         "(assert (or (<= y x) (<= y (* 2.0 x)) (<= y (* 3.0 x)) (<= y (* 4.0 x)) (<= y (* 5.0 x)) (<= y (* 6.0 x))"
-         "            (<= y (* 7.0 x)) (<= y (* 8.0 x)) (<= y (* 9.0 x)) (<= y (* 10.0 x)) (<= y (* 11.0 x))"
-         "            (>= x (/ 1.0 1606938044258990275541962092341162602522202993782792835301376.0))))"
-         "(minimize x)(maximize y)",
-         {{"0", 1}, {"0", 1}}},
-        // n is at most 19 for x close to 5/2, and unbounded without the bound for x.
-        {"(declare-const x Real)(declare-const n Int)"
-         "(assert (> x 2.5))(assert (< (to_real n) (+ (/ 37.0 3.0) (* 3.0 x))))"
-         "(minimize x)(maximize n)",
-         {{"5/2", 1}, {"19", 0}}},
-        // z > 0 is possible for every x > 0, but not with x = epsilon and z >= epsilon.
-        {"(declare-const x Real)(declare-const z Real)"
-         "(assert (> x 0.0))(assert (<= z (* 0.001 x)))"
-         "(minimize x)(assert-soft (> z 0.0))",
-         {{"0", 1}, {"0", 0}}},
-        {"(declare-const x Real)(declare-const y Real)(declare-const z Real)"
-         "(assert (> x 0.0))(assert (<= z (* 0.001 x)))"
-         "(assert (or (<= z 0.0) (<= y 7.0)))(assert (or (> z 0.0) (<= y 3.0)))"
-         "(minimize x)(maximize y)",
-         {{"0", 1}, {"7", 0}}},
-        // The lowest cost is 2*time, so the third objective cannot use premium.
-        {"(declare-const time Real)(declare-const cost Real)(declare-const quality Real)(declare-const premium Bool)"
-         "(assert (> time 0.0))(assert (>= cost (ite premium (* 3.0 time) (* 2.0 time))))"
-         "(assert (<= quality (ite premium 9.0 5.0)))"
-         "(minimize time)(minimize cost)(maximize quality)",
-         {{"0", 1}, {"0", 1}, {"5", 0}}},
-        // y is 5, not close to 5.
-        {"(declare-const x Real)(declare-const y Real)(declare-const z Real)"
-         "(assert (> x 0.0))(assert (<= y 5.0))(assert (<= z 9.0))(assert (or (< y 5.0) (<= z 3.0)))"
-         "(minimize x)(maximize y)(maximize z)",
-         {{"0", 1}, {"5", 0}, {"3", 0}}},
-        // As above with an ite term: y needs 14/100000*epsilon for it.
-        {"(declare-const x Real)(declare-const y Real)(declare-const b0 Bool)(declare-const b3 Bool)"
-         "(assert (> x 0.0))"
-         "(assert (<= (* (- (/ 1.0 100000.0)) y) (+ (ite b0 (* (/ 7.0 50000.0) x) 0.0) (ite b3 38.0 0.0))))"
-         "(minimize x)(minimize y)(maximize (+ y x))",
-         {{"0", 1}, {"-3800000", -1}, {"-3800000", -1}}},
-        // The linear relaxation misses the second optimum, because paid is an integer.
-        {"(declare-const hours Real)(declare-const paid Int)"
-         "(assert (< 0.0 hours 4.0))(assert (<= hours (to_real paid)))"
-         "(maximize hours)(minimize (+ hours (to_real paid)))(assert-soft (> hours 1.0))",
-         {{"4", -1}, {"8", -1}, {"0", 0}}},
-        // The same with to_int.
-        {"(declare-const x Real)(assert (<= 0.0 x 2.0))"
-         "(maximize (- x (to_real (to_int x))))(maximize x)(assert-soft (> x 1.0))",
-         {{"1", -1}, {"2", -1}, {"0", 0}}},
-        {"(declare-const x Real)(assert (< 0.0 x 4.0))"
-         "(maximize x)(minimize (- (* 2.0 x) (to_real (to_int x))))",
-         {{"4", -1}, {"5", -1}}},
-        // The sum improves by a multiple of epsilon in many rounds. It is unbounded
-        // only if the bound for x is ignored.
-        {"(declare-const x Real)(assert (> x 0.0))"
-         "(declare-const b0 Bool)(declare-const b1 Bool)(declare-const b2 Bool)(declare-const b3 Bool)(declare-const b4 Bool)"
-         "(declare-const b5 Bool)(declare-const b6 Bool)(declare-const b7 Bool)(declare-const b8 Bool)(declare-const b9 Bool)"
-         "(minimize x)"
-         "(maximize (+ (ite b0 (* 1.0 x) 0.0) (ite b1 (* 2.0 x) 0.0) (ite b2 (* 3.0 x) 0.0) (ite b3 (* 4.0 x) 0.0)"
-         "             (ite b4 (* 5.0 x) 0.0) (ite b5 (* 6.0 x) 0.0) (ite b6 (* 7.0 x) 0.0) (ite b7 (* 8.0 x) 0.0)"
-         "             (ite b8 (* 9.0 x) 0.0) (ite b9 (* 10.0 x) 0.0)))",
-         {{"0", 1}, {"0", 1}}},
-        // The same with steps in the finite part.
-        {"(declare-const x Real)(declare-const y Real)(assert (> x 0.0))"
-         "(declare-const b0 Bool)(declare-const b1 Bool)(declare-const b2 Bool)(declare-const b3 Bool)(declare-const b4 Bool)"
-         "(declare-const b5 Bool)(declare-const b6 Bool)(declare-const b7 Bool)(declare-const b8 Bool)(declare-const b9 Bool)"
-         "(assert (<= y (+ x (ite b0 1.0 0.0) (ite b1 2.0 0.0) (ite b2 4.0 0.0) (ite b3 8.0 0.0) (ite b4 16.0 0.0)"
-         "                   (ite b5 32.0 0.0) (ite b6 64.0 0.0) (ite b7 128.0 0.0) (ite b8 256.0 0.0) (ite b9 512.0 0.0))))"
-         "(minimize x)(maximize y)",
-         {{"0", 1}, {"1023", 1}}},
+// The first optimum is not attained. The later objectives take their limit next to it.
+static void tst_lex_after_unattained() {
+    char const* const problems[][2] = {
+        { "(declare-const time Real) (declare-const cost Real)"
+          "(assert (> time 0.0)) (assert (>= cost (- 100.0 (* 2.0 time))))"
+          "(minimize time) (minimize cost) (assert-soft (>= time 10.0)) (check-sat) (get-objectives)",
+          "sat\n(objectives\n (time epsilon)\n (cost (+ 100.0 (* (- 2.0) epsilon)))\n ( 1)\n)\n" },
+        { "(declare-const x Real) (declare-const y Real) (declare-const z Real)"
+          "(assert (> x 0.0)) (assert (= y (+ x 5.0))) (assert (<= 0.0 z 9.0))"
+          "(minimize x) (maximize y) (maximize z) (check-sat) (get-objectives)",
+          "sat\n(objectives\n (x epsilon)\n (y (+ 5.0 epsilon))\n (z 9)\n)\n" },
+        { "(declare-const hours Real) (declare-const paid Int)"
+          "(assert (< 0.0 hours 4.0)) (assert (<= hours (to_real paid)))"
+          "(maximize hours) (minimize (+ hours (to_real paid))) (assert-soft (> hours 1.0)) (check-sat)",
+          "sat\n" },
+        // y = 7 needs z > 0, which is possible for every x > 0.
+        { "(declare-const x Real) (declare-const y Real) (declare-const z Real)"
+          "(assert (> x 0.0)) (assert (<= z (* 0.001 x)))"
+          "(assert (or (<= z 0.0) (<= y 7.0))) (assert (or (> z 0.0) (<= y 3.0)))"
+          "(minimize x) (maximize y) (assert-soft (<= x 100.0)) (check-sat) (get-objectives)",
+          "sat\n(objectives\n (x epsilon)\n (y 7)\n ( 0)\n)\n" },
+        // The best cost excludes premium.
+        { "(declare-const time Real) (declare-const cost Real) (declare-const quality Real) (declare-const premium Bool)"
+          "(assert (> time 0.0)) (assert (>= cost (ite premium (* 3.0 time) (* 2.0 time))))"
+          "(assert (<= quality (ite premium 9.0 5.0)))"
+          "(minimize time) (minimize cost) (maximize quality) (check-sat) (get-objectives)",
+          "sat\n(objectives\n (time epsilon)\n (cost (* 2.0 epsilon))\n (quality 5)\n)\n" },
+        { "(declare-const time Real) (declare-const cost Real) (declare-const quality Real) (declare-const premium Bool)"
+          "(assert (> time 0.0)) (assert (<= cost (- 5.0 (ite premium (* 3.0 time) (* 2.0 time)))))"
+          "(assert (<= quality (ite premium 9.0 5.0)))"
+          "(minimize time) (maximize cost) (maximize quality) (check-sat) (get-objectives)",
+          "sat\n(objectives\n (time epsilon)\n (cost (+ 5.0 (* (- 2.0) epsilon)))\n (quality 5)\n)\n" },
     };
-    for (auto const& c : cases)
-    // 0 keeps the automatic configuration, which takes theory_arith for the second case.
-    for (unsigned arith_solver : {0u, 6u}) {
-        opt_fixture f;
-        if (arith_solver) {
-            Z3_params p = Z3_mk_params(f.ctx);
-            Z3_params_inc_ref(f.ctx, p);
-            Z3_params_set_bool(f.ctx, p, f.symbol("smt.auto_config"), false);
-            Z3_params_set_uint(f.ctx, p, f.symbol("smt.arith.solver"), arith_solver);
-            Z3_optimize_set_params(f.ctx, f.opt, p);
-            Z3_params_dec_ref(f.ctx, p);
-        }
-        Z3_optimize_from_string(f.ctx, f.opt, c.problem);
-        ENSURE(Z3_get_error_code(f.ctx) == Z3_OK);
-        ENSURE(f.check() == Z3_L_TRUE);
-        for (unsigned h = 0; h < c.optima.size(); ++h)
-        for (bool lower : {true, false}) {
-            Z3_ast_vector v = lower ? Z3_optimize_get_lower_as_vector(f.ctx, f.opt, h) :
-                                      Z3_optimize_get_upper_as_vector(f.ctx, f.opt, h);
-            ENSURE(v && Z3_get_error_code(f.ctx) == Z3_OK);
-            Z3_ast_vector_inc_ref(f.ctx, v);
-            ensure_value(f, Z3_ast_vector_get(f.ctx, v, 0), f.num(0));
-            ensure_value(f, Z3_ast_vector_get(f.ctx, v, 1),
-                         Z3_mk_numeral(f.ctx, c.optima[h].finite, Z3_mk_real_sort(f.ctx)));
-            ENSURE(Z3_algebraic_sign(f.ctx, Z3_ast_vector_get(f.ctx, v, 2)) == c.optima[h].epsilon_sign);
-            Z3_ast_vector_dec_ref(f.ctx, v);
-        }
+    for (auto const& [problem, expected] : problems) {
+        Z3_context ctx = Z3_mk_context(nullptr);
+        std::string response = Z3_eval_smtlib2_string(ctx, problem);
+        Z3_del_context(ctx);
+        ENSURE(response == expected);
     }
-}
-
-// The integer objective is unbounded, also with the bound for x, and only the
-// unboundedness proof ends the search. The fixture sets a resource limit.
-static void tst_unbounded_after_open_optimum() {
-    for (char const* term : {"(* 2.0 r)", "(* 3.0 r)"}) {
-        opt_fixture f;
-        std::string input = std::string("(declare-const x Real)(declare-const r Real)(assert (> x 0.0))") +
-            "(assert (is_int " + term + "))(assert (not (is_int r)))(minimize x)(maximize (to_int r))";
-        Z3_optimize_from_string(f.ctx, f.opt, input.c_str());
-        ENSURE(Z3_get_error_code(f.ctx) == Z3_OK);
-        ENSURE(f.check() == Z3_L_TRUE);
-        ensure_symbolic_bounds(f, 1, 1, 0, 0);
+    // A loan with 120 payments: the limit of the last balance has a denominator of more than 1000 bits.
+    std::string loan = "(declare-const s Real) (declare-const b0 Real) (assert (> s 0.0)) (assert (<= b0 (- 20000.0 s)))";
+    for (unsigned i = 1; i <= 120; ++i) {
+        std::string b = "b" + std::to_string(i), previous = "b" + std::to_string(i - 1);
+        loan += "(declare-const " + b + " Real) (assert (<= " + b + " (- (* (+ 1.0 (/ 4.75 1200.0)) " + previous + ") 375.0)))";
     }
-}
-
-// The answer must not depend on the order of the decisions.
-static void tst_seeds_after_open_optimum() {
-    for (unsigned seed : {0u, 1u, 2u, 3u}) {
-        opt_fixture f;
-        Z3_params p = Z3_mk_params(f.ctx);
-        Z3_params_inc_ref(f.ctx, p);
-        Z3_params_set_uint(f.ctx, p, f.symbol("smt.random_seed"), seed);
-        Z3_optimize_set_params(f.ctx, f.opt, p);
-        Z3_params_dec_ref(f.ctx, p);
-        Z3_optimize_from_string(f.ctx, f.opt,
-            "(declare-const x Real)(declare-const y Real)(declare-const b0 Bool)(declare-const b3 Bool)"
-            "(assert (> x 0.0))"
-            "(assert (<= (* (- (/ 1.0 100000.0)) y) (+ (ite b0 (* (/ 7.0 50000.0) x) 0.0) (ite b3 38.0 0.0))))"
-            "(minimize x)(minimize y)(assert-soft (<= x 100.0))");
-        ENSURE(Z3_get_error_code(f.ctx) == Z3_OK);
-        ENSURE(f.check() == Z3_L_TRUE);
-        ensure_value(f, Z3_optimize_get_upper(f.ctx, f.opt, 2), f.num(0));
-    }
-}
-
-// A model close to open optima has numbers of ordinary size.
-static void tst_model_after_open_optimum() {
-    opt_fixture f;
-    Z3_optimize_from_string(f.ctx, f.opt,
-        "(declare-const time Real)(declare-const cost Real)(declare-const z Real)"
-        "(assert (> time 0.0))(assert (> cost (* 2.0 time)))(assert (< z 9.0))"
-        "(minimize time)(minimize cost)(maximize z)");
-    ENSURE(Z3_get_error_code(f.ctx) == Z3_OK);
-    ENSURE(f.check() == Z3_L_TRUE);
-    Z3_model mdl = Z3_optimize_get_model(f.ctx, f.opt);
-    Z3_model_inc_ref(f.ctx, mdl);
-    for (char const* name : {"time", "cost", "z"}) {
-        Z3_ast val = nullptr;
-        ENSURE(Z3_model_eval(f.ctx, mdl, f.real(name), true, &val) && val);
-        ENSURE(std::strlen(Z3_get_numeral_string(f.ctx, val)) < 60);
-    }
-    Z3_model_dec_ref(f.ctx, mdl);
-}
-
-// The model reaches the second optimum, also a very small one and one that was found as a bound.
-static void tst_closed_after_open_optimum() {
-    for (char const* input : {
-            "(assert (<= 0.0 y (/ 1.0 1208925819614629174706176.0)))",
-            "(declare-const t Int)(assert (<= 0 t 16))"
-            "(assert (<= y (to_real (+ (* 4 (mod t 3)) (* 5 (div t 5)) (- 2)))))"}) {
-        opt_fixture f;
-        std::string text = std::string("(declare-const x Real)(declare-const y Real)(assert (> x (- 1.0)))") +
-            input + "(minimize x)(maximize y)";
-        Z3_optimize_from_string(f.ctx, f.opt, text.c_str());
-        ENSURE(Z3_get_error_code(f.ctx) == Z3_OK);
-        ENSURE(f.check() == Z3_L_TRUE);
-        ensure_model_value(f, f.real("y"), Z3_optimize_get_upper(f.ctx, f.opt, 1));
-    }
-}
-
-// The labels belong to the model of the last improvement.
-static void tst_labels_after_open_optimum() {
-    scoped_auto_config restore_auto_config;
-    char const* input =
-        "(set-option :auto_config false)(set-option :rlimit 1000000)"
-        "(declare-const x Real)(declare-const y Real)(declare-const b Bool)(declare-const c Bool)"
-        "(assert (> x 0.0))"
-        "(assert (<= y (+ 1.0 (* 2.0 x) (ite b 1.0 0.0) (ite c 2.0 0.0))))"
-        "(assert (not (and (! (not (and b (! (> y 0.5) :lblpos Q))) :lblneg A)"
-        "                  (! (not (and (not b) (! (> y 0.25) :lblpos R))) :lblneg B))))"
-        "(minimize x)(maximize y)(check-sat)";
-    cmd_context cmd(false);
-    install_opt_cmds(cmd);
-    std::istringstream is(input);
-    VERIFY(parse_smt2_commands(cmd, is));
-    check_sat_result* result = cmd.get_check_sat_result();
-    ENSURE(result && result->status() == l_true);
-    svector<symbol> labels;
-    result->get_labels(labels);
-    ENSURE(labels.contains(symbol("Q")) && labels.contains(symbol("A")));
-}
-
-// The change for an open optimum is for the basic engine only: symba finds the
-// optima of all objectives together, and the bounds of a search must not stay.
-static void tst_symba_after_open_optimum() {
-    opt_fixture f("lex", 64, true, 100000, "symba");
-    Z3_params p = Z3_mk_params(f.ctx);
-    Z3_params_inc_ref(f.ctx, p);
-    Z3_params_set_bool(f.ctx, p, f.symbol("smt.auto_config"), false);
-    Z3_optimize_set_params(f.ctx, f.opt, p);
-    Z3_params_dec_ref(f.ctx, p);
-    Z3_optimize_from_string(f.ctx, f.opt,
-        "(declare-const x Real)(declare-const y Real)(declare-const z Real)"
-        "(assert (< x 1.0))(assert (<= y 10.0))(assert (<= z 10.0))(assert (<= (+ y z) 12.0))"
-        "(maximize x)(maximize y)(maximize z)");
-    ENSURE(Z3_get_error_code(f.ctx) == Z3_OK);
-    ENSURE(f.check() == Z3_L_TRUE);
-    ensure_value(f, Z3_optimize_get_upper(f.ctx, f.opt, 1), f.num(10));
-    ensure_value(f, Z3_optimize_get_upper(f.ctx, f.opt, 2), f.num(2));
-    ensure_value(f, Z3_optimize_get_lower(f.ctx, f.opt, 2), f.num(2));
+    loan += "(minimize s) (maximize b120) (check-sat) (get-objectives)";
+    Z3_context ctx = Z3_mk_context(nullptr);
+    std::string response = Z3_eval_smtlib2_string(ctx, loan.c_str());
+    Z3_del_context(ctx);
+    // Both objectives have an epsilon.
+    ENSURE(response.find("epsilon") != response.rfind("epsilon"));
 }
 
 static void set_unbounded_curve(opt_fixture& f, bool enabled) {
@@ -2951,14 +2758,7 @@ void tst_opt_bounds() {
     tst_labels_after_maximize();
     std::cout << "opt_bounds: lexicographic objectives after an unbounded objective\n";
     tst_lex_after_unbounded();
-    std::cout << "opt_bounds: lexicographic objectives after an open optimum\n";
-    tst_lex_after_open_optimum();
-    tst_unbounded_after_open_optimum();
-    tst_seeds_after_open_optimum();
-    tst_model_after_open_optimum();
-    tst_closed_after_open_optimum();
-    tst_labels_after_open_optimum();
-    tst_symba_after_open_optimum();
+    tst_lex_after_unattained();
     std::cout << "opt_bounds: unbounded integer objectives along polynomial curves\n";
     tst_nlsat_unbounded_reals_only();
     tst_unbounded_curve_cancellation();

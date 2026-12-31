@@ -690,7 +690,7 @@ namespace opt {
             // is required to validate a strict maximization supremum.  'val'
             // above has had a negative infinitesimal projected away for the
             // benefit of theories that cannot represent it.
-            return th.mk_ge(m_fm, v, _val.get_numeral(), m_exact_bounds);
+            return th.mk_ge(m_fm, v, _val.get_numeral());
         }
 
         // difference logic?

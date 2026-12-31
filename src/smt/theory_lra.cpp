@@ -4701,11 +4701,10 @@ public:
         // For linear real objectives, retain the hint and let opt_solver validate integrality.
         auto st = lp().maximize_term(vi, term_max, /*fix_int_cols*/ m_nla || is_int(v), dual ? &dep : nullptr);
         bool is_global;
-        // Next to a bound r - epsilon for an earlier objective, the optimum can have a positive infinitesimal.
-        // It must not be dropped, so there is no bound then.
-        if (dual && st == lp::lp_status::OPTIMAL && !term_max.y.is_pos() && !m.limit().is_canceled() && bound_premises(dep, is_global)) {
+        if (dual && st == lp::lp_status::OPTIMAL && !m.limit().is_canceled() && bound_premises(dep, is_global)) {
             // The exact reduced costs prove this upper bound. Dropping a
             // negative infinitesimal weakens it to a closed rational bound.
+            SASSERT(!term_max.y.is_pos());
             *upper = theory_opt::upper_bound{term_max.x, is_global};
             IF_VERBOSE(2, verbose_stream() << "(optsmt dual " << (is_global ? "upper " : "candidate ") << term_max.x << ")\n");
         }
@@ -4942,11 +4941,9 @@ public:
         }
     }
 
-    // With exact, r + k*delta is taken literally for every k. Otherwise k > 0 stands
-    // for v > r, which arithmetic can normalize to a bound with another delta.
-    expr_ref mk_ge(generic_model_converter& fm, theory_var v, inf_rational const& val, bool exact) {
+    expr_ref mk_ge(generic_model_converter& fm, theory_var v, inf_rational const& val) {
         rational r = val.get_rational();
-        bool is_strict = !exact && val.get_infinitesimal().is_pos();
+        bool is_strict = val.get_infinitesimal().is_pos();
         // A negative infinitesimal encodes a delta-rational lower bound
         // v >= r - delta.  It arises when validating a strict maximization
         // optimum (supremum r reported as r - epsilon): no lconstraint_kind
@@ -4956,9 +4953,7 @@ public:
         // (feasible together with the problem's own strict bound v <= r - delta,
         // fixing v = r - delta), which is exactly what makes the supremum
         // achievable in the delta field and lets check_bound validate it.
-        // Under such a bound for an earlier lexicographic objective, the optimum
-        // of a later one can be r + k*delta for any k.
-        bool is_lower_eps = !val.get_infinitesimal().is_zero() && !is_strict;
+        bool is_lower_eps = val.get_infinitesimal().is_neg();
         app_ref b(m);
         bool is_int = a.is_int(get_expr(v));
         TRACE(arith, display(tout << "v" << v << "\n"););
@@ -5259,8 +5254,8 @@ theory_lra::inf_eps theory_lra::maximize_with_bound(theory_var v, expr_ref& bloc
 theory_var theory_lra::add_objective(app* term) {
     return m_imp->add_objective(term);
 }
-expr_ref theory_lra::mk_ge(generic_model_converter& fm, theory_var v, inf_rational const& val, bool exact) {
-    return m_imp->mk_ge(fm, v, val, exact);
+expr_ref theory_lra::mk_ge(generic_model_converter& fm, theory_var v, inf_rational const& val) {
+    return m_imp->mk_ge(fm, v, val);
 }
 
 void theory_lra::setup() {
