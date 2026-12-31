@@ -11,6 +11,7 @@ import shutil
 import subprocess
 import tarfile
 import tempfile
+import time
 from urllib.parse import urlsplit
 
 import zstandard
@@ -55,13 +56,27 @@ def verify_archive(path, entry):
         raise ValueError(f"Archive size/SHA-256 mismatch: {entry['logic']}")
 
 
-def download_archive(path, entry, timeout):
-    subprocess.run([
-        "curl", "--fail", "--location", "--retry", "3",
-        "--retry-max-time", str(timeout), "--connect-timeout", "30",
-        "--max-time", str(timeout), "--silent", "--show-error",
-        "--output", str(path), entry["url"],
-    ], check=True, timeout=timeout + 10)
+DOWNLOAD_ATTEMPTS = 6
+
+
+def download_archive(path, entry, timeout, sleep=time.sleep):
+    # Zenodo answers bursts of archive downloads with HTTP 429; curl's own retries are too
+    # short-lived, so failed transfers back off for minutes before trying again.
+    for attempt in range(DOWNLOAD_ATTEMPTS):
+        try:
+            subprocess.run([
+                "curl", "--fail", "--location", "--retry", "3",
+                "--retry-max-time", str(timeout), "--connect-timeout", "30",
+                "--max-time", str(timeout), "--silent", "--show-error",
+                "--output", str(path), entry["url"],
+            ], check=True, timeout=timeout + 10)
+            return
+        except subprocess.CalledProcessError:
+            if attempt + 1 == DOWNLOAD_ATTEMPTS:
+                raise
+            delay = min(30 * 2 ** attempt, 300)
+            print(f"{entry['logic']}: download failed, retrying in {delay}s", flush=True)
+            sleep(delay)
 
 
 def sample_members(archive, logic, count, seed):
