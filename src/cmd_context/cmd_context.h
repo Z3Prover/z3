@@ -257,6 +257,16 @@ protected:
     bool                         m_allow_duplicate_declarations = false;
     scoped_ptr<proof_cmds>       m_proof_cmds;
 
+    // Global parameters updated by set-option, with their previous values, restored on destruction.
+    struct saved_global_param {
+        std::string m_name;
+        bool        m_was_set;
+        std::string m_value;
+    };
+    std::vector<saved_global_param> m_saved_global_params;
+    bool                         m_restore_global_params = true;
+    void restore_global_params();
+
     static std::ostringstream    g_error_stream;
 
     generic_model_converter* mc0() { return m_mcs.back(); }
@@ -395,6 +405,9 @@ public:
     opt_wrapper*  get_opt();
     void          set_opt(opt_wrapper* o);
     void global_params_updated(); // this method should be invoked when global (and module) params are updated.
+    // set a global parameter on behalf of set-option; unless disabled, the previous value is restored when the context is destroyed.
+    void set_global_param(symbol const & name, char const * value);
+    void set_restore_global_params(bool f) { m_restore_global_params = f; }
     bool set_logic(symbol const & s);
     bool has_logic() const { return m_logic != symbol::null; }
     symbol const & get_logic() const { return m_logic; }

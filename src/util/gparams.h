@@ -63,6 +63,17 @@ public:
     */
     static std::string get_value(char const * name);
     static std::string get_value(symbol const & name);
+
+    /**
+       \brief Return true and store the value of the parameter in \c value if it was set
+       explicitly. The value can be passed back to \c set to restore it.
+    */
+    static bool get_explicit_value(char const * name, std::string & value);
+
+    /**
+       \brief Remove an explicitly set value, so that the parameter uses its default again.
+    */
+    static void unset(char const * name);
     
     /**
        \brief Register additional global parameters.
