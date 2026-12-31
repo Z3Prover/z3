@@ -223,6 +223,22 @@ class CheckerSamplingTests(unittest.TestCase):
                 runner.report(output)
             self.assertIn("Benchmark sampling: **failure**", (output / "report.md").read_text())
 
+    def test_rate_limited_download_backs_off_then_gives_up(self):
+        entry = {"logic": "QF_DT", "url": "https://zenodo.org/a"}
+        failure = subprocess.CalledProcessError(22, ["curl"])
+        delays = []
+        with patch.object(sampler.subprocess, "run", side_effect=[failure, failure, None]) as run, \
+                contextlib.redirect_stdout(io.StringIO()):
+            sampler.download_archive(Path("archive"), entry, 60, sleep=delays.append)
+        self.assertEqual((run.call_count, delays), (3, [30, 60]))
+        delays.clear()
+        with patch.object(sampler.subprocess, "run", side_effect=failure) as run, \
+                contextlib.redirect_stdout(io.StringIO()):
+            with self.assertRaises(subprocess.CalledProcessError):
+                sampler.download_archive(Path("archive"), entry, 60, sleep=delays.append)
+        self.assertEqual(run.call_count, sampler.DOWNLOAD_ATTEMPTS)
+        self.assertEqual(delays, [30, 60, 120, 240, 300])
+
     def test_archive_cache_downloads_once_and_replaces_corrupt_entries(self):
         with tempfile.TemporaryDirectory() as directory:
             path, entry = self.archive(directory, [("non-incremental/QF_DT/a.smt2", UNSAT)])
