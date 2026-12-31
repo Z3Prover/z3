@@ -8496,6 +8496,13 @@ as flat tokens and copies their original spans into the preamble instead
 of rebuilding S-expression trees. Other definitions still use the full
 parser; dependency order and the certificate checker are unchanged.
 
+## 2026-12-30: parse retained aliases once
+
+The span scan indexes alias names and checks definition arity without
+building term trees. Retained term and hint aliases share one parse for
+reference discovery and preamble rendering. Dependency order and the
+certificate checker are unchanged.
+
 ## Completed first-milestone evidence
 
 - CMake/Ninja Release build with local Python bindings; full native build

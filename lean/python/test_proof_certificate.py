@@ -4583,6 +4583,18 @@ class TestClauseLogDependencies(unittest.TestCase):
                 with self.assertRaisesRegex(proof_certificate.ProofExportError, message):
                     proof_clause_log._dependency_core(log)
 
+    def test_dependency_core_validates_even_unused_definitions(self):
+        prefix = "(define-const |unused alias| (Array Int Bool) ; definition body follows\n"
+        for definition in [
+            prefix + ")",
+            prefix + "((as const (Array Int Bool)) true) false)",
+            "(define-const (unused) Bool true)",
+            "(define-const unused Bool (f #z))",
+        ]:
+            with self.subTest(definition=definition):
+                with self.assertRaises(proof_certificate.ProofExportError):
+                    proof_clause_log._dependency_core(definition + "\n" + _DEPENDENCY_LOG)
+
     def test_dependencies_do_not_authorize_invalid_rup(self):
         log = _DEPENDENCY_LOG.replace("(assume (not p) d1)", "(assume q d1)")
         source = "(declare-const p Bool)(declare-const q Bool)(assert p)(assert q)"
