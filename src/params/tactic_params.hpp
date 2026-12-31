@@ -18,6 +18,7 @@ Abstract:
 #define TACTIC_PARAMS_LIST(UINT_, BOOL_, DOUBLE_, STRING_, SYMBOL_) \
   BOOL_  (arena_simplify,               "arena_simplify",               false,     "use arena-simplify instead of simplify when constructing tactic pipelines") \
   BOOL_  (arena_solve_eqs,              "arena_solve_eqs",              false,     "use solve-eqs-arena instead of solve-eqs when constructing tactic pipelines") \
+  BOOL_  (arena_elim_uncnstr,           "arena_elim_uncnstr",           false,     "use elim-unconstrained-arena instead of elim-uncnstr when constructing tactic pipelines") \
   BOOL_  (solve_eqs_context_solve,       "solve_eqs.context_solve",       true,      "solve equalities within disjunctions.") \
   BOOL_  (solve_eqs_theory_solver,       "solve_eqs.theory_solver",       true,      "use theory solvers.") \
   BOOL_  (solve_eqs_ite_solver,          "solve_eqs.ite_solver",          true,      "use if-then-else solvers.") \

@@ -31,6 +31,8 @@ Notes:
 #include "tactic/core/collect_occs.h"
 #include "ast/ast_smt2_pp.h"
 #include "ast/ast_ll_pp.h"
+#include "params/tactic_params.hpp"
+#include "tactic/core/arena_simplify_tactic.h"
 
 namespace {
 class elim_uncnstr_tactic : public tactic {
@@ -1159,6 +1161,14 @@ public:
 }
 
 tactic * mk_elim_uncnstr_tactic(ast_manager & m, params_ref const & p) {
+    // tactic.arena_elim_uncnstr selects elim-unconstrained-arena. Legacy elim-uncnstr has no
+    // step bound, while the arena pass fails the goal at arena_max_steps, so lift that bound
+    // unless it is set explicitly.
+    if (tactic_params().arena_elim_uncnstr()) {
+        params_ref q(p);
+        if (!p.contains("arena_max_steps")) q.set_uint("arena_max_steps", UINT_MAX);
+        return mk_elim_unconstrained_arena_tactic(m, q);
+    }
     return clean(alloc(elim_uncnstr_tactic, m, p));
 }
 

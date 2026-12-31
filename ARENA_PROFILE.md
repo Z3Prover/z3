@@ -23613,3 +23613,17 @@ Validation: test-arena rewrite_arena, arena_rewriter (new arena_equation_max_occ
 solve_context_eqs_arena, arena_bv_sharing, arena_seq_rewriter, arena_theory_plugins
 PASS; test-z3 qfbv_default_params (24.7s), tactic_unused_params, bit_blaster,
 elim_uncnstr PASS. Incremental builds (shell/test-z3/test-arena) ~2-4 min each.
+## 2026-12-31 — tactic.arena_elim_uncnstr (benchmark elim-unconstrained-arena on QF_BV)
+
+Source: parent b483f564d; `tactic_params.hpp`, `elim_uncnstr_tactic.cpp`. New global
+`tactic.arena_elim_uncnstr` (default false) makes `mk_elim_uncnstr_tactic` build
+elim-unconstrained-arena. The arena pass fails the goal at `arena_max_steps`
+(default 10000) while legacy elim-uncnstr is unbounded, so the routed tactic lifts
+that bound unless set explicitly.
+
+Local check (Windows ARM64 Release, arena_simplify=true, -T:10, model_validate=true,
+100 run-1579 loss files): legacy 99/100 in 168.9s, arena 99/100 in 185.5s, no invalid
+models; per-family solved counts identical. convert-jpg2gif-query-1471: arena
+elim-unconstrained 0.01s / 357 eliminations vs legacy 0.05s / 355.
+Tests: test-arena elim_unconstrained_arena; test-z3 tactic_unused_params,
+qfbv_default_params, elim_uncnstr PASS.
