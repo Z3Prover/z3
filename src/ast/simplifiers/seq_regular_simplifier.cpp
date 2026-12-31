@@ -1920,17 +1920,16 @@ public:
 };
 }
 
-bool seq_regular_simplifier::has_string_terms(ast_manager& m, expr* e) {
+bool seq_regular_simplifier::has_string_terms(ast_manager& m, expr* e, expr_mark& seen) {
     seq_util u(m);
     ptr_vector<expr> todo;
-    obj_hashtable<expr> seen;
     todo.push_back(e);
     while (!todo.empty()) {
         expr* current = todo.back();
         todo.pop_back();
-        if (seen.contains(current))
+        if (seen.is_marked(current))
             continue;
-        seen.insert(current);
+        seen.mark(current);
         if (u.is_string(current->get_sort()))
             return true;
         if (!m.inc())
@@ -1988,8 +1987,9 @@ void seq_regular_simplifier::reduce() {
     if (!m_enabled || qhead() == qtail()) return;
     if (m_automatic) {
         bool has_strings = false;
+        expr_mark seen;
         for (unsigned i = qhead(); !has_strings && i < qtail(); ++i)
-            has_strings = has_string_terms(m, m_fmls[i].fml());
+            has_strings = has_string_terms(m, m_fmls[i].fml(), seen);
         if (!has_strings)
             return;
     }
