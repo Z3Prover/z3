@@ -499,8 +499,8 @@ static void check_recfun_rlimit(char const* input, unsigned rlimit) {
     VERIFY(out.str() == "unknown\n");
 }
 
-// Quantifier-free labels are eliminated by NNF preprocessing; the QF_UF/QF_LIA
-// configurations disable it, so labelled formulas must select the configuration for ALL.
+// Labels are eliminated by NNF preprocessing; the QF_UF/QF_LIA configurations
+// disable it, so labelled formulas must select the configuration for ALL.
 static void check_quantifier_free_labels() {
     auto check = [](char const* input, cmd_context::check_sat_state expected) {
         ast_manager m;
@@ -523,6 +523,9 @@ static void check_quantifier_free_labels() {
     check("(declare-const p Bool)(declare-const q Bool)"
           "(assert (! (or p q) :lblneg L))(assert (not p))",
           cmd_context::css_sat);
+    check("(declare-fun P (Int) Bool)"
+          "(assert (! (forall ((x Int)) (P x)) :lblpos L))(assert (not (P 3)))",
+          cmd_context::css_unsat);
 }
 
 // The helpers below have internal linkage: all tests are linked into one binary, and a helper
