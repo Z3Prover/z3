@@ -1,0 +1,5 @@
+{
+ "rule": "der",
+ "description": "The first pass rewrites a duplicate definition into a guard on the other variable; the next pass eliminates it.",
+ "expect": {}
+}

@@ -1,0 +1,5 @@
+{
+ "rule": "commutativity",
+ "description": "Swap equality of entire arrays without using a pointwise select.",
+ "expect": {"scripts": {"= over Bool": "ACCEPT"}}
+}

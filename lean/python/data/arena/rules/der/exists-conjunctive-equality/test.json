@@ -1,0 +1,5 @@
+{
+ "rule": "der",
+ "description": "An existential conjunction substitutes a function application for the bound variable.",
+ "expect": {}
+}

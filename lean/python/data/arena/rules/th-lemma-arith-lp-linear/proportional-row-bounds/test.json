@@ -1,0 +1,5 @@
+{
+ "rule": "th-lemma arith lp-linear",
+ "description": "Two proportional but differently scaled affine rows alone suffice for a weighted contradiction.",
+ "expect": {"scripts": {"Bool, empty": "ACCEPT"}}
+}

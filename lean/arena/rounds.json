@@ -790,5 +790,27 @@
    "UNSOUND": 0
   },
   "note": "Verify both polarities of legacy Boolean implication and conjunction assertions."
+ },
+ {
+  "round": "204",
+  "timestamp": "2026-12-31T03:18:12.836549+00:00",
+  "revision": "260995bfcd47370d8bdc4119a4888443474c5ebc",
+  "counts": {
+   "ACCEPT": 27,
+   "PARTIAL": 12,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 22,
+   "PARTIAL": 0,
+   "FAIL": 0,
+   "UNSUPPORTED": 4,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "Expand legacy LP linear, commutativity, and DER fixtures; check native branch shapes without checker changes."
  }
 ]

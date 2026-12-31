@@ -122,6 +122,41 @@ def _mixed_sort_binder(steps):
     yield _reflexive_binders(steps, z3.Z3_UNINTERPRETED_SORT, z3.Z3_BOOL_SORT)
 
 
+def _commutativity_congruence(steps, changed):
+    for step in steps.get("trans", ()):
+        premises = lean_arena._premises(step)
+        if [p.decl().kind() for p in premises] != [z3.Z3_OP_PR_MONOTONICITY, z3.Z3_OP_PR_COMMUTATIVITY]:
+            continue
+        congruence, swap = premises
+        before, aligned = lean_arena._conclusion(congruence).children()
+        if before.num_args() != 2 or aligned.num_args() != 2:
+            continue
+        pairs = tuple(i for i in range(2) if not before.arg(i).eq(aligned.arg(i)))
+        yield (pairs == changed and len(lean_arena._premises(congruence)) == len(changed)
+               and aligned.eq(lean_arena._conclusion(swap).arg(0)))
+
+
+def _der_cycle(steps):
+    for step in steps.get("der", ()):
+        result = lean_arena._conclusion(step).arg(1)
+        if z3.is_quantifier(result) and z3.is_or(result.body()):
+            yield any(z3.is_not(guard) and z3.is_eq(guard.arg(0)) for guard in result.body().children())
+
+
+def _der_retry(steps):
+    sides = [lean_arena._conclusion(step).children() for step in steps.get("der", ())]
+    for i, (_, middle) in enumerate(sides):
+        yield any(i != j and middle.eq(source) and not middle.eq(result)
+                  for j, (source, result) in enumerate(sides))
+
+
+def _lp_row_with_derived_bound(steps, rule):
+    for step in steps.get("th-lemma arith lp-linear", ()):
+        if z3.is_false(lean_arena._conclusion(step)):
+            yield sorted(lean_arena.row_of(p) for p in lean_arena._premises(step)) == sorted(
+                ["th-lemma arith lp-input", "th-lemma arith lp-input", rule])
+
+
 # These branches share Arena classes with other steps, or are nested below proof-bind and
 # not routed to either checker. Check their native shape without using printed witness names.
 _BRANCH_CHECKS = {
@@ -132,6 +167,15 @@ _BRANCH_CHECKS = {
     "lemma/positive-transitive-equality": _positive_transitive_equality,
     "proof-bind/forall-array-binder": _array_binder,
     "proof-bind/forall-mixed-sort-pattern": _mixed_sort_binder,
+    "commutativity/swap-with-one-argument-proof": lambda steps: _commutativity_congruence(steps, (0,)),
+    "commutativity/swap-with-second-argument-proof": lambda steps: _commutativity_congruence(steps, (1,)),
+    "commutativity/swap-with-two-argument-proofs": lambda steps: _commutativity_congruence(steps, (0, 1)),
+    "der/cyclic-definitions": _der_cycle,
+    "der/retry-after-duplicate-definition": _der_retry,
+    "th-lemma-arith-lp-linear/row-with-integer-tightening":
+        lambda steps: _lp_row_with_derived_bound(steps, "th-lemma arith lp-integer-tighten"),
+    "th-lemma-arith-lp-linear/row-with-monomial-upper-bound":
+        lambda steps: _lp_row_with_derived_bound(steps, "th-lemma arith lp-monomial-interval"),
 }
 
 
@@ -165,7 +209,7 @@ class TestLeanArena(unittest.TestCase):
         if check := _BRANCH_CHECKS.get(key):
             source = (lean_arena.TEST_DIR / key / lean_arena.INPUT).read_text(encoding="utf-8")
             _, steps = lean_arena.solve(source)
-            self.assertTrue(any(check(steps)), "%s does not exercise %s" % (key, check.__name__))
+            self.assertTrue(any(check(steps)), "%s does not exercise its expected native proof branch" % key)
 
     def test_every_test_directory_is_complete_and_names_its_rule(self):
         rules = {row["slug"]: row["key"] for row in lean_arena.ROWS}
