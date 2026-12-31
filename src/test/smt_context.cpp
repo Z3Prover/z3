@@ -499,6 +499,35 @@ static void check_recfun_rlimit(char const* input, unsigned rlimit) {
     VERIFY(out.str() == "unknown\n");
 }
 
+// Labels are eliminated by NNF preprocessing; the QF_UF/QF_LIA configurations
+// disable it, so labelled formulas must select the configuration for ALL.
+static void check_quantifier_free_labels() {
+    auto check = [](char const* input, cmd_context::check_sat_state expected) {
+        ast_manager m;
+        reg_decl_plugins(m);
+        cmd_context cmd(false, &m);
+        cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+        std::ostringstream out;
+        cmd.set_regular_stream(out);
+        std::istringstream is(input);
+        VERIFY(parse_smt2_commands(cmd, is));
+        cmd.check_sat(0, nullptr);
+        VERIFY(cmd.cs_state() == expected);
+    };
+    check("(declare-const p Bool)(declare-const q Bool)"
+          "(assert (! (or p q) :lblneg L))(assert (not p))(assert (not q))",
+          cmd_context::css_unsat);
+    check("(declare-const p Bool)(declare-const x Int)"
+          "(assert (! (and p (> x 0)) :lblpos L))(assert (<= x 0))",
+          cmd_context::css_unsat);
+    check("(declare-const p Bool)(declare-const q Bool)"
+          "(assert (! (or p q) :lblneg L))(assert (not p))",
+          cmd_context::css_sat);
+    check("(declare-fun P (Int) Bool)"
+          "(assert (! (forall ((x Int)) (P x)) :lblpos L))(assert (not (P 3)))",
+          cmd_context::css_unsat);
+}
+
 // The helpers below have internal linkage: all tests are linked into one binary, and a helper
 // of the same name with a different layout in another test file (api.cpp has a similar
 // scoped_global_param) would violate the one definition rule.
@@ -4560,6 +4589,7 @@ void tst_smt_context()
     check_euf_completion_user_scopes();
     check_polymorphic_instance_chain();
     check_polymorphic_sorts();
+    check_quantifier_free_labels();
     VERIFY(check_sat_smt_result(
         "(declare-const x Int)\n"
         "(assert (<= x 4))\n"
