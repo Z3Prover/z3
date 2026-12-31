@@ -75,7 +75,30 @@ static void tst_partial_arithmetic() {
     }
 }
 
+static void tst_map_distinct_indices() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    arith_util a(m);
+    array_util ar(m);
+    model mdl(m);
+    expr_ref zero(a.mk_int(0), m), one(a.mk_int(1), m);
+    sort_ref s(ar.mk_array_sort(a.mk_int(), a.mk_int()), m);
+    expr_ref base(ar.mk_const_array(s, zero), m);
+    expr* lhs[] = { base, zero, one };
+    expr* rhs[] = { base, one, one };
+    expr_ref x(ar.mk_store(3, lhs), m), y(ar.mk_store(3, rhs), m);
+    app_ref sub(a.mk_sub(one, zero), m);
+    expr* args[] = { x, y };
+    expr_ref term(ar.mk_map(sub->get_decl(), 2, args), m);
+    expr_ref value(mdl(term), m);
+    ENSURE(m.is_value(value));
+    ENSURE(mdl(ar.mk_select(value, zero)) == one);
+    expr_ref minus_one(a.mk_int(-1), m);
+    ENSURE(mdl(ar.mk_select(value, one)) == minus_one);
+}
+
 void tst_model_evaluator() {
+    tst_map_distinct_indices();
     tst_partial_arithmetic();
     ast_manager m;
     reg_decl_plugins(m);

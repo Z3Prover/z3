@@ -289,8 +289,11 @@ struct evaluator_cfg : public default_rewriter_cfg {
             st = m_a_rw.mk_app_core(f, num, args, result);
         else if (fid == m_bv_rw.get_fid())
             st = m_bv_rw.mk_app_core(f, num, args, result);
-        else if (fid == m_ar_rw.get_fid())
+        else if (fid == m_ar_rw.get_fid()) {
             st = m_ar_rw.mk_app_core(f, num, args, result);
+            if (st == BR_FAILED && m_ar.is_map(f))
+                st = eval_array_map(f, num, args, result);
+        }
         else if (fid == m_dt_rw.get_fid())
             st = m_dt_rw.mk_app_core(f, num, args, result);
         else if (fid == m_pb_rw.get_fid())
@@ -323,6 +326,34 @@ struct evaluator_cfg : public default_rewriter_cfg {
         if (st == BR_FAILED && expand_as_array(f, result))
             return BR_REWRITE_FULL;        
         return st;
+    }
+
+    // The array rewriter handles matching store indices. For concrete arrays
+    // with different indices, peel one store and recompute its entry pointwise.
+    br_status eval_array_map(func_decl* f, unsigned num, expr* const* args, expr_ref& result) {
+        unsigned pos = num;
+        for (unsigned i = 0; i < num; ++i) {
+            if (!m.is_value(args[i]))
+                return BR_FAILED;
+            if (m_ar.is_store(args[i]))
+                pos = i;
+        }
+        if (pos == num)
+            return BR_FAILED;
+        app* store = to_app(args[pos]);
+        unsigned arity = store->get_num_args() - 2;
+        expr_ref_vector bases(m), values(m), indices(m);
+        bases.append(num, args);
+        bases[pos] = store->get_arg(0);
+        indices.append(arity + 1, store->get_args());
+        for (unsigned i = 0; i < num; ++i) {
+            indices[0] = args[i];
+            values.push_back(i == pos ? store->get_arg(arity + 1) : m_ar.mk_select(indices.size(), indices.data()));
+        }
+        indices[0] = m.mk_app(f, num, bases.data());
+        indices.push_back(m.mk_app(m_ar.get_map_func_decl(f), num, values.data()));
+        result = m_ar.mk_store(indices);
+        return BR_REWRITE_FULL;
     }
 
     bool expand_as_array(func_decl* f, expr_ref& result) {

@@ -3068,6 +3068,22 @@ static void tst_bitvector_initial_values() {
 
 }
 
+// #12552: the optimal model may store true at different indices in a and b.
+static void tst_array_map_minimum() {
+    opt_fixture f;
+    Z3_optimize_from_string(f.ctx, f.opt,
+        "(declare-const a (Array Int Bool)) (declare-const b (Array Int Bool)) "
+        "(declare-const obj Int) (assert (not (= a b))) "
+        "(assert (= obj (+ (ite (select a 0) 0 1) "
+        "  (ite (= ((_ map and) a b) ((as const (Array Int Bool)) false)) 0 2))))");
+    ENSURE(Z3_get_error_code(f.ctx) == Z3_OK);
+    Z3_ast obj = Z3_mk_const(f.ctx, f.symbol("obj"), Z3_mk_int_sort(f.ctx));
+    unsigned h = f.objective(obj, false);
+    ENSURE(f.check() == Z3_L_TRUE);
+    ensure_finite_bounds(f, h, f.num(0), Z3_INT_SORT);
+    ensure_model_value(f, obj, f.num(0));
+}
+
 // Run all the optimization tests defined above.
 void tst_opt_bounds() {
     tst_objective_search();
@@ -3140,6 +3156,7 @@ void tst_opt_bounds() {
     tst_strict_optimum_with_assumption();
     tst_lex_epsilon_bounds();
     tst_strict_bound_models();
+    tst_array_map_minimum();
     tst_symba_bounds();
     tst_symba_boolean_equality_bounds();
     tst_bitvector_bounds();
