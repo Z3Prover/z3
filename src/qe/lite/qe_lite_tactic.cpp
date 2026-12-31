@@ -2236,6 +2236,11 @@ class qe_lite::impl {
                                expr * const * new_no_patterns,
                                expr_ref & result,
                                proof_ref & result_pr) {
+            if (m_imp.try_expand_datatype_singleton(q, new_body, result)) {
+                if (m.proofs_enabled())
+                    result_pr = m.mk_rewrite(q, result);
+                return true;
+            }
             result = new_body;
             if (is_forall(q)) {
                 result = m.mk_not(result);
@@ -2279,6 +2284,36 @@ class qe_lite::impl {
             return true;
         }
     };
+
+    bool try_expand_datatype_singleton(quantifier* q, expr* body, expr_ref& result) {
+        expr* lhs = nullptr, *rhs = nullptr;
+        if (!is_forall(q) || q->get_num_decls() != 1 || q->get_num_patterns() ||
+            q->get_num_no_patterns() || !m.is_eq(body, lhs, rhs))
+            return false;
+        if (!is_var(lhs))
+            std::swap(lhs, rhs);
+        if (!is_var(lhs) || to_var(lhs)->get_idx() != 0 || !is_ground(rhs))
+            return false;
+
+        sort* s = q->get_decl_sort(0);
+        datatype_util dt(m);
+        if (!dt.is_datatype(s) || !dt.is_declared(s) || m.is_fully_interp(s) ||
+            dt.is_recursive(s) || dt.get_datatype_num_constructors(s) != 1)
+            return false;
+
+        // A single-constructor datatype is a singleton exactly when each field sort is a singleton.
+        func_decl* ctor = dt.get_datatype_constructors(s)->get(0);
+        expr_ref_vector fields(m);
+        for (func_decl* acc : *dt.get_constructor_accessors(ctor)) {
+            sort* field = acc->get_range();
+            symbol name = acc->get_name();
+            expr_ref value(m.mk_app(acc, rhs), m);
+            expr_ref eq(m.mk_eq(m.mk_var(0, field), value), m);
+            fields.push_back(m.mk_forall(1, &field, &name, eq, q->get_weight(), q->get_qid(), q->get_skid()));
+        }
+        result = m.mk_and(fields);
+        return true;
+    }
 
     class elim_star : public rewriter_tpl<elim_cfg> {
         elim_cfg m_cfg;
