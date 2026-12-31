@@ -23524,3 +23524,21 @@ v21: 1216 solved / 1732 s   (-1.8%; gains in float, calypto, bmc; 0 disagreement
 Validation: test-arena rewrite_arena, arena_rewriter, arena_bv_sharing, arena_seq_rewriter,
 arena_theory_plugins; test-z3 bit_blaster, elim_uncnstr, qfbv_default_params, tactic_unused_params.
 Build: incremental ninja; no proof inputs changed.
+## 2026-12-30 - tactic.arena_solve_eqs switch for benchmarking solve-eqs-arena
+
+Source: arena after a09f1133; `src/params/tactic_params.hpp`, `src/tactic/core/solve_eqs_tactic.h`.
+
+New global `tactic.arena_solve_eqs` (default false) makes `mk_solve_eqs_tactic` (and so every
+`solve-eqs` step, including the QF_BV preamble and post-blast steps) build `solve-eqs-arena`,
+mirroring `tactic.arena_simplify`. Default behavior is unchanged.
+
+Local sanity (random 300 QF_BV, -T:5 model_validate=true, 6 workers, shared/loaded host):
+
+```
+arena_simplify                    : 263 solved / 267 s
+arena_simplify + arena_solve_eqs  : 261 solved / 280 s   (0 disagreements, 0 errors)
+```
+
+Validation: test-z3 tactic_unused_params, qfbv_default_params; smoke run shows `solve-eqs-arena`
+steps in the QF_BV pipeline. Build: incremental ninja. CoZ3 QF_BV runs dispatched with
+`tactic.arena_solve_eqs=true`, with and without `tactic.arena_simplify=true`.

@@ -73,8 +73,13 @@ where `x` was solved as `(+ 5 y)`.
 #include "tactic/dependent_expr_state_tactic.h"
 #include "ast/simplifiers/solve_eqs.h"
 #include "ast/simplifiers/dependent_expr_state.h"
+#include "params/tactic_params.hpp"
+#include "tactic/core/arena_simplify_tactic.h"
 
 inline tactic * mk_solve_eqs_tactic(ast_manager& m, params_ref const& p = params_ref()) {
+    // tactic.arena_solve_eqs selects solve-eqs-arena, mirroring tactic.arena_simplify.
+    if (tactic_params().arena_solve_eqs())
+        return mk_solve_eqs_arena_tactic(m, p);
     return alloc(dependent_expr_state_tactic, m, p,
                  [](auto& m, auto& p, auto &s) -> dependent_expr_simplifier* { return alloc(euf::solve_eqs, m, s); });
 }
