@@ -103,7 +103,8 @@ def verify_manifest(corpus, relative_path, manifest, paths):
             "sha256": file_sha256(manifest), "source": document["source"],
             "seed": document["seed"], "per_logic": document["per_logic"],
             **{key: document[key] for key in
-               ("selection", "max_input_bytes", "source_manifest_sha256") if key in document},
+               ("selection", "max_input_bytes", "source_manifest_sha256", "unavailable")
+               if key in document},
         },
         "input_sha256": hashes, "logics": logics,
     }
@@ -446,6 +447,9 @@ def report(output):
             lines += [f'Maximum eligible input size: {manifest["max_input_bytes"]} bytes.']
         if "source_manifest_sha256" in manifest:
             lines += [f'Archive-configuration manifest SHA-256: `{manifest["source_manifest_sha256"]}`.']
+        for missing in manifest.get("unavailable", []):
+            lines += ["", f'**Not evaluated:** {cell(missing["logic"])} archive unavailable '
+                      f'({cell(missing["reason"])}).']
     if "SAMPLER_OUTCOME" in os.environ:
         lines += ["", f'Benchmark sampling: **{cell(summary["sampler_outcome"])}**.']
     if summary["per_logic"]:

@@ -67,6 +67,10 @@ void theory_user_propagator::add_expr(expr* term, bool ensure_enode) {
     if (is_attached_to_var(n))
         return;
 
+    // Internalization does not create bits for an if-then-else term. It needs them to report a fixed value.
+    if (m.is_ite(e) && bv_util(m).is_bv(e))
+        ctx.apply_sort_cnstr(e, n);
+
     theory_var v = mk_var(n);
     m_var2expr.reserve(v + 1);
     m_var2expr[v] = term;

@@ -183,6 +183,7 @@ namespace smt {
         void add_immediate_axioms(app *atom);
         bool activate_range_local_axioms();
         bool activate_range_local_axioms(expr *elem, enode *range);
+        lbool activate_range_interval_axioms();
         bool assume_eqs();
         bool is_new_axiom(expr *a, expr *b);
         app *mk_union(unsigned num_elems, expr *const *elems, sort* set_sort);

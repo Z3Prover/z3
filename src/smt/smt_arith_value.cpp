@@ -32,6 +32,7 @@ namespace smt {
         theory* th = m_ctx->get_theory(afid);
         m_tha = dynamic_cast<theory_mi_arith*>(th);
         m_thi = dynamic_cast<theory_i_arith*>(th);
+        m_thinf = dynamic_cast<theory_inf_arith*>(th);
         m_thr = dynamic_cast<theory_lra*>(th);
         m_thb = dynamic_cast<theory_bv*>(m_ctx->get_theory(bfid));
     }
@@ -46,6 +47,7 @@ namespace smt {
         do {
             if ((m_tha && m_tha->get_lower(next, lo1, is_strict1)) ||
                 (m_thi && m_thi->get_lower(next, lo1, is_strict1)) ||
+                (m_thinf && m_thinf->get_lower(next, lo1, is_strict1)) ||
                 (m_thr && m_thr->get_lower(next, lo1, is_strict1))) {
                 if (!found || lo1 > lo || (lo == lo1 && is_strict1)) lo = lo1, is_strict = is_strict1;
                 found = true;
@@ -66,6 +68,7 @@ namespace smt {
         do {
             if ((m_tha && m_tha->get_upper(next, up1, is_strict1)) ||
                 (m_thi && m_thi->get_upper(next, up1, is_strict1)) ||
+                (m_thinf && m_thinf->get_upper(next, up1, is_strict1)) ||
                 (m_thr && m_thr->get_upper(next, up1, is_strict1))) {
                 if (!found || up1 < up || (up1 == up && is_strict1)) up = up1, is_strict = is_strict1;
                 found = true;
@@ -84,6 +87,7 @@ namespace smt {
         if (b.is_bv(e) && m_thb) return m_thb->get_upper(n, up);
         if (m_tha) return m_tha->get_upper(n, up, is_strict);
         if (m_thi) return m_thi->get_upper(n, up, is_strict);
+        if (m_thinf) return m_thinf->get_upper(n, up, is_strict);
         if (m_thr) return m_thr->get_upper(n, up, is_strict);
         TRACE(arith_value, tout << "value not found for " << mk_pp(e, m_ctx->get_manager()) << "\n";);
         return false;
@@ -96,6 +100,7 @@ namespace smt {
         if (b.is_bv(e) && m_thb) return m_thb->get_lower(n, up);
         if (m_tha) return m_tha->get_lower(n, up, is_strict);
         if (m_thi) return m_thi->get_lower(n, up, is_strict);
+        if (m_thinf) return m_thinf->get_lower(n, up, is_strict);
         if (m_thr) return m_thr->get_lower(n, up, is_strict);
         TRACE(arith_value, tout << "value not found for " << mk_pp(e, m_ctx->get_manager()) << "\n";);
         return false;
@@ -108,6 +113,7 @@ namespace smt {
         if (m_thb && b.is_bv(e)) return m_thb->get_value(n, _val);
         if (m_tha && m_tha->get_value(n, _val) && a.is_numeral(_val, val)) return true;
         if (m_thi && m_thi->get_value(n, _val) && a.is_numeral(_val, val)) return true;
+        if (m_thinf && m_thinf->get_value(n, _val) && a.is_numeral(_val, val)) return true;
         if (m_thr && m_thr->get_value(n, val)) return true;
         TRACE(arith_value, tout << "value not found for " << mk_pp(e, m_ctx->get_manager()) << "\n";);
         return false;
@@ -122,6 +128,7 @@ namespace smt {
             e = next->get_expr();
             if (m_tha && m_tha->get_value(next, _val) && a.is_numeral(_val, val)) return true;
             if (m_thi && m_thi->get_value(next, _val) && a.is_numeral(_val, val)) return true;
+            if (m_thinf && m_thinf->get_value(next, _val) && a.is_numeral(_val, val)) return true;
             if (m_thr && m_thr->get_value(next, val)) return true;
             next = next->get_next();
         }

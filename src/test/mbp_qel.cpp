@@ -22,10 +22,12 @@ Author:
 #include "qe/qe_tactic.h"
 #include "qe/qsat.h"
 #include "ast/array_decl_plugin.h"
+#include "ast/array_peq.h"
 #include "ast/reg_decl_plugins.h"
 #include "ast/datatype_decl_plugin.h"
 #include "ast/arith_decl_plugin.h"
 #include "ast/ast_pp.h"
+#include "ast/rewriter/th_rewriter.h"
 #include "smt/smt_context.h"
 #include "params/smt_params.h"
 #include "cmd_context/cmd_context.h"
@@ -587,6 +589,43 @@ static void test_qe2_array_intersection() {
     ENSURE(ctx.check() == l_false);
 }
 
+static void test_array_partial_equality() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    arith_util a(m);
+    array_util arrays(m);
+    sort* integer = a.mk_int();
+    sort_ref s(arrays.mk_array_sort(integer, m.mk_bool_sort(), integer), m);
+    app_ref x(m.mk_const("x", s), m);
+    expr_ref_vector index(m);
+    index.push_back(a.mk_int(0));
+    index.push_back(m.mk_false());
+    vector<expr_ref_vector> indices;
+    indices.push_back(index);
+
+    app_ref p = mk_peq(x, x, indices, m);
+    VERIFY(arrays.is_peq(p));
+    VERIFY(arrays.is_peq(p->get_decl()));
+    vector<expr_ref_vector> decoded;
+    peq(p, m).get_diff_indices(decoded);
+    VERIFY(decoded.size() == 1 && decoded[0].size() == 2);
+    VERIFY(decoded[0].get(0) == index.get(0) && decoded[0].get(1) == index.get(1));
+
+    th_rewriter rw(m);
+    expr_ref result(m);
+    rw(p, result);
+    VERIFY(m.is_true(result));
+
+    func_decl* d = p->get_decl();
+    func_decl_info info(null_family_id, null_decl_kind);
+    info.set_skolem(true);
+    func_decl_ref skolem(m.mk_func_decl(d->get_name(), d->get_arity(), d->get_domain(), d->get_range(), info), m);
+    app_ref other(m.mk_app(skolem, p->get_num_args(), p->get_args()), m);
+    VERIFY(!arrays.is_peq(other));
+    rw(other, result);
+    VERIFY(result == other);
+}
+
 // A function from the input that has the internal name of partial equalities
 // is an ordinary uninterpreted function.
 static void test_user_function_named_partial_eq() {
@@ -619,6 +658,7 @@ void tst_mbp_qel() {
     test_qe2_set_maps();
     test_qel_map_witnesses();
     test_qe2_array_intersection();
+    test_array_partial_equality();
     test_user_function_named_partial_eq();
     test_spacer_qel_fallback_recursion();
     test_dt_accessor_past_end();

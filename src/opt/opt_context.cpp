@@ -1972,6 +1972,8 @@ namespace opt {
         m_objective_fns.insert(f, index);
         m_objective_refs.push_back(f);
         m_objective_orig.insert(f, sz > 0 ? args[0] : nullptr);
+        if (sz > 0)
+            m_objective_refs.push_back(args[0]);
         return m.mk_app(f, sz, args);
     }
 
@@ -2169,6 +2171,8 @@ namespace opt {
 
     void context::to_fmls(expr_ref_vector& fmls) {
         m_objective_fns.reset();
+        m_objective_orig.reset();
+        m_objective_refs.reset();
         fmls.append(m_hard_constraints);
         for (unsigned i = 0; i < m_objectives.size(); ++i) {
             objective const& obj = m_objectives[i];

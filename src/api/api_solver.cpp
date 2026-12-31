@@ -338,11 +338,11 @@ extern "C" {
         if (to_solver(s)->m_solver_factory.get()) {
             translated_factory = to_solver(s)->m_solver_factory->translate(mk_c(target)->m());
         }
-        Z3_solver_ref * sr = alloc(Z3_solver_ref, *mk_c(target), translated_factory);
+        ref<Z3_solver_ref> sr = alloc(Z3_solver_ref, *mk_c(target), translated_factory);
         init_solver(c, s);
         sr->m_solver = to_solver(s)->m_solver->translate(mk_c(target)->m(), p);
-        mk_c(target)->save_object(sr);
-        Z3_solver r = of_solver(sr);
+        mk_c(target)->save_object(sr.get());
+        Z3_solver r = of_solver(sr.get());
         init_solver_log(target, r);
         RETURN_Z3(r);
         Z3_CATCH_RETURN(nullptr);
@@ -361,6 +361,7 @@ extern "C" {
         auto& solver = *to_solver(s);
         if (!solver.m_cmd_context) {
             solver.m_cmd_context = alloc(cmd_context, false, &(mk_c(c)->m()));
+            solver.m_cmd_context->set_restore_global_params(false);
             install_proof_cmds(*solver.m_cmd_context);            
         }
         auto& ctx = solver.m_cmd_context;
@@ -1114,6 +1115,7 @@ extern "C" {
 
         if (!solver.m_cmd_context) {
             solver.m_cmd_context = alloc(cmd_context, false, &(mk_c(c)->m()));
+            solver.m_cmd_context->set_restore_global_params(false);
             install_proof_cmds(*solver.m_cmd_context);            
         }
 

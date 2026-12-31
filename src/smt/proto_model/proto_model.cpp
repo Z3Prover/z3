@@ -29,13 +29,12 @@ Revision History:
 
 
 proto_model::proto_model(ast_manager & m, params_ref const & p):
-    model_core(m),
+    model_core(m, model_params(p).partial()),
     m_eval(*this),
     m_rewrite(m) {
     register_factory(alloc(basic_factory, m, m.get_num_asts()));
     m_user_sort_factory = alloc(user_sort_factory, m);
     register_factory(m_user_sort_factory);
-    m_model_partial = model_params(p).partial();
 }
 
 void proto_model::register_aux_decl(func_decl * d, func_interp * fi) {
@@ -360,7 +359,7 @@ void proto_model::complete_partial_func(func_decl * f, bool use_fresh) {
    \brief Set the (else) field of function interpretations...
 */
 void proto_model::complete_partial_funcs(bool use_fresh) {
-    if (m_model_partial)
+    if (is_partial())
         return;
 
     // m_func_decls may be "expanded" when we invoke get_some_value.
@@ -372,7 +371,7 @@ void proto_model::complete_partial_funcs(bool use_fresh) {
 
 model * proto_model::mk_model() {
     TRACE(proto_model, model_v2_pp(tout << "mk_model\n", *this););
-    model * mdl = alloc(model, m);
+    model * mdl = alloc(model, m, is_partial());
 
     for (auto const& kv : m_interp) {
         mdl->register_decl(kv.m_key, kv.m_value.second);

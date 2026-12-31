@@ -290,9 +290,13 @@ namespace nlsat {
         }
 
         void mk_true_bvar() {
-            bool_var b = mk_bool_var();
-            SASSERT(b == true_bool_var);
-            literal true_lit(b, false);
+            VERIFY(mk_bool_var() == true_bool_var);
+            mk_true_clause();
+        }
+
+        // The unit clause that makes true_literal true.
+        void mk_true_clause() {
+            literal true_lit = true_literal;
             mk_clause(1, &true_lit, false, nullptr);
         }
 
@@ -340,6 +344,8 @@ namespace nlsat {
             m_assignment.reset();
             m_lo.reset();
             m_hi.reset();
+            // del_clauses also deleted the clause of true_literal
+            mk_true_clause();
         }
 
         void clear() {

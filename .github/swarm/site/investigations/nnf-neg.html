@@ -22,7 +22,7 @@
     occurrences. The whole-equation 4,096 admission test fails, although each operand fits 4,096
     and the existing definition/substitution/semantic checks succeed. This is measured admission
     failure, not a missing De Morgan proof or a demonstrated failed Skolem theorem.</p>
-  <p>Pinned <a href="https://github.com/Z3Prover/z3/blob/2330c93b7647feac4955824644114c0920fba521/fstar/Z3SortedProof.fst#L4278-L4284"><code>inner_definition</code></a>
+  <p>Pinned <a href="https://github.com/Z3Prover/z3/blob/2330c93b7647feac4955824644114c0920fba521/fstar/glue/proof/Z3.Proof.Checker.fst#L4278-L4284"><code>inner_definition</code></a>
     runs before the equation becomes available to inner replay.
     <a href="https://github.com/Z3Prover/z3/commit/86079b36cd5dd691e9a44d21271665b30847a490">Candidate 86079b36</a>
     checks 4,096 per operand, allowing up to 8,193 occurrences including the wrapper. This is an

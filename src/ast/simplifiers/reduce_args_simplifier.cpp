@@ -67,7 +67,8 @@ class reduce_args_simplifier : public dependent_expr_simplifier {
     
     static bool is_var_plus_offset(ast_manager& m, bv_util& bv, expr* e, expr*& base) {
         expr *lhs, *rhs;
-        if (bv.is_bv_add(e, lhs, rhs) && bv.is_numeral(lhs)) 
+        rational offset;
+        if (bv.is_bv_add(e, lhs, rhs) && bv.is_numeral(lhs, offset) && !offset.is_zero())
             base = rhs;
         else
             base = e;        
@@ -414,7 +415,9 @@ public:
                 m_fmls.update(i, dependent_expr(m, new_f, p, d));
             }
         }
-        mk_mc(decl2args, ctx.m_decl2arg2funcs, removed);
+        // the rewriter can drop all candidates, such as (p 1) in (ite true a (p 1))
+        if (!ctx.m_decl2arg2funcs.empty())
+            mk_mc(decl2args, ctx.m_decl2arg2funcs, removed);
     }
 
 };

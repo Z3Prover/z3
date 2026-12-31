@@ -33,6 +33,7 @@ align with quantifier where pattern is associated.
 #include "ast/ast_pp.h"
 #include "ast/ast_util.h"
 #include "ast/arith_decl_plugin.h"
+#include "ast/array_decl_plugin.h"
 #include "ast/normal_forms/pull_quant.h"
 #include "ast/well_sorted.h"
 #include "ast/for_each_expr.h"
@@ -446,7 +447,31 @@ app* pattern_inference_cfg::mk_pattern(app* candidate) {
             m_args.push_back(to_app(e));
         }
     }
+    if (m_params.m_pi_curried_patterns)
+        for (app* arg : m_args)
+            if (is_looping_partial_application(arg))
+                return m.mk_pattern(candidate);
     return m.mk_pattern(m_args.size(), m_args.data());
+}
+
+// In curried encodings a multi-pattern may consist of partial applications
+// such as select(f, X). Such a piece loops if it is strictly more general
+// than a candidate with a Skolem term, such as select(f, sk(X)): the
+// instances create fresh terms that match the piece again.
+bool pattern_inference_cfg::is_looping_partial_application(app* p) {
+    array_util au(m);
+    if (!au.is_select(p) || !au.is_array(p))
+        return false;
+    auto has_skolem = [&](expr* e) {
+        for (expr* t : subterms::all(expr_ref(e, m)))
+            if (is_app(t) && to_app(t)->get_decl()->is_skolem() && !is_ground(t))
+                return true;
+        return false;
+    };
+    for (app* c : m_candidates)
+        if (p != c && m_le(m_num_bindings, p, c) && !m_le(m_num_bindings, c, p) && has_skolem(c))
+            return true;
+    return false;
 }
 
 /**
@@ -495,7 +520,8 @@ void pattern_inference_cfg::candidates2multi_patterns(unsigned max_num_patterns,
             app * n                     = candidate_patterns[curr->m_idx];
             expr2info::obj_map_entry * e = m_candidates_info.find_core(n);
             uint_set const & s           = e->get_data().m_value.m_free_vars;
-            if (!s.subset_of(curr->m_free_vars)) {
+            bool looping = m_params.m_pi_curried_patterns && is_looping_partial_application(n);
+            if (!looping && !s.subset_of(curr->m_free_vars)) {
                 pre_pattern * new_p = alloc(pre_pattern,*curr);
                 new_p->m_exprs.push_back(n);
                 new_p->m_free_vars |= s;
@@ -526,6 +552,19 @@ void pattern_inference_cfg::reset_pre_patterns() {
 }
 
 
+bool pattern_inference_cfg::is_skolem_witness_pattern(app * p) const {
+    if (p->get_num_args() != 1 || !is_app(p->get_arg(0)))
+        return false;
+    app* t = to_app(p->get_arg(0));
+    return t->get_decl()->is_skolem() && t->get_num_args() > 0 && all_of(*t, [](expr* a) { return is_var(a); });
+}
+
+bool pattern_inference_cfg::selects_on_outer_var(app * p, unsigned num_inner) const {
+    array_util a(m);
+    expr* t = p->get_arg(0);
+    return a.is_select(t) && is_var(to_app(t)->get_arg(0)) && to_var(to_app(t)->get_arg(0))->get_idx() >= num_inner;
+}
+
 bool pattern_inference_cfg::is_forbidden(app * n) const {
     func_decl * decl = n->get_decl();
     if (is_ground(n))
@@ -533,7 +572,7 @@ bool pattern_inference_cfg::is_forbidden(app * n) const {
     // Remark: skolem constants should not be used in patterns, since they do not
     // occur outside of the quantifier. That is, Z3 will never match this kind of
     // pattern.
-    if (m_params.m_pi_avoid_skolems && decl->is_skolem()) {
+    if ((m_params.m_pi_avoid_skolems || m_force_avoid_skolems) && decl->is_skolem()) {
         CTRACE(pattern_inference_skolem, decl->is_skolem(), tout << "ignoring: " << mk_pp(n, m) << "\n";);
         return true;
     }
@@ -711,6 +750,68 @@ bool pattern_inference_cfg::reduce_quantifier(
                                 str.c_str(), weight);
                 }
                 // verbose_stream() << mk_pp(q, m) << "\n";
+            }
+        }
+    }
+
+    // When Skolem functions may occur in patterns, a quantifier whose only
+    // patterns are Skolem witnesses applied to bound variables (for example
+    // p!0(x) for a nested existential) may starve: such terms often arise only
+    // from instances of the quantifier itself. If pulling nested quantifiers
+    // yields suitable Skolem-free patterns, use the pulled quantifier.
+    if (!m_params.m_pi_avoid_skolems && !new_patterns.empty() && m_params.m_pi_pull_quantifiers && !m.proofs_enabled() &&
+        all_of(new_patterns, [&](app* p) { return is_skolem_witness_pattern(p); }) &&
+        has_quantifiers(new_body)) {
+        quantifier_ref unpat(m.update_quantifier(q, 0, nullptr, new_body), m);
+        pull_quant pull(m);
+        expr_ref   pulled(m);
+        proof_ref  pulled_pr(m);
+        pull(unpat, pulled, pulled_pr);
+        if (pulled != unpat && is_forall(pulled)) {
+            quantifier* q2 = to_quantifier(pulled);
+            app_ref_buffer skolem_free(m);
+            {
+                flet<bool> _avoid(m_force_avoid_skolems, true);
+                mk_patterns(q2->get_num_decls(), q2->get_expr(), 0, nullptr, skolem_free);
+            }
+            // Keep single-term patterns: multi-patterns over the pulled
+            // variables are costly, and applications of an outer predicate
+            // variable to a pulled variable match every application.
+            unsigned num_inner = q2->get_num_decls() - q->get_num_decls();
+            app_ref_buffer all_skolem_free(m);
+            all_skolem_free.append(skolem_free.size(), skolem_free.data());
+            unsigned j = 0;
+            for (unsigned i = 0; i < skolem_free.size(); ++i)
+                if (skolem_free[i]->get_num_args() == 1 && !selects_on_outer_var(skolem_free[i], num_inner))
+                    skolem_free.set(j++, skolem_free[i]);
+            skolem_free.shrink(j);
+            if (!skolem_free.empty()) {
+                quantifier_ref pulled_q(m.update_quantifier(q2, skolem_free.size(), (expr**) skolem_free.data(), q2->get_expr()), m);
+                if (weight != pulled_q->get_weight())
+                    pulled_q = m.update_quantifier_weight(pulled_q, weight);
+                result = pulled_q;
+                IF_VERBOSE(10,
+                    verbose_stream() << "(smt.inferred-patterns :qid " << q->get_qid() << " :pulled-skolem-free\n";
+                    for (app* p : skolem_free)
+                        verbose_stream() << "  " << mk_ismt2_pp(p, m, 2) << "\n";
+                    verbose_stream() << ")\n"; );
+                return true;
+            }
+            // A Skolem set witness of a nested existential, such as p!0(x)
+            // for forall x. exists p : A -> Bool. ..., typically occurs
+            // only in instances of q itself, so the pattern starves when no
+            // single Skolem-free term covers x. Fall back to the patterns that
+            // avoid_skolems would give the pulled quantifier: Skolem-free
+            // multi-patterns, or none, which leaves it to model-based
+            // instantiation.
+            array_util au(m);
+            if (any_of(new_patterns, [&](app* p) { return au.is_array(p->get_arg(0)) && m.is_bool(get_array_range(p->get_arg(0)->get_sort())); })) {
+                quantifier_ref pulled_q(m.update_quantifier(q2, all_skolem_free.size(), (expr**) all_skolem_free.data(), q2->get_expr()), m);
+                if (weight != pulled_q->get_weight())
+                    pulled_q = m.update_quantifier_weight(pulled_q, weight);
+                result = pulled_q;
+                IF_VERBOSE(10, verbose_stream() << "(smt.inferred-patterns :qid " << q->get_qid() << " :dead-skolem-witness)\n");
+                return true;
             }
         }
     }

@@ -39,7 +39,7 @@ const api = await init();
 await killThreads(api.em);
 ```
 
-`killThreads` can also be used to abandon a hung long-running call: the pending promise is rejected, so later calls on the module are not blocked, and the keep-alive timers are cleared so the process can exit.
+`killThreads` can also be used to abandon a hung long-running call: the pending promise is rejected and the keep-alive timers are cleared so the process can exit. The module and its objects must not be used after calling `killThreads`, even if it times out; call `init()` again to create a fresh module.
 
 The package requires threads, which means you'll need to be running in an environment which supports `SharedArrayBuffer`. In browsers, in addition to ensuring the browser has implemented `SharedArrayBuffer`, you'll need to serve your page with [special headers](https://web.dev/coop-coep/). There's a [neat trick](https://github.com/gzuidhof/coi-serviceworker) for doing that client-side on e.g. Github Pages, though you shouldn't use that trick in more complex applications.
 

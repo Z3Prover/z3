@@ -96,6 +96,8 @@ namespace smt {
         // length guard have used so far. The other node budgets do not count them.
         unsigned            m_num_equal_search_nodes = 0;
         unsigned            m_axioms_head = 0; // index of first axiom still to add
+        ptr_vector<enode>   m_nth_u;           // seq.nth_u terms that E-matching may need
+        unsigned            m_nth_u_head = 0;  // index of the first one that propagate() has not marked yet
         bool                m_word_dirty = false;
         expr_ref_vector     m_ubv_strings;     // relevant ubv2s terms
         obj_hashtable<expr> m_ubv_done;        // ubv2s terms with added axioms

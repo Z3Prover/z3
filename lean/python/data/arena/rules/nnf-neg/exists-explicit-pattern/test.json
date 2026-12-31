@@ -1,0 +1,5 @@
+{
+ "rule": "nnf-neg",
+ "description": "Dualizing a patterned existential preserves the trigger and negates its conjunctive body.",
+ "expect": {}
+}

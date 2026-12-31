@@ -5,6 +5,9 @@
   "scripts": {
    "atom over Bool": "ACCEPT",
    "iff": "ACCEPT"
+  },
+  "verified": {
+   "atom over Bool": "ACCEPT"
   }
  }
 }

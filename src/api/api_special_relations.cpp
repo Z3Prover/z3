@@ -32,6 +32,8 @@ extern "C" {
     Z3_func_decl Z3_API NAME(Z3_context c, Z3_sort s, unsigned index) { \
         LOG_ ##NAME(c, s, index);                                       \
     Z3_TRY;                                                             \
+    RESET_ERROR_CODE();                                                 \
+    CHECK_INT_PARAM(index, nullptr);                                    \
     parameter p(index);                                                 \
     sort* domain[2] = { to_sort(s), to_sort(s) };                       \
     func_decl* f = mk_c(c)->m().mk_func_decl(mk_c(c)->get_special_relations_fid(), FID, 1, &p, 2, domain, mk_c(c)->m().mk_bool_sort()); \

@@ -35,7 +35,8 @@ namespace smt {
             theory_var x, y;
         };
         struct in {
-            enode *n;
+            enode *n;     // (set.in x S)
+            enode *elem;  // root of x, the singleton that represents x
             bool is_pos;
         };
         using tracking_literal = std::variant<diseq, eq, in>;
@@ -54,6 +55,10 @@ namespace smt {
         vector<ptr_vector<expr>> m_slack_members;
         obj_map<expr, app *> m_unique_values;
         app_ref_vector m_pinned;
+        obj_hashtable<enode> m_sized;
+        obj_map<enode, bool> m_encoded_in;
+        unsigned m_num_eqs = 0;
+        unsigned m_num_diseqs = 0;
 
         void collect_subexpressions(enode_vector& ns);
         void add_def_axioms(enode_vector const &ns);
@@ -62,6 +67,9 @@ namespace smt {
         void add_diseq_axioms(enode_vector const &ns);
         enode *mk_singleton(enode* n);
         enode *mk_diff(enode *a, enode *b);
+        void reset_solver();
+        bool is_member_of(enode* p, enode* n) const;
+        bool is_stale() const;
         void trail_solver_reset();
         void initialize_solver();
 

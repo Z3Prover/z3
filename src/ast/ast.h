@@ -131,11 +131,17 @@ private:
         unsigned   // for PARAM_EXTERNAL
     > m_val = 0;
 
+    static int to_int(unsigned val) {
+        if (val > static_cast<unsigned>(INT_MAX))
+            throw ast_exception("parameter value " + std::to_string(val) + " does not fit in a machine integer");
+        return static_cast<int>(val);
+    }
+
 public:
 
     parameter() noexcept = default;
     explicit parameter(int val): m_val(val) {}
-    explicit parameter(unsigned val): m_val((int)val) {}
+    explicit parameter(unsigned val): m_val(to_int(val)) {}
     explicit parameter(ast * p): m_val(p) {}
     explicit parameter(symbol const & s): m_val(s) {}
     explicit parameter(rational const & r): m_val(r) {}

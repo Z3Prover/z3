@@ -3259,7 +3259,9 @@ namespace smt {
     }
 
     bool context::watches_fixed(enode* n) const {
-        return m_user_propagator && m_user_propagator->has_fixed() && n->get_th_var(m_user_propagator->get_family_id()) != null_theory_var;
+        // After a merge, n can have the variable of an equal registered term. That term reports its value itself:
+        // the bits of n do not explain the equality.
+        return m_user_propagator && m_user_propagator->has_fixed() && m_user_propagator->is_attached_to_var(n);
     }
 
     bool context::has_split_candidate(bool_var& var, bool& is_pos) {
@@ -4270,7 +4272,7 @@ namespace smt {
         }
         if (status == l_false) 
             return false;
-        if (status == l_true && !m_qmanager->has_quantifiers() && !has_lambda()) 
+        if (status == l_true && !m_qmanager->has_quantifiers() && !has_lambda() && !has_lambda_argument()) 
             return false;
         if (status == l_true && m_qmanager->has_quantifiers()) {
             // possible outcomes   DONE l_true, DONE l_undef, CONTINUE
@@ -4278,6 +4280,12 @@ namespace smt {
             quantifier_manager::check_model_result cmr = quantifier_manager::UNKNOWN;
             if (m_proto_model.get()) {
                 cmr = m_qmanager->check_model(m_proto_model.get(), m_model_generator->get_root2value());
+            }
+            if (cmr == quantifier_manager::SAT && has_lambda_argument()) {
+                IF_VERBOSE(2, verbose_stream() << "(smt.giveup lambda-argument)\n";);
+                m_last_search_failure = LAMBDAS;
+                status = l_undef;
+                return false;
             }
             switch (cmr) {
             case quantifier_manager::SAT:
@@ -4292,7 +4300,7 @@ namespace smt {
                 break;
             }
         }
-        if (status == l_true && has_lambda()) {
+        if (status == l_true && (has_lambda() || (!m_qmanager->has_quantifiers() && has_lambda_argument()))) {
             m_last_search_failure = LAMBDAS;
             status = l_undef;
             return false;

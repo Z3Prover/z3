@@ -20,6 +20,8 @@ obligations. Both depend only on `propext`, `Classical.choice` and `Quot.sound`.
 
 The certificate format is described at the top of `lean/checker/z3cert.py`, the untrusted
 normalizer that writes it from an SMT-LIB input and a Z3 `sat.smt` clause log.
+The Arena also uses `legacy_certificate` to read propositional `asserted` cut-outs
+of a legacy proof DAG, with checked assumptions and RUP for the closing refutation.
 `lean/checker/refcheck.py` is a Python reference checker with the same semantics, for
 differential testing.
 
@@ -57,9 +59,11 @@ uninterpreted function, with the argument equalities that no premise states deri
 steps (transitivity is a Farkas sum) over equality nodes it adds to the graph, and with the
 literals of the lemma that make two Bool arguments both true or both false (Z3's congruence
 closure merges an assigned Bool term with `true` or `false`). For `ite` arguments, congruence
-also checks that negating the guard and swapping the same branch nodes preserves the
-full argument value (`iteArgsEq`). Matching only the truth key would not check the numeric
-part of an `ite` with a term branch. Not covered: general `ite` equivalences, Bool arguments that
+also compares spellings that differ by negating the guard and swapping branches, or by removing
+one double negation from either branch. Both negation references in a branch must be backward
+and the underlying node must be a formula, so the full value is preserved (`iteArgsEq`).
+Matching only the truth key would not check the numeric part of an `ite` with a term branch.
+Not covered: general `ite` equivalences, Bool arguments that
 are equal by a congruence of their own while neither truth value is known (`f (= x 12)` against `f (= z 12)`
 under `x = z`), and Bool-valued functions, which `z3cert.py`
 refuses.
@@ -176,9 +180,11 @@ arrays of a sort, and only for terms of the input, never for one that only the l
 "What the theorem does not cover" for both. A lemma about any other two arrays is a failed
 step (`array lemma not justified`). Constant arrays, `map`, lambdas and arrays with Bool
 elements are refused (`unsupported`): each needs an axiom of its own, and none is taken on
-trust. Sorts
-that take parameters and the other interpreted sorts (bit-vectors, datatypes) are refused
-(`unsupported sort`). Linear integer arithmetic (QF_LIA) is checked as far as Farkas
+trust. `z3cert.py` reads `(_ BitVec 1)` constants, projection with `(_ bit2bool 0)`, and
+equality between such constants as Boolean variables, their values, and equivalence.
+`z3check` uses its existing Boolean rules. Other bit-vector terms and unsupported sorts,
+including datatypes and parametric uninterpreted sorts, are refused. Linear integer
+arithmetic (QF_LIA) is checked as far as Farkas
 sums of integer atoms go: the key of an integer atom is divided by the gcd of its coefficients,
 its constant rounded (`Lin.tighten`: `3x - 3y <= 2` and `x - y <= 0` are one key, `2x + 6y = 5`
 is false), which covers the atoms Z3 divides before it logs them and the `cut` lemmas that

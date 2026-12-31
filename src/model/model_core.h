@@ -30,6 +30,7 @@ protected:
     typedef obj_map<func_decl, func_interp*> decl2finterp;
     ast_manager &                 m;
     unsigned                      m_ref_count;
+    bool const                    m_partial;
     decl2expr                     m_interp;      //!< interpretation for uninterpreted constants
     decl2finterp                  m_finterp;     //!< interpretation for uninterpreted functions
     ptr_vector<func_decl>         m_decls;       //!< domain of m_interp
@@ -37,10 +38,11 @@ protected:
     ptr_vector<func_decl>         m_func_decls;  
     
 public:
-    model_core(ast_manager & m):m(m), m_ref_count(0) { }
+    model_core(ast_manager & m, bool partial = false):m(m), m_ref_count(0), m_partial(partial) { }
     virtual ~model_core();
 
     ast_manager & get_manager() const { return m; }
+    bool is_partial() const { return m_partial; }
 
     unsigned get_num_decls() const { return m_decls.size(); }
     func_decl * get_decl(unsigned i) const { return m_decls[i]; }

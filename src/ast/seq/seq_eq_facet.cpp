@@ -230,6 +230,21 @@ namespace seq {
             changed = true;
         m_trail.push(vector_field_trail<equation, expr_ref_vector>(m_eqs, idx, &equation::m_lhs));
         m_trail.push(vector_field_trail<equation, expr_ref_vector>(m_eqs, idx, &equation::m_rhs));
+        // The reduced sides stand for the equation only together with the
+        // split-off equations in new_eqs. Until all of them are stored, the
+        // equation is put back when this function is left: by a conflict in
+        // one of them, which is not stored, or by an exception. The caller
+        // can lose the conflict when a resource limit is reached, and the
+        // node must then still entail it.
+        expr_ref_vector lhs0(eq.m_lhs), rhs0(eq.m_rhs);
+        bool split_stored = false;
+        on_scope_exit keep_equation([&]() {
+            if (split_stored)
+                return;
+            m_eqs[idx].m_lhs = std::move(lhs0);
+            m_eqs[idx].m_rhs = std::move(rhs0);
+            m_eqs[idx].m_proof = parent_proof;
+        });
         eq.m_lhs = std::move(L);
         eq.m_rhs = std::move(R);
         if (eq_changed || !new_eqs.empty())
@@ -296,6 +311,8 @@ namespace seq {
             if (word_eq)
                 add_equation(lts, rts, eq_dep, parent_proof, symbol("seq-eq-factor"));
         }
+
+        split_stored = true;
 
         // If one side is empty, the other side must reduce to epsilon.
         // Leading variables become forced substitutions; a leading unit

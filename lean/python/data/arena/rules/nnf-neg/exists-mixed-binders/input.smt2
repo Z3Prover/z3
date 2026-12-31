@@ -1,0 +1,7 @@
+(declare-sort U 0)
+(declare-const u U)
+(declare-fun P (Int U) Bool)
+(declare-fun sk_hack (Bool) Bool)
+(assert (not (exists ((x Int) (y U)) (! (P x y) :pattern ((sk_hack (P x y)))))))
+(assert (P 0 u))
+(check-sat)

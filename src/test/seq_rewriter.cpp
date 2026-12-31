@@ -28,12 +28,15 @@ Tests:
      (issue #11268)
  29. last_indexof uses element positions, including symbolic-length prefixes
      (issue #11327)
+ 30. replace_all compares finite-set elements as sets and leaves undecided
+     equalities unsimplified (issue #12338)
 --*/
 
 #include "ast/arith_decl_plugin.h"
 #include "ast/array_decl_plugin.h"
 #include "ast/bv_decl_plugin.h"
 #include "ast/ast_pp.h"
+#include "ast/finite_set_decl_plugin.h"
 #include "ast/for_each_expr.h"
 #include "ast/reg_decl_plugins.h"
 #include "ast/rewriter/seq_rewriter.h"
@@ -873,6 +876,18 @@ static void tst_non_ground_membership() {
     ENSURE(su.str.is_in_re(result));
     result = rewrite(su.re.mk_star(to_b));
     ENSURE(su.str.is_in_re(result));
+
+    expr_ref z(su.str.mk_string("z"), m);
+    expr_ref offset(su.str.mk_length(a), m), length(su.str.mk_length(b), m);
+    expr_ref slice(su.str.mk_substr(z, offset, length), m);
+    expr_ref slice_word(su.re.mk_to_re(slice), m);
+    expr_ref slice_star(su.re.mk_star(slice_word), m);
+    expr_ref prefixed(su.str.mk_concat(z, b), m);
+    expr_ref membership(su.re.mk_in_re(prefixed, slice_star), m);
+    smt_params params;
+    smt::context ctx(m, params);
+    ctx.assert_expr(membership);
+    ENSURE(ctx.check() == l_true);
 }
 
 static void tst_replace_contains() {
@@ -1215,8 +1230,63 @@ static void tst_identity_replace_all_membership() {
     }
 }
 
+// replace_all compares finite-set elements as sets (issue #12338). When the
+// finite-set rewriter cannot decide whether two elements are equal, the term
+// must stay unsimplified instead of the elements being treated as different.
+static void tst_seq_replace_all_finite_set_values() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    seq_util su(m);
+    arith_util a(m);
+    finite_set_util fsets(m);
+    seq_rewriter srw(m);
+
+    auto unit = [&](expr* e) { return expr_ref(su.str.mk_unit(e), m); };
+    auto singleton = [&](int i) { return expr_ref(fsets.mk_singleton(a.mk_int(i)), m); };
+    auto replace_all = [&](expr* s, expr* p, expr* r) {
+        expr_ref t(m.mk_app(su.get_family_id(), OP_SEQ_REPLACE_ALL, s, p, r), m);
+        return srw.mk_app(to_app(t)->get_decl(), 3, to_app(t)->get_args());
+    };
+
+    expr_ref one = singleton(1), two = singleton(2), three = singleton(3), four = singleton(4);
+    expr_ref union12(fsets.mk_union(one, two), m);
+    expr_ref union21(fsets.mk_union(two, one), m);
+    expr_ref lo(a.mk_int(1), m), hi(a.mk_int(2), m);
+    expr_ref range12(fsets.mk_range(lo, hi), m);
+    expr_ref empty(su.str.mk_empty(su.str.mk_seq(union12->get_sort())), m);
+    expr_ref u_union12 = unit(union12), u_union21 = unit(union21), u_range12 = unit(range12);
+
+    // unions in a different order denote the same set, so the occurrence is replaced
+    ENSURE(replace_all(u_union12, u_union21, empty) == empty);
+
+    // set.range 1 2 is the same set as {1} u {2}, but this is not decided by the rewriter
+    ENSURE(su.str.is_replace_all(replace_all(u_range12, u_union12, empty)));
+
+    // same for nested sets
+    expr_ref nested12(fsets.mk_singleton(union12), m);
+    expr_ref nested21(fsets.mk_singleton(union21), m);
+    expr_ref nested_empty(su.str.mk_empty(su.str.mk_seq(nested12->get_sort())), m);
+    expr_ref u_nested12 = unit(nested12), u_nested21 = unit(nested21);
+    ENSURE(su.str.is_replace_all(replace_all(u_nested12, u_nested21, nested_empty)));
+
+    // the second elements {3} and {4} differ, so there is no match although the first is undecided
+    expr_ref u_three = unit(three), u_four = unit(four);
+    expr_ref source(su.str.mk_concat(u_union12, u_three), m);
+    expr_ref pattern(su.str.mk_concat(u_range12, u_four), m);
+    ENSURE(replace_all(source, pattern, unit(one)) == source);
+
+    // the second elements are equal, so the match stays undecided
+    pattern = su.str.mk_concat(u_range12, u_three);
+    ENSURE(su.str.is_replace_all(replace_all(source, pattern, unit(one))));
+
+    // an empty set differs from a singleton, also when the element of the singleton has no unique value
+    expr_ref u_none = unit(fsets.mk_empty(nested12->get_sort()));
+    ENSURE(replace_all(u_none, u_nested12, nested_empty) == u_none);
+}
+
 void tst_seq_rewriter() {
     tst_identity_replace_all_membership();
+    tst_seq_replace_all_finite_set_values();
     tst_fold_summaries();
     tst_map_nth();
     tst_classical_allchar();

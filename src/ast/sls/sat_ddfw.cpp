@@ -247,7 +247,7 @@ namespace sat {
     }
 
     bool ddfw::flatten_use_list() {
-        if (num_vars() == m_use_list_vars && m_clauses.size() == m_use_list_clauses)
+        if (!m_use_list_index.empty() && num_vars() == m_use_list_vars && m_clauses.size() == m_use_list_clauses)
             return false;
         m_use_list_vars = num_vars();
         m_use_list_clauses = m_clauses.size();

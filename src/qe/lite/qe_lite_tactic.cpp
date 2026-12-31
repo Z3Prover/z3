@@ -760,7 +760,7 @@ namespace qel {
         ast_manager&             m;
         array_util               a;
         is_variable_proc*        m_is_variable;
-        ptr_vector<expr>         m_todo;
+        used_vars                m_used_vars;
         expr_mark                m_visited;
 
         bool is_variable(expr * e) const {
@@ -768,7 +768,8 @@ namespace qel {
         }
 
         void mark_all(expr* e) {
-            for_each_expr(*this, m_visited, e);
+            // Collect free variable indices relative to the enclosing binder.
+            m_used_vars.process(e);
         }
 
         void mark_all(expr_ref_vector const& fmls, unsigned j) {
@@ -799,12 +800,12 @@ namespace qel {
                 if (!is_variable(A)) {
                     return false;
                 }
-                m_visited.reset();
+                m_used_vars.reset();
                 for (unsigned j = 1; j < a1->get_num_args(); ++j) {
                     mark_all(a1->get_arg(j));
                 }
                 mark_all(e2);
-                if (m_visited.is_marked(A)) {
+                if (m_used_vars.contains(to_var(A)->get_idx())) {
                     return false;
                 }
                 ptr_vector<expr> args;
@@ -852,6 +853,7 @@ namespace qel {
                     to_app(a1)->get_num_args() == to_app(a2)->get_num_args()) {
                     expr* e1 = to_app(a1)->get_arg(0);
                     expr* e2 = to_app(a2)->get_arg(0);
+                    m_used_vars.reset();
                     m_visited.reset();
                     mark_all(conjs, i);
                     mark_all(e1);
@@ -865,9 +867,13 @@ namespace qel {
                         if (x != y) {
                             return false;
                         }
+                        if (m_used_vars.contains(to_var(x)->get_idx())) {
+                            return false;
+                        }
                         if (m_visited.is_marked(x)) {
                             return false;
                         }
+                        m_visited.mark(x, true);
                     }
                     conjs[i] = m.mk_not(m.mk_eq(e1, e2));
                     return true;
@@ -891,8 +897,6 @@ namespace qel {
                 solve_neq_select(fmls, i, fmls[i].get());
             }
         }
-
-        void operator()(expr* e) {}
 
         void set_is_variable_proc(is_variable_proc& proc) { m_is_variable = &proc;}
 
@@ -2232,6 +2236,11 @@ class qe_lite::impl {
                                expr * const * new_no_patterns,
                                expr_ref & result,
                                proof_ref & result_pr) {
+            if (m_imp.try_expand_datatype_singleton(q, new_body, result)) {
+                if (m.proofs_enabled())
+                    result_pr = m.mk_rewrite(q, result);
+                return true;
+            }
             result = new_body;
             if (is_forall(q)) {
                 result = m.mk_not(result);
@@ -2275,6 +2284,36 @@ class qe_lite::impl {
             return true;
         }
     };
+
+    bool try_expand_datatype_singleton(quantifier* q, expr* body, expr_ref& result) {
+        expr* lhs = nullptr, *rhs = nullptr;
+        if (!is_forall(q) || q->get_num_decls() != 1 || q->get_num_patterns() ||
+            q->get_num_no_patterns() || !m.is_eq(body, lhs, rhs))
+            return false;
+        if (!is_var(lhs))
+            std::swap(lhs, rhs);
+        if (!is_var(lhs) || to_var(lhs)->get_idx() != 0 || !is_ground(rhs))
+            return false;
+
+        sort* s = q->get_decl_sort(0);
+        datatype_util dt(m);
+        if (!dt.is_datatype(s) || !dt.is_declared(s) || m.is_fully_interp(s) ||
+            dt.is_recursive(s) || dt.get_datatype_num_constructors(s) != 1)
+            return false;
+
+        // A single-constructor datatype is a singleton exactly when each field sort is a singleton.
+        func_decl* ctor = dt.get_datatype_constructors(s)->get(0);
+        expr_ref_vector fields(m);
+        for (func_decl* acc : *dt.get_constructor_accessors(ctor)) {
+            sort* field = acc->get_range();
+            symbol name = acc->get_name();
+            expr_ref value(m.mk_app(acc, rhs), m);
+            expr_ref eq(m.mk_eq(m.mk_var(0, field), value), m);
+            fields.push_back(m.mk_forall(1, &field, &name, eq, q->get_weight(), q->get_qid(), q->get_skid()));
+        }
+        result = m.mk_and(fields);
+        return true;
+    }
 
     class elim_star : public rewriter_tpl<elim_cfg> {
         elim_cfg m_cfg;

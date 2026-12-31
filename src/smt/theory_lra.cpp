@@ -732,6 +732,10 @@ class theory_lra::imp {
 
 
     bool reflect(app* n) const {
+        // A quantified ITE condition must be internalized as a gate by
+        // internalize_ite_term and need not have an enode.
+        if (m.is_ite(n) && is_quantifier(n->get_arg(0)))
+            return false;
         return params().m_arith_reflect || a.is_underspecified(n) ||
             a.is_complex(n) || a.is_real_part(n) || a.is_imag_part(n);
     }
@@ -2966,6 +2970,8 @@ public:
         return expr_ref(a.mk_mod(x, a.mk_int(rational::power_of_two(sz))), m);
     }
 
+    // The clauses below define n. They are added with mk_axiom, which marks literals as relevant.
+    // Arithmetic ignores the literals that are not relevant, and n would have no definition.
     bool check_bv_term(app* n) {
         unsigned sz = 0;
         expr* _x = nullptr, * _y = nullptr;
@@ -3011,17 +3017,17 @@ public:
                     literal lx = bitof(_x, i);
                     literal ly = bitof(_y, i);
                     literal ln = bitof(n, i);
-                    ctx().mk_th_axiom(get_id(), ~lx, ~ly, ln);
+                    mk_axiom(~lx, ~ly, ln);
                 }
                 else if (nb && !xb) {
                     literal ln = bitof(n, i);
                     literal lx = bitof(_x, i);
-                    ctx().mk_th_axiom(get_id(), ~ln, lx);
+                    mk_axiom(~ln, lx);
                 }
                 else if (nb && !yb) {
                     literal ln = bitof(n, i);
                     literal ly = bitof(_y, i);
-                    ctx().mk_th_axiom(get_id(), ~ln, ly);
+                    mk_axiom(~ln, ly);
                 }
                 else
                     continue;
@@ -3038,7 +3044,7 @@ public:
             sat::literal eq = th.mk_eq(n, a.mk_mod(lhs, rhs), false);
             if (ctx().get_assignment(eq) == l_true)
                 return true;            
-            ctx().mk_th_axiom(get_id(), ~th.mk_eq(y, a.mk_int(k), false), eq);
+            mk_axiom(~th.mk_eq(y, a.mk_int(k), false), eq);
             IF_VERBOSE(2, verbose_stream() << "shl: " << mk_bounded_pp(n, m) << " " << valn << " := " << valx << " << " << valy << "\n");
             return false;
         }
@@ -3050,7 +3056,7 @@ public:
             sat::literal eq = th.mk_eq(n, a.mk_idiv(x, a.mk_int(rational::power_of_two(k))), false);
             if (ctx().get_assignment(eq) == l_true)
                 return true;            
-            ctx().mk_th_axiom(get_id(), ~th.mk_eq(y, a.mk_int(k), false), eq);
+            mk_axiom(~th.mk_eq(y, a.mk_int(k), false), eq);
             IF_VERBOSE(2, verbose_stream() << "lshr: " << mk_bounded_pp(n, m) << " " << valn << " := " << valx << " >>l " << valy << "\n");
             return false;
         }
@@ -3085,7 +3091,7 @@ public:
                 ctx().mark_as_relevant(signx);
                 return false;
             }
-            ctx().mk_th_axiom(get_id(), ~th.mk_eq(y, a.mk_int(k), false), ~signx, eq); 
+            mk_axiom(~th.mk_eq(y, a.mk_int(k), false), ~signx, eq); 
             return false;
         }
         return true;
@@ -3111,8 +3117,8 @@ public:
 
         // 0 <= n < 2^sz
         
-        ctx().mk_th_axiom(get_id(), mk_literal(a.mk_ge(n, a.mk_int(0))));
-        ctx().mk_th_axiom(get_id(), mk_literal(a.mk_le(n, a.mk_int(N - 1))));
+        mk_axiom(mk_literal(a.mk_ge(n, a.mk_int(0))));
+        mk_axiom(mk_literal(a.mk_le(n, a.mk_int(N - 1))));
 
         if (a.is_band(n)) {
                        
@@ -3122,30 +3128,30 @@ public:
 
             literal x_ge_0 = mk_literal(a.mk_ge(x, a.mk_int(0)));
             literal n_le_x = mk_literal(a.mk_le(n, x));
-            ctx().mk_th_axiom(get_id(), ~x_ge_0, n_le_x);
+            mk_axiom(~x_ge_0, n_le_x);
             literal y_ge_0 = mk_literal(a.mk_ge(y, a.mk_int(0)));
             literal n_le_y = mk_literal(a.mk_le(n, y));
-            ctx().mk_th_axiom(get_id(), ~y_ge_0, n_le_y);
+            mk_axiom(~y_ge_0, n_le_y);
         }
         else if (a.is_shl(n)) {
             // y >= sz => n = 0
             // y = 0 => n = x
             literal y_ge_sz = mk_literal(a.mk_ge(y, a.mk_int(sz)));
             literal n_eq_0 = mk_literal(m.mk_eq(n, a.mk_int(0)));
-            ctx().mk_th_axiom(get_id(), ~y_ge_sz, n_eq_0);
+            mk_axiom(~y_ge_sz, n_eq_0);
             literal y_eq_0 = mk_literal(a.mk_eq(y, a.mk_int(0)));
             literal n_eq_x = mk_literal(m.mk_eq(n, x));
-            ctx().mk_th_axiom(get_id(), ~y_eq_0, n_eq_x);
+            mk_axiom(~y_eq_0, n_eq_x);
         }
         else if (a.is_lshr(n)) {
             // y >= sz => n = 0
             // y = 0 => n = x
             literal y_ge_sz = mk_literal(a.mk_ge(y, a.mk_int(sz)));
             literal n_eq_0 = mk_literal(m.mk_eq(n, a.mk_int(0)));
-            ctx().mk_th_axiom(get_id(), ~y_ge_sz, n_eq_0);
+            mk_axiom(~y_ge_sz, n_eq_0);
             literal y_eq_0 = mk_literal(a.mk_eq(y, a.mk_int(0)));
             literal n_eq_x = mk_literal(m.mk_eq(n, x));
-            ctx().mk_th_axiom(get_id(), ~y_eq_0, n_eq_x);
+            mk_axiom(~y_eq_0, n_eq_x);
         }
         else if (a.is_ashr(n)) {
             // y >= sz & x < 2^{sz-1} => n = 0
@@ -3155,12 +3161,12 @@ public:
             // y is already reduced modulo N.
             literal y_ge_sz = mk_literal(a.mk_ge(y, a.mk_int(sz)));
             literal n_eq_0 = mk_literal(m.mk_eq(n, a.mk_int(0)));
-            ctx().mk_th_axiom(get_id(), ~y_ge_sz, signx, n_eq_0);
+            mk_axiom(~y_ge_sz, signx, n_eq_0);
             literal n_eq_max = mk_literal(m.mk_eq(n, a.mk_int(N-1)));
-            ctx().mk_th_axiom(get_id(), ~y_ge_sz, ~signx, n_eq_max);
+            mk_axiom(~y_ge_sz, ~signx, n_eq_max);
             literal y_eq_0 = mk_literal(a.mk_eq(y, a.mk_int(0)));
             literal n_eq_x = mk_literal(m.mk_eq(n, x));
-            ctx().mk_th_axiom(get_id(), ~y_eq_0, n_eq_x);
+            mk_axiom(~y_eq_0, n_eq_x);
         }
         else
             UNREACHABLE();

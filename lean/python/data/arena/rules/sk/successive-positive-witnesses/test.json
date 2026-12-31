@@ -1,0 +1,5 @@
+{
+ "rule": "sk",
+ "description": "The inner existential in a disjunct introduces a second constant after the outer witness has already replaced its free variable.",
+ "expect": {}
+}

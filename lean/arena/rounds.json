@@ -614,5 +614,115 @@
    "UNSOUND": 0
   },
   "note": "Verify assumptions with swapped Boolean ite arguments"
+ },
+ {
+  "round": "192",
+  "timestamp": "2026-12-28T17:14:51.060196+00:00",
+  "revision": "ce27fb28a554ccc23f1615577978885715978e1e",
+  "counts": {
+   "ACCEPT": 31,
+   "PARTIAL": 8,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 18,
+   "PARTIAL": 0,
+   "FAIL": 0,
+   "UNSUPPORTED": 6,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "Verify double-negated formula branches in logged ite arguments"
+ },
+ {
+  "round": "194",
+  "timestamp": "2026-12-29T01:45:43.265370+00:00",
+  "revision": "5ba718b6d0ee227b2d1d24d5ec530acf37eed8c1",
+  "counts": {
+   "ACCEPT": 31,
+   "PARTIAL": 8,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 19,
+   "PARTIAL": 0,
+   "FAIL": 0,
+   "UNSUPPORTED": 5,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "Verify one-bit equality by lowering to Boolean equivalence"
+ },
+ {
+  "round": "195",
+  "timestamp": "2026-12-29T02:56:00.824363+00:00",
+  "revision": "991e01c9280e4a90225ed6f6cf1e3aed62c700a5",
+  "counts": {
+   "ACCEPT": 31,
+   "PARTIAL": 8,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 20,
+   "PARTIAL": 0,
+   "FAIL": 0,
+   "UNSUPPORTED": 4,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "Verify native two-bit bit2eq clauses"
+ },
+ {
+  "round": "197",
+  "timestamp": "2026-12-29T18:52:09.394026+00:00",
+  "revision": "e18258c7f3ed778e646c2ddee3057cdce81b9338",
+  "counts": {
+   "ACCEPT": 31,
+   "PARTIAL": 8,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 21,
+   "PARTIAL": 0,
+   "FAIL": 0,
+   "UNSUPPORTED": 4,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "Verify propositional legacy asserted cut-outs from the proof DAG"
+ },
+ {
+  "round": "198",
+  "timestamp": "2026-12-29T21:15:47.623295+00:00",
+  "revision": "f3b4c5536d823e26b5d91fe40c326cdd2985c8c1",
+  "counts": {
+   "ACCEPT": 31,
+   "PARTIAL": 8,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 21,
+   "PARTIAL": 0,
+   "FAIL": 0,
+   "UNSUPPORTED": 4,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "Expand legacy nnf-pos, nnf-neg, and sk fixtures; pin native proof shapes without changing checker coverage"
  }
 ]

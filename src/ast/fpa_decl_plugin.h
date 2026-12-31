@@ -187,6 +187,7 @@ public:
     expr * get_some_value(sort * s) override;
     bool is_value(app* e) const override;
     bool is_unique_value(app* e) const override;
+    bool are_distinct(app* a, app* b) const override;
 
     mpf_manager & fm() { return m_fm; }
     func_decl * mk_numeral_decl(mpf const & v);

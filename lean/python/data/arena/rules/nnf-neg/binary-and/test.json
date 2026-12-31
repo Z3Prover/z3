@@ -1,0 +1,5 @@
+{
+ "rule": "nnf-neg",
+ "description": "Negating a binary conjunction produces a disjunction with two Skolemized negative premises.",
+ "expect": {}
+}

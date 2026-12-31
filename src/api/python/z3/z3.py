@@ -8030,8 +8030,8 @@ class Solver(Z3PPObject):
         if vars is not None:
             for v in vars:
                 self.cube_vs.push(v)
+        lvl = 0  # start a new enumeration
         while True:
-            lvl = self.backtrack_level
             self.backtrack_level = 4000000000
             r = AstVector(Z3_solver_cube(self.ctx.ref(), self.solver, self.cube_vs.vector, lvl), self.ctx)
             if (len(r) == 1 and is_false(r[0])):
@@ -8039,6 +8039,7 @@ class Solver(Z3PPObject):
             yield r
             if (len(r) == 0):
                 return
+            lvl = self.backtrack_level or 4000000000
 
     def cube_vars(self):
         """Access the set of variables that were touched by the most recently generated cube.

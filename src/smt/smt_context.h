@@ -872,6 +872,8 @@ namespace smt {
 
         bool has_lambda();
 
+        bool has_lambda_argument();
+
         void internalize_lambda(quantifier * q);
 
         void internalize_formula_core(app * n, bool gate_ctx);
@@ -913,8 +915,6 @@ namespace smt {
         mk_enode_trail   m_mk_enode_trail;
         void undo_mk_enode();
 
-
-        void apply_sort_cnstr(expr * term, enode * e);
 
         bool simplify_aux_clause_literals(unsigned & num_lits, literal * lits, literal_buffer & simp_lits);
 
@@ -986,6 +986,8 @@ namespace smt {
     public:        
 
         void ensure_internalized(expr* e);
+
+        void apply_sort_cnstr(expr * term, enode * e);
 
         void internalize(expr * n, bool gate_ctx);
         void internalize(expr* const* exprs, unsigned num_exprs, bool gate_ctx);

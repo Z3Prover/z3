@@ -183,7 +183,7 @@ def rule_summary(rules, limit=5):
     return text + (", +%d more" % (len(top) - limit) if len(top) > limit else "")
 
 
-ARENA_COLUMNS = ("Inference rule", "Group", "Cases passed / total", "Lean scripts", "Verified checker")
+ARENA_COLUMNS = ("Inference rule", "Group", "Cases as expected / total", "Lean scripts", "Verified checker")
 
 
 def arena_rule_label(key, group):

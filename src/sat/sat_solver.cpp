@@ -1210,6 +1210,14 @@ namespace sat {
     }
 
     lbool solver::cube(bool_var_vector& vars, literal_vector& lits, unsigned backtrack_level) {
+        if (backtrack_level == 0) {
+            // start a new enumeration
+            dealloc(m_cuber);
+            m_cuber = nullptr;
+            backtrack_level = UINT_MAX;
+        }
+        if (m_cuber && m_cuber->num_vars() > num_vars())
+            throw solver_exception("the scope of the enumeration of cubes was closed");
         bool is_first = !m_cuber;
         if (is_first) {
             m_cuber = alloc(lookahead, *this);

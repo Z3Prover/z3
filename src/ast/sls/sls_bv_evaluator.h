@@ -403,6 +403,40 @@ public:
                     m_mpz_manager.set(result, m_one);
                 break;
             }
+            case OP_BUMUL_NO_OVFL:
+            case OP_BUMUL_OVFL: {
+                SASSERT(n_args == 2);
+                scoped_mpz product(m_mpz_manager);
+                m_mpz_manager.mul(m_tracker.get_value(args[0]), m_tracker.get_value(args[1]), product);
+                bool overflow = m_mpz_manager.ge(product, m_powers(m_bv_util.get_bv_size(args[0])));
+                if (overflow == (k == OP_BUMUL_OVFL))
+                    m_mpz_manager.set(result, m_one);
+                break;
+            }
+            case OP_BSMUL_NO_OVFL:
+            case OP_BSMUL_NO_UDFL:
+            case OP_BSMUL_OVFL: {
+                SASSERT(n_args == 2);
+                unsigned bw = m_bv_util.get_bv_size(args[0]);
+                auto const& limit = m_powers(bw - 1);
+                auto const& modulus = m_powers(bw);
+                scoped_mpz x(m_mpz_manager), y(m_mpz_manager), product(m_mpz_manager), min(m_mpz_manager);
+                m_mpz_manager.set(x, m_tracker.get_value(args[0]));
+                m_mpz_manager.set(y, m_tracker.get_value(args[1]));
+                if (m_mpz_manager.ge(x, limit))
+                    m_mpz_manager.sub(x, modulus, x);
+                if (m_mpz_manager.ge(y, limit))
+                    m_mpz_manager.sub(y, modulus, y);
+                m_mpz_manager.mul(x, y, product);
+                m_mpz_manager.sub(m_zero, limit, min);
+                bool overflow = m_mpz_manager.ge(product, limit);
+                bool underflow = m_mpz_manager.lt(product, min);
+                bool holds = k == OP_BSMUL_NO_OVFL ? !overflow :
+                             k == OP_BSMUL_NO_UDFL ? !underflow : overflow || underflow;
+                if (holds)
+                    m_mpz_manager.set(result, m_one);
+                break;
+            }
             case OP_SLT:
             case OP_SLEQ: 
             case OP_SGT:
