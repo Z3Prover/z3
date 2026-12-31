@@ -661,7 +661,7 @@ def sexpressions(text):
 
 
 _LOG_KINDS = {"not": "!", "and": "&", "or": "|", "=>": "=>", "xor": "xor", "ite": "ite", "<=": "<=", "<": "<",
-              ">=": ">=", ">": ">", "distinct": "distinct", "+": "+"}
+              ">=": ">=", ">": ">", "distinct": "distinct"}
 
 
 class Log:
@@ -681,19 +681,23 @@ class Log:
     def term(self, s, declared=None):
         """Node of the log term s; declared is the sort the log gives it, when it is the body of a
         define-const."""
+        return self._typed_term(s, declared)[0]
+
+    def _typed_term(self, s, declared=None):
+        """Read a node and its log sort together: the graph shares numerals and erases casts."""
         g = self.graph
         if isinstance(s, str):
             if s in self.names:
                 node = self.names[s]
                 if isinstance(node, tuple):
                     raise ValueError("expected a non-bit-vector term in the log: %s" % s)
-                return node
+                return node, self.sorts[s]
             if s.lstrip("-").isdigit():
-                return g.node("k", [Fraction(s)], "Int")
+                return g.node("k", [Fraction(s)], "Int"), "Int"
             if s.lstrip("-").replace(".", "", 1).isdigit():
-                return g.node("k", [Fraction(s)], "Real")
+                return g.node("k", [Fraction(s)], "Real"), "Real"
             if s in ("true", "false"):
-                return g.node("T" if s == "true" else "F", [], "Bool")
+                return g.node("T" if s == "true" else "F", [], "Bool"), "Bool"
             raise ValueError("unknown symbol in the log: %s" % s)
         head, terms = s[0], s[1:]
         if head == "as" and not isinstance(head, _QuotedSymbol):
@@ -701,7 +705,7 @@ class Log:
                 raise ValueError("invalid qualified constant in the log: %s" % s)
             name, sort = terms[0], self.sort_of(terms[1])
             if g.known(sort) and (name, sort) in self.constants:
-                return self.constants[name, sort]
+                return self.constants[name, sort], sort
             raise ValueError("undeclared qualified constant in the log: %s" % s)
         if isinstance(head, list) and head[:2] == ["_", "bit2bool"]:
             if len(head) != 3 or head[2] not in ("0", "1"):
@@ -712,62 +716,76 @@ class Log:
             index = int(head[2])
             if index >= len(bits):
                 raise ValueError("unsupported bit2bool index in the log")
-            return bits[index]
+            return bits[index], "Bool"
         if head == "=":
             vectors = [self.bits(t) for t in terms]
             if any(vectors):
                 if len(vectors) != 2 or not all(vectors) or len(vectors[0]) != len(vectors[1]):
                     raise ValueError("bit-vector equality in the log requires two operands of the same width")
-                return g.bit_vector_equality(*vectors)
-        args = [self.term(a) for a in terms]
+                return g.bit_vector_equality(*vectors), "Bool"
+        args, sorts = [], []
+        for t in terms:
+            node, sort = self._typed_term(t)
+            args.append(node)
+            sorts.append(sort)
         if not isinstance(head, str):  # an indexed operator, ((_ array-ext 0) A B) of an array lemma
             # (a function that an input names `(_ array-ext 0)` is a head between bars, a string)
             if len(head) == 3 and head[:2] == ["_", "array-ext"] and isinstance(head[2], str) \
                     and head[2].isascii() and head[2].isdigit():
-                return self.spelled(g.ext(int(head[2]), args))
+                node = self.spelled(g.ext(int(head[2]), args))
+                return node, g.sorts[node]
             raise ValueError("unsupported log operator: %s" % " ".join(map(str, head)))
-        if head == "select" and self.selects(s[1:], args):
-            return self.spelled(g.select(args))
-        if head == "store" and self.stores(s[1:], args):
-            return self.spelled(g.store(args))
+        if head == "select" and self.selects(args, sorts):
+            node = self.spelled(g.select(args))
+            return node, g.sorts[node]
+        if head == "store" and self.stores(args, sorts):
+            node = self.spelled(g.store(args))
+            return node, g.sorts[node]
         cast = head == "to_real" and not isinstance(head, _QuotedSymbol)
-        if cast and len(args) == 1 and self.sort(terms[0], args[0]) == "Int":
-            return args[0]
-        signature = self.signature(head, s[1:], args, declared)
+        if cast and sorts == ["Int"]:
+            return args[0], "Real"
+        spelling = None
+        if head == "/":
+            spelling = "Real"
+        elif head in ("-", "+", "*"):
+            spelling = "Real" if "Real" in sorts else "Int"
+        signature = self.signature(head, sorts, declared)
         if signature is not None:
-            return self.spelled(g.application(head, *signature, args))
+            node = self.spelled(g.application(head, *signature, args))
+            return node, spelling or g.sorts[node]
         if cast:
             raise ValueError("unsupported to_real in the log: expected one Int argument")
-        sort = "Real" if any(g.sorts[a] == "Real" for a in args) else "Int"
-        if head == "-" and len(args) == 1:
-            value = numeral_of(g, args[0])
-            return g.node("k", [-value], sort) if value is not None else g.node("~", args, sort)
-        if head == "-":
-            return g.node("-", args, sort)
-        if head == "*":
-            # Whether it is a product of Int terms: by the sort the log declares for it (Z3
-            # defines every product as a constant of its sort), or else by its factors as the
-            # log writes them (`sort`: a name by its declaration, a numeral by its spelling).
-            # `sort` above is from the nodes of the factors, and a node an Int and a Real term
-            # share has the sort of whichever came first
-            return mul_node(g, args, sort, declared if declared in ("Int", "Real") else self.sort(s, None))
         if head == "/":
-            return div_node(g, args)
+            return div_node(g, args), spelling
+        if spelling is not None:
+            # Keep the original graph sort even when a node is shared across spellings.
+            sort = "Real" if any(g.sorts[a] == "Real" for a in args) else "Int"
+            if head == "-" and len(args) == 1:
+                value = numeral_of(g, args[0])
+                node = g.node("k", [-value], sort) if value is not None else g.node("~", args, sort)
+            elif head == "*":
+                of = declared if declared in ("Int", "Real") else spelling
+                node = mul_node(g, args, sort, of)
+            else:
+                node = g.node(head, args, sort)
+            return node, spelling
         if head in refcheck.DIVISIONS:
             if len(args) == 2:
                 args = [self.argument(args[0], args[1]), args[1]]
-            return division_node(g, head, args)
+            return division_node(g, head, args), "Int"
         if head == "=":
             if len(args) != 2:
                 raise ValueError("n-ary equality in the log")
-            return g.node("<=>" if g.sorts[args[0]] == "Bool" else "=", args, "Bool")
+            return g.node("<=>" if g.sorts[args[0]] == "Bool" else "=", args, "Bool"), "Bool"
         if head in _LOG_KINDS:
             kind = _LOG_KINDS[head]
-            return g.node(kind, args, sort if kind == "+" else ("Bool" if kind != "ite" else g.sorts[args[1]]))
+            if kind == "ite":
+                return g.node(kind, args, g.sorts[args[1]]), sorts[1]
+            return g.node(kind, args, "Bool"), "Bool"
         raise ValueError("unsupported log operator: %s" % head)
 
-    def selects(self, terms, args):
-        """Whether (select TERMS) of the log (nodes args) is the select of an array sort, which
+    def selects(self, args, sorts):
+        """Whether (select ARGS) of the log is the select of an array sort, which
         the log does not declare: the first argument is of an array sort with that many
         indices, and the others are of its index sorts. Z3 lets no input declare a function
         `select` with those argument sorts, and lets one declare it with others (over (Array
@@ -776,58 +794,34 @@ class Log:
         array = self.graph.sorts[args[0]] if args else None
         if not isinstance(array, tuple) or len(array) != len(args) + 1:
             return False
-        if tuple(self.sort(t, a) for t, a in zip(terms[1:], args[1:])) == array[1:-1]:
+        if tuple(sorts[1:]) == array[1:-1]:
             return True
         return not any(len(f[0]) == len(args) for f in self.functions.get("select", ()))
 
-    def stores(self, terms, args):
-        """Whether (store TERMS) of the log (nodes args) is the store of an array sort, which
+    def stores(self, args, sorts):
+        """Whether (store ARGS) of the log is the store of an array sort, which
         the log does not declare: the first argument is of an array sort with that many indices,
         and the others are of its index sorts and its value sort. As for `select` (`selects`),
         Z3 lets an input declare a function `store` with other argument sorts only."""
         array = self.graph.sorts[args[0]] if args else None
         if not isinstance(array, tuple) or len(array) != len(args):
             return False
-        if tuple(self.sort(t, a) for t, a in zip(terms[1:], args[1:])) == array[1:]:
+        if tuple(sorts[1:]) == array[1:]:
             return True
         return not any(len(f[0]) == len(args) for f in self.functions.get("store", ()))
 
-    def signature(self, name, terms, args, sort):
+    def signature(self, name, sorts, sort):
         """The declared (parameter sorts, sort) of the function `name` applied to the log terms
-        `terms` (nodes args), or None when no function of that name takes that many arguments.
+        of `sorts`, or None when no function of that name takes that many arguments.
         Overloads of one name with one arity are told apart by the sorts of the arguments, then
         by the sort the log declares for the application (None: not known)."""
-        found = [f for f in self.functions.get(name, ()) if len(f[0]) == len(args)]
+        found = [f for f in self.functions.get(name, ()) if len(f[0]) == len(sorts)]
         if len(found) > 1:
-            sorts = tuple(self.sort(t, a) for t, a in zip(terms, args))
+            sorts = tuple(sorts)
             found = [f for f in found if f[0] == sorts and sort in (None, f[1])]
             if len(found) != 1:
                 raise ValueError("ambiguous application of the overloaded function %s in the log" % name)
         return found[0] if found else None
-
-    def sort(self, s, node):
-        """The sort of the log term s, whose node is `node`. A name has the sort the log declared
-        it with. The graph shares numerals and erases casts, so their sorts come from the spelling."""
-        if isinstance(s, str):
-            if s in self.sorts:
-                return self.sorts[s]
-            if s.lstrip("-").isdigit():
-                return "Int"
-            if s.lstrip("-").replace(".", "", 1).isdigit():
-                return "Real"
-        elif s[0] == "/":
-            return "Real"
-        elif s[0] == "to_real" and not isinstance(s[0], _QuotedSymbol):
-            # Only the built-in has an Int operand; a namesake keeps its declared result sort.
-            if len(s) == 2 and (s[0] not in self.functions or self.sort(s[1], self.term(s[1])) == "Int"):
-                return "Real"
-        elif s[0] == "as" and not isinstance(s[0], _QuotedSymbol):
-            return self.sort_of(s[2])
-        elif s[0] in ("-", "+", "*"):
-            return "Real" if any(self.sort(a, self.term(a)) == "Real" for a in s[1:]) else "Int"
-        elif s[0] == "ite" and self.graph.nodes[node][0] == "ite":
-            return self.sort(s[2], self.graph.nodes[node][1][1])
-        return self.graph.sorts[node]
 
     def sort_of(self, s):
         """The graph's sort for a sort of the log: (Array I.. V) is the array sort of its parts,

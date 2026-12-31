@@ -56,6 +56,7 @@ input's since iteration 188: test_proof_to_lean_checker_respelled_arguments.)
 
 import sys
 import unittest
+from unittest import mock
 
 import z3
 
@@ -466,6 +467,28 @@ class QualifiedConstantLogTests(unittest.TestCase):
                     log.term(["*", real, "x"])
         with self.assertRaisesRegex(ValueError, "expected one Int argument"):
             log.term(["to_real", "$1"])
+
+    def test_cast_and_overload_read_nested_sum_once(self):
+        from z3cert import Graph, Log
+
+        graph = Graph()
+        log = Log(graph, """
+            (declare-fun x () Int)
+            (declare-fun to_real (Bool) Int)
+            (declare-fun f (Int) Int)
+            (declare-fun f (Real) Int)
+        """)
+        self.assertEqual(list(log.steps()), [])
+        length = 96
+        operand = "x"
+        for _ in range(length):
+            operand = ["+", operand, "1"]
+
+        with mock.patch.object(graph, "node", wraps=graph.node) as make_node:
+            node = log.term(["f", ["to_real", operand]])
+        self.assertEqual(graph.nodes[node][1][0], graph.function("f", ["Real"], "Int"))
+        additions = sum(call.args[0] == "+" for call in make_node.call_args_list)
+        self.assertLessEqual(additions, length)
 
     def test_declared_to_real_is_not_a_cast(self):
         from z3cert import Graph, Log
