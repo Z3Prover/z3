@@ -233,7 +233,7 @@ class TestLeanProofSummary(unittest.TestCase):
     def test_public_page_draws_the_verified_benchmarks(self):
         family = dict(total=2, verified=1, rules={"log rup": 1}, benchmarks=[
             ["a.smt2", "lean-verified", {"log rup": 3}, ""], ["b.smt2", "timeout", None, "</script><b>"]])
-        benchmarks = dict(timestamp="2026-12-30T02:07:12+00:00", revision="0123456789abcdef", labels={"log rup": ["RUP", "why"]}, formats=[
+        benchmarks = dict(timestamp="2026-12-30T02:07:12+00:00", revision="0123456789abcdef", lean_limit=20, labels={"log rup": ["RUP", "why"]}, formats=[
             dict(key="log", title="Clause log", families={"QF_UF": family},
                  layout=dict(nodes={"QF_UF": [0, 0], "log rup": [9, 9]}, edges=[["QF_UF", "log rup", "M0 0L9 9"]]))])
         results = {"timestamp": "2026-12-17T02:00:00+00:00", "rows": [
@@ -241,6 +241,7 @@ class TestLeanProofSummary(unittest.TestCase):
                  tests=[dict(name="t", problems=[], observed={})])]}
         html = page(results, "abc123", benchmarks)
         self.assertIn("Clause log: 1 of 2 benchmarks verified", html)
+        self.assertIn("with 20 seconds for each Lean check", html)
         self.assertIn('id="graph-log"', html)
         data = html.split('id="graph-data">', 1)[1].split("</script>", 1)[0]
         self.assertEqual(json.loads(data)["formats"], benchmarks["formats"])

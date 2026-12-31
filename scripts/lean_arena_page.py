@@ -202,10 +202,12 @@ def benchmark_section(benchmarks, records, revision):
 <svg class="graph" id="graph-{key}" role="group" aria-label="{title}"></svg>
 <div id="details-{key}" aria-live="polite"></div>""")
     date = datetime.fromisoformat(benchmarks["timestamp"]).astimezone(timezone.utc).strftime("%Y-%m-%d")
+    limit = benchmarks.get("lean_limit")
+    limit = f", with {limit} seconds for each Lean check" if limit else ""
     script = (Path(__file__).parent / "lean_arena_graph.js").read_text(encoding="utf-8")
     return f"""<h2 id="benchmarks">Whole benchmarks and the rules their verified proofs use</h2>
 <p>Unlike the unit tests, these are complete SMT-LIB and F* problems, checked on {date} with Z3 revision
-<code>{escape(benchmarks["revision"][:12])}</code>. A box is a family of benchmarks, colored from red (Lean verifies none) to green (all).
+<code>{escape(benchmarks["revision"][:12])}</code>{limit}. A box is a family of benchmarks, colored from red (Lean verifies none) to green (all).
 Lines show the rules in the proofs that Lean verified: a rule is closer to a family, and its line thicker, the more of the
 family's verified proofs use it. Other rules may occur in proofs that Lean cannot check yet. Lean verifies no benchmark
 of the families with a dashed border. Click a family for its benchmarks, a rule for the families that use it.</p>
