@@ -4558,6 +4558,18 @@ class TestClauseLogDependencies(unittest.TestCase):
         self.assertNotIn("(assume (f", core)
         self.assertNotIn("(define-const d0 ", core)
 
+    def test_dependency_core_preserves_symbol_discovery_in_native_dependency_bodies(self):
+        log = _DEPENDENCY_LOG.replace("(define-const d0 Proof (deps 0))", """\
+(define-const |base alias| Bool p)
+(define-const deps Bool |base alias|)
+(define-const 00 Bool q)
+(define-const d0 Proof (deps 00))""")
+        core = proof_clause_log._dependency_core(log)
+        self.assertIn("(define-const |base alias| Bool p)\n"
+                      "(define-const deps Bool |base alias|)\n"
+                      "(define-const 00 Bool q)\n"
+                      "(define-const d0 Proof (deps 00))\n", core)
+
     def test_dependency_core_validates_even_discarded_commands(self):
         for discarded, message in [
             ("(assume (f #z) d2)", "unsupported token"),

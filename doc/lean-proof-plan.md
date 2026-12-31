@@ -8481,6 +8481,13 @@ premises, then checks the closing resolution separately. Asserted leaves
 still have to match the isolated source. Other resolution classes remain
 unrouted, and no Lean rule or trust assumption was added.
 
+## 2026-12-30: reuse native dependency spans
+
+The dependency core extractor reads canonical `Proof (deps ...)` bodies
+as flat tokens and copies their original spans into the preamble instead
+of rebuilding S-expression trees. Other definitions still use the full
+parser; dependency order and the certificate checker are unchanged.
+
 ## Completed first-milestone evidence
 
 - CMake/Ninja Release build with local Python bindings; full native build

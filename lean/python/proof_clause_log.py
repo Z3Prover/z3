@@ -260,7 +260,7 @@ _NATIVE_DEPS = re.compile(r'\(define-const ([^\s();"|#]+) Proof \(deps (\d+(?: \
 
 
 def _trimmed_commands(text):
-    """Yield the span, head and name (clause annotation or native dependency definition)."""
+    """Yield the command span, head, annotation name and native dependency number span."""
     position = 0
     while position < len(text):
         start = position
@@ -279,7 +279,7 @@ def _trimmed_commands(text):
             native = _NATIVE_DEPS.match(text, start)
             if native:
                 position = native.end()
-                yield (start, position), "define-const", native[1]
+                yield (start, position), "define-const", native[1], native.span(2)
                 continue
         depth, head, tail = 1, None, None
         for part in _TRIMMED_PART.finditer(text, position):
@@ -296,7 +296,7 @@ def _trimmed_commands(text):
                     if head is None:
                         raise ProofExportError("empty command in trimmed clause log")
                     name = _annotation_name(text, tail) if head in ("assume", "infer") else None
-                    yield (start, end), head, name
+                    yield (start, end), head, name, None
                     break
                 continue
             if depth == 1:
@@ -333,10 +333,14 @@ def _dependency_core(text):
         start, end = span
         return _sexpressions(text[start:end])[0]
 
-    definitions, entries = {}, {}
+    def native_numbers(span):
+        start, end = span
+        return text[start:end].split()
+
+    definitions, native_definitions, entries = {}, {}, {}
     declarations = []
     last = None
-    for span, head, name in _trimmed_commands(text):
+    for span, head, name, numbers_span in _trimmed_commands(text):
         if head == "define-const":
             if name is None:
                 command = parse(span)
@@ -346,13 +350,15 @@ def _dependency_core(text):
             if name in definitions:
                 raise ProofExportError("malformed or duplicate trimmed-log definition")
             definitions[name] = span
+            if numbers_span is not None:
+                native_definitions[span] = numbers_span
         elif head in ("assume", "infer"):
             definition = definitions.get(name)
             if definition is None:
                 raise ProofExportError("undefined trimmed-log dependency annotation")
-            native = _NATIVE_DEPS.fullmatch(text, *definition)
-            if native:
-                numbers = iter(map(int, native[2].split()))
+            numbers_span = native_definitions.get(definition)
+            if numbers_span is not None:
+                numbers = map(int, native_numbers(numbers_span))
                 ident, dependencies = next(numbers), tuple(numbers)
             else:
                 command = parse(definition)
@@ -396,9 +402,17 @@ def _dependency_core(text):
                 pending.extend(part)
             elif part in definitions and part not in required:
                 required.add(part)
-                pending.append(parse(definitions[part])[3])
+                definition = definitions[part]
+                numbers_span = native_definitions.get(definition)
+                if numbers_span is None:
+                    pending.append(parse(definition)[3])
+                else:
+                    # Preserve the generic walk's lookup of every body token.
+                    pending.append("deps")
+                    pending.extend(native_numbers(numbers_span))
     preamble = sorted(declarations + [definitions[name] for name in required])
-    result = [_text(parse(span)) for span in preamble]
+    result = [text[span[0]:span[1]] if span in native_definitions else _text(parse(span))
+              for span in preamble]
     return "\n".join(result + clauses) + "\n"
 
 
