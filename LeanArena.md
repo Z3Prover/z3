@@ -133,7 +133,7 @@ parallel campaign, run by id it checks only that test's input.
 
 <!-- lean-rules:start -->
 
-Measured 2026-12-31 11:36 UTC on revision `630be731b` with Z3 5.5.0 and Lean 4.34.0.
+Measured 2026-12-31 15:14 UTC on revision `de3738232` with Z3 5.5.0 and Lean 4.34.0.
 
 [![Z3 proof rules checked in Lean](doc/lean-arena/progress.svg)](https://z3prover.github.io/coz3/lean-arena.html)
 
@@ -143,8 +143,8 @@ Each rule's unit tests are directories of their own, `lean/python/data/arena/rul
 
 | Status | Scripts | Verified checker |
 |---|---:|---:|
-| ACCEPT | 27 | 20 |
-| PARTIAL | 12 | 2 |
+| ACCEPT | 27 | 21 |
+| PARTIAL | 12 | 1 |
 | FAIL | 1 | 0 |
 | UNSUPPORTED | 17 | 4 |
 | NO CASE | 21 | 10 |
@@ -153,7 +153,7 @@ Each rule's unit tests are directories of their own, `lean/python/data/arena/rul
 
 Status: **ACCEPT**: every unit test of the rule checks and every mutant is rejected. **PARTIAL**: some unit tests check. **FAIL**: the route rejects them. **UNSUPPORTED**: the route does not handle the formulas or the rule yet (for example quantifiers, or bit-vectors and constant arrays in the verified checker). **NO CASE**: no test makes Z3 use the rule yet, a gap of the catalog. **UNSOUND**: a mutant was accepted. The verified checker reads clause logs and selected legacy proof steps. Verified statuses count only the instances sent to that route.
 
-Coverage of the catalog: 57 of 78 inference rules have a unit test (317 tests: 281 aimed at their rule, 36 with an input shared by several rules); the scripts accept 27 of the rules, the verified checker 20 of the 36 applicable rules.
+Coverage of the catalog: 57 of 78 inference rules have a unit test (317 tests: 281 aimed at their rule, 36 with an input shared by several rules); the scripts accept 27 of the rules, the verified checker 21 of the 36 applicable rules.
 
 Rules without a unit test (add one to `lean/python/data/arena/rules/SLUG/TEST/`): `goal` (`goal`), `iff-true` (`iff-true`), `iff-false` (`iff-false`), `distributivity` (`distributivity`), `intro-def` (`intro-def`), `apply-def` (`apply-def`), `hyper-res` (`hyper-res`), `rewrite*` (`rewrite-star`), `iff~` (`iff-oeq`), `pull-quant` (`pull-quant`), `push-quant` (`push-quant`), `log tseitin =>` (`log-tseitin-implies`), `log tseitin xor` (`log-tseitin-xor`), `log alldiff` (`log-alldiff`), `log bit2ne` (`log-bit2ne`), `log ne2bit` (`log-ne2bit`), `log bv2int` (`log-bv2int`), `log ff-pac` (`log-ff-pac`), `log smt` (`log-smt`), `log res` (`log-res`), `log cnf` (`log-cnf`).
 
@@ -429,7 +429,7 @@ Unit tests that do not meet their `test.json`: none.
 | `log tseitin ite` | a Tseitin clause of a Boolean if-then-else | 2/2 | ACCEPT | ACCEPT | 4/4 (mutants rejected 0/0) | 4/4 (mutants rejected 0/0) | under-predicate |
 | `log tseitin ite-term` | a Tseitin clause of a term if-then-else: (= (ite c a b) t) | 1/1 | ACCEPT | ACCEPT | 2/2 (mutants rejected 0/0) | 2/2 (mutants rejected 0/0) | ite-equals-constant |
 | `log farkas` | a linear arithmetic lemma with Farkas coefficients | 9/9 | ACCEPT | ACCEPT | 16/16 (mutants rejected 16/16) | 16/16 (mutants rejected 16/16) | int-bound-split, int-division, int-equal-opposite-bounds, int-excluded-bound, int-pairwise-sum, int-uf-bound-split, real-bound-split, real-equal-opposite-bounds, real-excluded-bound, real-uf-bound-split |
-| `log bound` | a bound implied by other bounds | 4/4 | ACCEPT | PARTIAL | 22/22 (mutants rejected 22/22) | 20/22 (mutants rejected 22/22) | equality-row-refutes-lower, int-difference-refutes-upper, int-implies-upper, int-nonunit-pivot, mixed-row-real-target, real-implies-lower, real-open-lower-refutes-upper, real-open-upper-refutes-lower, real-three-summand-bound, sum-with-disjunctive-bounds |
+| `log bound` | a bound implied by other bounds | 4/4 | ACCEPT | ACCEPT | 22/22 (mutants rejected 22/22) | 22/22 (mutants rejected 22/22) | equality-row-refutes-lower, int-difference-refutes-upper, int-implies-upper, int-nonunit-pivot, mixed-row-real-target, real-implies-lower, real-open-lower-refutes-upper, real-open-upper-refutes-lower, real-three-summand-bound, sum-with-disjunctive-bounds |
 | `log implied-eq` | an equality implied by arithmetic | 2/2 | ACCEPT | ACCEPT | 4/4 (mutants rejected 4/4) | 4/4 (mutants rejected 4/4) | antisymmetric-bounds, uf-antisymmetric-bounds |
 | `log cut` | an integer cut | 4/4 | ACCEPT | ACCEPT | 8/8 (mutants rejected 5/5) | 8/8 (mutants rejected 5/5) | doubled-difference-cycle, equality-and-loose-bounds, even-term-equals-odd-application, multiple-of-three, odd-equals-even, odd-even-sum, sum-of-equalities, sum-of-strict-bounds |
 | `log nla` | a nonlinear arithmetic lemma | 0/2 | FAIL | ACCEPT | 0/6 (mutants rejected 6/6) | 6/6 (mutants rejected 6/6) | application-factor, prime-product, square-seven |
@@ -497,7 +497,7 @@ Unit tests that do not meet their `test.json`: none.
 | `log bound` | Int, binary | ACCEPT | ACCEPT | 2 | sum-with-disjunctive-bounds |
 | `log bound` | Int, ternary | ACCEPT | ACCEPT | 2 | equality-row-refutes-lower |
 | `log bound` | Int, unit | ACCEPT | ACCEPT | 8 | int-difference-refutes-upper, int-implies-upper, int-nonunit-pivot, sum-with-disjunctive-bounds |
-| `log bound` | Real, unit | ACCEPT | PARTIAL | 10 | mixed-row-real-target, real-implies-lower, real-open-lower-refutes-upper, real-open-upper-refutes-lower, real-three-summand-bound |
+| `log bound` | Real, unit | ACCEPT | ACCEPT | 10 | mixed-row-real-target, real-implies-lower, real-open-lower-refutes-upper, real-open-upper-refutes-lower, real-three-summand-bound |
 | `log implied-eq` | Int, binary | ACCEPT | ACCEPT | 2 | antisymmetric-bounds |
 | `log implied-eq` | Int, binary, with applications | ACCEPT | ACCEPT | 2 | uf-antisymmetric-bounds |
 | `log cut` | Int, binary | ACCEPT | ACCEPT | 3 | multiple-of-three, odd-equals-even, odd-even-sum |
@@ -790,7 +790,7 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 | `log-bound/int-difference-refutes-upper` | `log bound` | A lower bound on a difference uses a lower bound on the subtracted variable to refute upper bounds on x. | aimed | 1/1 | 1/1 | 2 classes, meets |
 | `log-bound/int-implies-upper` | `log bound` | An integer row's upper bound propagates positive weaker upper-bound atoms. | aimed | 1/1 | 1/1 | 2 classes, meets |
 | `log-bound/int-nonunit-pivot` | `log bound` | Solving a row for an integer variable with coefficient two gives a nonunit explanation multiplier. | aimed | 1/1 | 1/1 | 2 classes, meets |
-| `log-bound/mixed-row-real-target` | `log bound` | A mixed row propagates a real bound from a fractional threshold and an integer premise through to_real. | aimed | 1/1 | 0/1 | 1 classes, meets |
+| `log-bound/mixed-row-real-target` | `log bound` | A mixed row propagates a real bound from a fractional threshold and an integer premise through to_real. | aimed | 1/1 | 1/1 | 2 classes, meets |
 | `log-bound/real-implies-lower` | `log bound` | A non-strict real lower bound propagates positive weaker lower-bound atoms. | aimed | 1/1 | 1/1 | 2 classes, meets |
 | `log-bound/real-open-lower-refutes-upper` | `log bound` | An open bound on a row summand yields a strict real lower bound that refutes a closed upper bound at its endpoint. | aimed | 1/1 | 1/1 | 2 classes, meets |
 | `log-bound/real-open-upper-refutes-lower` | `log bound` | A strict real upper bound refutes a closed lower bound at the same endpoint. | aimed | 1/1 | 1/1 | 2 classes, meets |
@@ -880,7 +880,6 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 | `quant-inst` | scripts | unsupported (forall-instance): quantified formulas: the Lean checker states quantifier-free formulas only |
 | `elim-unused` | scripts | unsupported (bool-body): quantified formulas: the Lean checker states quantifier-free formulas only |
 | `der` | scripts | unsupported (cyclic-definitions): quantified formulas: the Lean checker states quantifier-free formulas only |
-| `log bound` | verified | unsupported (mixed-row-real-target): unsupported operator: ToReal |
 | `log nla` | scripts | rejected (application-factor): the refutation uses a lemma of the nonlinear solver, which is not certified: nla |
 | `log array` | scripts | unsupported (extensionality-after-write): unsupported arithmetic operator: array-ext |
 | `log datatype` | scripts | unsupported (cyclic-list): the cut-out step is not valid SMT-LIB: b'(error "line 1 column 19: Invalid function declaration: unknown sort \'L\'")\n(error "line 2 column 30: unknown constant l")\n' |
@@ -942,5 +941,6 @@ Rules Z3 used that no row lists: `th-lemma arith lp-integer-lattice` (2), `th-le
 | 204 | 2026-12-31 | `260995bfc` | 27 | 12 | 1 | 17 | 21 | 22 | 0 | Expand legacy LP linear, commutativity, and DER fixtures; check native branch shapes without checker changes. |
 | 206 | 2026-12-31 | `a246e7862` | 27 | 12 | 1 | 17 | 21 | 22 | 0 | Verify both polarities of legacy Boolean equivalence and conditional assertions |
 | 207 | 2026-12-31 | `630be731b` | 27 | 12 | 1 | 17 | 21 | 20 | 0 | Expand binder elimination, bit equality, and arithmetic bound suites |
+| 209 | 2026-12-31 | `de3738232` | 27 | 12 | 1 | 17 | 21 | 21 | 0 | Verify mixed Int/Real bound propagation by lowering to_real to the same numeric value |
 
 <!-- lean-rules:end -->

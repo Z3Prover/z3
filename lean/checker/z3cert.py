@@ -301,9 +301,9 @@ class Graph:
           compares no sorts: 1 and 1.0 are one node): read-over-write, which the checker has at
           every index, makes it another element than A that reads as A does at every integer,
           and the instance for the two is false. (Z3 does parse (store A 0.5 5) in an input, as
-          (store A (to_int 0.5) 5). `from_z3` refuses `to_int`, and this rests on its never
-          reading a coercion as its argument: that would make the store at 1/2 a term of the
-          input);
+          (store A (to_int 0.5) 5). `from_z3` refuses `to_int`: treating it as its argument
+          would make the store at 1/2 a term of the input. Erasing `to_real` is safe here
+          because it preserves the numeric value and cannot be used as an Int index);
         - only instances, never an axiom for all arrays of a sort: that two elements with the
           same reads at every index tuple are one contradicts read-over-write in the same way,
           at index lists of another length."""
@@ -448,6 +448,9 @@ def from_z3(graph, expr, memo):
             if len(args) != 1 or not isinstance(args[0], tuple) or not 0 <= index < len(args[0]):
                 raise ValueError("unsupported bit2bool projection")
             memo[key] = args[0][index]
+        elif op == z3.Z3_OP_TO_REAL:
+            # The certificate already reads integer values in rational arithmetic.
+            memo[key] = args[0]
         elif op == z3.Z3_OP_MUL:
             memo[key] = mul_node(graph, args, sort_of(a))
         elif op == z3.Z3_OP_DIV:
@@ -727,9 +730,14 @@ class Log:
             return self.spelled(g.select(args))
         if head == "store" and self.stores(s[1:], args):
             return self.spelled(g.store(args))
+        cast = head == "to_real" and not isinstance(head, _QuotedSymbol)
+        if cast and len(args) == 1 and self.sort(terms[0], args[0]) == "Int":
+            return args[0]
         signature = self.signature(head, s[1:], args, declared)
         if signature is not None:
             return self.spelled(g.application(head, *signature, args))
+        if cast:
+            raise ValueError("unsupported to_real in the log: expected one Int argument")
         sort = "Real" if any(g.sorts[a] == "Real" for a in args) else "Int"
         if head == "-" and len(args) == 1:
             value = numeral_of(g, args[0])
@@ -799,8 +807,7 @@ class Log:
 
     def sort(self, s, node):
         """The sort of the log term s, whose node is `node`. A name has the sort the log declared
-        it with and a numeral the sort of its spelling: the graph has one node for 1 and 1.0, with
-        the sort of whichever came first."""
+        it with. The graph shares numerals and erases casts, so their sorts come from the spelling."""
         if isinstance(s, str):
             if s in self.sorts:
                 return self.sorts[s]
@@ -810,10 +817,16 @@ class Log:
                 return "Real"
         elif s[0] == "/":
             return "Real"
+        elif s[0] == "to_real" and not isinstance(s[0], _QuotedSymbol):
+            # Only the built-in has an Int operand; a namesake keeps its declared result sort.
+            if len(s) == 2 and (s[0] not in self.functions or self.sort(s[1], self.term(s[1])) == "Int"):
+                return "Real"
         elif s[0] == "as" and not isinstance(s[0], _QuotedSymbol):
             return self.sort_of(s[2])
         elif s[0] in ("-", "+", "*"):
             return "Real" if any(self.sort(a, self.term(a)) == "Real" for a in s[1:]) else "Int"
+        elif s[0] == "ite" and self.graph.nodes[node][0] == "ite":
+            return self.sort(s[2], self.graph.nodes[node][1][1])
         return self.graph.sorts[node]
 
     def sort_of(self, s):

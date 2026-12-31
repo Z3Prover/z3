@@ -8521,6 +8521,13 @@ verdict. The log text remains in memory; the checker is unchanged.
 `test_proof_to_lean_checker_log_reading_memory.py` covers the startup
 memory bound and parsing across command lines and after the empty clause.
 
+## 2026-12-31: verified mixed Int/Real bound propagation
+
+The compiled route reads `to_real` as the same numeric value as its Int
+operand, retaining the Real sort when reading log terms. This lets the
+existing checked linear rules verify the mixed-row Real bound cut-outs
+without a new certificate rule or a fresh variable for the cast.
+
 ## Completed first-milestone evidence
 
 - CMake/Ninja Release build with local Python bindings; full native build

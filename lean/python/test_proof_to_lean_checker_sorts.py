@@ -445,6 +445,54 @@ class QualifiedConstantLogTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "undeclared qualified constant"):
             list(log.steps())
 
+    def test_erased_cast_keeps_the_real_overload(self):
+        from z3cert import Graph, Log
+
+        graph = Graph()
+        log = Log(graph, """
+            (declare-fun x () Int)
+            (declare-fun f (Int) Int)
+            (declare-fun f (Real) Int)
+            (declare-fun p () Bool)
+            (define-const $1 Real (ite p (to_real x) 0.0))
+        """)
+        self.assertEqual(list(log.steps()), [])
+        self.assertEqual(log.term(["to_real", "x"]), log.term("x"))
+        for real in (["to_real", "x"], ["ite", "p", ["to_real", "x"], "0.0"], "$1"):
+            with self.subTest(real=real):
+                node = log.term(["f", real])
+                self.assertEqual(graph.nodes[node][1][0], graph.function("f", ["Real"], "Int"))
+                with self.assertRaisesRegex(ValueError, "unsupported product of Real terms"):
+                    log.term(["*", real, "x"])
+        with self.assertRaisesRegex(ValueError, "expected one Int argument"):
+            log.term(["to_real", "$1"])
+
+    def test_declared_to_real_is_not_a_cast(self):
+        from z3cert import Graph, Log
+
+        graph = Graph()
+        log = Log(graph, """
+            (declare-sort U 0)
+            (declare-fun u () U)
+            (declare-fun x () Int)
+            (declare-fun to_real (U) Int)
+            (declare-fun to_real (Int Int) Int)
+            (declare-fun f (Int) Int)
+            (declare-fun f (Real) Int)
+        """)
+        self.assertEqual(list(log.steps()), [])
+        for application, params in ((["to_real", "u"], [log.sorts["u"]]),
+                                    (["to_real", "x", "x"], ["Int", "Int"])):
+            with self.subTest(application=application):
+                kind, (function, *args) = graph.nodes[log.term(application)]
+                self.assertEqual((kind, function, args),
+                                 ("fi", graph.function("to_real", params, "Int"),
+                                  [log.term(arg) for arg in application[1:]]))
+                outer = log.term(["f", application])
+                self.assertEqual(graph.nodes[outer][1][0], graph.function("f", ["Int"], "Int"))
+        outer = log.term(["f", ["to_real", "x"]])
+        self.assertEqual(graph.nodes[outer][1][0], graph.function("f", ["Real"], "Int"))
+
 
 class CheckerSortTests(unittest.TestCase):
     def test_log_distinguishes_sorted_constants_from_a_function_named_as(self):
