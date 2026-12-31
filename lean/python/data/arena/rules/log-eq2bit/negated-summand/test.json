@@ -1,0 +1,5 @@
+{
+ "rule": "log eq2bit",
+ "description": "zero sum induces equality to a negated summand, transferring fixed bits through a two-bit carry into the high bit",
+ "expect": {}
+}

@@ -1,0 +1,5 @@
+{
+ "rule": "log eq2bit",
+ "description": "a true disjunction output transfers to a false bit of the equal vector",
+ "expect": {}
+}

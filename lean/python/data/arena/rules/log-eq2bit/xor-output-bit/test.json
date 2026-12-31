@@ -1,0 +1,5 @@
+{
+ "rule": "log eq2bit",
+ "description": "the propagated agreement relates an XOR gate output to one of its input bits",
+ "expect": {}
+}

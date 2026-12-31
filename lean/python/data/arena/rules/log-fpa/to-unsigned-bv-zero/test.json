@@ -1,0 +1,5 @@
+{
+ "rule": "log fpa",
+ "description": "the rounded unsigned conversion introduces a bounded bit-vector result and an underspecified exceptional branch",
+ "expect": {}
+}

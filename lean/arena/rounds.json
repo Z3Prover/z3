@@ -878,5 +878,27 @@
    "UNSOUND": 0
   },
   "note": "Verify mixed Int/Real bound propagation by lowering to_real to the same numeric value"
+ },
+ {
+  "round": "210",
+  "timestamp": "2026-12-31T20:18:38.196681+00:00",
+  "revision": "861f3907d80259560b9a7356ebe4adcfccfffd4a",
+  "counts": {
+   "ACCEPT": 27,
+   "PARTIAL": 12,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 20,
+   "PARTIAL": 2,
+   "FAIL": 0,
+   "UNSUPPORTED": 4,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "Expand the log bv, log eq2bit, and log fpa emitter suites without checker changes"
  }
 ]

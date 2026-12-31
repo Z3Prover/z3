@@ -1,0 +1,5 @@
+{
+ "rule": "log fpa",
+ "description": "the rounded signed conversion of negative one uses signed range checks and returns its two's-complement bits",
+ "expect": {}
+}

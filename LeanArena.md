@@ -133,7 +133,7 @@ parallel campaign, run by id it checks only that test's input.
 
 <!-- lean-rules:start -->
 
-Measured 2026-12-31 15:14 UTC on revision `de3738232` with Z3 5.5.0 and Lean 4.34.0.
+Measured 2026-12-31 20:18 UTC on revision `861f3907d` with Z3 5.5.0 and Lean 4.34.0.
 
 [![Z3 proof rules checked in Lean](doc/lean-arena/progress.svg)](https://z3prover.github.io/coz3/lean-arena.html)
 
@@ -143,8 +143,8 @@ Each rule's unit tests are directories of their own, `lean/python/data/arena/rul
 
 | Status | Scripts | Verified checker |
 |---|---:|---:|
-| ACCEPT | 27 | 21 |
-| PARTIAL | 12 | 1 |
+| ACCEPT | 27 | 20 |
+| PARTIAL | 12 | 2 |
 | FAIL | 1 | 0 |
 | UNSUPPORTED | 17 | 4 |
 | NO CASE | 21 | 10 |
@@ -153,7 +153,7 @@ Each rule's unit tests are directories of their own, `lean/python/data/arena/rul
 
 Status: **ACCEPT**: every unit test of the rule checks and every mutant is rejected. **PARTIAL**: some unit tests check. **FAIL**: the route rejects them. **UNSUPPORTED**: the route does not handle the formulas or the rule yet (for example quantifiers, or bit-vectors and constant arrays in the verified checker). **NO CASE**: no test makes Z3 use the rule yet, a gap of the catalog. **UNSOUND**: a mutant was accepted. The verified checker reads clause logs and selected legacy proof steps. Verified statuses count only the instances sent to that route.
 
-Coverage of the catalog: 57 of 78 inference rules have a unit test (317 tests: 281 aimed at their rule, 36 with an input shared by several rules); the scripts accept 27 of the rules, the verified checker 21 of the 36 applicable rules.
+Coverage of the catalog: 57 of 78 inference rules have a unit test (344 tests: 308 aimed at their rule, 36 with an input shared by several rules); the scripts accept 27 of the rules, the verified checker 20 of the 36 applicable rules.
 
 Rules without a unit test (add one to `lean/python/data/arena/rules/SLUG/TEST/`): `goal` (`goal`), `iff-true` (`iff-true`), `iff-false` (`iff-false`), `distributivity` (`distributivity`), `intro-def` (`intro-def`), `apply-def` (`apply-def`), `hyper-res` (`hyper-res`), `rewrite*` (`rewrite-star`), `iff~` (`iff-oeq`), `pull-quant` (`pull-quant`), `push-quant` (`push-quant`), `log tseitin =>` (`log-tseitin-implies`), `log tseitin xor` (`log-tseitin-xor`), `log alldiff` (`log-alldiff`), `log bit2ne` (`log-bit2ne`), `log ne2bit` (`log-ne2bit`), `log bv2int` (`log-bv2int`), `log ff-pac` (`log-ff-pac`), `log smt` (`log-smt`), `log res` (`log-res`), `log cnf` (`log-cnf`).
 
@@ -441,20 +441,20 @@ Unit tests that do not meet their `test.json`: none.
 | `log array` | an array axiom: read over write, extensionality | 1/4 | PARTIAL | ACCEPT | 5/9 (mutants rejected 9/9) | 9/9 (mutants rejected 9/9) | extensionality-after-write, extensionality-over-a-sort, select-at-either-index, select-of-stored-array |
 | `log datatype` | a datatype axiom: constructors, accessors, acyclicity | 0/2 | UNSUPPORTED | UNSUPPORTED | 0/5 (mutants rejected 0/0) | 0/5 (mutants rejected 0/0) | cyclic-list, tester-and-constructor |
 | `log inst` | an instance of a universal formula | 0/1 | UNSUPPORTED | UNSUPPORTED | 0/1 (mutants rejected 0/0) | 0/1 (mutants rejected 0/0) | one-instance |
-| `log bv` | a bit-vector lemma without a named hint | 0/1 | UNSUPPORTED | ACCEPT | 0/2 (mutants rejected 2/2) | 2/2 (mutants rejected 2/2) | one-bit-slices |
+| `log bv` | a bit-vector lemma without a named hint | 0/4 | UNSUPPORTED | PARTIAL | 0/21 (mutants rejected 20/20) | 2/21 (mutants rejected 20/20) | addition-carry-output, complement-bit-alias, int-to-bv-parity, one-bit-slices, signed-order, three-summand-parity, unsigned-multiply-overflow, unsigned-order, unsigned-remainder-bound, unsigned-vector-to-int |
 | `log bit2eq` | equal bits give equal bit-vectors | 0/1 | UNSUPPORTED | PARTIAL | 0/22 (mutants rejected 0/0) | 4/22 (mutants rejected 0/0) | addition-carry-bit, bitwise-equal-pair, complement-polarity, concat-shared-literals, direct-disequality, disjunctive-output-bits, fixed-and-slice-premises, multi-bit-slice-premises, sign-extension-repeated-literals, symbolic-shift-output-bits, xor-output-bits |
 | `log bit2ne` | a differing bit gives different bit-vectors | - | NO CASE | NO CASE | - | - | - |
-| `log eq2bit` | equal bit-vectors have equal bits | 0/1 | UNSUPPORTED | UNSUPPORTED | 0/2 (mutants rejected 0/0) | 0/2 (mutants rejected 0/0) | overlapping-slices |
+| `log eq2bit` | equal bit-vectors have equal bits | 0/2 | UNSUPPORTED | UNSUPPORTED | 0/16 (mutants rejected 0/0) | 0/16 (mutants rejected 0/0) | and-output-bit, complemented-operand, increment-carry, negated-summand, or-output-bit, overlapping-slices, read-over-write, repeated-sign-bit, shifted-bit-index, xor-output-bit |
 | `log ne2bit` | different bit-vectors differ in a bit | - | NO CASE | NO CASE | - | - | - |
 | `log bv2int` | the integer value of a bit-vector | - | NO CASE | NO CASE | - | - | - |
-| `log fpa` | a floating-point lemma | 0/1 | UNSUPPORTED | UNSUPPORTED | 0/2 (mutants rejected 0/0) | 0/2 (mutants rejected 0/0) | symmetric-eq |
+| `log fpa` | a floating-point lemma | 0/3 | UNSUPPORTED | UNSUPPORTED | 0/27 (mutants rejected 1/1) | 0/27 (mutants rejected 1/1) | core-equality-non-nan, from-ieee-bits, infinity-numeral, predicate-under-application, rounding-mode-range, symmetric-eq, to-ieee-bits, to-real-zero, to-signed-bv-negative, to-unsigned-bv-zero |
 | `log ff-pac` | a finite-field lemma | - | NO CASE | NO CASE | - | - | - |
 | `log smt` | a lemma justified by Z3's smt core | - | NO CASE | NO CASE | - | - | - |
 | `log res` | a resolution step | - | NO CASE | NO CASE | - | - | - |
 | `log cnf` | a clause of the input's CNF conversion | - | NO CASE | NO CASE | - | - | - |
 
 <details>
-<summary>65 classes of steps in Clause log (sat.smt)</summary>
+<summary>71 classes of steps in Clause log (sat.smt)</summary>
 
 | Rule | Class | Scripts | Verified checker | Steps | Tests |
 |---|---|---|---|---:|---|
@@ -519,15 +519,21 @@ Unit tests that do not meet their `test.json`: none.
 | `log datatype` | Bool, binary | UNSUPPORTED | UNSUPPORTED | 1 | tester-and-constructor |
 | `log datatype` | Bool, unit | UNSUPPORTED | UNSUPPORTED | 4 | cyclic-list, tester-and-constructor |
 | `log inst` | Bool, wide | UNSUPPORTED | UNSUPPORTED | 1 | one-instance |
-| `log bv` | Bool, ternary | UNSUPPORTED | ACCEPT | 2 | one-bit-slices |
+| `log bv` | Bool, binary | UNSUPPORTED | UNSUPPORTED | 12 | addition-carry-output, complement-bit-alias, signed-order, unsigned-multiply-overflow, unsigned-order, unsigned-remainder-bound |
+| `log bv` | Bool, ternary | UNSUPPORTED | PARTIAL | 4 | addition-carry-output, one-bit-slices |
+| `log bv` | Bool, unit | UNSUPPORTED | UNSUPPORTED | 3 | three-summand-parity, unsigned-remainder-bound, unsigned-vector-to-int |
+| `log bv` | Int, unit | UNSUPPORTED | UNSUPPORTED | 2 | int-to-bv-parity |
 | `log bit2eq` | Bool, wide | UNSUPPORTED | PARTIAL | 22 | addition-carry-bit, bitwise-equal-pair, complement-polarity, concat-shared-literals, direct-disequality, disjunctive-output-bits, fixed-and-slice-premises, multi-bit-slice-premises, sign-extension-repeated-literals, symbolic-shift-output-bits, xor-output-bits |
-| `log eq2bit` | Bool, ternary | UNSUPPORTED | UNSUPPORTED | 2 | overlapping-slices |
-| `log fpa` | Bool, unit | UNSUPPORTED | UNSUPPORTED | 2 | symmetric-eq |
+| `log eq2bit` | Bool, ternary | UNSUPPORTED | UNSUPPORTED | 15 | and-output-bit, complemented-operand, increment-carry, negated-summand, or-output-bit, overlapping-slices, repeated-sign-bit, shifted-bit-index, xor-output-bit |
+| `log eq2bit` | Int, ternary | UNSUPPORTED | UNSUPPORTED | 1 | read-over-write |
+| `log fpa` | Bool, binary | UNSUPPORTED | UNSUPPORTED | 2 | predicate-under-application |
+| `log fpa` | Bool, unit | UNSUPPORTED | UNSUPPORTED | 20 | core-equality-non-nan, from-ieee-bits, infinity-numeral, predicate-under-application, rounding-mode-range, symmetric-eq, to-ieee-bits, to-real-zero, to-signed-bv-negative, to-unsigned-bv-zero |
+| `log fpa` | Bool, unit, with applications | UNSUPPORTED | UNSUPPORTED | 5 | to-ieee-bits, to-real-zero, to-signed-bv-negative, to-unsigned-bv-zero |
 
 </details>
 
 <details>
-<summary>317 unit tests</summary>
+<summary>344 unit tests</summary>
 
 One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of the rule's steps in the test's input that reach ACCEPT, of those observed. `test.json`: the classes it expects, and whether the test meets them.
 
@@ -836,7 +842,16 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 | `log-datatype/cyclic-list` | `log datatype` | a list is not its own tail (acyclicity) | aimed | 0/1 | 0/1 | meets |
 | `log-datatype/tester-and-constructor` | `log datatype` | a cons is not nil | aimed | 0/2 | 0/2 | meets |
 | `log-inst/one-instance` | `log inst` | the instance P(3) of a universal formula | aimed | 0/1 | 0/1 | meets |
+| `log-bv/addition-carry-output` | `log bv` | the high sum-bit alias contains a carry forced by the low two bits | aimed | 0/2 | 0/2 | meets |
+| `log-bv/complement-bit-alias` | `log bv` | bit2bool of a complemented vector aliases the negated bit already installed by bit blasting | aimed | 0/1 | 0/1 | meets |
+| `log-bv/int-to-bv-parity` | `log bv` | a parity contradiction triggers the integer-to-vector bridge; the sampled units give its weighted sum and modular reduction, not its per-bit definitions | aimed | 0/1 | 0/1 | meets |
 | `log-bv/one-bit-slices` | `log bv` | equal 1-bit slices of two 1-bit vectors that an uninterpreted function separates | aimed | 0/1 | 1/1 | 1 classes, meets |
+| `log-bv/signed-order` | `log bv` | signed comparator definitions relate the sign bits to a reversed strict bound | aimed | 0/1 | 0/1 | meets |
+| `log-bv/three-summand-parity` | `log bv` | an explicit low bit of a three-summand addition is linked to the nested parity circuit | aimed | 0/1 | 0/1 | meets |
+| `log-bv/unsigned-multiply-overflow` | `log bv` | the primitive unsigned multiply no-overflow predicate is defined by its bit circuit | aimed | 0/1 | 0/1 | meets |
+| `log-bv/unsigned-order` | `log bv` | unsigned comparator definitions for a non-strict bound and a reversed strict bound | aimed | 0/1 | 0/1 | meets |
+| `log-bv/unsigned-remainder-bound` | `log bv` | the unsigned remainder magnitude axiom rules out reaching a nonzero symbolic divisor | aimed | 0/2 | 0/2 | meets |
+| `log-bv/unsigned-vector-to-int` | `log bv` | the unsigned vector-to-integer axiom sums the three weighted input bits | aimed | 0/1 | 0/1 | meets |
 | `log-bit2eq/addition-carry-bit` | `log bit2eq` | Fixed sum equality cites a high-bit gate that depends on a carry from the low bit. | aimed | 0/1 | 0/1 | meets |
 | `log-bit2eq/bitwise-equal-pair` | `log bit2eq` | two 2-bit vectors agree bit by bit but an uninterpreted function separates them | aimed | 0/1 | 1/1 | 1 classes, meets |
 | `log-bit2eq/complement-polarity` | `log bit2eq` | Negated literals from bvnot match the opposite underlying bit assignments on the other vector. | aimed | 0/1 | 0/1 | meets |
@@ -848,8 +863,26 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 | `log-bit2eq/sign-extension-repeated-literals` | `log bit2eq` | The sign-extension equality hint repeats the distinct sign-bit pair for two positions. | aimed | 0/1 | 0/1 | meets |
 | `log-bit2eq/symbolic-shift-output-bits` | `log bit2eq` | A shared symbolic shift amount yields nested AND and ITE gates in the output-bit equality explanation. | aimed | 0/1 | 0/1 | meets |
 | `log-bit2eq/xor-output-bits` | `log bit2eq` | The equality hint cites Boolean equivalence gates with the polarity of bvxor outputs. | aimed | 0/1 | 0/1 | meets |
+| `log-eq2bit/and-output-bit` | `log eq2bit` | a false conjunction output, lowered through De Morgan, conflicts with a true bit of the equal vector | aimed | 0/1 | 0/1 | meets |
+| `log-eq2bit/complemented-operand` | `log eq2bit` | a vector equality transfers a complemented bit literal to the other operand | aimed | 0/1 | 0/1 | meets |
+| `log-eq2bit/increment-carry` | `log eq2bit` | the bit transferred across an increment equality depends on the carry from the low bit | aimed | 0/1 | 0/1 | meets |
+| `log-eq2bit/negated-summand` | `log eq2bit` | zero sum induces equality to a negated summand, transferring fixed bits through a two-bit carry into the high bit | aimed | 0/1 | 0/1 | meets |
+| `log-eq2bit/or-output-bit` | `log eq2bit` | a true disjunction output transfers to a false bit of the equal vector | aimed | 0/1 | 0/1 | meets |
 | `log-eq2bit/overlapping-slices` | `log eq2bit` | an equality of 2-bit slices contradicts a disequality of one of their bits | aimed | 0/1 | 0/1 | meets |
+| `log-eq2bit/read-over-write` | `log eq2bit` | the array solver supplies an equality between the stored vector and the read, from which BV propagates a bit | aimed | 0/1 | 0/1 | meets |
+| `log-eq2bit/repeated-sign-bit` | `log eq2bit` | the same sign bit propagates into two different positions of the equal sign-extended vector | aimed | 0/1 | 0/1 | meets |
+| `log-eq2bit/shifted-bit-index` | `log eq2bit` | a zero-filled left-shift result relates input bit zero to output bit one | aimed | 0/1 | 0/1 | meets |
+| `log-eq2bit/xor-output-bit` | `log eq2bit` | the propagated agreement relates an XOR gate output to one of its input bits | aimed | 0/1 | 0/1 | meets |
+| `log-fpa/core-equality-non-nan` | `log fpa` | core equality of a symbolic float and a constructor is linked to their encoding and contradicts IEEE disequality outside NaN | aimed | 0/1 | 0/1 | meets |
+| `log-fpa/from-ieee-bits` | `log fpa` | the raw bit-vector to_fp conversion builds a sign, exponent and significand with a non-normal exponent | aimed | 0/1 | 0/1 | meets |
+| `log-fpa/infinity-numeral` | `log fpa` | activation ties a floating-point infinity numeral to its wrapper bits and reconstructed fp term | aimed | 0/1 | 0/1 | meets |
+| `log-fpa/predicate-under-application` | `log fpa` | a non-root classification predicate retains binary clauses linking it to its encoding | aimed | 0/2 | 0/2 | meets |
+| `log-fpa/rounding-mode-range` | `log fpa` | the rounding-mode sort constraint bounds the encoding of a symbolic mode excluded from all five constants | aimed | 0/1 | 0/1 | meets |
 | `log-fpa/symmetric-eq` | `log fpa` | fp.eq is symmetric on non-NaN values | aimed | 0/1 | 0/1 | meets |
+| `log-fpa/to-ieee-bits` | `log fpa` | the IEEE bit-vector conversion emits its result equation and NaN encoding side conditions | aimed | 0/2 | 0/2 | meets |
+| `log-fpa/to-real-zero` | `log fpa` | the floating-point to Real conversion links either signed zero to rational zero | aimed | 0/2 | 0/2 | meets |
+| `log-fpa/to-signed-bv-negative` | `log fpa` | the rounded signed conversion of negative one uses signed range checks and returns its two's-complement bits | aimed | 0/2 | 0/2 | meets |
+| `log-fpa/to-unsigned-bv-zero` | `log fpa` | the rounded unsigned conversion introduces a bounded bit-vector result and an underspecified exceptional branch | aimed | 0/2 | 0/2 | meets |
 
 </details>
 
@@ -886,13 +919,14 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 | `log datatype` | verified | unsupported (cyclic-list): the cut-out step is not valid SMT-LIB: b'(error "line 1 column 19: Invalid function declaration: unknown sort \'L\'")\n(error "line 2 column 30: unknown constant l")\n' |
 | `log inst` | scripts | unsupported (one-instance): the entry lists no literals: Z3 writes the clause of log inst inside its hint |
 | `log inst` | verified | unsupported (one-instance): the entry lists no literals: Z3 writes the clause of log inst inside its hint |
-| `log bv` | scripts | unsupported (one-bit-slices): unsupported sort: BitVec(1) |
+| `log bv` | scripts | unsupported (addition-carry-output): unsupported sort: BitVec(1) |
+| `log bv` | verified | unsupported (addition-carry-output): unsupported sort: BitVec(3) |
 | `log bit2eq` | scripts | unsupported (addition-carry-bit): unsupported sort: BitVec(2) |
 | `log bit2eq` | verified | unsupported (addition-carry-bit): unsupported operator: + |
-| `log eq2bit` | scripts | unsupported (overlapping-slices): unsupported sort: BitVec(2) |
-| `log eq2bit` | verified | unsupported (overlapping-slices): unsupported sort: BitVec(3) |
-| `log fpa` | scripts | unsupported (symmetric-eq): the cut-out step is not valid SMT-LIB: b'(error "line 2 column 47: unknown constant bv_wrap ((_ FloatingPoint 3 3)) ")\n' |
-| `log fpa` | verified | unsupported (symmetric-eq): the cut-out step is not valid SMT-LIB: b'(error "line 2 column 47: unknown constant bv_wrap ((_ FloatingPoint 3 3)) ")\n' |
+| `log eq2bit` | scripts | unsupported (and-output-bit): unsupported sort: BitVec(3) |
+| `log eq2bit` | verified | unsupported (and-output-bit): unsupported sort: BitVec(3) |
+| `log fpa` | scripts | unsupported (core-equality-non-nan): the cut-out step is not valid SMT-LIB: b'(error "line 2 column 47: unknown constant bv_wrap ((_ FloatingPoint 3 3)) ")\n' |
+| `log fpa` | verified | unsupported (core-equality-non-nan): the cut-out step is not valid SMT-LIB: b'(error "line 2 column 47: unknown constant bv_wrap ((_ FloatingPoint 3 3)) ")\n' |
 
 </details>
 
@@ -942,5 +976,6 @@ Rules Z3 used that no row lists: `th-lemma arith lp-integer-lattice` (2), `th-le
 | 206 | 2026-12-31 | `a246e7862` | 27 | 12 | 1 | 17 | 21 | 22 | 0 | Verify both polarities of legacy Boolean equivalence and conditional assertions |
 | 207 | 2026-12-31 | `630be731b` | 27 | 12 | 1 | 17 | 21 | 20 | 0 | Expand binder elimination, bit equality, and arithmetic bound suites |
 | 209 | 2026-12-31 | `de3738232` | 27 | 12 | 1 | 17 | 21 | 21 | 0 | Verify mixed Int/Real bound propagation by lowering to_real to the same numeric value |
+| 210 | 2026-12-31 | `861f3907d` | 27 | 12 | 1 | 17 | 21 | 20 | 0 | Expand the log bv, log eq2bit, and log fpa emitter suites without checker changes |
 
 <!-- lean-rules:end -->

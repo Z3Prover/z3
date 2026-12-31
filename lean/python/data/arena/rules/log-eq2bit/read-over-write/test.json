@@ -1,0 +1,5 @@
+{
+ "rule": "log eq2bit",
+ "description": "the array solver supplies an equality between the stored vector and the read, from which BV propagates a bit",
+ "expect": {}
+}

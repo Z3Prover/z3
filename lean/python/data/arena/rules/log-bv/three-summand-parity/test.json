@@ -1,0 +1,5 @@
+{
+ "rule": "log bv",
+ "description": "an explicit low bit of a three-summand addition is linked to the nested parity circuit",
+ "expect": {}
+}

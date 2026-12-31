@@ -4,9 +4,9 @@
 <rect width="100%" height="100%" fill="#111827"/>
 <g font-family="sans-serif">
 <text x="24" y="34" font-size="24" fill="#e5e7eb">Lean Arena: Z3 inference rules checked in Lean</text>
-<text x="24" y="62" font-size="15" fill="#e5e7eb">Round 209: 78 inference rules, 57 with a unit test; 317 unit tests, 281 aimed at their rule, 36 with an input shared by several rules.</text>
+<text x="24" y="62" font-size="15" fill="#e5e7eb">Round 210: 78 inference rules, 57 with a unit test; 344 unit tests, 308 aimed at their rule, 36 with an input shared by several rules.</text>
 <text x="24" y="84" font-size="15" fill="#e5e7eb">Rules on the scripts route: 27 accept, 12 partial, 1 fail, 17 unsupported, 21 no case.</text>
-<text x="24" y="106" font-size="15" fill="#e5e7eb">Rules on the verified checker: 21 accept, 1 partial, 4 unsupported, 10 no case.</text>
+<text x="24" y="106" font-size="15" fill="#e5e7eb">Rules on the verified checker: 20 accept, 2 partial, 4 unsupported, 10 no case.</text>
 <g data-rule="rule"><title>rule: 
 Group: 
 Scripts: ACCEPT; verified checker: PARTIAL
@@ -2455,7 +2455,7 @@ Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
     step (ForAll([x, y], Or(Not(x == y), Not(x == a), p(x, y)))) == (ForAll([x, y], Or(p(y, y), Not(y == a)))): unsupported, mutant unsupported
       quantified formulas: the Lean checker states quantifier-free formulas only</title><circle cx="988.1" cy="741.4" r="1.87" fill="#111827" fill-opacity="0"/><circle cx="988.1" cy="741.4" r="1.9" fill="#c084fc"/></g></a>
 <text x="24" y="806" font-size="17" fill="#e5e7eb">Clause log (sat.smt)</text>
-<text x="24" y="826" font-size="12" fill="#94a3b8">34 rules (24 tested), 100 tests (99 aimed); accept: scripts 16, verified 19/34</text>
+<text x="24" y="826" font-size="12" fill="#94a3b8">34 rules (24 tested), 127 tests (126 aimed); accept: scripts 16, verified 18/34</text>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-assume" target="_blank" aria-label="log assume: scripts ACCEPT, verified checker ACCEPT"><g data-rule="log assume"><title>log assume: an input clause, implied by an assertion
 Group: Clause log (sat.smt)
 Scripts: ACCEPT; verified checker: ACCEPT
@@ -3989,13 +3989,57 @@ Route: verified checker (z3check): UNSUPPORTED
   Bool, wide: UNSUPPORTED
     step (infer $36): unsupported, mutant unsupported
       the entry lists no literals: Z3 writes the clause of log inst inside its hint</title><circle cx="501.5" cy="924.0" r="3.50" fill="#111827" fill-opacity="0"/><circle cx="501.5" cy="924.0" r="1.9" fill="#c084fc"/></g></a>
-<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bv" target="_blank" aria-label="log bv: scripts UNSUPPORTED, verified checker ACCEPT"><g data-rule="log bv"><title>log bv: a bit-vector lemma without a named hint
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bv" target="_blank" aria-label="log bv: scripts UNSUPPORTED, verified checker PARTIAL"><g data-rule="log bv"><title>log bv: a bit-vector lemma without a named hint
 Group: Clause log (sat.smt)
-Scripts: UNSUPPORTED; verified checker: ACCEPT
+Scripts: UNSUPPORTED; verified checker: PARTIAL
 Classes of its steps (scripts / verified, steps):
-  Bool, ternary: UNSUPPORTED / ACCEPT, 2
+  Bool, binary: UNSUPPORTED / UNSUPPORTED, 12
+  Bool, ternary: UNSUPPORTED / PARTIAL, 4
+  Bool, unit: UNSUPPORTED / UNSUPPORTED, 3
+  Int, unit: UNSUPPORTED / UNSUPPORTED, 2
 Unit tests (scripts / verified):
-  log-bv/one-bit-slices: UNSUPPORTED / ACCEPT</title><rect x="528.0" y="905.0" width="84" height="62" fill="#111827" fill-opacity="0"/><path d="M570.0 913.0a11 11 0 0 0 0 22 Z" fill="#c084fc"/><path d="M570.0 913.0a11 11 0 0 1 0 22 Z" fill="#34d399"/><circle cx="570.0" cy="924.0" r="11" fill="none" stroke="#94a3b8" stroke-width="0.6"/><line x1="570.0" y1="913.0" x2="570.0" y2="935.0" stroke="#111827" stroke-width="0.8"/><text x="570.0" y="949.0" font-size="10" text-anchor="middle" fill="#e5e7eb">bv</text></g></a>
+  log-bv/addition-carry-output: UNSUPPORTED / UNSUPPORTED
+  log-bv/complement-bit-alias: UNSUPPORTED / UNSUPPORTED
+  log-bv/int-to-bv-parity: UNSUPPORTED / UNSUPPORTED
+  log-bv/one-bit-slices: UNSUPPORTED / ACCEPT
+  log-bv/signed-order: UNSUPPORTED / UNSUPPORTED
+  log-bv/three-summand-parity: UNSUPPORTED / UNSUPPORTED
+  log-bv/unsigned-multiply-overflow: UNSUPPORTED / UNSUPPORTED
+  log-bv/unsigned-order: UNSUPPORTED / UNSUPPORTED
+  log-bv/unsigned-remainder-bound: UNSUPPORTED / UNSUPPORTED
+  log-bv/unsigned-vector-to-int: UNSUPPORTED / UNSUPPORTED</title><rect x="528.0" y="905.0" width="84" height="62" fill="#111827" fill-opacity="0"/><path d="M570.0 913.0a11 11 0 0 0 0 22 Z" fill="#c084fc"/><path d="M570.0 913.0a11 11 0 0 1 0 22 Z" fill="#fb923c"/><circle cx="570.0" cy="924.0" r="11" fill="none" stroke="#94a3b8" stroke-width="0.6"/><line x1="570.0" y1="913.0" x2="570.0" y2="935.0" stroke="#111827" stroke-width="0.8"/><text x="570.0" y="949.0" font-size="10" text-anchor="middle" fill="#e5e7eb">bv</text></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bv/addition-carry-output" target="_blank" aria-label="log-bv/addition-carry-output, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="log-bv/addition-carry-output scripts"><title>Unit test log-bv/addition-carry-output (rule log bv)
+Input: lean/python/data/arena/rules/log-bv/addition-carry-output/input.smt2
+Exercises: the high sum-bit alias contains a carry forced by the low two bits
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  Bool, binary: UNSUPPORTED
+    step Or((bit2bool(x) == bit2bool(y)) == Or(And(bit2bool(x), bit2bool(y)), And(bit2bool(x), And(bit2bool(x), bit2boo: unsupported, mutant rejected
+      unsupported sort: BitVec(1)
+    step Or((bit2bool(x) == bit2bool(y)) == Or(And(bit2bool(x), bit2bool(y)), And(bit2bool(x), And(bit2bool(x), bit2boo: unsupported, mutant rejected
+      unsupported sort: BitVec(1)
+  Bool, ternary: UNSUPPORTED
+    step Or(bit2bool(x), bit2bool(y), Extract(2, 2, x) == Extract(2, 2, y)): unsupported, mutant rejected
+      unsupported sort: BitVec(1)
+    step Or(Not(bit2bool(x)), bit2bool(y), Not(Extract(2, 2, x) == Extract(2, 2, y))): unsupported, mutant rejected
+      unsupported sort: BitVec(1)</title><circle cx="567.6" cy="908.7" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="567.6" cy="908.7" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bv/complement-bit-alias" target="_blank" aria-label="log-bv/complement-bit-alias, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="log-bv/complement-bit-alias scripts"><title>Unit test log-bv/complement-bit-alias (rule log bv)
+Input: lean/python/data/arena/rules/log-bv/complement-bit-alias/input.smt2
+Exercises: bit2bool of a complemented vector aliases the negated bit already installed by bit blasting
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  Bool, binary: UNSUPPORTED
+    step Or(Not(bit2bool(x)), Not(bit2bool(~x))): unsupported, mutant skipped
+      unsupported propositional operator: bit2bool
+    step Or(Not(Not(bit2bool(x))), bit2bool(~x)): unsupported, mutant rejected
+      unsupported propositional operator: bit2bool</title><circle cx="563.0" cy="910.2" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="563.0" cy="910.2" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bv/int-to-bv-parity" target="_blank" aria-label="log-bv/int-to-bv-parity, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="log-bv/int-to-bv-parity scripts"><title>Unit test log-bv/int-to-bv-parity (rule log bv)
+Input: lean/python/data/arena/rules/log-bv/int-to-bv-parity/input.smt2
+Exercises: a parity contradiction triggers the integer-to-vector bridge; the sampled units give its weighted sum and modular reduction, not its per-bit definitions
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  Int, unit: UNSUPPORTED
+    step BV2Int(int_to_bv(n)) == If(bit2bool(int_to_bv(n)), 1, 0) + If(bit2bool(int_to_bv(n)), 2, 0): unsupported, mutant rejected
+      unsupported propositional operator: bit2bool
+    step BV2Int(int_to_bv(n)) == n%4: unsupported, mutant rejected
+      unsupported arithmetic operator: ubv_to_int</title><circle cx="559.0" cy="913.0" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="559.0" cy="913.0" r="1.9" fill="#c084fc"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bv/one-bit-slices" target="_blank" aria-label="log-bv/one-bit-slices, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="log-bv/one-bit-slices scripts"><title>Unit test log-bv/one-bit-slices (rule log bv)
 Input: lean/python/data/arena/rules/log-bv/one-bit-slices/input.smt2
 Exercises: equal 1-bit slices of two 1-bit vectors that an uninterpreted function separates
@@ -4004,14 +4048,152 @@ Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
     step Or(bit2bool(a), bit2bool(b), a == b): unsupported, mutant rejected
       unsupported sort: BitVec(1)
     step Or(Not(bit2bool(a)), bit2bool(b), Not(a == b)): unsupported, mutant rejected
-      unsupported sort: BitVec(1)</title><circle cx="554.5" cy="924.0" r="3.50" fill="#111827" fill-opacity="0"/><circle cx="554.5" cy="924.0" r="1.9" fill="#c084fc"/></g></a>
+      unsupported sort: BitVec(1)</title><circle cx="556.2" cy="917.0" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="556.2" cy="917.0" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bv/signed-order" target="_blank" aria-label="log-bv/signed-order, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="log-bv/signed-order scripts"><title>Unit test log-bv/signed-order (rule log bv)
+Input: lean/python/data/arena/rules/log-bv/signed-order/input.smt2
+Exercises: signed comparator definitions relate the sign bits to a reversed strict bound
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  Bool, binary: UNSUPPORTED
+    step Or(x &lt;= y, Not(Or(And(Not(bit2bool(y)), bit2bool(x)), And(Not(bit2bool(y)), Or(And(Not(bit2bool(x)), bit2bool(: unsupported, mutant rejected
+      unsupported propositional operator: bit2bool
+    step Or(Not(x &lt;= y), Or(And(Not(bit2bool(y)), bit2bool(x)), And(Not(bit2bool(y)), Or(And(Not(bit2bool(x)), bit2bool: unsupported, mutant rejected
+      unsupported propositional operator: bit2bool</title><circle cx="554.7" cy="921.6" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="554.7" cy="921.6" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bv/three-summand-parity" target="_blank" aria-label="log-bv/three-summand-parity, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="log-bv/three-summand-parity scripts"><title>Unit test log-bv/three-summand-parity (rule log bv)
+Input: lean/python/data/arena/rules/log-bv/three-summand-parity/input.smt2
+Exercises: an explicit low bit of a three-summand addition is linked to the nested parity circuit
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  Bool, unit: UNSUPPORTED
+    step bit2bool(x + y + z): unsupported, mutant rejected
+      unsupported propositional operator: bit2bool</title><circle cx="554.7" cy="926.4" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="554.7" cy="926.4" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bv/unsigned-multiply-overflow" target="_blank" aria-label="log-bv/unsigned-multiply-overflow, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="log-bv/unsigned-multiply-overflow scripts"><title>Unit test log-bv/unsigned-multiply-overflow (rule log bv)
+Input: lean/python/data/arena/rules/log-bv/unsigned-multiply-overflow/input.smt2
+Exercises: the primitive unsigned multiply no-overflow predicate is defined by its bit circuit
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  Bool, binary: UNSUPPORTED
+    step Or(bvumul_noovfl(x, y), Not(Not(Or(If(bit2bool(x), If(bit2bool(x), If(bit2bool(x), And(Not(bit2bool(y)), Or(bi: unsupported, mutant rejected
+      unsupported propositional operator: bit2bool
+    step Or(Not(bvumul_noovfl(x, y)), Not(Or(If(bit2bool(x), If(bit2bool(x), If(bit2bool(x), And(Not(bit2bool(y)), Or(b: unsupported, mutant rejected
+      unsupported propositional operator: bit2bool</title><circle cx="556.2" cy="931.0" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="556.2" cy="931.0" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bv/unsigned-order" target="_blank" aria-label="log-bv/unsigned-order, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="log-bv/unsigned-order scripts"><title>Unit test log-bv/unsigned-order (rule log bv)
+Input: lean/python/data/arena/rules/log-bv/unsigned-order/input.smt2
+Exercises: unsigned comparator definitions for a non-strict bound and a reversed strict bound
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  Bool, binary: UNSUPPORTED
+    step Or(ULE(x, y), Not(Or(And(Not(bit2bool(x)), bit2bool(y)), And(Not(bit2bool(x)), Or(And(Not(bit2bool(x)), bit2bo: unsupported, mutant rejected
+      unsupported propositional operator: bit2bool
+    step Or(Not(ULE(x, y)), Or(And(Not(bit2bool(x)), bit2bool(y)), And(Not(bit2bool(x)), Or(And(Not(bit2bool(x)), bit2b: unsupported, mutant rejected
+      unsupported propositional operator: bit2bool</title><circle cx="559.0" cy="935.0" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="559.0" cy="935.0" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bv/unsigned-remainder-bound" target="_blank" aria-label="log-bv/unsigned-remainder-bound, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="log-bv/unsigned-remainder-bound scripts"><title>Unit test log-bv/unsigned-remainder-bound (rule log bv)
+Input: lean/python/data/arena/rules/log-bv/unsigned-remainder-bound/input.smt2
+Exercises: the unsigned remainder magnitude axiom rules out reaching a nonzero symbolic divisor
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  Bool, binary: UNSUPPORTED
+    step Or(ULE(y, bvurem_i(x, y)), Not(Or(And(Not(bit2bool(y)), If(Or(And(Not(bit2bool(y)), If(Or(And(Not(bit2bool(y)): unsupported, mutant rejected
+      unsupported propositional operator: bit2bool
+    step Or(Not(ULE(y, bvurem_i(x, y))), Or(And(Not(bit2bool(y)), If(Or(And(Not(bit2bool(y)), If(Or(And(Not(bit2bool(y): unsupported, mutant rejected
+      unsupported propositional operator: bit2bool
+  Bool, unit: UNSUPPORTED
+    step Not(ULE(y, bvurem_i(x, y))): unsupported, mutant rejected
+      unsupported propositional operator: bvule</title><circle cx="563.0" cy="937.8" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="563.0" cy="937.8" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bv/unsigned-vector-to-int" target="_blank" aria-label="log-bv/unsigned-vector-to-int, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="log-bv/unsigned-vector-to-int scripts"><title>Unit test log-bv/unsigned-vector-to-int (rule log bv)
+Input: lean/python/data/arena/rules/log-bv/unsigned-vector-to-int/input.smt2
+Exercises: the unsigned vector-to-integer axiom sums the three weighted input bits
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  Bool, unit: UNSUPPORTED
+    step BV2Int(x) == If(bit2bool(x), 1, 0) + If(bit2bool(x), 2, 0) + If(bit2bool(x), 4, 0): unsupported, mutant rejected
+      unsupported propositional operator: bit2bool</title><circle cx="567.6" cy="939.3" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="567.6" cy="939.3" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bv/addition-carry-output" target="_blank" aria-label="log-bv/addition-carry-output, verified checker (z3check): UNSUPPORTED"><g data-rule="log-bv/addition-carry-output verified"><title>Unit test log-bv/addition-carry-output (rule log bv)
+Input: lean/python/data/arena/rules/log-bv/addition-carry-output/input.smt2
+Exercises: the high sum-bit alias contains a carry forced by the low two bits
+Route: verified checker (z3check): UNSUPPORTED
+  Bool, binary: UNSUPPORTED
+    step Or((bit2bool(x) == bit2bool(y)) == Or(And(bit2bool(x), bit2bool(y)), And(bit2bool(x), And(bit2bool(x), bit2boo: unsupported, mutant rejected
+      unsupported sort: BitVec(3)
+    step Or((bit2bool(x) == bit2bool(y)) == Or(And(bit2bool(x), bit2bool(y)), And(bit2bool(x), And(bit2bool(x), bit2boo: unsupported, mutant rejected
+      unsupported sort: BitVec(3)
+  Bool, ternary: UNSUPPORTED
+    step Or(bit2bool(x), bit2bool(y), Extract(2, 2, x) == Extract(2, 2, y)): unsupported, mutant rejected
+      unsupported sort: BitVec(3)
+    step Or(Not(bit2bool(x)), bit2bool(y), Not(Extract(2, 2, x) == Extract(2, 2, y))): unsupported, mutant rejected
+      unsupported sort: BitVec(3)</title><circle cx="572.4" cy="908.7" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="572.4" cy="908.7" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bv/complement-bit-alias" target="_blank" aria-label="log-bv/complement-bit-alias, verified checker (z3check): UNSUPPORTED"><g data-rule="log-bv/complement-bit-alias verified"><title>Unit test log-bv/complement-bit-alias (rule log bv)
+Input: lean/python/data/arena/rules/log-bv/complement-bit-alias/input.smt2
+Exercises: bit2bool of a complemented vector aliases the negated bit already installed by bit blasting
+Route: verified checker (z3check): UNSUPPORTED
+  Bool, binary: UNSUPPORTED
+    step Or(Not(bit2bool(x)), Not(bit2bool(~x))): unsupported, mutant skipped
+      unsupported sort: BitVec(3)
+    step Or(Not(Not(bit2bool(x))), bit2bool(~x)): unsupported, mutant rejected
+      unsupported sort: BitVec(3)</title><circle cx="577.0" cy="910.2" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="577.0" cy="910.2" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bv/int-to-bv-parity" target="_blank" aria-label="log-bv/int-to-bv-parity, verified checker (z3check): UNSUPPORTED"><g data-rule="log-bv/int-to-bv-parity verified"><title>Unit test log-bv/int-to-bv-parity (rule log bv)
+Input: lean/python/data/arena/rules/log-bv/int-to-bv-parity/input.smt2
+Exercises: a parity contradiction triggers the integer-to-vector bridge; the sampled units give its weighted sum and modular reduction, not its per-bit definitions
+Route: verified checker (z3check): UNSUPPORTED
+  Int, unit: UNSUPPORTED
+    step BV2Int(int_to_bv(n)) == If(bit2bool(int_to_bv(n)), 1, 0) + If(bit2bool(int_to_bv(n)), 2, 0): unsupported, mutant rejected
+      unsupported operator: int_to_bv
+    step BV2Int(int_to_bv(n)) == n%4: unsupported, mutant rejected
+      unsupported operator: int_to_bv</title><circle cx="581.0" cy="913.0" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="581.0" cy="913.0" r="1.9" fill="#c084fc"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bv/one-bit-slices" target="_blank" aria-label="log-bv/one-bit-slices, verified checker (z3check): ACCEPT"><g data-rule="log-bv/one-bit-slices verified"><title>Unit test log-bv/one-bit-slices (rule log bv)
 Input: lean/python/data/arena/rules/log-bv/one-bit-slices/input.smt2
 Exercises: equal 1-bit slices of two 1-bit vectors that an uninterpreted function separates
 Route: verified checker (z3check): ACCEPT
   Bool, ternary: ACCEPT (expects ACCEPT)
     step Or(bit2bool(a), bit2bool(b), a == b): accepted, mutant rejected
-    step Or(Not(bit2bool(a)), bit2bool(b), Not(a == b)): accepted, mutant rejected</title><circle cx="585.5" cy="924.0" r="3.50" fill="#111827" fill-opacity="0"/><circle cx="585.5" cy="924.0" r="1.9" fill="#34d399"/></g></a>
+    step Or(Not(bit2bool(a)), bit2bool(b), Not(a == b)): accepted, mutant rejected</title><circle cx="583.8" cy="917.0" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="583.8" cy="917.0" r="1.9" fill="#34d399"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bv/signed-order" target="_blank" aria-label="log-bv/signed-order, verified checker (z3check): UNSUPPORTED"><g data-rule="log-bv/signed-order verified"><title>Unit test log-bv/signed-order (rule log bv)
+Input: lean/python/data/arena/rules/log-bv/signed-order/input.smt2
+Exercises: signed comparator definitions relate the sign bits to a reversed strict bound
+Route: verified checker (z3check): UNSUPPORTED
+  Bool, binary: UNSUPPORTED
+    step Or(x &lt;= y, Not(Or(And(Not(bit2bool(y)), bit2bool(x)), And(Not(bit2bool(y)), Or(And(Not(bit2bool(x)), bit2bool(: unsupported, mutant rejected
+      unsupported sort: BitVec(3)
+    step Or(Not(x &lt;= y), Or(And(Not(bit2bool(y)), bit2bool(x)), And(Not(bit2bool(y)), Or(And(Not(bit2bool(x)), bit2bool: unsupported, mutant rejected
+      unsupported sort: BitVec(3)</title><circle cx="585.3" cy="921.6" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="585.3" cy="921.6" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bv/three-summand-parity" target="_blank" aria-label="log-bv/three-summand-parity, verified checker (z3check): UNSUPPORTED"><g data-rule="log-bv/three-summand-parity verified"><title>Unit test log-bv/three-summand-parity (rule log bv)
+Input: lean/python/data/arena/rules/log-bv/three-summand-parity/input.smt2
+Exercises: an explicit low bit of a three-summand addition is linked to the nested parity circuit
+Route: verified checker (z3check): UNSUPPORTED
+  Bool, unit: UNSUPPORTED
+    step bit2bool(x + y + z): unsupported, mutant rejected
+      unsupported sort: BitVec(3)</title><circle cx="585.3" cy="926.4" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="585.3" cy="926.4" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bv/unsigned-multiply-overflow" target="_blank" aria-label="log-bv/unsigned-multiply-overflow, verified checker (z3check): UNSUPPORTED"><g data-rule="log-bv/unsigned-multiply-overflow verified"><title>Unit test log-bv/unsigned-multiply-overflow (rule log bv)
+Input: lean/python/data/arena/rules/log-bv/unsigned-multiply-overflow/input.smt2
+Exercises: the primitive unsigned multiply no-overflow predicate is defined by its bit circuit
+Route: verified checker (z3check): UNSUPPORTED
+  Bool, binary: UNSUPPORTED
+    step Or(bvumul_noovfl(x, y), Not(Not(Or(If(bit2bool(x), If(bit2bool(x), If(bit2bool(x), And(Not(bit2bool(y)), Or(bi: unsupported, mutant rejected
+      unsupported sort: BitVec(3)
+    step Or(Not(bvumul_noovfl(x, y)), Not(Or(If(bit2bool(x), If(bit2bool(x), If(bit2bool(x), And(Not(bit2bool(y)), Or(b: unsupported, mutant rejected
+      unsupported sort: BitVec(3)</title><circle cx="583.8" cy="931.0" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="583.8" cy="931.0" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bv/unsigned-order" target="_blank" aria-label="log-bv/unsigned-order, verified checker (z3check): UNSUPPORTED"><g data-rule="log-bv/unsigned-order verified"><title>Unit test log-bv/unsigned-order (rule log bv)
+Input: lean/python/data/arena/rules/log-bv/unsigned-order/input.smt2
+Exercises: unsigned comparator definitions for a non-strict bound and a reversed strict bound
+Route: verified checker (z3check): UNSUPPORTED
+  Bool, binary: UNSUPPORTED
+    step Or(ULE(x, y), Not(Or(And(Not(bit2bool(x)), bit2bool(y)), And(Not(bit2bool(x)), Or(And(Not(bit2bool(x)), bit2bo: unsupported, mutant rejected
+      unsupported sort: BitVec(3)
+    step Or(Not(ULE(x, y)), Or(And(Not(bit2bool(x)), bit2bool(y)), And(Not(bit2bool(x)), Or(And(Not(bit2bool(x)), bit2b: unsupported, mutant rejected
+      unsupported sort: BitVec(3)</title><circle cx="581.0" cy="935.0" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="581.0" cy="935.0" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bv/unsigned-remainder-bound" target="_blank" aria-label="log-bv/unsigned-remainder-bound, verified checker (z3check): UNSUPPORTED"><g data-rule="log-bv/unsigned-remainder-bound verified"><title>Unit test log-bv/unsigned-remainder-bound (rule log bv)
+Input: lean/python/data/arena/rules/log-bv/unsigned-remainder-bound/input.smt2
+Exercises: the unsigned remainder magnitude axiom rules out reaching a nonzero symbolic divisor
+Route: verified checker (z3check): UNSUPPORTED
+  Bool, binary: UNSUPPORTED
+    step Or(ULE(y, bvurem_i(x, y)), Not(Or(And(Not(bit2bool(y)), If(Or(And(Not(bit2bool(y)), If(Or(And(Not(bit2bool(y)): unsupported, mutant rejected
+      unsupported sort: BitVec(3)
+    step Or(Not(ULE(y, bvurem_i(x, y))), Or(And(Not(bit2bool(y)), If(Or(And(Not(bit2bool(y)), If(Or(And(Not(bit2bool(y): unsupported, mutant rejected
+      unsupported sort: BitVec(3)
+  Bool, unit: UNSUPPORTED
+    step Not(ULE(y, bvurem_i(x, y))): unsupported, mutant rejected
+      unsupported sort: BitVec(3)</title><circle cx="577.0" cy="937.8" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="577.0" cy="937.8" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bv/unsigned-vector-to-int" target="_blank" aria-label="log-bv/unsigned-vector-to-int, verified checker (z3check): UNSUPPORTED"><g data-rule="log-bv/unsigned-vector-to-int verified"><title>Unit test log-bv/unsigned-vector-to-int (rule log bv)
+Input: lean/python/data/arena/rules/log-bv/unsigned-vector-to-int/input.smt2
+Exercises: the unsigned vector-to-integer axiom sums the three weighted input bits
+Route: verified checker (z3check): UNSUPPORTED
+  Bool, unit: UNSUPPORTED
+    step BV2Int(x) == If(bit2bool(x), 1, 0) + If(bit2bool(x), 2, 0) + If(bit2bool(x), 4, 0): unsupported, mutant rejected
+      unsupported sort: BitVec(3)</title><circle cx="572.4" cy="939.3" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="572.4" cy="939.3" r="1.9" fill="#c084fc"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bit2eq" target="_blank" aria-label="log bit2eq: scripts UNSUPPORTED, verified checker PARTIAL"><g data-rule="log bit2eq"><title>log bit2eq: equal bits give equal bit-vectors
 Group: Clause log (sat.smt)
 Scripts: UNSUPPORTED; verified checker: PARTIAL
@@ -4235,9 +4417,60 @@ No unit test makes Z3 use this rule yet: add one to lean/python/data/arena/rules
 Group: Clause log (sat.smt)
 Scripts: UNSUPPORTED; verified checker: UNSUPPORTED
 Classes of its steps (scripts / verified, steps):
-  Bool, ternary: UNSUPPORTED / UNSUPPORTED, 2
+  Bool, ternary: UNSUPPORTED / UNSUPPORTED, 15
+  Int, ternary: UNSUPPORTED / UNSUPPORTED, 1
 Unit tests (scripts / verified):
-  log-eq2bit/overlapping-slices: UNSUPPORTED / UNSUPPORTED</title><rect x="780.0" y="905.0" width="84" height="62" fill="#111827" fill-opacity="0"/><path d="M822.0 913.0a11 11 0 0 0 0 22 Z" fill="#c084fc"/><path d="M822.0 913.0a11 11 0 0 1 0 22 Z" fill="#c084fc"/><circle cx="822.0" cy="924.0" r="11" fill="none" stroke="#94a3b8" stroke-width="0.6"/><line x1="822.0" y1="913.0" x2="822.0" y2="935.0" stroke="#111827" stroke-width="0.8"/><text x="822.0" y="949.0" font-size="10" text-anchor="middle" fill="#e5e7eb">eq2bit</text></g></a>
+  log-eq2bit/and-output-bit: UNSUPPORTED / UNSUPPORTED
+  log-eq2bit/complemented-operand: UNSUPPORTED / UNSUPPORTED
+  log-eq2bit/increment-carry: UNSUPPORTED / UNSUPPORTED
+  log-eq2bit/negated-summand: UNSUPPORTED / UNSUPPORTED
+  log-eq2bit/or-output-bit: UNSUPPORTED / UNSUPPORTED
+  log-eq2bit/overlapping-slices: UNSUPPORTED / UNSUPPORTED
+  log-eq2bit/read-over-write: UNSUPPORTED / UNSUPPORTED
+  log-eq2bit/repeated-sign-bit: UNSUPPORTED / UNSUPPORTED
+  log-eq2bit/shifted-bit-index: UNSUPPORTED / UNSUPPORTED
+  log-eq2bit/xor-output-bit: UNSUPPORTED / UNSUPPORTED</title><rect x="780.0" y="905.0" width="84" height="62" fill="#111827" fill-opacity="0"/><path d="M822.0 913.0a11 11 0 0 0 0 22 Z" fill="#c084fc"/><path d="M822.0 913.0a11 11 0 0 1 0 22 Z" fill="#c084fc"/><circle cx="822.0" cy="924.0" r="11" fill="none" stroke="#94a3b8" stroke-width="0.6"/><line x1="822.0" y1="913.0" x2="822.0" y2="935.0" stroke="#111827" stroke-width="0.8"/><text x="822.0" y="949.0" font-size="10" text-anchor="middle" fill="#e5e7eb">eq2bit</text></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-eq2bit/and-output-bit" target="_blank" aria-label="log-eq2bit/and-output-bit, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="log-eq2bit/and-output-bit scripts"><title>Unit test log-eq2bit/and-output-bit (rule log eq2bit)
+Input: lean/python/data/arena/rules/log-eq2bit/and-output-bit/input.smt2
+Exercises: a false conjunction output, lowered through De Morgan, conflicts with a true bit of the equal vector
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  Bool, ternary: UNSUPPORTED
+    step Or(Not(Or(Not(bit2bool(x)), Not(bit2bool(y)))), Not(bit2bool(y)), Not(~(~x | ~y) == y)): unsupported, mutant skipped
+      unsupported sort: BitVec(3)</title><circle cx="819.6" cy="908.7" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="819.6" cy="908.7" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-eq2bit/complemented-operand" target="_blank" aria-label="log-eq2bit/complemented-operand, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="log-eq2bit/complemented-operand scripts"><title>Unit test log-eq2bit/complemented-operand (rule log eq2bit)
+Input: lean/python/data/arena/rules/log-eq2bit/complemented-operand/input.smt2
+Exercises: a vector equality transfers a complemented bit literal to the other operand
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  Bool, ternary: UNSUPPORTED
+    step Or(bit2bool(y), Not(Not(bit2bool(x))), Not(y == ~x)): unsupported, mutant skipped
+      unsupported sort: BitVec(3)
+    step Or(Not(bit2bool(y)), Not(bit2bool(x)), Not(y == ~x)): unsupported, mutant skipped
+      unsupported sort: BitVec(3)</title><circle cx="815.0" cy="910.2" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="815.0" cy="910.2" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-eq2bit/increment-carry" target="_blank" aria-label="log-eq2bit/increment-carry, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="log-eq2bit/increment-carry scripts"><title>Unit test log-eq2bit/increment-carry (rule log eq2bit)
+Input: lean/python/data/arena/rules/log-eq2bit/increment-carry/input.smt2
+Exercises: the bit transferred across an increment equality depends on the carry from the low bit
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  Bool, ternary: UNSUPPORTED
+    step Or(Not(bit2bool(x)), Not(bit2bool(y)), Not(x == 7 + y)): unsupported, mutant skipped
+      unsupported sort: BitVec(3)
+    step Or(Not(bit2bool(x)), bit2bool(y) == bit2bool(y), Not(x == 7 + y)): unsupported, mutant skipped
+      unsupported sort: BitVec(3)</title><circle cx="811.0" cy="913.0" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="811.0" cy="913.0" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-eq2bit/negated-summand" target="_blank" aria-label="log-eq2bit/negated-summand, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="log-eq2bit/negated-summand scripts"><title>Unit test log-eq2bit/negated-summand (rule log eq2bit)
+Input: lean/python/data/arena/rules/log-eq2bit/negated-summand/input.smt2
+Exercises: zero sum induces equality to a negated summand, transferring fixed bits through a two-bit carry into the high bit
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  Bool, ternary: UNSUPPORTED
+    step Or(bit2bool(x), Not(bit2bool(y) == And(Not(bit2bool(y)), Not(bit2bool(y)))), Not(x == 7*y)): unsupported, mutant skipped
+      unsupported sort: BitVec(3)
+    step Or(Not(bit2bool(y)), bit2bool(x), Not(7*y == x)): unsupported, mutant skipped
+      unsupported sort: BitVec(3)</title><circle cx="808.2" cy="917.0" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="808.2" cy="917.0" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-eq2bit/or-output-bit" target="_blank" aria-label="log-eq2bit/or-output-bit, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="log-eq2bit/or-output-bit scripts"><title>Unit test log-eq2bit/or-output-bit (rule log eq2bit)
+Input: lean/python/data/arena/rules/log-eq2bit/or-output-bit/input.smt2
+Exercises: a true disjunction output transfers to a false bit of the equal vector
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  Bool, ternary: UNSUPPORTED
+    step Or(Not(Or(bit2bool(x), bit2bool(y))), bit2bool(y), Not(x | y == y)): unsupported, mutant skipped
+      unsupported sort: BitVec(3)</title><circle cx="806.7" cy="921.6" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="806.7" cy="921.6" r="1.9" fill="#c084fc"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-eq2bit/overlapping-slices" target="_blank" aria-label="log-eq2bit/overlapping-slices, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="log-eq2bit/overlapping-slices scripts"><title>Unit test log-eq2bit/overlapping-slices (rule log eq2bit)
 Input: lean/python/data/arena/rules/log-eq2bit/overlapping-slices/input.smt2
 Exercises: an equality of 2-bit slices contradicts a disequality of one of their bits
@@ -4246,7 +4479,80 @@ Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
     step Or(bit2bool(b), Not(bit2bool(a)), Not(Extract(2, 1, b) == Extract(2, 1, a))): unsupported, mutant skipped
       unsupported sort: BitVec(2)
     step Or(Not(bit2bool(b)), bit2bool(a), Not(Extract(2, 1, b) == Extract(2, 1, a))): unsupported, mutant skipped
-      unsupported sort: BitVec(2)</title><circle cx="806.5" cy="924.0" r="3.50" fill="#111827" fill-opacity="0"/><circle cx="806.5" cy="924.0" r="1.9" fill="#c084fc"/></g></a>
+      unsupported sort: BitVec(2)</title><circle cx="806.7" cy="926.4" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="806.7" cy="926.4" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-eq2bit/read-over-write" target="_blank" aria-label="log-eq2bit/read-over-write, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="log-eq2bit/read-over-write scripts"><title>Unit test log-eq2bit/read-over-write (rule log eq2bit)
+Input: lean/python/data/arena/rules/log-eq2bit/read-over-write/input.smt2
+Exercises: the array solver supplies an equality between the stored vector and the read, from which BV propagates a bit
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  Int, ternary: UNSUPPORTED
+    step Or(bit2bool(y), Not(bit2bool(Store(a, i, y)[i])), Not(y == Store(a, i, y)[i])): unsupported, mutant skipped
+      unsupported sort: BitVec(3)</title><circle cx="808.2" cy="931.0" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="808.2" cy="931.0" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-eq2bit/repeated-sign-bit" target="_blank" aria-label="log-eq2bit/repeated-sign-bit, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="log-eq2bit/repeated-sign-bit scripts"><title>Unit test log-eq2bit/repeated-sign-bit (rule log eq2bit)
+Input: lean/python/data/arena/rules/log-eq2bit/repeated-sign-bit/input.smt2
+Exercises: the same sign bit propagates into two different positions of the equal sign-extended vector
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  Bool, ternary: UNSUPPORTED
+    step Or(Not(bit2bool(z)), bit2bool(x), Not(z == Concat(Extract(2, 2, x), Extract(2, 2, x), x))): unsupported, mutant skipped
+      unsupported sort: BitVec(5)
+    step Or(bit2bool(z), Not(bit2bool(x)), Not(z == Concat(Extract(2, 2, x), Extract(2, 2, x), x))): unsupported, mutant skipped
+      unsupported sort: BitVec(5)</title><circle cx="811.0" cy="935.0" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="811.0" cy="935.0" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-eq2bit/shifted-bit-index" target="_blank" aria-label="log-eq2bit/shifted-bit-index, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="log-eq2bit/shifted-bit-index scripts"><title>Unit test log-eq2bit/shifted-bit-index (rule log eq2bit)
+Input: lean/python/data/arena/rules/log-eq2bit/shifted-bit-index/input.smt2
+Exercises: a zero-filled left-shift result relates input bit zero to output bit one
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  Bool, ternary: UNSUPPORTED
+    step Or(Not(bit2bool(x)), bit2bool(y), Not(Concat(Extract(1, 0, x), 0) == y)): unsupported, mutant skipped
+      unsupported sort: BitVec(3)</title><circle cx="815.0" cy="937.8" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="815.0" cy="937.8" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-eq2bit/xor-output-bit" target="_blank" aria-label="log-eq2bit/xor-output-bit, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="log-eq2bit/xor-output-bit scripts"><title>Unit test log-eq2bit/xor-output-bit (rule log eq2bit)
+Input: lean/python/data/arena/rules/log-eq2bit/xor-output-bit/input.smt2
+Exercises: the propagated agreement relates an XOR gate output to one of its input bits
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  Bool, ternary: UNSUPPORTED
+    step Or(Not(bit2bool(x) == bit2bool(y)), Not(bit2bool(y)), Not(x ^ y == y)): unsupported, mutant skipped
+      unsupported sort: BitVec(3)
+    step Or(Not(Not(bit2bool(x) == bit2bool(y))), bit2bool(y), Not(x ^ y == y)): unsupported, mutant skipped
+      unsupported sort: BitVec(3)</title><circle cx="819.6" cy="939.3" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="819.6" cy="939.3" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-eq2bit/and-output-bit" target="_blank" aria-label="log-eq2bit/and-output-bit, verified checker (z3check): UNSUPPORTED"><g data-rule="log-eq2bit/and-output-bit verified"><title>Unit test log-eq2bit/and-output-bit (rule log eq2bit)
+Input: lean/python/data/arena/rules/log-eq2bit/and-output-bit/input.smt2
+Exercises: a false conjunction output, lowered through De Morgan, conflicts with a true bit of the equal vector
+Route: verified checker (z3check): UNSUPPORTED
+  Bool, ternary: UNSUPPORTED
+    step Or(Not(Or(Not(bit2bool(x)), Not(bit2bool(y)))), Not(bit2bool(y)), Not(~(~x | ~y) == y)): unsupported, mutant skipped
+      unsupported sort: BitVec(3)</title><circle cx="824.4" cy="908.7" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="824.4" cy="908.7" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-eq2bit/complemented-operand" target="_blank" aria-label="log-eq2bit/complemented-operand, verified checker (z3check): UNSUPPORTED"><g data-rule="log-eq2bit/complemented-operand verified"><title>Unit test log-eq2bit/complemented-operand (rule log eq2bit)
+Input: lean/python/data/arena/rules/log-eq2bit/complemented-operand/input.smt2
+Exercises: a vector equality transfers a complemented bit literal to the other operand
+Route: verified checker (z3check): UNSUPPORTED
+  Bool, ternary: UNSUPPORTED
+    step Or(bit2bool(y), Not(Not(bit2bool(x))), Not(y == ~x)): unsupported, mutant skipped
+      unsupported sort: BitVec(3)
+    step Or(Not(bit2bool(y)), Not(bit2bool(x)), Not(y == ~x)): unsupported, mutant skipped
+      unsupported sort: BitVec(3)</title><circle cx="829.0" cy="910.2" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="829.0" cy="910.2" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-eq2bit/increment-carry" target="_blank" aria-label="log-eq2bit/increment-carry, verified checker (z3check): UNSUPPORTED"><g data-rule="log-eq2bit/increment-carry verified"><title>Unit test log-eq2bit/increment-carry (rule log eq2bit)
+Input: lean/python/data/arena/rules/log-eq2bit/increment-carry/input.smt2
+Exercises: the bit transferred across an increment equality depends on the carry from the low bit
+Route: verified checker (z3check): UNSUPPORTED
+  Bool, ternary: UNSUPPORTED
+    step Or(Not(bit2bool(x)), Not(bit2bool(y)), Not(x == 7 + y)): unsupported, mutant skipped
+      unsupported sort: BitVec(3)
+    step Or(Not(bit2bool(x)), bit2bool(y) == bit2bool(y), Not(x == 7 + y)): unsupported, mutant skipped
+      unsupported sort: BitVec(3)</title><circle cx="833.0" cy="913.0" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="833.0" cy="913.0" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-eq2bit/negated-summand" target="_blank" aria-label="log-eq2bit/negated-summand, verified checker (z3check): UNSUPPORTED"><g data-rule="log-eq2bit/negated-summand verified"><title>Unit test log-eq2bit/negated-summand (rule log eq2bit)
+Input: lean/python/data/arena/rules/log-eq2bit/negated-summand/input.smt2
+Exercises: zero sum induces equality to a negated summand, transferring fixed bits through a two-bit carry into the high bit
+Route: verified checker (z3check): UNSUPPORTED
+  Bool, ternary: UNSUPPORTED
+    step Or(bit2bool(x), Not(bit2bool(y) == And(Not(bit2bool(y)), Not(bit2bool(y)))), Not(x == 7*y)): unsupported, mutant skipped
+      unsupported sort: BitVec(3)
+    step Or(Not(bit2bool(y)), bit2bool(x), Not(7*y == x)): unsupported, mutant skipped
+      unsupported sort: BitVec(3)</title><circle cx="835.8" cy="917.0" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="835.8" cy="917.0" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-eq2bit/or-output-bit" target="_blank" aria-label="log-eq2bit/or-output-bit, verified checker (z3check): UNSUPPORTED"><g data-rule="log-eq2bit/or-output-bit verified"><title>Unit test log-eq2bit/or-output-bit (rule log eq2bit)
+Input: lean/python/data/arena/rules/log-eq2bit/or-output-bit/input.smt2
+Exercises: a true disjunction output transfers to a false bit of the equal vector
+Route: verified checker (z3check): UNSUPPORTED
+  Bool, ternary: UNSUPPORTED
+    step Or(Not(Or(bit2bool(x), bit2bool(y))), bit2bool(y), Not(x | y == y)): unsupported, mutant skipped
+      unsupported sort: BitVec(3)</title><circle cx="837.3" cy="921.6" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="837.3" cy="921.6" r="1.9" fill="#c084fc"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-eq2bit/overlapping-slices" target="_blank" aria-label="log-eq2bit/overlapping-slices, verified checker (z3check): UNSUPPORTED"><g data-rule="log-eq2bit/overlapping-slices verified"><title>Unit test log-eq2bit/overlapping-slices (rule log eq2bit)
 Input: lean/python/data/arena/rules/log-eq2bit/overlapping-slices/input.smt2
 Exercises: an equality of 2-bit slices contradicts a disequality of one of their bits
@@ -4255,7 +4561,39 @@ Route: verified checker (z3check): UNSUPPORTED
     step Or(bit2bool(b), Not(bit2bool(a)), Not(Extract(2, 1, b) == Extract(2, 1, a))): unsupported, mutant skipped
       unsupported sort: BitVec(3)
     step Or(Not(bit2bool(b)), bit2bool(a), Not(Extract(2, 1, b) == Extract(2, 1, a))): unsupported, mutant skipped
-      unsupported sort: BitVec(3)</title><circle cx="837.5" cy="924.0" r="3.50" fill="#111827" fill-opacity="0"/><circle cx="837.5" cy="924.0" r="1.9" fill="#c084fc"/></g></a>
+      unsupported sort: BitVec(3)</title><circle cx="837.3" cy="926.4" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="837.3" cy="926.4" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-eq2bit/read-over-write" target="_blank" aria-label="log-eq2bit/read-over-write, verified checker (z3check): UNSUPPORTED"><g data-rule="log-eq2bit/read-over-write verified"><title>Unit test log-eq2bit/read-over-write (rule log eq2bit)
+Input: lean/python/data/arena/rules/log-eq2bit/read-over-write/input.smt2
+Exercises: the array solver supplies an equality between the stored vector and the read, from which BV propagates a bit
+Route: verified checker (z3check): UNSUPPORTED
+  Int, ternary: UNSUPPORTED
+    step Or(bit2bool(y), Not(bit2bool(Store(a, i, y)[i])), Not(y == Store(a, i, y)[i])): unsupported, mutant skipped
+      unsupported sort: BitVec(3)</title><circle cx="835.8" cy="931.0" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="835.8" cy="931.0" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-eq2bit/repeated-sign-bit" target="_blank" aria-label="log-eq2bit/repeated-sign-bit, verified checker (z3check): UNSUPPORTED"><g data-rule="log-eq2bit/repeated-sign-bit verified"><title>Unit test log-eq2bit/repeated-sign-bit (rule log eq2bit)
+Input: lean/python/data/arena/rules/log-eq2bit/repeated-sign-bit/input.smt2
+Exercises: the same sign bit propagates into two different positions of the equal sign-extended vector
+Route: verified checker (z3check): UNSUPPORTED
+  Bool, ternary: UNSUPPORTED
+    step Or(Not(bit2bool(z)), bit2bool(x), Not(z == Concat(Extract(2, 2, x), Extract(2, 2, x), x))): unsupported, mutant skipped
+      unsupported sort: BitVec(5)
+    step Or(bit2bool(z), Not(bit2bool(x)), Not(z == Concat(Extract(2, 2, x), Extract(2, 2, x), x))): unsupported, mutant skipped
+      unsupported sort: BitVec(5)</title><circle cx="833.0" cy="935.0" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="833.0" cy="935.0" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-eq2bit/shifted-bit-index" target="_blank" aria-label="log-eq2bit/shifted-bit-index, verified checker (z3check): UNSUPPORTED"><g data-rule="log-eq2bit/shifted-bit-index verified"><title>Unit test log-eq2bit/shifted-bit-index (rule log eq2bit)
+Input: lean/python/data/arena/rules/log-eq2bit/shifted-bit-index/input.smt2
+Exercises: a zero-filled left-shift result relates input bit zero to output bit one
+Route: verified checker (z3check): UNSUPPORTED
+  Bool, ternary: UNSUPPORTED
+    step Or(Not(bit2bool(x)), bit2bool(y), Not(Concat(Extract(1, 0, x), 0) == y)): unsupported, mutant skipped
+      unsupported sort: BitVec(3)</title><circle cx="829.0" cy="937.8" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="829.0" cy="937.8" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-eq2bit/xor-output-bit" target="_blank" aria-label="log-eq2bit/xor-output-bit, verified checker (z3check): UNSUPPORTED"><g data-rule="log-eq2bit/xor-output-bit verified"><title>Unit test log-eq2bit/xor-output-bit (rule log eq2bit)
+Input: lean/python/data/arena/rules/log-eq2bit/xor-output-bit/input.smt2
+Exercises: the propagated agreement relates an XOR gate output to one of its input bits
+Route: verified checker (z3check): UNSUPPORTED
+  Bool, ternary: UNSUPPORTED
+    step Or(Not(bit2bool(x) == bit2bool(y)), Not(bit2bool(y)), Not(x ^ y == y)): unsupported, mutant skipped
+      unsupported sort: BitVec(3)
+    step Or(Not(Not(bit2bool(x) == bit2bool(y))), bit2bool(y), Not(x ^ y == y)): unsupported, mutant skipped
+      unsupported sort: BitVec(3)</title><circle cx="824.4" cy="939.3" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="824.4" cy="939.3" r="1.9" fill="#c084fc"/></g></a>
 <g data-rule="log ne2bit"><title>log ne2bit: different bit-vectors differ in a bit
 Group: Clause log (sat.smt)
 Scripts: NO CASE; verified checker: NO CASE
@@ -4276,9 +4614,70 @@ No unit test makes Z3 use this rule yet: add one to lean/python/data/arena/rules
 Group: Clause log (sat.smt)
 Scripts: UNSUPPORTED; verified checker: UNSUPPORTED
 Classes of its steps (scripts / verified, steps):
-  Bool, unit: UNSUPPORTED / UNSUPPORTED, 2
+  Bool, binary: UNSUPPORTED / UNSUPPORTED, 2
+  Bool, unit: UNSUPPORTED / UNSUPPORTED, 20
+  Bool, unit, with applications: UNSUPPORTED / UNSUPPORTED, 5
 Unit tests (scripts / verified):
-  log-fpa/symmetric-eq: UNSUPPORTED / UNSUPPORTED</title><rect x="1032.0" y="905.0" width="84" height="62" fill="#111827" fill-opacity="0"/><path d="M1074.0 913.0a11 11 0 0 0 0 22 Z" fill="#c084fc"/><path d="M1074.0 913.0a11 11 0 0 1 0 22 Z" fill="#c084fc"/><circle cx="1074.0" cy="924.0" r="11" fill="none" stroke="#94a3b8" stroke-width="0.6"/><line x1="1074.0" y1="913.0" x2="1074.0" y2="935.0" stroke="#111827" stroke-width="0.8"/><text x="1074.0" y="949.0" font-size="10" text-anchor="middle" fill="#e5e7eb">fpa</text></g></a>
+  log-fpa/core-equality-non-nan: UNSUPPORTED / UNSUPPORTED
+  log-fpa/from-ieee-bits: UNSUPPORTED / UNSUPPORTED
+  log-fpa/infinity-numeral: UNSUPPORTED / UNSUPPORTED
+  log-fpa/predicate-under-application: UNSUPPORTED / UNSUPPORTED
+  log-fpa/rounding-mode-range: UNSUPPORTED / UNSUPPORTED
+  log-fpa/symmetric-eq: UNSUPPORTED / UNSUPPORTED
+  log-fpa/to-ieee-bits: UNSUPPORTED / UNSUPPORTED
+  log-fpa/to-real-zero: UNSUPPORTED / UNSUPPORTED
+  log-fpa/to-signed-bv-negative: UNSUPPORTED / UNSUPPORTED
+  log-fpa/to-unsigned-bv-zero: UNSUPPORTED / UNSUPPORTED</title><rect x="1032.0" y="905.0" width="84" height="62" fill="#111827" fill-opacity="0"/><path d="M1074.0 913.0a11 11 0 0 0 0 22 Z" fill="#c084fc"/><path d="M1074.0 913.0a11 11 0 0 1 0 22 Z" fill="#c084fc"/><circle cx="1074.0" cy="924.0" r="11" fill="none" stroke="#94a3b8" stroke-width="0.6"/><line x1="1074.0" y1="913.0" x2="1074.0" y2="935.0" stroke="#111827" stroke-width="0.8"/><text x="1074.0" y="949.0" font-size="10" text-anchor="middle" fill="#e5e7eb">fpa</text></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-fpa/core-equality-non-nan" target="_blank" aria-label="log-fpa/core-equality-non-nan, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="log-fpa/core-equality-non-nan scripts"><title>Unit test log-fpa/core-equality-non-nan (rule log fpa)
+Input: lean/python/data/arena/rules/log-fpa/core-equality-non-nan/input.smt2
+Exercises: core equality of a symbolic float and a constructor is linked to their encoding and contradicts IEEE disequality outside NaN
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  Bool, unit: UNSUPPORTED
+    step (infer $22 $29): unsupported, mutant unsupported
+      the cut-out step is not valid SMT-LIB: b&#x27;(error &quot;line 2 column 47: unknown constant bv_wrap ((_ FloatingPoint 3 3)) &quot;)\n&#x27;
+    step (infer $97 $105): unsupported, mutant unsupported
+      the cut-out step is not valid SMT-LIB: b&#x27;(error &quot;line 6 column 52: unknown constant bv_wrap ((_ FloatingPoint 3 3)) &quot;)\n&#x27;</title><circle cx="1071.6" cy="908.7" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="1071.6" cy="908.7" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-fpa/from-ieee-bits" target="_blank" aria-label="log-fpa/from-ieee-bits, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="log-fpa/from-ieee-bits scripts"><title>Unit test log-fpa/from-ieee-bits (rule log fpa)
+Input: lean/python/data/arena/rules/log-fpa/from-ieee-bits/input.smt2
+Exercises: the raw bit-vector to_fp conversion builds a sign, exponent and significand with a non-normal exponent
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  Bool, unit: UNSUPPORTED
+    step fpToFP(b) == fpFP(Extract(5, 5, b), Extract(4, 2, b), Extract(1, 0, b)): unsupported, mutant rejected
+      unsupported sort: FPSort(3, 3)
+    step (infer $29 $36): unsupported, mutant unsupported
+      the cut-out step is not valid SMT-LIB: b&#x27;(error &quot;line 2 column 63: unknown constant bv_wrap ((_ FloatingPoint 3 3)) &quot;)\n&#x27;</title><circle cx="1067.0" cy="910.2" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="1067.0" cy="910.2" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-fpa/infinity-numeral" target="_blank" aria-label="log-fpa/infinity-numeral, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="log-fpa/infinity-numeral scripts"><title>Unit test log-fpa/infinity-numeral (rule log fpa)
+Input: lean/python/data/arena/rules/log-fpa/infinity-numeral/input.smt2
+Exercises: activation ties a floating-point infinity numeral to its wrapper bits and reconstructed fp term
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  Bool, unit: UNSUPPORTED
+    step (infer $16 $23): unsupported, mutant unsupported
+      the cut-out step is not valid SMT-LIB: b&#x27;(error &quot;line 2 column 47: unknown constant bv_wrap ((_ FloatingPoint 3 3)) &quot;)\n&#x27;
+    step (infer $31 $38): unsupported, mutant unsupported
+      the cut-out step is not valid SMT-LIB: b&#x27;(error &quot;line 1 column 37: unknown constant bv_wrap ((_ FloatingPoint 3 3)) &quot;)\n&#x27;</title><circle cx="1063.0" cy="913.0" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="1063.0" cy="913.0" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-fpa/predicate-under-application" target="_blank" aria-label="log-fpa/predicate-under-application, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="log-fpa/predicate-under-application scripts"><title>Unit test log-fpa/predicate-under-application (rule log fpa)
+Input: lean/python/data/arena/rules/log-fpa/predicate-under-application/input.smt2
+Exercises: a non-root classification predicate retains binary clauses linking it to its encoding
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  Bool, binary: UNSUPPORTED
+    step (infer (not $6) $29 $36): unsupported, mutant unsupported
+      the cut-out step is not valid SMT-LIB: b&#x27;(error &quot;line 3 column 48: unknown constant bv_wrap ((_ FloatingPoint 3 3)) &quot;)\n&#x27;
+    step (infer $6 (not $29) $38): unsupported, mutant unsupported
+      the cut-out step is not valid SMT-LIB: b&#x27;(error &quot;line 3 column 43: unknown constant bv_wrap ((_ FloatingPoint 3 3)) &quot;)\n&#x27;
+  Bool, unit: UNSUPPORTED
+    step (infer $17 $24): unsupported, mutant unsupported
+      the cut-out step is not valid SMT-LIB: b&#x27;(error &quot;line 2 column 47: unknown constant bv_wrap ((_ FloatingPoint 3 3)) &quot;)\n&#x27;
+    step (infer (not $43) $53): unsupported, mutant unsupported
+      the cut-out step is not valid SMT-LIB: b&#x27;(error &quot;line 3 column 47: unknown constant bv_wrap ((_ FloatingPoint 3 3)) &quot;)\n&#x27;</title><circle cx="1060.2" cy="917.0" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="1060.2" cy="917.0" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-fpa/rounding-mode-range" target="_blank" aria-label="log-fpa/rounding-mode-range, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="log-fpa/rounding-mode-range scripts"><title>Unit test log-fpa/rounding-mode-range (rule log fpa)
+Input: lean/python/data/arena/rules/log-fpa/rounding-mode-range/input.smt2
+Exercises: the rounding-mode sort constraint bounds the encoding of a symbolic mode excluded from all five constants
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  Bool, unit: UNSUPPORTED
+    step (infer $14 $34): unsupported, mutant unsupported
+      the cut-out step is not valid SMT-LIB: b&#x27;(error &quot;line 2 column 30: unknown constant bv_wrap (RoundingMode) &quot;)\n&#x27;
+    step (infer $48 $69): unsupported, mutant unsupported
+      the cut-out step is not valid SMT-LIB: b&#x27;(error &quot;line 2 column 34: unknown constant bv_wrap (RoundingMode) &quot;)\n&#x27;</title><circle cx="1058.7" cy="921.6" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="1058.7" cy="921.6" r="1.9" fill="#c084fc"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-fpa/symmetric-eq" target="_blank" aria-label="log-fpa/symmetric-eq, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="log-fpa/symmetric-eq scripts"><title>Unit test log-fpa/symmetric-eq (rule log fpa)
 Input: lean/python/data/arena/rules/log-fpa/symmetric-eq/input.smt2
 Exercises: fp.eq is symmetric on non-NaN values
@@ -4287,7 +4686,107 @@ Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
     step (infer $18 $25): unsupported, mutant unsupported
       the cut-out step is not valid SMT-LIB: b&#x27;(error &quot;line 2 column 47: unknown constant bv_wrap ((_ FloatingPoint 3 3)) &quot;)\n&#x27;
     step (infer $32 $39): unsupported, mutant unsupported
-      the cut-out step is not valid SMT-LIB: b&#x27;(error &quot;line 2 column 47: unknown constant bv_wrap ((_ FloatingPoint 3 3)) &quot;)\n&#x27;</title><circle cx="1058.5" cy="924.0" r="3.50" fill="#111827" fill-opacity="0"/><circle cx="1058.5" cy="924.0" r="1.9" fill="#c084fc"/></g></a>
+      the cut-out step is not valid SMT-LIB: b&#x27;(error &quot;line 2 column 47: unknown constant bv_wrap ((_ FloatingPoint 3 3)) &quot;)\n&#x27;</title><circle cx="1058.7" cy="926.4" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="1058.7" cy="926.4" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-fpa/to-ieee-bits" target="_blank" aria-label="log-fpa/to-ieee-bits, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="log-fpa/to-ieee-bits scripts"><title>Unit test log-fpa/to-ieee-bits (rule log fpa)
+Input: lean/python/data/arena/rules/log-fpa/to-ieee-bits/input.smt2
+Exercises: the IEEE bit-vector conversion emits its result equation and NaN encoding side conditions
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  Bool, unit: UNSUPPORTED
+    step (infer $18 $25): unsupported, mutant unsupported
+      the cut-out step is not valid SMT-LIB: b&#x27;(error &quot;line 2 column 47: unknown constant bv_wrap ((_ FloatingPoint 3 3)) &quot;)\n&#x27;
+    step (infer $35 $42): unsupported, mutant unsupported
+      the cut-out step is not valid SMT-LIB: b&#x27;(error &quot;line 3 column 48: unknown constant bv_wrap ((_ FloatingPoint 3 3)) &quot;)\n&#x27;
+  Bool, unit, with applications: UNSUPPORTED
+    step (infer $65 $96): unsupported, mutant unsupported
+      the cut-out step is not valid SMT-LIB: b&#x27;(error &quot;line 3 column 74: unknown constant bv_wrap ((_ FloatingPoint 3 3)) &quot;)\n&#x27;
+    step (infer $98 $56): unsupported, mutant unsupported
+      the cut-out step is not valid SMT-LIB: b&#x27;(error &quot;line 3 column 78: unknown constant bv_wrap ((_ FloatingPoint 3 3)) &quot;)\n&#x27;</title><circle cx="1060.2" cy="931.0" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="1060.2" cy="931.0" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-fpa/to-real-zero" target="_blank" aria-label="log-fpa/to-real-zero, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="log-fpa/to-real-zero scripts"><title>Unit test log-fpa/to-real-zero (rule log fpa)
+Input: lean/python/data/arena/rules/log-fpa/to-real-zero/input.smt2
+Exercises: the floating-point to Real conversion links either signed zero to rational zero
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  Bool, unit: UNSUPPORTED
+    step (infer $17 $24): unsupported, mutant unsupported
+      the cut-out step is not valid SMT-LIB: b&#x27;(error &quot;line 2 column 47: unknown constant bv_wrap ((_ FloatingPoint 3 3)) &quot;)\n&#x27;
+    step (infer $32 $39): unsupported, mutant unsupported
+      the cut-out step is not valid SMT-LIB: b&#x27;(error &quot;line 3 column 48: unknown constant bv_wrap ((_ FloatingPoint 3 3)) &quot;)\n&#x27;
+  Bool, unit, with applications: UNSUPPORTED
+    step (infer $337 $967): unsupported, mutant unsupported
+      the cut-out step is not valid SMT-LIB: b&#x27;(error &quot;line 3 column 75: unknown constant bv_wrap ((_ FloatingPoint 3 3)) &quot;)\n&#x27;</title><circle cx="1063.0" cy="935.0" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="1063.0" cy="935.0" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-fpa/to-signed-bv-negative" target="_blank" aria-label="log-fpa/to-signed-bv-negative, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="log-fpa/to-signed-bv-negative scripts"><title>Unit test log-fpa/to-signed-bv-negative (rule log fpa)
+Input: lean/python/data/arena/rules/log-fpa/to-signed-bv-negative/input.smt2
+Exercises: the rounded signed conversion of negative one uses signed range checks and returns its two&#x27;s-complement bits
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  Bool, unit: UNSUPPORTED
+    step (infer $24 $31): unsupported, mutant unsupported
+      the cut-out step is not valid SMT-LIB: b&#x27;(error &quot;line 2 column 47: unknown constant bv_wrap ((_ FloatingPoint 3 3)) &quot;)\n&#x27;
+    step (infer $37 $44): unsupported, mutant unsupported
+      the cut-out step is not valid SMT-LIB: b&#x27;(error &quot;line 1 column 45: unknown constant bv_wrap ((_ FloatingPoint 3 3)) &quot;)\n&#x27;
+  Bool, unit, with applications: UNSUPPORTED
+    step (infer $143 $1399): unsupported, mutant unsupported
+      the cut-out step is not valid SMT-LIB: b&#x27;(error &quot;line 3 column 96: unknown constant bv_wrap ((_ FloatingPoint 3 3)) &quot;)\n&#x27;</title><circle cx="1067.0" cy="937.8" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="1067.0" cy="937.8" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-fpa/to-unsigned-bv-zero" target="_blank" aria-label="log-fpa/to-unsigned-bv-zero, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="log-fpa/to-unsigned-bv-zero scripts"><title>Unit test log-fpa/to-unsigned-bv-zero (rule log fpa)
+Input: lean/python/data/arena/rules/log-fpa/to-unsigned-bv-zero/input.smt2
+Exercises: the rounded unsigned conversion introduces a bounded bit-vector result and an underspecified exceptional branch
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  Bool, unit: UNSUPPORTED
+    step (infer $18 $25): unsupported, mutant unsupported
+      the cut-out step is not valid SMT-LIB: b&#x27;(error &quot;line 2 column 47: unknown constant bv_wrap ((_ FloatingPoint 3 3)) &quot;)\n&#x27;
+    step (infer $31 $38): unsupported, mutant unsupported
+      the cut-out step is not valid SMT-LIB: b&#x27;(error &quot;line 3 column 48: unknown constant bv_wrap ((_ FloatingPoint 3 3)) &quot;)\n&#x27;
+  Bool, unit, with applications: UNSUPPORTED
+    step (infer $128 $1267): unsupported, mutant unsupported
+      the cut-out step is not valid SMT-LIB: b&#x27;(error &quot;line 3 column 96: unknown constant bv_wrap ((_ FloatingPoint 3 3)) &quot;)\n&#x27;</title><circle cx="1071.6" cy="939.3" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="1071.6" cy="939.3" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-fpa/core-equality-non-nan" target="_blank" aria-label="log-fpa/core-equality-non-nan, verified checker (z3check): UNSUPPORTED"><g data-rule="log-fpa/core-equality-non-nan verified"><title>Unit test log-fpa/core-equality-non-nan (rule log fpa)
+Input: lean/python/data/arena/rules/log-fpa/core-equality-non-nan/input.smt2
+Exercises: core equality of a symbolic float and a constructor is linked to their encoding and contradicts IEEE disequality outside NaN
+Route: verified checker (z3check): UNSUPPORTED
+  Bool, unit: UNSUPPORTED
+    step (infer $22 $29): unsupported, mutant unsupported
+      the cut-out step is not valid SMT-LIB: b&#x27;(error &quot;line 2 column 47: unknown constant bv_wrap ((_ FloatingPoint 3 3)) &quot;)\n&#x27;
+    step (infer $97 $105): unsupported, mutant unsupported
+      the cut-out step is not valid SMT-LIB: b&#x27;(error &quot;line 6 column 52: unknown constant bv_wrap ((_ FloatingPoint 3 3)) &quot;)\n&#x27;</title><circle cx="1076.4" cy="908.7" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="1076.4" cy="908.7" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-fpa/from-ieee-bits" target="_blank" aria-label="log-fpa/from-ieee-bits, verified checker (z3check): UNSUPPORTED"><g data-rule="log-fpa/from-ieee-bits verified"><title>Unit test log-fpa/from-ieee-bits (rule log fpa)
+Input: lean/python/data/arena/rules/log-fpa/from-ieee-bits/input.smt2
+Exercises: the raw bit-vector to_fp conversion builds a sign, exponent and significand with a non-normal exponent
+Route: verified checker (z3check): UNSUPPORTED
+  Bool, unit: UNSUPPORTED
+    step fpToFP(b) == fpFP(Extract(5, 5, b), Extract(4, 2, b), Extract(1, 0, b)): unsupported, mutant rejected
+      unsupported sort: BitVec(6)
+    step (infer $29 $36): unsupported, mutant unsupported
+      the cut-out step is not valid SMT-LIB: b&#x27;(error &quot;line 2 column 63: unknown constant bv_wrap ((_ FloatingPoint 3 3)) &quot;)\n&#x27;</title><circle cx="1081.0" cy="910.2" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="1081.0" cy="910.2" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-fpa/infinity-numeral" target="_blank" aria-label="log-fpa/infinity-numeral, verified checker (z3check): UNSUPPORTED"><g data-rule="log-fpa/infinity-numeral verified"><title>Unit test log-fpa/infinity-numeral (rule log fpa)
+Input: lean/python/data/arena/rules/log-fpa/infinity-numeral/input.smt2
+Exercises: activation ties a floating-point infinity numeral to its wrapper bits and reconstructed fp term
+Route: verified checker (z3check): UNSUPPORTED
+  Bool, unit: UNSUPPORTED
+    step (infer $16 $23): unsupported, mutant unsupported
+      the cut-out step is not valid SMT-LIB: b&#x27;(error &quot;line 2 column 47: unknown constant bv_wrap ((_ FloatingPoint 3 3)) &quot;)\n&#x27;
+    step (infer $31 $38): unsupported, mutant unsupported
+      the cut-out step is not valid SMT-LIB: b&#x27;(error &quot;line 1 column 37: unknown constant bv_wrap ((_ FloatingPoint 3 3)) &quot;)\n&#x27;</title><circle cx="1085.0" cy="913.0" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="1085.0" cy="913.0" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-fpa/predicate-under-application" target="_blank" aria-label="log-fpa/predicate-under-application, verified checker (z3check): UNSUPPORTED"><g data-rule="log-fpa/predicate-under-application verified"><title>Unit test log-fpa/predicate-under-application (rule log fpa)
+Input: lean/python/data/arena/rules/log-fpa/predicate-under-application/input.smt2
+Exercises: a non-root classification predicate retains binary clauses linking it to its encoding
+Route: verified checker (z3check): UNSUPPORTED
+  Bool, binary: UNSUPPORTED
+    step (infer (not $6) $29 $36): unsupported, mutant unsupported
+      the cut-out step is not valid SMT-LIB: b&#x27;(error &quot;line 3 column 48: unknown constant bv_wrap ((_ FloatingPoint 3 3)) &quot;)\n&#x27;
+    step (infer $6 (not $29) $38): unsupported, mutant unsupported
+      the cut-out step is not valid SMT-LIB: b&#x27;(error &quot;line 3 column 43: unknown constant bv_wrap ((_ FloatingPoint 3 3)) &quot;)\n&#x27;
+  Bool, unit: UNSUPPORTED
+    step (infer $17 $24): unsupported, mutant unsupported
+      the cut-out step is not valid SMT-LIB: b&#x27;(error &quot;line 2 column 47: unknown constant bv_wrap ((_ FloatingPoint 3 3)) &quot;)\n&#x27;
+    step (infer (not $43) $53): unsupported, mutant unsupported
+      the cut-out step is not valid SMT-LIB: b&#x27;(error &quot;line 3 column 47: unknown constant bv_wrap ((_ FloatingPoint 3 3)) &quot;)\n&#x27;</title><circle cx="1087.8" cy="917.0" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="1087.8" cy="917.0" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-fpa/rounding-mode-range" target="_blank" aria-label="log-fpa/rounding-mode-range, verified checker (z3check): UNSUPPORTED"><g data-rule="log-fpa/rounding-mode-range verified"><title>Unit test log-fpa/rounding-mode-range (rule log fpa)
+Input: lean/python/data/arena/rules/log-fpa/rounding-mode-range/input.smt2
+Exercises: the rounding-mode sort constraint bounds the encoding of a symbolic mode excluded from all five constants
+Route: verified checker (z3check): UNSUPPORTED
+  Bool, unit: UNSUPPORTED
+    step (infer $14 $34): unsupported, mutant unsupported
+      the cut-out step is not valid SMT-LIB: b&#x27;(error &quot;line 2 column 30: unknown constant bv_wrap (RoundingMode) &quot;)\n&#x27;
+    step (infer $48 $69): unsupported, mutant unsupported
+      the cut-out step is not valid SMT-LIB: b&#x27;(error &quot;line 2 column 34: unknown constant bv_wrap (RoundingMode) &quot;)\n&#x27;</title><circle cx="1089.3" cy="921.6" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="1089.3" cy="921.6" r="1.9" fill="#c084fc"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-fpa/symmetric-eq" target="_blank" aria-label="log-fpa/symmetric-eq, verified checker (z3check): UNSUPPORTED"><g data-rule="log-fpa/symmetric-eq verified"><title>Unit test log-fpa/symmetric-eq (rule log fpa)
 Input: lean/python/data/arena/rules/log-fpa/symmetric-eq/input.smt2
 Exercises: fp.eq is symmetric on non-NaN values
@@ -4296,7 +4795,57 @@ Route: verified checker (z3check): UNSUPPORTED
     step (infer $18 $25): unsupported, mutant unsupported
       the cut-out step is not valid SMT-LIB: b&#x27;(error &quot;line 2 column 47: unknown constant bv_wrap ((_ FloatingPoint 3 3)) &quot;)\n&#x27;
     step (infer $32 $39): unsupported, mutant unsupported
-      the cut-out step is not valid SMT-LIB: b&#x27;(error &quot;line 2 column 47: unknown constant bv_wrap ((_ FloatingPoint 3 3)) &quot;)\n&#x27;</title><circle cx="1089.5" cy="924.0" r="3.50" fill="#111827" fill-opacity="0"/><circle cx="1089.5" cy="924.0" r="1.9" fill="#c084fc"/></g></a>
+      the cut-out step is not valid SMT-LIB: b&#x27;(error &quot;line 2 column 47: unknown constant bv_wrap ((_ FloatingPoint 3 3)) &quot;)\n&#x27;</title><circle cx="1089.3" cy="926.4" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="1089.3" cy="926.4" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-fpa/to-ieee-bits" target="_blank" aria-label="log-fpa/to-ieee-bits, verified checker (z3check): UNSUPPORTED"><g data-rule="log-fpa/to-ieee-bits verified"><title>Unit test log-fpa/to-ieee-bits (rule log fpa)
+Input: lean/python/data/arena/rules/log-fpa/to-ieee-bits/input.smt2
+Exercises: the IEEE bit-vector conversion emits its result equation and NaN encoding side conditions
+Route: verified checker (z3check): UNSUPPORTED
+  Bool, unit: UNSUPPORTED
+    step (infer $18 $25): unsupported, mutant unsupported
+      the cut-out step is not valid SMT-LIB: b&#x27;(error &quot;line 2 column 47: unknown constant bv_wrap ((_ FloatingPoint 3 3)) &quot;)\n&#x27;
+    step (infer $35 $42): unsupported, mutant unsupported
+      the cut-out step is not valid SMT-LIB: b&#x27;(error &quot;line 3 column 48: unknown constant bv_wrap ((_ FloatingPoint 3 3)) &quot;)\n&#x27;
+  Bool, unit, with applications: UNSUPPORTED
+    step (infer $65 $96): unsupported, mutant unsupported
+      the cut-out step is not valid SMT-LIB: b&#x27;(error &quot;line 3 column 74: unknown constant bv_wrap ((_ FloatingPoint 3 3)) &quot;)\n&#x27;
+    step (infer $98 $56): unsupported, mutant unsupported
+      the cut-out step is not valid SMT-LIB: b&#x27;(error &quot;line 3 column 78: unknown constant bv_wrap ((_ FloatingPoint 3 3)) &quot;)\n&#x27;</title><circle cx="1087.8" cy="931.0" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="1087.8" cy="931.0" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-fpa/to-real-zero" target="_blank" aria-label="log-fpa/to-real-zero, verified checker (z3check): UNSUPPORTED"><g data-rule="log-fpa/to-real-zero verified"><title>Unit test log-fpa/to-real-zero (rule log fpa)
+Input: lean/python/data/arena/rules/log-fpa/to-real-zero/input.smt2
+Exercises: the floating-point to Real conversion links either signed zero to rational zero
+Route: verified checker (z3check): UNSUPPORTED
+  Bool, unit: UNSUPPORTED
+    step (infer $17 $24): unsupported, mutant unsupported
+      the cut-out step is not valid SMT-LIB: b&#x27;(error &quot;line 2 column 47: unknown constant bv_wrap ((_ FloatingPoint 3 3)) &quot;)\n&#x27;
+    step (infer $32 $39): unsupported, mutant unsupported
+      the cut-out step is not valid SMT-LIB: b&#x27;(error &quot;line 3 column 48: unknown constant bv_wrap ((_ FloatingPoint 3 3)) &quot;)\n&#x27;
+  Bool, unit, with applications: UNSUPPORTED
+    step (infer $337 $967): unsupported, mutant unsupported
+      the cut-out step is not valid SMT-LIB: b&#x27;(error &quot;line 3 column 75: unknown constant bv_wrap ((_ FloatingPoint 3 3)) &quot;)\n&#x27;</title><circle cx="1085.0" cy="935.0" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="1085.0" cy="935.0" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-fpa/to-signed-bv-negative" target="_blank" aria-label="log-fpa/to-signed-bv-negative, verified checker (z3check): UNSUPPORTED"><g data-rule="log-fpa/to-signed-bv-negative verified"><title>Unit test log-fpa/to-signed-bv-negative (rule log fpa)
+Input: lean/python/data/arena/rules/log-fpa/to-signed-bv-negative/input.smt2
+Exercises: the rounded signed conversion of negative one uses signed range checks and returns its two&#x27;s-complement bits
+Route: verified checker (z3check): UNSUPPORTED
+  Bool, unit: UNSUPPORTED
+    step (infer $24 $31): unsupported, mutant unsupported
+      the cut-out step is not valid SMT-LIB: b&#x27;(error &quot;line 2 column 47: unknown constant bv_wrap ((_ FloatingPoint 3 3)) &quot;)\n&#x27;
+    step (infer $37 $44): unsupported, mutant unsupported
+      the cut-out step is not valid SMT-LIB: b&#x27;(error &quot;line 1 column 45: unknown constant bv_wrap ((_ FloatingPoint 3 3)) &quot;)\n&#x27;
+  Bool, unit, with applications: UNSUPPORTED
+    step (infer $143 $1399): unsupported, mutant unsupported
+      the cut-out step is not valid SMT-LIB: b&#x27;(error &quot;line 3 column 96: unknown constant bv_wrap ((_ FloatingPoint 3 3)) &quot;)\n&#x27;</title><circle cx="1081.0" cy="937.8" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="1081.0" cy="937.8" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-fpa/to-unsigned-bv-zero" target="_blank" aria-label="log-fpa/to-unsigned-bv-zero, verified checker (z3check): UNSUPPORTED"><g data-rule="log-fpa/to-unsigned-bv-zero verified"><title>Unit test log-fpa/to-unsigned-bv-zero (rule log fpa)
+Input: lean/python/data/arena/rules/log-fpa/to-unsigned-bv-zero/input.smt2
+Exercises: the rounded unsigned conversion introduces a bounded bit-vector result and an underspecified exceptional branch
+Route: verified checker (z3check): UNSUPPORTED
+  Bool, unit: UNSUPPORTED
+    step (infer $18 $25): unsupported, mutant unsupported
+      the cut-out step is not valid SMT-LIB: b&#x27;(error &quot;line 2 column 47: unknown constant bv_wrap ((_ FloatingPoint 3 3)) &quot;)\n&#x27;
+    step (infer $31 $38): unsupported, mutant unsupported
+      the cut-out step is not valid SMT-LIB: b&#x27;(error &quot;line 3 column 48: unknown constant bv_wrap ((_ FloatingPoint 3 3)) &quot;)\n&#x27;
+  Bool, unit, with applications: UNSUPPORTED
+    step (infer $128 $1267): unsupported, mutant unsupported
+      the cut-out step is not valid SMT-LIB: b&#x27;(error &quot;line 3 column 96: unknown constant bv_wrap ((_ FloatingPoint 3 3)) &quot;)\n&#x27;</title><circle cx="1076.4" cy="939.3" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="1076.4" cy="939.3" r="1.9" fill="#c084fc"/></g></a>
 <g data-rule="log ff-pac"><title>log ff-pac: a finite-field lemma
 Group: Clause log (sat.smt)
 Scripts: NO CASE; verified checker: NO CASE

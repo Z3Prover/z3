@@ -1,0 +1,5 @@
+{
+ "rule": "log fpa",
+ "description": "activation ties a floating-point infinity numeral to its wrapper bits and reconstructed fp term",
+ "expect": {}
+}
