@@ -332,12 +332,11 @@ namespace datatype {
             obj_map<func_decl, func_decl*>              m_accessor2constructor;
             obj_map<sort, bool>                         m_is_recursive;
             obj_map<sort, bool>                         m_is_enum;
-            mutable obj_map<sort, bool>                 m_is_fully_interp;
+            obj_map<sort, bool>                         m_is_fully_interp;
             mutable ast_ref_vector* m_asts = nullptr;
             sref_vector<param_size::size>               m_refs;
             ptr_vector<ptr_vector<func_decl> >          m_vectors;
             unsigned                                    m_start = 0;
-            mutable ptr_vector<sort>                    m_fully_interp_trail;
             void add_ast(ast* a) const { if (!m_asts) m_asts = alloc(ast_ref_vector, *m_manager);  m_asts->push_back(a); }
 
         private:
@@ -465,7 +464,7 @@ namespace datatype {
         bool is_declared(sort* s) const;
         bool is_declared(symbol const& n) const;
         void display_datatype(sort *s, std::ostream& strm);
-        bool is_fully_interp(sort * s) const;
+        bool is_fully_interp(sort* s);
         sort_ref_vector datatype_params(sort * s) const;
         unsigned get_constructor_idx(func_decl * f) const;
         unsigned get_recognizer_constructor_idx(func_decl * f) const;

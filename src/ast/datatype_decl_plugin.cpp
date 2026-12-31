@@ -27,6 +27,7 @@ Revision History:
 #include "ast/ast_smt2_pp.h"
 #include "ast/ast_pp.h"
 #include "ast/ast_translation.h"
+#include "ast/occurs.h"
 
 
 namespace datatype {
@@ -263,6 +264,7 @@ namespace datatype {
             m_accessor2constructor.reset();
             m_is_recursive.reset();
             m_is_enum.reset();
+            m_is_fully_interp.reset();
             std::for_each(m_vectors.begin(), m_vectors.end(), delete_proc<ptr_vector<func_decl> >());
             m_vectors.reset();
             dealloc(m_asts);
@@ -767,38 +769,73 @@ namespace datatype {
         return false;
     }
 
-    bool util::is_fully_interp(sort * s) const {
+    bool util::is_fully_interp(sort* s) {
         SASSERT(is_datatype(s));
-        bool fi = true;
-        return fi;
-#if 0
-        if (m_is_fully_interp.find(s, fi)) {
-            return fi;
-        }
-        unsigned sz = m_fully_interp_trail.size();
-        m_is_fully_interp.insert(s, true);
-        def const& d = get_def(s);
-        bool is_interp = true;
-        m_fully_interp_trail.push_back(s);
-        for (constructor const* c : d) {
-            for (accessor const* a : *c) {
-                func_decl_ref ac = a->instantiate(s);
-                sort* r = ac->get_range();
-                if (!m.is_fully_interp(r)) {
-                    is_interp = false;
-                    break;
-                }
+        auto& cache = plugin().m_is_fully_interp;
+        bool result;
+        if (cache.find(s, result))
+            return result;
+
+        array_util arrays(m);
+        finite_set_util sets(m);
+        obj_hashtable<sort> seen;
+        map<symbol, sort*, symbol_hash_proc, symbol_eq_proc> active;
+        struct visit {
+            sort* type;
+            bool leaving = false;
+            sort* previous = nullptr;
+        };
+        vector<visit> todo;
+        todo.push_back({s});
+        result = true;
+        while (!todo.empty()) {
+            auto [t, leaving, previous] = todo.back();
+            todo.pop_back();
+            if (leaving) {
+                if (previous)
+                    active.insert(datatype_name(t), previous);
+                else
+                    active.remove(datatype_name(t));
+                continue;
             }
-            if (!is_interp) break;
+            if (seen.contains(t))
+                continue;
+            seen.insert(t);
+            if (is_datatype(t)) {
+                if (!is_declared(t))
+                    return false;
+                symbol name = datatype_name(t);
+                sort* parent = nullptr;
+                if (active.find(name, parent)) {
+                    // Recursive types can grow their type arguments indefinitely.
+                    // A distinct active instance must have strictly smaller type arguments.
+                    for (unsigned i = 0; i < get_datatype_num_parameter_sorts(t); ++i) {
+                        if (!occurs(get_datatype_parameter_sort(t, i), get_datatype_parameter_sort(parent, i))) {
+                            result = false;
+                            break;
+                        }
+                    }
+                    if (!result)
+                        break;
+                }
+                active.insert(name, t);
+                todo.push_back({t, true, parent});
+                for (func_decl* c : *get_datatype_constructors(t))
+                    for (sort* field : *c)
+                        todo.push_back({field});
+            }
+            else if (arrays.is_array(t) || sets.is_finite_set(t)) {
+                for (parameter const& p : t->parameters())
+                    todo.push_back({to_sort(p.get_ast())});
+            }
+            else if (!m.is_fully_interp(t)) {
+                result = false;
+                break;
+            }
         }
-        for (unsigned i = sz; i < m_fully_interp_trail.size(); ++i) {
-            m_is_fully_interp.remove(m_fully_interp_trail[i]);
-        }
-        m_fully_interp_trail.shrink(sz);
-        m_is_fully_interp.insert(s, is_interp);
-        m_asts.push_back(s);
-        return true;
-#endif
+        cache.insert(s, result);
+        plugin().add_ast(s);
+        return result;
     }
 
     /**

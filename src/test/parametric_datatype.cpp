@@ -1046,6 +1046,29 @@ static void test_non_recursive_recognizer_phases() {
     }
 }
 
+static void test_datatype_fully_interpreted() {
+    cmd_context ctx;
+    std::istringstream input(R"(
+(declare-sort U 0)
+(declare-datatypes ((Tree 1) (Forest 1))
+  ((par (A) ((leaf (value A)) (branch (children (Forest A)))))
+   (par (A) ((empty) (nodes (items (Array Bool (Tree A))))))))
+(declare-const partial (Forest U))
+(declare-const total (Forest Int))
+(declare-const nested (Forest (Forest Int)))
+(declare-datatype Growing (par (A) ((zero) (step (next (Growing (Array Int A)))))))
+(declare-const growing (Growing Int))
+)");
+    ENSURE(parse_smt2_commands(ctx, input));
+    auto fully_interpreted = [&](char const* name) {
+        return ctx.m().is_fully_interp(ctx.find_func_decl(symbol(name))->get_range());
+    };
+    ENSURE(!fully_interpreted("partial"));
+    ENSURE(fully_interpreted("total"));
+    ENSURE(fully_interpreted("nested"));
+    ENSURE(!fully_interpreted("growing"));
+}
+
 void tst_parametric_datatype() {
     test_failed_datatype_declarations();
     test_scoped_sort_alias_datatype();
@@ -1074,4 +1097,5 @@ void tst_parametric_datatype() {
     test_datatype_cardinality_in_copy("E", "P");
     test_datatype_cardinality_in_copy("P", "E");
     test_array_field_cardinality();
+    test_datatype_fully_interpreted();
 }

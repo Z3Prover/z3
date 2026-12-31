@@ -1971,8 +1971,75 @@ static void test_horn_non_unique_values() {
     ENSURE(output.str() == "unsat\n");
 }
 
+static void test_singleton_uninterpreted_sort() {
+    auto check = [](char const* script, char const* expected, bool allow_unknown = false) {
+        Z3_context ctx = Z3_mk_context(nullptr);
+        Z3_set_error_handler(ctx, nullptr);
+        std::string result = Z3_eval_smtlib2_string(ctx, script);
+        if (result != expected)
+            std::cout << result;
+        ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+        ENSURE(result == expected || (allow_unknown && result == "unknown\n"));
+        Z3_del_context(ctx);
+    };
+
+    check(R"(
+(declare-sort U 0)
+(declare-const a (Array Int U))
+(declare-const c (Array Int U))
+(assert (forall ((x (Array Int U))) (= x c)))
+(assert (forall ((y U)) (= (store a 0 y) a)))
+(check-sat)
+)", "sat\n", true);
+
+    check(R"(
+(set-logic AUFNIRA)
+(declare-sort U 0)
+(declare-fun f (Int) (Array Int U))
+(declare-fun p (Int) Bool)
+(declare-fun q (Int) Bool)
+(declare-const c (Array Int U))
+(assert (forall ((x Int)) (= (= (f x) c) (or (p x) (q x)))))
+(assert (forall ((x U) (y U)) (= x y)))
+(check-sat)
+)", "sat\n");
+
+    check(R"(
+(set-option :produce-models false)
+(declare-sort U 0)
+(declare-datatype Box ((box (content U))))
+(declare-const c Box)
+(declare-const d Box)
+(assert (forall ((x U) (y U)) (= x y)))
+(assert (not (= c d)))
+(check-sat)
+)", "unsat\n");
+
+    check(R"(
+(declare-sort U 0)
+(declare-datatype Box ((box (content U))))
+(declare-const c Box)
+(assert (forall ((x Box)) (= x c)))
+(check-sat-using (then qe-light smt))
+)", "sat\n");
+
+    check(R"(
+(declare-sort U 0)
+(declare-sort V 0)
+(declare-datatype Pair ((pair (first U) (second V))))
+(declare-const c Pair)
+(declare-const a V)
+(declare-const b V)
+(assert (forall ((x Pair)) (= c x)))
+(check-sat-using (then qe-light smt))
+(assert (distinct a b))
+(check-sat-using (then qe-light smt))
+)", "sat\nunsat\n");
+}
+
 void tst_api() {
     test_horn_non_unique_values();
+    test_singleton_uninterpreted_sort();
     test_char_and_u32string_range();
     test_int_param_range();
     test_euf_completion_preserves_equivalence();
