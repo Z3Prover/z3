@@ -6632,6 +6632,9 @@ extern "C" {
     /**
        \brief Convert a model of the formulas of a goal to a model of an original goal.
        The model may be null, in which case conversion starts from an empty model.
+       The goal must have model generation enabled; otherwise this function returns
+       null and sets the error code to \c Z3_INVALID_ARG. The \c produce-model
+       probe can be used to query whether model generation is enabled for a goal.
        With \ccode{model.partial=true}, generic model converters leave missing
        subgoal symbols unresolved. This can expose reconstruction expressions
        before solving the subgoal, but the result is not necessarily a satisfying
