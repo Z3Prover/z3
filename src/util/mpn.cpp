@@ -654,39 +654,139 @@ bool mpn_manager::div_n(mpn_sbuffer & numer, mpn_sbuffer const & denom,
     return true; // return rem != 0?
 }
 
-char * mpn_manager::to_string(mpn_digit const * a, unsigned lng, char * buf, unsigned lbuf) const {
-    SASSERT(buf && lbuf > 0);    
-    TRACE(mpn_to_string, tout << "[mpn] to_string "; display_raw(tout, a, lng); tout << " == "; );
+namespace {
+constexpr uint32_t TO_STRING_BASE_1E9 = 1000000000u;
 
-    if (lng == 1) {
-#ifdef _WINDOWS
-        sprintf_s(buf, lbuf, "%u", *a);
-#else
-        snprintf(buf, lbuf, "%u", *a);
-#endif
+constexpr char DEC_DIGITS_200[201] =
+    "0001020304050607080910111213141516171819"
+    "2021222324252627282930313233343536373839"
+    "4041424344454647484950515253545556575859"
+    "6061626364656667686970717273747576777879"
+    "8081828384858687888990919293949596979899";
+
+inline char * emit_u32_unpadded(uint32_t v, char * dst, char * end) {
+    char tmp[10];
+    char * p = tmp + 10;
+    while (v >= 100) {
+        uint32_t q = v / 100;
+        unsigned r = static_cast<unsigned>((v - q * 100) * 2);
+        v = q;
+        *--p = DEC_DIGITS_200[r + 1];
+        *--p = DEC_DIGITS_200[r];
+    }
+    if (v >= 10) {
+        unsigned r = static_cast<unsigned>(v * 2);
+        *--p = DEC_DIGITS_200[r + 1];
+        *--p = DEC_DIGITS_200[r];
     }
     else {
-        mpn_sbuffer temp(lng, 0), t_numer(lng+1, 0), t_denom(1, 0);
-        for (unsigned i = 0; i < lng; ++i)
-            temp[i] = a[i];
-    
-        unsigned j = 0;
-        mpn_digit rem;
-        mpn_digit ten = 10;        
-        while (!temp.empty() && (temp.size() > 1 || temp[0] != 0)) {
-            unsigned d = div_normalize(&temp[0], temp.size(), &ten, 1, t_numer, t_denom);
-            div_1(t_numer, t_denom[0], &temp[0]);
-            div_unnormalize(t_numer, t_denom, d, &rem);
-            buf[j++] = '0' + rem;
-            while (!temp.empty() && temp.back() == 0)
-                temp.pop_back();
-        }
-        buf[j] = 0;
+        *--p = static_cast<char>('0' + v);
+    }
+    size_t len = static_cast<size_t>((tmp + 10) - p);
+    size_t avail = static_cast<size_t>(end - dst);
+    if (len > avail) len = avail;
+    if (len) std::memcpy(dst, p, len);
+    return dst + len;
+}
 
-        j--;
-        unsigned mid = (j/2) + ((j % 2) ? 1 : 0);        
-        for (unsigned i = 0; i < mid; ++i)
-            std::swap(buf[i], buf[j-i]);
+inline char * emit_u32_9digits(uint32_t v, char * dst, char * end) {
+    char tmp[9];
+    uint32_t hi = v / 10000;
+    uint32_t lo = v - hi * 10000;
+    uint32_t hi2 = hi / 100;
+    uint32_t p2 = (hi - hi2 * 100) * 2;
+    uint32_t d8 = hi2 / 100;
+    uint32_t p1 = (hi2 - d8 * 100) * 2;
+    uint32_t lo1 = lo / 100;
+    uint32_t p4 = (lo - lo1 * 100) * 2;
+    uint32_t p3 = lo1 * 2;
+    char * out = (end - dst >= 9) ? dst : tmp;
+    out[0] = static_cast<char>('0' + d8);
+    std::memcpy(out + 1, DEC_DIGITS_200 + p1, 2);
+    std::memcpy(out + 3, DEC_DIGITS_200 + p2, 2);
+    std::memcpy(out + 5, DEC_DIGITS_200 + p3, 2);
+    std::memcpy(out + 7, DEC_DIGITS_200 + p4, 2);
+    if (out == dst) return dst + 9;
+    size_t avail = static_cast<size_t>(end - dst);
+    if (avail) std::memcpy(dst, tmp, avail);
+    return dst + avail;
+}
+} // namespace
+
+char * mpn_manager::to_string(mpn_digit const * a, unsigned lng, char * buf, unsigned lbuf) const {
+    SASSERT(buf && lbuf > 0);
+    TRACE(mpn_to_string, tout << "[mpn] to_string "; display_raw(tout, a, lng); tout << " == "; );
+    if (!buf || lbuf == 0)
+        return buf;
+
+    char * end = buf + (lbuf - 1);
+    unsigned cur_len = lng;
+    while (cur_len > 0 && a[cur_len - 1] == 0)
+        --cur_len;
+
+    if (cur_len == 0) {
+        if (lbuf >= 2) { buf[0] = '0'; buf[1] = '\0'; }
+        else { buf[0] = '\0'; }
+    }
+    else if (cur_len == 1) {
+        char * p = emit_u32_unpadded(a[0], buf, end);
+        *p = '\0';
+    }
+    else if (cur_len == 2) {
+        uint64_t v = (static_cast<uint64_t>(a[1]) << 32) | a[0];
+        uint64_t q1 = v / TO_STRING_BASE_1E9;
+        uint32_t c0 = static_cast<uint32_t>(v - q1 * TO_STRING_BASE_1E9);
+        char * p = buf;
+        if (q1 >= TO_STRING_BASE_1E9) {
+            uint64_t c2 = q1 / TO_STRING_BASE_1E9;
+            uint32_t c1 = static_cast<uint32_t>(q1 - c2 * TO_STRING_BASE_1E9);
+            p = emit_u32_unpadded(static_cast<uint32_t>(c2), p, end);
+            p = emit_u32_9digits(c1, p, end);
+            p = emit_u32_9digits(c0, p, end);
+        }
+        else {
+            p = emit_u32_unpadded(static_cast<uint32_t>(q1), p, end);
+            p = emit_u32_9digits(c0, p, end);
+        }
+        *p = '\0';
+    }
+    else {
+        constexpr unsigned STACK_LIMBS = 64;
+        constexpr unsigned STACK_CHUNKS = 72;
+        mpn_digit stack_tmp[STACK_LIMBS];
+        mpn_digit stack_chunks[STACK_CHUNKS];
+        mpn_digit * tmp = stack_tmp;
+        mpn_digit * chunks = stack_chunks;
+        mpn_digit * heap = nullptr;
+        if (cur_len > STACK_LIMBS) {
+            size_t max_chunks = static_cast<size_t>(cur_len) + (static_cast<size_t>(cur_len) >> 3) + 2;
+            heap = static_cast<mpn_digit *>(memory::allocate((static_cast<size_t>(cur_len) + max_chunks) * sizeof(mpn_digit)));
+            tmp = heap;
+            chunks = heap + cur_len;
+        }
+        std::memcpy(tmp, a, sizeof(mpn_digit) * cur_len);
+
+        size_t nchunks = 0;
+        while (cur_len > 1 || tmp[0] >= TO_STRING_BASE_1E9) {
+            uint64_t rem = 0;
+            for (unsigned i = cur_len; i-- > 0; ) {
+                uint64_t cur = (rem << 32) | tmp[i];
+                uint64_t q = cur / TO_STRING_BASE_1E9;
+                tmp[i] = static_cast<mpn_digit>(q);
+                rem = cur - q * TO_STRING_BASE_1E9;
+            }
+            chunks[nchunks++] = static_cast<mpn_digit>(rem);
+            while (cur_len > 0 && tmp[cur_len - 1] == 0)
+                --cur_len;
+        }
+        SASSERT(cur_len == 1 && tmp[0] > 0 && tmp[0] < TO_STRING_BASE_1E9);
+
+        char * p = emit_u32_unpadded(tmp[0], buf, end);
+        for (size_t i = nchunks; i-- > 0 && p < end; )
+            p = emit_u32_9digits(chunks[i], p, end);
+        *p = '\0';
+        if (heap)
+            memory::deallocate(heap);
     }
 
     TRACE(mpn_to_string, tout << buf << std::endl; );

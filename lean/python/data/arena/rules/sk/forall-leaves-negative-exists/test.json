@@ -1,0 +1,5 @@
+{
+ "rule": "sk",
+ "description": "Substituting the outer universal's counterexample leaves a negative existential for subsequent dualization, not a second witness.",
+ "expect": {}
+}

@@ -244,8 +244,11 @@ public:
         m_cached_model = nullptr;
         m_cached_mc    = nullptr;
         proof_ref pr(m);
-        if (a)
+        if (a) {
+            // s assumes a from here on, also when simplification drops t.
+            m_preprocess_state.freeze(a);
             s->assert_expr(m.mk_true(), a);
+        }
         if (m.proofs_enabled()) {
             if (a) {
                 proof_ref assumption(m.mk_asserted(a), m);

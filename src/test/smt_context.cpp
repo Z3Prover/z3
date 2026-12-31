@@ -4190,6 +4190,24 @@ static void check_pb2bv_regressions() {
         "(assert (<= 0 x 1))\n"
         "(assert (> 1 x))\n"
         "(check-sat-using (then pb2bv smt))\n") == "sat\n");
+
+    // The bound can be at least the sum of the coefficients.
+    ENSURE(run_pb2bv_commands(
+        "(set-option :sat.pb.solver totalizer)\n"
+        "(declare-const a Bool)\n"
+        "(declare-const b Bool)\n"
+        "(assert (<= (+ (ite a 1 0) (ite b 2 0)) 3))\n"
+        "(assert a)\n"
+        "(assert b)\n"
+        "(check-sat-using (then card2bv smt))\n") == "sat\n");
+    ENSURE(run_pb2bv_commands(
+        "(set-option :sat.pb.solver totalizer)\n"
+        "(declare-const a Bool)\n"
+        "(declare-const b Bool)\n"
+        "(assert (>= (+ (ite a 1 0) (ite b 2 0)) 4))\n"
+        "(assert a)\n"
+        "(assert b)\n"
+        "(check-sat-using (then card2bv smt))\n") == "unsat\n");
 }
 
 static void check_pb_resolve_rounding() {
@@ -4307,6 +4325,30 @@ static void check_bv1_blast_undecomposed_terms() {
         "(assert (exists ((z (_ BitVec 2))) (= ((_ extract 1 1) z) ((_ extract 0 0) x))))\n"
         "(assert (forall ((z (_ BitVec 2))) (not (= ((_ extract 1 1) z) (bvnot ((_ extract 1 1) z))))))\n"
         "(check-sat-using (then bv1-blast smt))\n") == "sat\n");
+}
+
+// Regression for #12347: pure-literal elimination must not assign theory atoms
+// when the SAT EUF extension is responsible for constraining them.
+static void check_pb_euf_pure_literal() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    cmd_context cmd(false, &m);
+    cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+    std::ostringstream out;
+    cmd.set_regular_stream(out);
+    std::istringstream is(R"(
+(set-option :tactic.default_tactic smt)
+(set-option :sat.euf true)
+(set-option :sat.enable_pre_simplify true)
+(declare-const y Int)
+(declare-const a Bool)
+(declare-const b Bool)
+(assert ((_ at-least 2) a b (= y 2)))
+(assert ((_ at-least 2) a b (= y 3)))
+(check-sat)
+)");
+    ENSURE(parse_smt2_commands(cmd, is));
+    ENSURE(out.str() == "sat\n");
 }
 
 void tst_smt_context_long() {
@@ -4460,6 +4502,7 @@ static void check_bounded_string_preprocessing() {
 
 void tst_smt_context()
 {
+    check_pb_euf_pure_literal();
     check_pb2bv_regressions();
     check_pb_resolve_rounding();
     check_bv_roundtrip_propagation();

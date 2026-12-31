@@ -39,8 +39,16 @@ void generic_model_converter::operator()(model_ref & md) {
     TRACE(model_converter, tout << "before generic_model_converter\n"; model_v2_pp(tout, *md); display(tout););
     
     model_evaluator ev(*(md.get()));
-    ev.set_model_completion(m_completion);
-    ev.set_expand_array_equalities(false);    
+    bool partial = md->is_partial();
+    auto configure_eval = [&] {
+        ev.set_model_completion(m_completion && !partial);
+        ev.set_expand_array_equalities(false);
+    };
+    configure_eval();
+    auto reset_eval = [&] {
+        ev.reset();
+        configure_eval();
+    };
     expr_ref val(m);
     unsigned arity;
     bool reset_ev = false;
@@ -50,6 +58,8 @@ void generic_model_converter::operator()(model_ref & md) {
         switch (e.m_instruction) {
         case instruction::HIDE:
             md->unregister_decl(e.m_f);
+            if (partial)
+                reset_eval();
             break;
         case instruction::ADD:
             ev(e.m_def, val);
@@ -67,7 +77,7 @@ void generic_model_converter::operator()(model_ref & md) {
                 }
                 // corner case when uninterpreted constants are eliminated
                 sort* s = e.m_f->get_range();
-                if (m.is_uninterp(s) && !md->has_uninterpreted_sort(s)) {
+                if (!partial && m.is_uninterp(s) && !md->has_uninterpreted_sort(s)) {
                     uninterpreted.insert_if_not_there(s, {});
                     if (!uninterpreted[s].contains(val))
                         uninterpreted[s].push_back(val);
@@ -85,11 +95,8 @@ void generic_model_converter::operator()(model_ref & md) {
                     md->register_decl(e.m_f, new_fi);
                 }
             }
-            if (reset_ev) {
-                ev.reset();
-                ev.set_model_completion(m_completion);
-                ev.set_expand_array_equalities(false);
-            }
+            if (reset_ev || partial)
+                reset_eval();
             break;
         }
     }

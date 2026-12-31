@@ -747,6 +747,13 @@ namespace datalog {
         return false;
     }
 
+    bool dl_decl_util::is_numeral_sort(sort* s) const {
+        return is_finite_sort(s) ||
+            m.is_bool(s) ||
+            (bv().is_bv_sort(s) && s->get_num_elements().is_finite()) ||
+            datatype::util(m).is_enum_sort(s);
+    }
+
     sort* dl_decl_util::mk_sort(const symbol& name, uint64_t  domain_size) {
         if (domain_size == 0) {
             std::stringstream sstm;

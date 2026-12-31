@@ -1,0 +1,7 @@
+(declare-const p Bool)
+(declare-const q Bool)
+(declare-const r Bool)
+(assert (or p q r))
+(assert (not (or p q)))
+(assert (not r))
+(check-sat)

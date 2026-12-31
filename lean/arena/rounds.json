@@ -680,5 +680,49 @@
    "UNSOUND": 0
   },
   "note": "Verify native two-bit bit2eq clauses"
+ },
+ {
+  "round": "197",
+  "timestamp": "2026-12-29T18:52:09.394026+00:00",
+  "revision": "e18258c7f3ed778e646c2ddee3057cdce81b9338",
+  "counts": {
+   "ACCEPT": 31,
+   "PARTIAL": 8,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 21,
+   "PARTIAL": 0,
+   "FAIL": 0,
+   "UNSUPPORTED": 4,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "Verify propositional legacy asserted cut-outs from the proof DAG"
+ },
+ {
+  "round": "198",
+  "timestamp": "2026-12-29T21:15:47.623295+00:00",
+  "revision": "f3b4c5536d823e26b5d91fe40c326cdd2985c8c1",
+  "counts": {
+   "ACCEPT": 31,
+   "PARTIAL": 8,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 21,
+   "PARTIAL": 0,
+   "FAIL": 0,
+   "UNSUPPORTED": 4,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "Expand legacy nnf-pos, nnf-neg, and sk fixtures; pin native proof shapes without changing checker coverage"
  }
 ]

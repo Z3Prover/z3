@@ -1,0 +1,5 @@
+{
+ "rule": "nnf-neg",
+ "description": "The dualized existential binds the argument of a witness function for the inner negative universal.",
+ "expect": {}
+}

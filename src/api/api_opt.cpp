@@ -361,6 +361,7 @@ extern "C" {
             return;
         }
         scoped_ptr<cmd_context> ctx = alloc(cmd_context, false, &m);
+        ctx->set_restore_global_params(false);
         install_opt_cmds(*ctx.get(), to_optimize_ptr(opt));
         std::stringstream errstrm;
         ctx->set_regular_stream(errstrm);

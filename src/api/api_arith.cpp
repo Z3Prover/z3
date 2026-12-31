@@ -128,11 +128,11 @@ extern "C" {
         LOG_Z3_mk_divides(c, n1, n2);
         RESET_ERROR_CODE();
         rational val;
-        if (!is_expr(n1) || !mk_c(c)->autil().is_numeral(to_expr(n1), val) || !val.is_unsigned()) {
+        if (!is_expr(n1) || !mk_c(c)->autil().is_numeral(to_expr(n1), val) || !val.is_int32() || val.is_neg()) {
             SET_ERROR_CODE(Z3_INVALID_ARG, nullptr);
             RETURN_Z3(nullptr);
         }
-        parameter p(val.get_unsigned());
+        parameter p(val.get_int32());
         expr* arg = to_expr(n2);
         expr* a = mk_c(c)->m().mk_app(mk_c(c)->get_arith_fid(), OP_IDIVIDES, 1, &p, 1, &arg);
         mk_c(c)->save_ast_trail(a);

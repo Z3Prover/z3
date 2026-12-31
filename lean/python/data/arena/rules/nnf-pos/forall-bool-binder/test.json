@@ -1,0 +1,5 @@
+{
+ "rule": "nnf-pos",
+ "description": "Under a Boolean proof binder, the ITE emitter visits both polarities of the bound selector and Skolemizes both branches.",
+ "expect": {}
+}

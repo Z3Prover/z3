@@ -39,11 +39,18 @@ rule. Missing target steps, accepted mutants, and regressions against
 rules without cases, and separates script coverage from verified checker
 coverage. Whole-proof regressions and benchmark probes remain separate.
 
-Scheduled Z3 nightly runs also update the [public Lean Arena page](https://z3prover.github.io/coz3/lean-arena.html)
-from the same rule results. The rule graphic comes first, followed by its
-legend and the results table. The page links back to the run that measured
-the results and keeps the previous report if a nightly run produces no Arena
-data. Manual runs do not publish to the site.
+The public page [`lean-arena.html`](https://z3prover.github.io/coz3/lean-arena.html)
+shows the results recorded in `lean/arena/results.json`. The workflow
+`lean-arena-page.yml` renders and publishes it when a change to that file is
+merged into `master`; nothing is measured again, so a change to the Arena or
+the checkers has to include the results of `lean_arena.py run`. The rule
+graphic comes first, followed by its legend and the results table. Nightly
+runs check the Arena but do not publish the page.
+
+The page also draws which rules the Lean-verified proofs of whole benchmarks
+use, from `lean/arena/benchmarks.json`. `lean/python/lean_arena_benchmarks.py`
+writes that file from the artifacts of a nightly's boundary probe, and
+`scripts/lean_arena_layout.mjs` adds the graphs' layout with msagljs.
 
 From the Z3 repository root, with a Release build in `build/`, run the Arena
 alone with:

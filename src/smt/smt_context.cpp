@@ -3259,7 +3259,9 @@ namespace smt {
     }
 
     bool context::watches_fixed(enode* n) const {
-        return m_user_propagator && m_user_propagator->has_fixed() && n->get_th_var(m_user_propagator->get_family_id()) != null_theory_var;
+        // After a merge, n can have the variable of an equal registered term. That term reports its value itself:
+        // the bits of n do not explain the equality.
+        return m_user_propagator && m_user_propagator->has_fixed() && m_user_propagator->is_attached_to_var(n);
     }
 
     bool context::has_split_candidate(bool_var& var, bool& is_pos) {

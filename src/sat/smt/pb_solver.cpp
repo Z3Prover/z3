@@ -2607,7 +2607,7 @@ namespace pb {
     }
 
     unsigned solver::elim_pure() {
-        if (!get_config().m_elim_vars || incremental_mode()) {
+        if (!get_config().m_elim_vars || incremental_mode() || s().get_extension() != this) {
             return 0;
         }
         // eliminate pure literals

@@ -23,6 +23,7 @@ Authors:
 #include "ast/rewriter/seq_regex_bisim.h"
 #include "ast/rewriter/seq_range_collapse.h"
 #include "ast/rewriter/seq_regex_witness.h"
+#include "ast/rewriter/finite_set_rewriter.h"
 #include "ast/arith_decl_plugin.h"
 #include "ast/array_decl_plugin.h"
 #include "ast/ast_pp.h"
@@ -2362,7 +2363,8 @@ br_status seq_rewriter::mk_seq_replace_all(expr* a, expr* b, expr* c, expr_ref& 
     expr_ref_vector a_vals(m());
     expr_ref_vector b_vals(m());
     if (try_get_unit_values(a, a_vals) && try_get_unit_values(b, b_vals)) {
-        replace_all_subvectors(a_vals, b_vals, c, strs);
+        if (!replace_all_subvectors(a_vals, b_vals, c, strs))
+            return BR_FAILED;
         result = str().mk_concat(strs, a->get_sort());
         return BR_REWRITE_FULL;
     }
@@ -2874,17 +2876,42 @@ bool seq_rewriter::try_get_unit_values(expr* s, expr_ref_vector& vals) {
 }
 
 /*
-* Replace all subvectors of b in a by c
+* Replace all subvectors of b in a by c.
+* Returns false if equality of some pair of elements cannot be decided.
 */
-void seq_rewriter::replace_all_subvectors(expr_ref_vector const& a, expr_ref_vector const& b, expr* c, expr_ref_vector& result) {
+bool seq_rewriter::replace_all_subvectors(expr_ref_vector const& a, expr_ref_vector const& b, expr* c, expr_ref_vector& result) {
     unsigned int i = 0;
     unsigned int k = b.size();
+    finite_set_util fsets(m());
+    finite_set_rewriter fset_rw(m());
+    // Finite-set values are not canonical, so distinct terms may denote equal sets.
+    auto compare_values = [&](expr* lhs, expr* rhs) {
+        if (m().are_equal(lhs, rhs))
+            return l_true;
+        if (!fsets.is_finite_set(lhs) || !fsets.is_finite_set(rhs) || m().are_distinct(lhs, rhs))
+            return l_false;
+        expr_ref equality(m());
+        if (fset_rw.mk_eq_core(lhs, rhs, equality) == BR_FAILED)
+            return l_undef;
+        if (m().is_true(equality))
+            return l_true;
+        return m().is_false(equality) ? l_false : l_undef;
+    };
     while (i + k <= a.size()) {
         //if a[i..i+k-1] equals b then replace it by c and inceremnt i by k
-        unsigned j = 0;
-        while (j < k && b[j] == a[i + j]) 
-            ++j;
-        if (j < k) //the equality failed
+        lbool eq = l_true;
+        for (unsigned j = 0; j < k && eq != l_false; ++j) {
+            expr* b_value = nullptr;
+            expr* a_value = nullptr;
+            if (!str().is_unit(b[j], b_value) || !str().is_unit(a[i + j], a_value))
+                return false;
+            lbool cmp = compare_values(b_value, a_value);
+            if (cmp != l_true)
+                eq = cmp;
+        }
+        if (eq == l_undef)
+            return false;
+        if (eq == l_false) //the equality failed
             result.push_back(a[i++]);
         else { //the equality succeeded
             result.push_back(c);
@@ -2894,6 +2921,7 @@ void seq_rewriter::replace_all_subvectors(expr_ref_vector const& a, expr_ref_vec
     //add the trailing elements from a 
     while (i < a.size())
         result.push_back(a[i++]);
+    return true;
 }
 
 br_status seq_rewriter::mk_seq_replace_re_all(expr* a, expr* b, expr* c, expr_ref& result) {

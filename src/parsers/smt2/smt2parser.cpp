@@ -408,6 +408,14 @@ namespace smt2 {
             return n.get_unsigned();
         }
 
+        // indices are stored as int parameters
+        unsigned curr_index() {
+            unsigned u = curr_unsigned();
+            if (u > static_cast<unsigned>(INT_MAX))
+                throw parser_exception("invalid index, index is too big to fit in a signed machine integer");
+            return u;
+        }
+
 
         bool curr_is_identifier() const { return curr() == scanner::SYMBOL_TOKEN; }
         bool curr_is_keyword() const { return curr() == scanner::KEYWORD_TOKEN; }
@@ -655,7 +663,7 @@ namespace smt2 {
             sbuffer<unsigned> args;
             while (!curr_is_rparen()) {
                 check_int("invalid indexed sort, integer or ')' expected");
-                unsigned u = curr_unsigned();
+                unsigned u = curr_index();
                 args.push_back(u);
                 next();
             }
@@ -1643,12 +1651,12 @@ namespace smt2 {
             next();
             while (!curr_is_rparen()) {
                 if (curr_is_int() || curr_is_bv()) {
-                    if (!curr_numeral().is_unsigned()) {
-                        m_param_stack.push_back(parameter(curr_numeral()));                       
-                    }
-                    else {
-                        m_param_stack.push_back(parameter(curr_unsigned()));
-                    }
+                    // indices that do not fit in an int parameter are kept as rationals
+                    rational n = curr_numeral();
+                    if (n.is_int32())
+                        m_param_stack.push_back(parameter(n.get_int32()));
+                    else
+                        m_param_stack.push_back(parameter(n));
                     next();
                 }
                 else if (curr_is_float()) {
@@ -2907,7 +2915,7 @@ namespace smt2 {
                     next();
                     while (!curr_is_rparen()) {
                         check_int("invalid indexed function declaration reference, integer or ')' expected");
-                        unsigned u = curr_unsigned();
+                        unsigned u = curr_index();
                         indices.push_back(u);
                         next();
                     }

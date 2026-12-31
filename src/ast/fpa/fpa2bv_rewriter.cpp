@@ -179,6 +179,11 @@ bool fpa2bv_rewriter_cfg::pre_visit(expr * t)
 {
     TRACE(fpa2bv, tout << "pre_visit: " << mk_ismt2_pp(t, m()) << std::endl;);
 
+    // bvwrap(t) is already the encoding of t. Converting t below it nests another wrapper in each
+    // conversion, and the applications of a function to these new terms never end.
+    if (m_conv.fu().is_bvwrap(t))
+        return false;
+
     if (is_quantifier(t)) {
         quantifier * q = to_quantifier(t);
         TRACE(fpa2bv, tout << "pre_visit quantifier [" << q->get_id() << "]: " << mk_ismt2_pp(q->get_expr(), m()) << std::endl;);

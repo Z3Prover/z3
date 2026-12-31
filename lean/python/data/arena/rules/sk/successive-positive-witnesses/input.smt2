@@ -1,0 +1,6 @@
+(declare-fun P (Int) Bool)
+(declare-fun R (Int Int) Bool)
+(assert (exists ((x Int)) (or (exists ((y Int)) (R x y)) (P x))))
+(assert (forall ((x Int) (y Int)) (not (R x y))))
+(assert (forall ((x Int)) (not (P x))))
+(check-sat)
