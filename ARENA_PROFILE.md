@@ -23640,3 +23640,33 @@ unaffected; the expr_inverter-based passes (elim-unconstrained, arena) were not.
 Validation: all 21 files now sat with model_validate=true (local, -T:10);
 test-arena elim_unconstrained_arena (new even_multiplier_models) and test-z3
 elim_uncnstr PASS. Incremental build ~3 min.
+## 2026-12-31 — bit-blaster: direct overflow-predicate circuits and blast_strict
+
+Source: parent a2fb57018; `bit_blaster_rewriter.cpp`, `bit_blaster_tactic.cpp`,
+`simplifiers/bit_blaster.cpp`, `test/bit_blaster.cpp`. Prompted by an external note
+(sea-mlir): operators without a case still fell back to th_rewriter, which also
+re-simplifies already blasted operands and duplicates their circuits.
+
+Changes: direct cases for bvuaddo (carry chain), bvsaddo/bvssubo (sign rule on the
+adder/subtracter), bvusubo (ult), bvnego/bvsdivo (constant equalities), bvumulo/
+bvsmulo (existing no-overflow circuits), and the internal OP_CARRY/OP_XOR3. New
+option `blast_strict` (default false) makes an operator without a case an error.
+
+Gate counts, `(bvurem_i (bvadd x y) #xa0)` example from the note (num-exprs after
+bit-blast, 32-bit, strict on):
+
+| second assertion | before | after |
+|---|---|---|
+| bvult | 3,385 | 3,385 |
+| bvuaddo | 11,083 | 3,366 |
+| bvsaddo | 11,248 | 3,421 |
+| bvusubo | 11,102 | 3,385 |
+| bvumulo | 11,679 | 3,960 |
+| bvsmulo | 11,697 | 3,980 |
+| bvnego | 11,093 | 3,376 |
+
+Validation: test-z3 bit_blaster (new exhaustive 4-bit numeral check of all eight
+predicates against th_rewriter, strict-mode symbolic blast, strict rejection of
+an uncased operator), tactic_unused_params, qfbv_default_params; test-arena
+rewrite_arena, arena_rewriter, arena_bv_sharing PASS; 30 random QF_BV files with
+model_validate=true, no errors. Incremental build ~4 min.

@@ -23,6 +23,7 @@ Revision History:
 #include "ast/rewriter/bit_blaster/bit_blaster.h"
 #include "ast/rewriter/bit_blaster/bit_blaster_rewriter.h"
 #include "ast/bv_decl_plugin.h"
+#include "ast/rewriter/th_rewriter.h"
 #include "model/model.h"
 #include "model/model_evaluator.h"
 
@@ -253,6 +254,72 @@ static void tst_bit2bool_after_blast(ast_manager & m) {
     }
 }
 
+// Overflow predicates have direct circuits: on numerals they agree with the rewriter's
+// definitions, and with blast_strict no operator falls back to th_rewriter.
+static void tst_overflow_predicates(ast_manager & m) {
+    bv_util bv(m);
+    unsigned const sz = 4;
+    params_ref strict;
+    strict.set_bool("blast_strict", true);
+    family_id fid = bv.get_fid();
+    decl_kind binary[] = { OP_BUADD_OVFL, OP_BSADD_OVFL, OP_BUSUB_OVFL, OP_BSSUB_OVFL,
+                           OP_BSDIV_OVFL, OP_BUMUL_OVFL, OP_BSMUL_OVFL };
+    th_rewriter eval(m);
+    bit_blaster_rewriter rw(m, strict);
+    expr_ref r(m), expected(m);
+    proof_ref pr(m);
+    for (unsigned a = 0; a < (1u << sz); ++a) {
+        expr_ref na(bv.mk_numeral(rational(a), sz), m);
+        expr_ref neg(m.mk_app(fid, OP_BNEG_OVFL, na.get()), m);
+        rw(neg, r, pr);
+        eval(r);
+        expected = neg;
+        eval(expected);
+        ENSURE(r == expected);
+        for (unsigned b = 0; b < (1u << sz); ++b) {
+            expr_ref nb(bv.mk_numeral(rational(b), sz), m);
+            for (decl_kind k : binary) {
+                expr_ref p(m.mk_app(fid, k, na.get(), nb.get()), m);
+                rw(p, r, pr);
+                eval(r);
+                expected = p;
+                eval(expected);
+                if (r != expected)
+                    std::cerr << mk_pp(p, m) << ": " << mk_pp(r, m) << " expected " << mk_pp(expected, m) << "\n";
+                ENSURE(r == expected);
+            }
+        }
+    }
+    expr_ref x(m.mk_const("ovfl_x", bv.mk_sort(8)), m), y(m.mk_const("ovfl_y", bv.mk_sort(8)), m);
+    expr_ref_vector preds(m);
+    preds.push_back(m.mk_app(fid, OP_BNEG_OVFL, x.get()));
+    for (decl_kind k : binary) preds.push_back(m.mk_app(fid, k, x.get(), y.get()));
+    for (expr* p : preds) {
+        rw(p, r, pr);
+        expr_mark visited;
+        ptr_vector<expr> todo;
+        todo.push_back(r);
+        while (!todo.empty()) {
+            expr* e = todo.back();
+            todo.pop_back();
+            if (visited.is_marked(e)) continue;
+            visited.mark(e, true);
+            ENSURE(m.is_bool(e));
+            if (is_app(e)) todo.append(to_app(e)->get_num_args(), to_app(e)->get_args());
+        }
+    }
+    // An operator without a case is rewritten by default, and rejected with blast_strict.
+    expr_ref z(m.mk_const("ovfl_z", bv.mk_sort(1)), m);
+    expr_ref one(m.mk_app(fid, OP_BIT1), m);
+    expr_ref f(m.mk_eq(z, one), m);
+    bit_blaster_rewriter lenient(m, params_ref());
+    lenient(f, r, pr);
+    bool rejected = false;
+    try { rw(f, r, pr); }
+    catch (rewriter_exception const&) { rejected = true; }
+    ENSURE(rejected);
+}
+
 void tst_bit_blaster() {
     ast_manager m;
     reg_decl_plugins(m);
@@ -265,4 +332,5 @@ void tst_bit_blaster() {
     tst_eqs(m, 8);
     tst_sh(m, 4);
     tst_bit2bool_after_blast(m);
+    tst_overflow_predicates(m);
 }

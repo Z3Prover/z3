@@ -30,6 +30,7 @@ void bit_blaster_simplifier::collect_param_descrs(param_descrs & r) {
     r.insert("blast_add", CPK_BOOL, "(default: true) bit-blast adders.");
     r.insert("blast_quant", CPK_BOOL, "(default: false) bit-blast quantified variables.");
     r.insert("blast_full", CPK_BOOL, "(default: false) bit-blast any term with bit-vector sort, this option will make E-matching ineffective in any pattern containing bit-vector terms.");
+    r.insert("blast_strict", CPK_BOOL, "(default: false) fail on a bit-vector operator that has no bit-blasting case, instead of rewriting it with the simplifier.");
 }
 
 void bit_blaster_simplifier::reduce() {                            

@@ -133,6 +133,7 @@ public:
         r.insert("blast_add", CPK_BOOL, "bit-blast adders.", "true");
         r.insert("blast_quant", CPK_BOOL, "bit-blast quantified variables.", "false");
         r.insert("blast_full", CPK_BOOL, "bit-blast any term with bit-vector sort, this option will make E-matching ineffective in any pattern containing bit-vector terms.", "false");
+        r.insert("blast_strict", CPK_BOOL, "fail on a bit-vector operator that has no bit-blasting case, instead of rewriting it with the simplifier.", "false");
     }
      
     void operator()(goal_ref const & g, 

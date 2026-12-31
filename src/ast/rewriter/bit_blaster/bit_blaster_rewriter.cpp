@@ -107,6 +107,8 @@ struct blaster_rewriter_cfg : public default_rewriter_cfg {
     // Unsupported operators are rewritten with th_rewriter. A fresh rewriter re-rewrites the
     // blasted arguments' whole circuits each time; a reused one rewrites each subterm once.
     bool                                     m_reuse_fallback;
+    // Fail on a bit-vector operator without a case instead of rewriting it with th_rewriter.
+    bool                                     m_blast_strict;
     scoped_ptr<th_rewriter>                  m_fallback;
     unsigned long long                       m_max_memory;
     unsigned                                 m_max_steps;
@@ -142,6 +144,7 @@ struct blaster_rewriter_cfg : public default_rewriter_cfg {
         m_blast_full     = p.get_bool("blast_full", false);
         m_blast_quant    = p.get_bool("blast_quant", false);
         m_reuse_fallback = p.get_bool("blast_reuse_fallback", false);
+        m_blast_strict   = p.get_bool("blast_strict", false);
         m_blaster.set_max_memory(m_max_memory);
     }
 
@@ -372,6 +375,81 @@ END_DISABLE_WARNING;
         expr_ref cout(m());
         m_blaster.mk_subtracter(m_in1.size(), m_in1.data(), m_in2.data(), m_out, cout);
         result = mk_mkbv(m_out);
+    }
+
+    // Overflow predicates, with the semantics of bv_rewriter, built directly on the operand bits.
+
+    // bvuaddo: carry out of the adder
+    void reduce_uadd_overflow(expr * arg1, expr * arg2, expr_ref & result) {
+        m_in1.reset(); m_in2.reset();
+        get_bits(arg1, m_in1);
+        get_bits(arg2, m_in2);
+        expr_ref carry(m().mk_false(), m()), next(m());
+        for (unsigned i = 0; i < m_in1.size(); ++i) {
+            m_blaster.mk_carry(m_in1.get(i), m_in2.get(i), carry, next);
+            carry = next;
+        }
+        result = carry;
+    }
+
+    // bvsaddo / bvssubo: the operands' signs agree (add) or differ (sub), and the result's
+    // sign differs from the first operand's
+    void reduce_signed_add_sub_overflow(bool is_sub, expr * arg1, expr * arg2, expr_ref & result) {
+        m_in1.reset(); m_in2.reset();
+        get_bits(arg1, m_in1);
+        get_bits(arg2, m_in2);
+        unsigned sz = m_in1.size();
+        m_out.reset();
+        expr_ref cout(m());
+        if (is_sub)
+            m_blaster.mk_subtracter(sz, m_in1.data(), m_in2.data(), m_out, cout);
+        else
+            m_blaster.mk_adder(sz, m_in1.data(), m_in2.data(), m_out);
+        expr * sa = m_in1.get(sz - 1), * sb = m_in2.get(sz - 1), * sr = m_out.get(sz - 1);
+        expr_ref operands(m()), changed(m());
+        if (is_sub)
+            m_blaster.mk_xor(sa, sb, operands);
+        else
+            m_blaster.mk_iff(sa, sb, operands);
+        m_blaster.mk_xor(sa, sr, changed);
+        m_blaster.mk_and(operands, changed, result);
+    }
+
+    void reduce_is_num(expr * arg, rational const & n, expr_ref & result) {
+        m_in1.reset(); m_in2.reset();
+        get_bits(arg, m_in1);
+        m_blaster.num2bits(n, m_in1.size(), m_in2);
+        m_blaster.mk_eq(m_in1.size(), m_in1.data(), m_in2.data(), result);
+    }
+
+    // bvnego: a = INT_MIN
+    void reduce_neg_overflow(expr * arg, expr_ref & result) {
+        reduce_is_num(arg, rational::power_of_two(butil().get_bv_size(arg) - 1), result);
+    }
+
+    // bvsdivo: a = INT_MIN and b = -1
+    void reduce_sdiv_overflow(expr * arg1, expr * arg2, expr_ref & result) {
+        unsigned sz = butil().get_bv_size(arg1);
+        expr_ref is_min(m()), is_minus_one(m());
+        reduce_is_num(arg1, rational::power_of_two(sz - 1), is_min);
+        reduce_is_num(arg2, rational::power_of_two(sz) - 1, is_minus_one);
+        m_blaster.mk_and(is_min, is_minus_one, result);
+    }
+
+    // bvumulo: not bvumul_noovfl
+    void reduce_umul_overflow(expr * arg1, expr * arg2, expr_ref & result) {
+        expr_ref no_overflow(m());
+        reduce_umul_no_overflow(arg1, arg2, no_overflow);
+        m_blaster.mk_not(no_overflow, result);
+    }
+
+    // bvsmulo: not (bvsmul_noovfl and bvsmul_noudfl)
+    void reduce_smul_overflow(expr * arg1, expr * arg2, expr_ref & result) {
+        expr_ref no_overflow(m()), no_underflow(m()), both(m());
+        reduce_smul_no_overflow(arg1, arg2, no_overflow);
+        reduce_smul_no_underflow(arg1, arg2, no_underflow);
+        m_blaster.mk_and(no_overflow, no_underflow, both);
+        m_blaster.mk_not(both, result);
     }
 
     void reduce_repeat(expr * arg, unsigned n, expr_ref & result) {
@@ -691,6 +769,51 @@ END_DISABLE_WARNING;
                 SASSERT(num == 1);
                 reduce_repeat(args[0], f->get_parameter(0).get_int(), result);
                 return BR_DONE;
+            case OP_BUADD_OVFL:
+                if (!m_blast_add || num != 2)
+                    return BR_FAILED;
+                reduce_uadd_overflow(args[0], args[1], result);
+                return BR_DONE;
+            case OP_BSADD_OVFL:
+                if (!m_blast_add || num != 2)
+                    return BR_FAILED;
+                reduce_signed_add_sub_overflow(false, args[0], args[1], result);
+                return BR_DONE;
+            case OP_BSSUB_OVFL:
+                if (!m_blast_add || num != 2)
+                    return BR_FAILED;
+                reduce_signed_add_sub_overflow(true, args[0], args[1], result);
+                return BR_DONE;
+            case OP_BUSUB_OVFL:
+                SASSERT(num == 2);
+                reduce_cmp(false, true, true, args[0], args[1], result);
+                return BR_DONE;
+            case OP_BNEG_OVFL:
+                SASSERT(num == 1);
+                reduce_neg_overflow(args[0], result);
+                return BR_DONE;
+            case OP_BSDIV_OVFL:
+                SASSERT(num == 2);
+                reduce_sdiv_overflow(args[0], args[1], result);
+                return BR_DONE;
+            case OP_BUMUL_OVFL:
+                if (!m_blast_mul || num != 2)
+                    return BR_FAILED;
+                reduce_umul_overflow(args[0], args[1], result);
+                return BR_DONE;
+            case OP_BSMUL_OVFL:
+                if (!m_blast_mul || num != 2)
+                    return BR_FAILED;
+                reduce_smul_overflow(args[0], args[1], result);
+                return BR_DONE;
+            case OP_CARRY:
+                SASSERT(num == 3);
+                m_blaster.mk_carry(args[0], args[1], args[2], result);
+                return BR_DONE;
+            case OP_XOR3:
+                SASSERT(num == 3);
+                m_blaster.mk_xor3(args[0], args[1], args[2], result);
+                return BR_DONE;
             case OP_MKBV:
             case OP_INT2BV:
             case OP_UBV2INT:
@@ -699,6 +822,8 @@ END_DISABLE_WARNING;
             default:                
                 TRACE(bit_blaster, tout << "non-supported operator: " << f->get_name() << "\n";
                       for (unsigned i = 0; i < num; ++i) tout << mk_ismt2_pp(args[i], m()) << std::endl;);
+                if (m_blast_strict)
+                    throw_unsupported(f);
                 {
                     expr_ref r(m().mk_app(f, num, args), m());
                     result = r;
