@@ -964,20 +964,20 @@ class DirectCheckerTests(unittest.TestCase):
                 self.assertIn("semantics=sorted-datatype", interactive.stdout)
 
     def test_default_checker_uses_sorted_core_without_a_fallback(self):
+        # The only pending step is an `intro-def`; definition replay
+        # (Z3.Checker.DefinitionFallback) certifies it on both routes.
         source = ("(declare-const a (Array Int Int))(declare-const x Int)"
                   "(assert (> (select a x) 0))(assert (< (select a x) 0))")
         default = self.run_checker(source, "--diagnostics", "--stats")
         result = self.run_checker(source, "--sorted-core", "--diagnostics", "--stats")
-        self.assertEqual(result.returncode, 3, result.stdout + result.stderr)
-        self.assertRegex(result.stdout.strip(), r"^PARTIAL [1-9][0-9]*$")
+        self.assertEqual((result.returncode, result.stdout.strip()), (0, "ACCEPT"),
+                         result.stdout + result.stderr)
         self.assertIn("semantics=sorted-core", result.stderr)
-        self.assertIn("obligation\tintro-def\t", result.stderr)
         self.assertEqual((default.returncode, default.stdout), (result.returncode, result.stdout))
         self.assertIn("semantics=sorted-core", default.stderr)
-        self.assertIn("obligation\tintro-def\t", default.stderr)
         interactive = self.run_checker(source + "(check-sat)", "--interactive", "--sorted-core")
-        self.assertEqual(interactive.returncode, 3, interactive.stdout + interactive.stderr)
-        self.assertIn("; proof-check PARTIAL ", interactive.stdout)
+        self.assertEqual(interactive.returncode, 0, interactive.stdout + interactive.stderr)
+        self.assertIn("; proof-check ACCEPT", interactive.stdout)
         self.assertIn("semantics=sorted-core", interactive.stdout)
 
     def test_sorted_real_certificates_in_both_modes(self):
@@ -1090,8 +1090,10 @@ class DirectCheckerTests(unittest.TestCase):
             "(declare-datatype T ((C (field Int)) (D)))(declare-const x T)"
             "(assert (> (field x) 0))(assert (< (field x) 0))",
             "--diagnostics", "--stats")
-        self.assertEqual(result.returncode, 3, result.stdout + result.stderr)
-        self.assertRegex(result.stdout.strip(), r"^PARTIAL [1-9][0-9]*$")
+        # Pending only for its `intro-def`, which the verified definition replay
+        # certifies; the semantics stay sorted-datatype.
+        self.assertEqual((result.returncode, result.stdout.strip()), (0, "ACCEPT"),
+                         result.stdout + result.stderr)
         self.assertIn("semantics=sorted-datatype", result.stderr)
 
     def test_sorted_integer_equality_order_steps_in_both_modes(self):
@@ -1346,6 +1348,20 @@ class DirectCheckerTests(unittest.TestCase):
                         *(("--interactive",) if interactive else ()))
                     self.assert_partial(result, interactive)
                     self.assertIn("obligation\t", result.stderr)
+
+    def test_nnf_skolem_chain_is_certified(self):
+        # Reduced from fstar-build FStar.Bijection query 9 (see fstar/NNF_RULES.md): one
+        # nnf-neg certificate over twelve nested closed sk steps, certified only by the
+        # definition/Skolem replay fallback.
+        source = (Path(__file__).resolve().parent / "nnf" /
+                  "bijection-skolem-chain.smt2").read_text(encoding="utf-8")
+        # Cherry applies the fallback by default; the OCaml checker on --definition-replay.
+        options = self.run_checker("", "--help")
+        replay = (("--definition-replay",)
+                  if "--definition-replay" in options.stdout + options.stderr else ())
+        result = self.run_checker(source, "--interactive", "--diagnostics", *replay)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("unsat\n; proof-check ACCEPT\n", result.stdout)
 
     def test_finite_field_proofs_are_certified_in_both_modes(self):
         cases = (*FINITE_FIELD_CASES, *FINITE_FIELD_THEORY_LEMMA_CASES,
