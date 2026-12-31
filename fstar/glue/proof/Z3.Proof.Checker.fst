@@ -2983,6 +2983,30 @@ let lemma_diagnose_document (schema:S.schema) (doc:P.document)
     | P.EntriesChecked cache _ _ ->
       (match IT.find cache doc.root with None -> () | Some _ -> ()))
 
+let rec lemma_epsilon_equations_rev_acc (s:S.checked_schema) (ds:list (E.definition s))
+                                        (entries reversed:list P.entry)
+  : Lemma (ensures epsilon_equations_loop s ds (L.rev_acc entries reversed) [] ==
+                   epsilon_equations_loop s ds reversed (epsilon_equations s ds entries))
+          (decreases entries) =
+  match entries with
+  | [] -> ()
+  | e :: rest ->
+    lemma_epsilon_equations_rev_acc s ds rest (e :: reversed);
+    assert (epsilon_equations s ds entries == epsilon_step s ds e (epsilon_equations s ds rest))
+
+let lemma_epsilon_equations_loop s ds entries = lemma_epsilon_equations_rev_acc s ds entries []
+
+let rec lemma_epsilon_entries_rev_acc (s:S.checked_schema) (ds:list (E.definition s))
+                                      (entries reversed:list P.entry)
+  : Lemma (ensures epsilon_entries_loop s ds (L.rev_acc entries reversed) [] ==
+                   epsilon_entries_loop s ds reversed (epsilon_entries s ds entries))
+          (decreases entries) =
+  match entries with
+  | [] -> ()
+  | e :: rest -> lemma_epsilon_entries_rev_acc s ds rest (e :: reversed)
+
+let lemma_epsilon_entries_loop s ds entries = lemma_epsilon_entries_rev_acc s ds entries []
+
 let rec lemma_epsilon_entries_aligned (s:S.checked_schema) (ds:list (E.definition s))
                                       (entries:list P.entry) (n:nat)
   : Lemma (requires n < L.length entries)
