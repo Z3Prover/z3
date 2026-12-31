@@ -164,6 +164,62 @@ static void test_partial_model_conversion() {
     Z3_global_param_set("model.partial", "false");
 }
 
+static void test_goal_model_conversion_enabled() {
+    Z3_config cfg = Z3_mk_config();
+    Z3_context ctx = Z3_mk_context(cfg);
+    Z3_del_config(cfg);
+    Z3_set_error_handler(ctx, [](Z3_context, Z3_error_code) {});
+    Z3_sort ints = Z3_mk_int_sort(ctx);
+    Z3_ast x = Z3_mk_const(ctx, Z3_mk_string_symbol(ctx, "x"), ints);
+    Z3_ast seven = Z3_mk_int(ctx, 7, ints);
+    Z3_tactic tactic = Z3_mk_tactic(ctx, "solve-eqs");
+    Z3_tactic_inc_ref(ctx, tactic);
+    Z3_probe probe = Z3_mk_probe(ctx, "produce-model");
+    Z3_probe_inc_ref(ctx, probe);
+    Z3_model input = Z3_mk_model(ctx);
+    Z3_model_inc_ref(ctx, input);
+
+    for (bool enabled : { false, true }) {
+        Z3_goal goal = Z3_mk_goal(ctx, enabled, false, false);
+        Z3_goal_inc_ref(ctx, goal);
+        Z3_goal_assert(ctx, goal, Z3_mk_eq(ctx, x, seven));
+        Z3_apply_result result = Z3_tactic_apply(ctx, tactic, goal);
+        Z3_apply_result_inc_ref(ctx, result);
+        ENSURE(Z3_apply_result_get_num_subgoals(ctx, result) == 1);
+        Z3_goal subgoal = Z3_apply_result_get_subgoal(ctx, result, 0);
+        Z3_goal_inc_ref(ctx, subgoal);
+        for (Z3_goal g : { goal, subgoal }) {
+            ENSURE(Z3_probe_apply(ctx, probe, g) == (enabled ? 1.0 : 0.0));
+            for (Z3_model m : { static_cast<Z3_model>(nullptr), input }) {
+                Z3_model converted = Z3_goal_convert_model(ctx, g, m);
+                if (!enabled) {
+                    ENSURE(!converted);
+                    ENSURE(Z3_get_error_code(ctx) == Z3_INVALID_ARG);
+                }
+                else {
+                    ENSURE(converted);
+                    ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+                    Z3_model_inc_ref(ctx, converted);
+                    if (g == subgoal) {
+                        Z3_ast value = nullptr;
+                        ENSURE(Z3_model_eval(ctx, converted, x, false, &value));
+                        ENSURE(Z3_is_eq_ast(ctx, value, seven));
+                    }
+                    Z3_model_dec_ref(ctx, converted);
+                }
+            }
+        }
+        Z3_goal_dec_ref(ctx, subgoal);
+        Z3_apply_result_dec_ref(ctx, result);
+        Z3_goal_dec_ref(ctx, goal);
+    }
+    ENSURE(Z3_model_get_num_consts(ctx, input) == 0);
+    Z3_model_dec_ref(ctx, input);
+    Z3_probe_dec_ref(ctx, probe);
+    Z3_tactic_dec_ref(ctx, tactic);
+    Z3_del_context(ctx);
+}
+
 void test_apps() {
     Z3_config cfg = Z3_mk_config();
     Z3_set_param_value(cfg,"MODEL","true");
@@ -1987,6 +2043,7 @@ void tst_api() {
     test_solver_model_completion();
     test_partial_model_eval();
     test_partial_model_conversion();
+    test_goal_model_conversion_enabled();
     test_apps();
     test_mk_app_polymorphic_arity();
     test_mk_quantifier_const_loose_bound_variables();
