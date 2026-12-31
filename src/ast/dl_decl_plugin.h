@@ -171,6 +171,9 @@ namespace datalog {
 
         bool is_numeral_ext(expr* c) const;        
 
+        // Sorts whose values is_numeral_ext maps to numbers. Other sorts can be finite, too.
+        bool is_numeral_sort(sort* s) const;
+
         sort* mk_sort(const symbol& name, uint64_t  domain_size);
 
         std::optional<uint64_t> try_get_size(const sort *) const;
