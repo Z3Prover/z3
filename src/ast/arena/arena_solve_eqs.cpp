@@ -784,13 +784,17 @@ bool solve_eqs_arena::phase() {
     unsigned_vector plan, ordered, cycle;
     cost expected_cost;
     bool verify_cost = false;
-    svector<bool> theory(num_assertions(), false);
+    // Choices name the slots present now. Accepted (stacked) trials stay applied, and their
+    // normalization can flatten a rewritten assertion into new slots; those wait for the next
+    // phase, so per-slot tables and loops are bounded by this count, not num_assertions().
+    unsigned const num_slots = num_assertions();
+    svector<bool> theory(num_slots, false);
     for (auto const& p : choices)
         if (p.candidate.rank == priority::theory) theory[p.slot] = true;
     svector<bool> blocked(choices.size(), false);
     // Slots and variables of the plan are indexed: checking each choice against the whole
     // plan was quadratic in the number of definitions.
-    svector<bool> plan_slots(num_assertions(), false);
+    svector<bool> plan_slots(num_slots, false);
     node_index_map<unsigned> hashes;
     u_map<unsigned_vector> plan_variables;
     auto add_plan = [&](unsigned i) {
@@ -855,7 +859,7 @@ bool solve_eqs_arena::phase() {
         // variable untouched; other choices are recomputed by the next phase.
         bool stacking = arena_solve_eqs_params(m_params).stack_trials();
         scoped_ptr<trial> stack;
-        vector<unsigned_vector> by_slot(num_assertions());
+        vector<unsigned_vector> by_slot(num_slots);
         for (unsigned i = 0; i < choices.size(); ++i) by_slot[choices[i].slot].push_back(i);
         auto gain_of = [&](cost const& after) {
             return after.gates != baseline.gates ? (after.gates < baseline.gates ? baseline.gates - after.gates : 0) :
@@ -871,7 +875,7 @@ bool solve_eqs_arena::phase() {
         unsigned slots_with_choices = 0;
         for (auto const& s : by_slot) slots_with_choices += !s.empty();
         if (slots_with_choices < 4 * batch_size) batch_size = 0;
-        svector<bool> unbatched(num_assertions(), false);
+        svector<bool> unbatched(num_slots, false);
         auto preferred = [&](unsigned slot) {
             unsigned pick = UINT_MAX;
             for (unsigned i : by_slot[slot]) {
@@ -886,7 +890,7 @@ bool solve_eqs_arena::phase() {
         auto try_batch = [&](unsigned first) {
             if (batch_size <= 1 || trials >= limit || (max_rejections && rejections >= max_rejections)) return false;
             unsigned_vector members;
-            for (unsigned slot = first; slot < num_assertions() && members.size() < batch_size; ++slot) {
+            for (unsigned slot = first; slot < num_slots && members.size() < batch_size; ++slot) {
                 if (unbatched[slot]) continue;
                 unsigned i = preferred(slot);
                 if (i == UINT_MAX) continue;
@@ -934,7 +938,7 @@ bool solve_eqs_arena::phase() {
             baseline = after;
             return true;
         };
-        for (unsigned slot = 0; slot < num_assertions(); ++slot) {
+        for (unsigned slot = 0; slot < num_slots; ++slot) {
             if (m_cost_work > m_cost_budget) {
                 m_cost_exhausted = true;
                 ++m_stats.cost_budget_exhausted;

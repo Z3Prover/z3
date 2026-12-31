@@ -23542,3 +23542,26 @@ arena_simplify + arena_solve_eqs  : 261 solved / 280 s   (0 disagreements, 0 err
 Validation: test-z3 tactic_unused_params, qfbv_default_params; smoke run shows `solve-eqs-arena`
 steps in the QF_BV pipeline. Build: incremental ninja. CoZ3 QF_BV runs dispatched with
 `tactic.arena_solve_eqs=true`, with and without `tactic.arena_simplify=true`.
+## 2026-12-31 - fix solve-eqs-arena segfaults (stacked trials growing the slot count)
+
+Source: arena after f72dd3dd; `src/ast/arena/arena_solve_eqs.cpp` (`solve_eqs_arena::phase`).
+
+CoZ3 run-1580 (legacy simplify + solve-eqs-arena) had 13 signal-11 results (Sage2, sage/app7) and
+run-1579 (arena simplify + solve-eqs-arena) had 39 (mostly MCMPC/wage_circuit_div, Sage2). All
+reproduced locally (nondeterministically) as access violations. A RelWithDebInfo build with a
+temporary vectored-exception stack printer located them in the costed loop of `phase`
+(`preferred`/`try_batch`).
+
+Cause: accepted (stacked) costed trials stay applied, and their normalization can `flatten` a
+rewritten assertion into new conjunct slots (bench_13593: 239 -> 267 slots inside one phase). The
+per-slot tables (`by_slot`, `unbatched`, `plan_slots`, `theory`) were sized at phase start, but the
+slot loops re-read `num_assertions()` and indexed past them. Fix: bound them by the phase-start
+slot count; new slots are handled by the next phase (their choices did not exist yet).
+
+Validation: all 49 crashing files x2 under both configurations, -T:5 model_validate=true:
+0 crashes, 0 errors (se: 70 sat / 26 unsat / 2 timeout; simp+se: 70 sat / 28 unsat). test-arena
+rewrite_arena, arena_rewriter, arena_bv_sharing, arena_seq_rewriter, arena_theory_plugins,
+solve_context_eqs_arena pass. No deterministic release-mode regression test: the out-of-bounds read
+is undefined behavior that only sometimes faults.
+Timing: incremental release build; RelWithDebInfo debug build (build-rd, shell only) took ~75 min
+cold on the shared host.
