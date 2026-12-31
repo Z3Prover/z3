@@ -269,6 +269,7 @@ void OP(expr * arg, expr_ref & result) {                        \
     MK_UNARY_REDUCE(reduce_not, mk_not);
     MK_UNARY_REDUCE(reduce_redor, mk_redor);
     MK_UNARY_REDUCE(reduce_redand, mk_redand);
+    MK_UNARY_REDUCE(reduce_neg, mk_neg);
     END_DISABLE_WARNING;
 
 #define MK_BIN_REDUCE(OP, BB_OP)                                        \
@@ -515,6 +516,12 @@ END_DISABLE_WARNING;
             case OP_BNOT:
                 SASSERT(num == 1);
                 reduce_not(args[0], result);
+                return BR_DONE;
+            case OP_BNEG:
+                if (!m_blast_add)
+                    return BR_FAILED;
+                SASSERT(num == 1);
+                reduce_neg(args[0], result);
                 return BR_DONE;
             case OP_BXOR:
                 reduce_xor(num, args, result);

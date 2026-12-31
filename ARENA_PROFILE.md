@@ -23464,3 +23464,30 @@ lost+slow time  post-blast arena  |########################################| 123
 ```
 
 Validation: test-z3 qfbv_default_params, tactic_unused_params pass.
+## 2026-12-28 - bit-blast OP_BNEG directly (arena QF_BV preamble inflation)
+
+Source: arena after 4eb631c6; change in `src/ast/rewriter/bit_blaster/bit_blaster_rewriter.cpp`.
+
+Root cause of spear inn/wget/samba losses vs legacy (run-1576 vs run-1569): arena-simplify keeps
+`(bvneg t)`, while legacy bv_rewriter renders it as `(bvmul #xff..ff t)`. The bit-blaster had no
+`OP_BNEG` case and fell into its generic th_rewriter fallback, which re-expanded already-blasted
+operands (e.g. a 64-bit `bvsdiv_i` divider) instead of reusing their bits.
+
+| Input (wget vc17557 after preamble) | bit-blast num-exprs |
+|---|---|
+| legacy preamble | 100,436 |
+| arena preamble, before | 164,133 |
+| arena preamble, `OP_BNEG` -> `mk_neg` | 85,498 |
+| micro: `(ite (bvsle 0 d) d (bvneg d))`, d = 64-bit bvsdiv_i | 133,289 -> 57,533 |
+
+Local side-by-side A/B (-T:5, 6 workers, machine shared/loaded; v19 = 4eb631c6, v20 = this change):
+
+```
+spear gap76 (351): v19 336 solved / 774.7 s  | v20 343 solved / 622.5 s  ##########---- -20%
+random 300       : v19 262 solved / 271.5 s  | v20 263 solved / 265.7 s
+disagreements: 0
+```
+
+Validation: test-arena rewrite_arena, arena_rewriter, arena_bv_sharing, arena_seq_rewriter,
+arena_theory_plugins; test-z3 bit_blaster, elim_uncnstr, qfbv_default_params (all pass).
+Build: incremental ninja (shell, test-z3, test-arena) only; no F*/proof inputs changed.
