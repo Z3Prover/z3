@@ -383,6 +383,32 @@ static void check_fp_commands(char const* input, char const* expected) {
     Z3_del_context(ctx);
 }
 
+static void test_incremental_rounding_mode_ite() {
+    for (char const* sort : {"Float16", "Float32", "Float64"}) {
+        for (char const* mode : {"RNE", "RNA", "RTP", "RTN", "RTZ"}) {
+            std::string eq = std::string("(= r ") + mode + ")";
+            std::string input =
+                std::string("(set-logic QF_FP)\n(declare-const r RoundingMode)\n") +
+                "(declare-const x " + sort + ")\n(declare-const y " + sort + ")\n" +
+                "(assert (fp.isZero x))\n(assert (not (fp.isZero (ite " + eq + " x y))))\n" +
+                "(push)\n(assert " + eq + ")\n(check-sat)\n(pop)\n"
+                "(check-sat)\n(check-sat-assuming (" + eq + "))\n"
+                "(check-sat-assuming ((not " + eq + ")))\n";
+            check_fp_commands(input.c_str(), "unsat\nsat\nunsat\nsat\n");
+        }
+    }
+}
+
+static void test_to_sbv_uf_argument() {
+    check_fp_commands(
+        "(set-logic ALL)\n"
+        "(declare-const r RoundingMode)\n"
+        "(declare-const x Float16)\n"
+        "(declare-fun f ((_ BitVec 8)) Float16)\n"
+        "(assert (fp.isZero (f ((_ fp.to_sbv 8) r x))))\n"
+        "(check-sat)\n", "sat\n");
+}
+
 static void test_to_fp_real_after_pop() {
     // A pop resets the cache of the conversions, so an atom that is asserted later gets its own copy of the
     // converted term. The copy has to be the rounded value of x also when the atom is false.
@@ -915,6 +941,8 @@ void tst_fpa() {
     test_default_fp_with_finite_enumeration();
     test_fma_small_significand();
     test_incremental_symbolic_to_fp_real();
+    test_incremental_rounding_mode_ite();
+    test_to_sbv_uf_argument();
     test_to_fp_real_after_pop();
     test_to_fp_real_one_copy();
     test_raw_nan_congruence();
