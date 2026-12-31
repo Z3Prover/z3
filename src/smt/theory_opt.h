@@ -42,6 +42,10 @@ namespace smt {
             upper.reset();
             return maximize(v, blocker);
         }
+        // Linear arithmetic with integer variables.
+        virtual bool is_mixed_integer() const { return false; }
+        // The optimum for the current values of the integer variables, or -oo. Other theories can rule it out.
+        virtual inf_eps maximize_real_part(theory_var v) { return inf_eps(rational(-1), inf_rational()); }
         virtual theory_var add_objective(app* term) = 0;
         bool is_linear(ast_manager& m, expr* term);
         bool is_numeral(arith_util& a, expr* term);

@@ -37,15 +37,12 @@ namespace opt {
         app_ref_vector   m_objs;
         expr_ref_vector  m_lower_fmls;
         svector<smt::theory_var> m_vars;
+        bool             m_epsilon_committed = false; // a bound r - epsilon is asserted; the models have a number in the place of epsilon
         symbol           m_optsmt_engine;
         unsigned         m_bisect_rounds = 64;
-        // A bound r + k*epsilon was committed for an earlier objective. It is asserted as an
-        // opaque atom that only the arithmetic solver understands, not nlsat.
-        bool             m_has_epsilon_commitment = false;
         bool             m_optsmt_nlsat = true;
         bool             m_dual_bounds = true;
         unsigned         m_nlsat_supremum_rlimit = 100000;
-        unsigned         m_nlsat_integer_rlimit = 10000000; // budget of nlsat for a problem with integers
         bool             m_lex_after_unbounded = true;
         bool             m_unbounded_curve = true;
         model_ref        m_model, m_best_model;
@@ -106,8 +103,7 @@ namespace opt {
 
         lbool geometric_search(unsigned idx, bool is_maximize, unsigned unbounded_check_rounds = 8);
 
-        lbool check_ge(unsigned idx, inf_eps const& v);
-        lbool refine_real_objective(unsigned idx, bool is_maximize, inf_eps const& hi, bool smt_gave_up);
+        lbool refine_real_objective(unsigned idx, bool is_maximize, inf_eps const& hi, bool smt_gave_up, bool is_mixed);
         lbool bisect(unsigned idx, bool is_maximize, inf_eps hi);
         nlsat_outcome nlsat_cells(unsigned idx, bool is_maximize, inf_eps const& hi);
         bool prove_unbounded_above(unsigned idx, unsigned rlimit_budget, sref_vector<model> const& recent_models);

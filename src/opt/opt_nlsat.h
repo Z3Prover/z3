@@ -134,7 +134,6 @@ namespace opt {
                          app_ref& T, goal_ref& pg);
         bool load(goal const& pg, app* T, nlsat::solver& s, nlsat::var& t, expr_ref_vector& x2t, expr_ref_vector& b2a);
         void search_models(search_state& state, unsigned max_rounds, result& res);
-        goal_ref fix_integers(search_state& state);
         lbool certify_result(search_state& state, unsigned supremum_rlimit, result& res);
 
         model_ref extract_model(nlsat::solver& s, expr_ref_vector const& x2t, expr_ref_vector const& b2a, app* T,

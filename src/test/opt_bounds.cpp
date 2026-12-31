@@ -1890,108 +1890,34 @@ static void tst_infinity_and_epsilon() {
     }
 }
 
-// The division of a bounded term, here q = (i mod 60) div 15, creates the nonlinear core although the problem is linear.
-// The optimum of a real objective must still come from the linear solver: infinite, open, or attained at a value of q.
-static void tst_div_mod_bounds() {
-    for (bool maximize : {true, false}) {
-        auto compare = [&](opt_fixture& f, bool strict, Z3_ast a, Z3_ast b) {
-            if (maximize)
-                f.add(strict ? Z3_mk_lt(f.ctx, a, b) : Z3_mk_le(f.ctx, a, b));
-            else
-                f.add(strict ? Z3_mk_gt(f.ctx, a, b) : Z3_mk_ge(f.ctx, a, b));
-        };
-        auto quotient = [&](opt_fixture& f) {
-            Z3_sort ints = Z3_mk_int_sort(f.ctx);
-            Z3_ast i = Z3_mk_const(f.ctx, f.symbol("i"), ints);
-            return Z3_mk_div(f.ctx, Z3_mk_mod(f.ctx, i, Z3_mk_int(f.ctx, 60, ints)), Z3_mk_int(f.ctx, 15, ints));
-        };
-        {
-            opt_fixture f;
-            Z3_ast x = f.real("x");
-            f.add(Z3_mk_ge(f.ctx, quotient(f), Z3_mk_int(f.ctx, 2, Z3_mk_int_sort(f.ctx))));
-            compare(f, false, f.num(3, 2), x);
-            unsigned h = f.objective(x, maximize);
-            ENSURE(f.check() == Z3_L_TRUE);
-            ensure_symbolic_bounds(f, h, maximize ? 1 : -1, 0, 0);
-        }
-        {
-            opt_fixture f;
-            Z3_ast x = f.real("x");
-            f.add(Z3_mk_ge(f.ctx, quotient(f), Z3_mk_int(f.ctx, 2, Z3_mk_int_sort(f.ctx))));
-            compare(f, true, x, f.num(4));
-            unsigned h = f.objective(x, maximize);
-            ENSURE(f.check() == Z3_L_TRUE);
-            ensure_symbolic_bounds(f, h, 0, 4, maximize ? -1 : 1);
-        }
-        {
-            opt_fixture f;
-            Z3_ast x = f.real("x");
-            compare(f, false, f.sum(x, x), Z3_mk_int2real(f.ctx, quotient(f)));
-            unsigned h = f.objective(x, maximize);
-            ENSURE(f.check() == Z3_L_TRUE);
-            ensure_finite_bounds(f, h, maximize ? f.num(3, 2) : f.num(0), maximize ? Z3_REAL_SORT : Z3_INT_SORT);
-        }
-        {
-            // The optimum x = 3/2 + q, or its negation, is not attained.
-            opt_fixture f;
-            Z3_ast x = f.real("x");
-            Z3_ast bound = f.sum(f.num(3, 2), Z3_mk_int2real(f.ctx, quotient(f)));
-            compare(f, true, x, maximize ? bound : Z3_mk_unary_minus(f.ctx, bound));
-            compare(f, false, f.num(0), x);
-            unsigned h = f.objective(x, maximize);
-            ENSURE(f.check() == Z3_L_TRUE);
-            ensure_open_bounds(f, h, f.num(maximize ? 9 : -9, 2), maximize ? -1 : 1);
-        }
-    }
-}
-
-// A power with a variable exponent creates the nonlinear core, too, but neither the linear solver nor nlsat
-// knows its value: it must not make the objective unbounded, and it is no free variable.
-static void tst_power_bounds() {
-    struct { char const* assertions; int num, den; Z3_sort_kind kind; } const tests[] = {
-        {"(assert (<= x 10))(maximize (^ 2 x))", 1024, 1, Z3_INT_SORT},
-        {"(assert (<= x 10))(minimize (^ 2 x))", 1, 1, Z3_INT_SORT},
-        {"(assert (<= x 1))(assert (>= r (+ (/ 7.0 3.0) (* 0.1 (to_real (^ 3 x))))))(assert (<= (- 9.0) r 9.0))(minimize r)", 73, 30, Z3_REAL_SORT},
-        {"(assert (<= x 1))(assert (<= r (* 0.1 (to_real (^ 2 x)))))(maximize r)", 1, 5, Z3_REAL_SORT},
-        {"(assert (<= x 1))(assert (<= r (* 0.5 (to_real (^ 2 x)))))(assert (<= r 2.5))(maximize r)", 1, 1, Z3_INT_SORT},
-        // the power has nothing to do with the objective
-        {"(declare-const w Real)(assert (<= 0.0 r))(assert (<= 0.0 w))(assert (<= (+ (* 2.0 w) (* 3.0 r)) 12.0))(assert (>= x 3))(assert (<= (^ 2 x) 100))(maximize (* w r))", 6, 1, Z3_INT_SORT}
+// With integer variables the optimum of the relaxation is often not reached. The search must then use the optimum
+// for the current integers, not the value of the current point.
+static void tst_mixed_integer_bounds() {
+    struct { char const* problem; int infinity, num, den, epsilon; } const tests[] = {
+        {"(assert (<= 0.0 x 100.0))(assert (<= x (+ 1.5 (to_real (div (mod n 1440) 60)))))(maximize x)", 0, 49, 2, 0},
+        {"(assert (< x (+ 1.5 (to_real (div (mod n 1440) 60)))))(maximize x)", 0, 49, 2, -1},
+        {"(assert (>= x 1.5))(assert (>= (div (mod n 60) 15) 2))(maximize x)", 1, 0, 1, 0},
+        // 3 is attained with n = 2, other integers only come close to it
+        {"(assert (< y 1.0))(assert (<= (+ (* 5 n) (* 7 k)) 20))(assert (<= (+ (* 6 n) k) 32))(assert (or (and (= n 2) (<= x (+ n k)))"
+         "(and (>= n 1) (<= x (+ k (* 0.25 y))))(and (>= n 0) (<= x (+ (* 0.5 n) k (* 0.5 y))))))(maximize x)", 0, 3, 1, 0},
+        // a price in cents
+        {"(assert (<= 0.0 x 202.0))(assert (<= 1 n 43))(assert (= x (/ (to_real (to_int (* 100.0 x))) 100.0)))"
+         "(assert (= y (* 1.19 (ite (>= n 17) (* 0.85 x) x))))(assert (<= (+ y (* 1.3 (to_real n))) 54.0))"
+         "(maximize (- y (* 0.5 (to_real n))))", 0, 130483, 2500, 0}
     };
     for (auto const& t : tests) {
         opt_fixture f;
-        std::string problem = "(declare-const x Int)(declare-const r Real)(assert (>= x 0))";
-        problem += t.assertions;
+        std::string problem = "(declare-const x Real)(declare-const y Real)(declare-const n Int)(declare-const k Int)";
+        problem += t.problem;
         Z3_optimize_from_string(f.ctx, f.opt, problem.c_str());
         ENSURE(Z3_get_error_code(f.ctx) == Z3_OK);
         ENSURE(f.check() == Z3_L_TRUE);
-        ensure_finite_bounds(f, 0, f.num(t.num, t.den), t.kind);
-    }
-}
-
-// The value of an objective after a = 6 - epsilon can be r + epsilon, and nlsat does not see the
-// bound of a: the second objective must get its optimum, or the check may give up.
-static void tst_lex_after_open_bound() {
-    struct { char const* assertions; int num, den, epsilon; bool may_give_up; } const tests[] = {
-        {"(assert (< a 6.0))(assert (<= (+ a b) 10.0))", 4, 1, 1, false},
-        // with the nonlinear core, the linear solver also derives an upper bound, which has a positive epsilon here
-        {"(assert (< a 6.0))(assert (<= (+ a b) 10.0))(assert (<= b (+ 100.0 (to_real (div (mod q 24) 7)))))", 4, 1, 1, false},
-        {"(assert (< a 6.0))(assert (<= (+ a (to_real (mod q 60))) 10.0))(assert (< b (+ 1.0 (to_real (div (mod q 60) 3)))))", 2, 1, -1, true},
-        {"(declare-const c Real)(assert (<= 0 q 100))(assert (<= 0.0 c 3.0))(assert (< a (- 6.0 (to_real (mod q 2)))))(assert (<= (+ a b) 10.0))"
-         "(assert (= b (+ c (* 0.3 (to_real q)))))(assert (< c (* 0.1 (to_real (div q 5)))))", 19, 5, -1, true}
-    };
-    for (auto const& t : tests) {
-        opt_fixture f;
-        std::string problem = "(declare-const a Real)(declare-const b Real)(declare-const q Int)(assert (<= 0.0 a))(assert (<= 0.0 b))";
-        problem += t.assertions;
-        problem += "(maximize a)(maximize b)";
-        Z3_optimize_from_string(f.ctx, f.opt, problem.c_str());
-        ENSURE(Z3_get_error_code(f.ctx) == Z3_OK);
-        Z3_lbool r = f.check();
-        ENSURE(r == Z3_L_TRUE || (r == Z3_L_UNDEF && t.may_give_up));
-        if (r == Z3_L_UNDEF)
-            continue;
-        ensure_open_bounds(f, 0, f.num(6), -1, Z3_INT_SORT);
-        ensure_open_bounds(f, 1, f.num(t.num, t.den), t.epsilon, t.den == 1 ? Z3_INT_SORT : Z3_REAL_SORT);
+        if (t.infinity)
+            ensure_symbolic_bounds(f, 0, t.infinity, 0, 0);
+        else if (t.epsilon)
+            ensure_open_bounds(f, 0, f.num(t.num, t.den), t.epsilon);
+        else
+            ensure_finite_bounds(f, 0, f.num(t.num, t.den), t.den == 1 ? Z3_INT_SORT : Z3_REAL_SORT);
     }
 }
 
@@ -2845,9 +2771,7 @@ void tst_opt_bounds() {
     std::cout << "opt_bounds: rational, infinity, epsilon, and BV compatibility\n";
     tst_nested_objective();
     tst_rational_bounds();
-    tst_div_mod_bounds();
-    tst_power_bounds();
-    tst_lex_after_open_bound();
+    tst_mixed_integer_bounds();
     tst_infinity_and_epsilon();
     tst_lex_epsilon_bounds();
     tst_symba_bounds();

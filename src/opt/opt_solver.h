@@ -183,6 +183,8 @@ namespace opt {
         void update_from_baseline_model(unsigned i, model_ref& baseline_model, expr_ref& blocker);
         inf_eps const & saved_objective_value(unsigned obj_index);
         inf_eps current_objective_value(unsigned obj_index);
+        inf_eps maximize_real_part(unsigned obj_index) { return get_optimizer().maximize_real_part(m_objective_vars[obj_index]); }
+        bool is_mixed_integer() { return get_optimizer().is_mixed_integer(); }
         model* get_model_idx(unsigned obj_index) { return m_objective_models[obj_index]; }
 
         bool was_unknown() const { return m_was_unknown; }

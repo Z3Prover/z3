@@ -200,7 +200,7 @@ namespace opt {
         objective_search search(upper(obj_index));
         inf_eps last_objective = inf_eps(rational(-1), inf_rational(0));
         inf_eps const infty(rational(1), inf_rational(0));
-        bool last_bound_valid = true;
+        bool last_bound_valid = true, is_mixed = false;
         unsigned climb_rounds = 0;
         // initial budget: same constant as the bounded nlsat run in
         // nla_core::bounded_nlsat; the known unbounded proofs need 4k-23k
@@ -220,6 +220,7 @@ namespace opt {
                 // Once a finite cap is known, leave refinement to the normal
                 // search instead of perturbing it with more certification probes.
                 bool probe_bound = !search.upper().is_finite();
+                is_mixed = !m_epsilon_committed && m_s->is_mixed_integer();
                 auto result = m_s->maximize_objective(obj_index, bound, m_dual_bounds && !is_int, probe_bound);
                 last_bound_valid = result.bound_valid;
                 search.update(result);
@@ -239,7 +240,7 @@ namespace opt {
                     is_sat = l_undef;
                     break;
                 }
-                step.update(is_int && m_lower[obj_index].is_finite());
+                step.update((is_int || (is_mixed && !result.bound_valid)) && m_lower[obj_index].is_finite());
                 // An objective may improve forever without refuting an
                 // upper bound. After a streak, use prove_unbounded_above to
                 // commit +oo with the current model as a witness. Bounded
@@ -294,7 +295,8 @@ namespace opt {
                         // previous blocker and the search would stop here and
                         // report the stalled value as the optimum.  Force a
                         // strictly larger rational step instead; if the step is
-                        // infeasible the gap up to it is closed after the loop.
+                        // infeasible the loop terminates through the l_false
+                        // branch below with the best proven bound.
                         scopes.push();
                         bound = m_s->mk_ge(obj_index, obj + inf_eps(step.value()));
                         search.enter_region(obj + inf_eps(step.value()));
@@ -311,6 +313,7 @@ namespace opt {
             else if (is_sat == l_false && step.value() > rational::one()) {
                 step.reset();
                 scopes.pop();
+                last_bound = nullptr;
                 search.leave_region(is_sat);
                 m_upper[obj_index] = search.upper();
             }
@@ -319,26 +322,25 @@ namespace opt {
                     search.refute_region();
                     m_upper[obj_index] = search.upper();
                 }
+                if (((is_sat == l_false && !last_bound_valid) || is_sat == l_undef) && !is_int && m_lower[obj_index].is_finite()) {
+                    // A real-valued objective whose last step was the
+                    // model-derived fallback: the failed step only shows
+                    // the trial region is empty, it does not make the model value
+                    // optimal. Close or narrow the gap by bisection instead of
+                    // reporting the lower bound as the optimum.
+                    inf_eps hi = search.upper();
+                    if (lower(obj_index) < hi) {
+                        scopes.reset();
+                        search.reset_regions();
+                        bool smt_gave_up = is_sat == l_undef;
+                        is_sat = refine_real_objective(obj_index, is_maximize, hi, smt_gave_up, is_mixed);
+                    }
+                }
                 break;
             }
         }
         TRACE(opt, tout << is_sat << " " << scopes.size() << "\n";);
         scopes.reset();
-
-        // The best value of a real objective is the optimum only if it reaches
-        // the proven upper bound. When the last step was derived from a model, or
-        // forced because the objective had stalled, its failure only shows that
-        // the trial region is empty. Close or narrow the gap by bisection instead
-        // of reporting the lower bound as the optimum.
-        // Next to a committed bound with an epsilon the optimum itself can be r + epsilon,
-        // so a stalled value is kept there.
-        bool keep_stalled = m_has_epsilon_commitment && is_sat != l_undef && last_bound_valid;
-        if (!is_int && m.inc() && m_lower[obj_index].is_finite() && lower(obj_index) < search.upper() && !keep_stalled) {
-            inf_eps hi = search.upper();
-            search.reset_regions();
-            bool smt_gave_up = is_sat == l_undef;
-            is_sat = refine_real_objective(obj_index, is_maximize, hi, smt_gave_up);
-        }
 
         if (is_sat == l_false && !m_model) {
             return l_false;
@@ -443,23 +445,12 @@ namespace opt {
         return r == l_true;
     }
 
-    // Ask the arithmetic solver, within a budget, for a model whose objective is at least v.
-    lbool optsmt::check_ge(unsigned idx, inf_eps const& v) {
-        return bounded_limit_query(m, m_nlsat_supremum_rlimit, [&]() {
-            solver::scoped_push scope(*m_s);
-            m_s->assert_expr(m_s->mk_ge(idx, v));
-            lbool r = m_s->check_sat(0, nullptr);
-            if (r == l_true)
-                m_s->get_model(m_model);
-            return r;
-        });
-    }
-
-    lbool optsmt::refine_real_objective(unsigned idx, bool is_maximize, inf_eps const& hi, bool smt_gave_up) {
+    lbool optsmt::refine_real_objective(unsigned idx, bool is_maximize, inf_eps const& hi, bool smt_gave_up, bool is_mixed) {
+        // Bisection finds the exact optimum of a linear problem with integers.
+        if (is_mixed && !smt_gave_up && hi.is_finite() && bisect(idx, is_maximize, hi) == l_true)
+            return l_true;
         if (m_optsmt_nlsat) {
             nlsat_outcome outcome;
-            objective_value best_lower = m_lower[idx], best_upper = m_upper[idx];
-            model_ref best = m_best_model;
             try {
                 outcome = nlsat_cells(idx, is_maximize, hi);
             }
@@ -472,18 +463,6 @@ namespace opt {
                 m_s->set_reason_unknown(m.limit().get_cancel_msg());
                 return l_undef;
             }
-            // nlsat does not see the epsilon in the bounds of earlier objectives,
-            // so its optimum counts only if the arithmetic solver reaches it.
-            if (m_has_epsilon_commitment && outcome != nlsat_outcome::no_result) {
-                if (outcome == nlsat_outcome::certified && check_ge(idx, lower(idx)) == l_true)
-                    publish_best_model();
-                else if (m_lower[idx].is_finite()) {
-                    m_lower[idx] = best_lower;
-                    m_upper[idx] = best_upper;
-                    m_best_model = best;
-                    outcome = nlsat_outcome::no_result;
-                }
-            }
             switch (outcome) {
             case nlsat_outcome::certified:
                 return l_true;
@@ -495,13 +474,9 @@ namespace opt {
         }
         if (!hi.is_finite() || smt_gave_up)
             return l_undef;
-        lbool r = l_true;
         if (lower(idx) < hi)
-            r = bisect(idx, is_maximize, hi);
-        // A model has a number in the place of epsilon, so its value can be too large.
-        if (r == l_true && m_has_epsilon_commitment && check_ge(idx, lower(idx)) != l_true)
-            r = l_undef;
-        return r;
+            return bisect(idx, is_maximize, hi);
+        return l_true;
     }
 
     /**
@@ -522,17 +497,6 @@ namespace opt {
         expr_ref_vector hard(m);
         for (unsigned i = 0; i < m_s->get_num_assertions(); ++i)
             hard.push_back(m_s->get_assertion(i));
-        // nlsat can search very long for integers, also when the best value is the
-        // optimum. Ask the arithmetic solver for a better one, and use a budget.
-        arith_util arith(m);
-        bool only_reals = in_nra_fragment(m, arith, hard, m_objs.get(idx), true);
-        inf_eps const eps(rational(0), inf_rational(rational(0), rational(1)));
-        if (!only_reals &&
-            check_ge(idx, lower(idx) + eps) == l_false && check_ge(idx, lower(idx)) == l_true) {
-            publish_best_model();
-            m_upper[idx] = m_lower[idx];
-            return nlsat_outcome::certified;
-        }
         params_ref p;
         nlsat_opt engine(m, p);
         nlsat_opt::result res(m);
@@ -540,16 +504,8 @@ namespace opt {
         std::optional<rational> rational_upper;
         if (hi.is_finite())
             rational_upper = hi.get_rational();
-        bool finished = false;
-        auto maximize = [&]() {
-            lbool r = engine.maximize(hard, m_objs.get(idx), lower(idx).get_rational(), rational_upper,
-                                      m_bisect_rounds, res, m_nlsat_supremum_rlimit);
-            finished = true;
-            return r;
-        };
-        lbool r = only_reals ? maximize() : bounded_limit_query(m, m_nlsat_integer_rlimit, maximize);
-        if (!finished)
-            return nlsat_outcome::no_result;
+        lbool r = engine.maximize(hard, m_objs.get(idx), lower(idx).get_rational(), rational_upper,
+                                 m_bisect_rounds, res, m_nlsat_supremum_rlimit);
         TRACE(opt, tout << "nlsat cells: " << r << " rounds " << res.m_rounds << " value " << res.m_value << "\n";);
         if (!res.m_model)
             return nlsat_outcome::no_result;
@@ -610,11 +566,17 @@ namespace opt {
         SASSERT(lo.is_finite() && hi.is_finite() && lo < hi);
         objective_search search(hi);
         IF_VERBOSE(2, verbose_stream() << "(optsmt bisect [" << lo << ", " << hi << "])\n");
-        bool strict = true;
+        bool next_strict = true;
+        // The value of a model can be any value of its cell. Probe the optimum for the integers of the last model.
+        inf_eps hint = lo;
         lbool result = l_undef;
-        for (unsigned rounds = 0; m.inc() && lo < hi && rounds < m_bisect_rounds; ++rounds, strict = !strict) {
-            inf_eps bound = lo + eps;
-            if (!strict) {
+        for (unsigned rounds = 0; m.inc() && lo < hi && rounds < m_bisect_rounds; ++rounds) {
+            bool probe = lo < hint && hint <= hi, strict = !probe && next_strict;
+            if (!probe)
+                next_strict = !next_strict;
+            // The next value above r - c*epsilon is r.
+            inf_eps bound = probe ? hint : lo.get_infinitesimal().is_neg() ? inf_eps(lo.get_rational()) : lo + eps;
+            if (!probe && !strict) {
                 bound = lo + hi;
                 bound /= rational(2);
             }
@@ -625,8 +587,11 @@ namespace opt {
                 m_s->assert_expr(m_s->mk_ge(idx, bound));
                 is_sat = m_s->check_sat(0, nullptr);
                 TRACE(opt, tout << "bisect " << (strict ? "strict " : "mid ") << bound << " " << is_sat << "\n";);
-                if (is_sat == l_true)
+                hint = lo;
+                if (is_sat == l_true) {
                     m_s->get_model(m_model);
+                    hint = m_s->maximize_real_part(idx);
+                }
             }
             search.leave_region(is_sat);
             hi = search.upper();
@@ -800,9 +765,9 @@ namespace opt {
 
     void optsmt::setup(opt_solver& solver) {
         m_s = &solver;
+        m_epsilon_committed = false;
         solver.reset_objectives();
         m_vars.reset();
-        m_has_epsilon_commitment = false;
 
         // force base level
         {
@@ -1082,8 +1047,6 @@ namespace opt {
               tout << lower(i) << ":" << upper(i) << "\n";);
         expr* e = m_lower[i].exact_finite();
         SASSERT(!has_open_bound(i));
-        if (lo.is_finite() && !lo.get_infinitesimal().is_zero())
-            m_has_epsilon_commitment = true;
         arith_util arith(m);
         if (e && arith.is_irrational_algebraic_numeral(e)) {
             // Keep the defining equation and its isolating interval in
@@ -1095,6 +1058,7 @@ namespace opt {
         else if (lo.is_finite()) {
             // Only assert bounds for bounded objectives
             m_s->assert_expr(m_s->mk_ge(i, lo));
+            m_epsilon_committed |= !lo.get_infinitesimal().is_zero();
             if (arith.is_int_real(m_objs.get(i)) && lo.get_infinitesimal().is_zero()) {
                 // Some arithmetic theories represent mk_ge as an opaque Boolean
                 // atom. Independent unboundedness proofs need the arithmetic
