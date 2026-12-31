@@ -888,7 +888,8 @@ namespace pb {
             auto [coeff, l] = get_wliteral(v);
             unsigned q = coeff % c;
             if (q != 0 && !is_false(l)) {
-                m_coeffs[v] = coeff - q;
+                int64_t rounded = static_cast<int64_t>(coeff) - q;
+                m_coeffs[v] = l.sign() ? -rounded : rounded;
                 m_bound -= q;
                 SASSERT(m_bound > 0);
             }
