@@ -100,13 +100,50 @@ void elim_unconstrained_arena::reduce() {
             todo.push_back(n);
         }
     };
+    // Seed in the legacy rewriter's order: assertions in order, parents in post-order, a
+    // parent's arguments left to right.
+    {
+        expr_mark visited;
+        ptr_buffer<expr> stack;
+        svector<bool> expanded;
+        for (unsigned i = qhead(); i < qtail(); ++i) {
+            stack.push_back(m_fmls[i].fml());
+            expanded.push_back(false);
+            while (!stack.empty()) {
+                if (!m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+                expr* e = stack.back();
+                if (!expanded.back()) {
+                    expanded.back() = true;
+                    if (visited.is_marked(e) || !is_app(e)) {
+                        stack.pop_back(); expanded.pop_back();
+                        continue;
+                    }
+                    visited.mark(e);
+                    auto* ap = to_app(e);
+                    for (unsigned k = ap->get_num_args(); k-- > 0;) {
+                        stack.push_back(ap->get_arg(k));
+                        expanded.push_back(false);
+                    }
+                    continue;
+                }
+                stack.pop_back(); expanded.pop_back();
+                for (expr* arg : *to_app(e))
+                    if (is_uninterp_const(arg)) {
+                        auto n = a.find_app(to_app(arg)->get_decl(), 0, nullptr);
+                        if (n != node_id{}) enqueue(n);
+                    }
+            }
+        }
+    }
     for (auto n : a.query_nodes()) enqueue(n);
     unsigned steps = 0;
     vector<node_id> changes;
-    while (!todo.empty()) {
+    // First in, first out: candidates are inverted, and fresh constants created, in query
+    // order as by the legacy pass. Their creation order decides the bit-blaster's variable
+    // order; the reverse order measurably slowed the SAT search on spear/samba.
+    for (unsigned head = 0; head < todo.size(); ++head) {
         if (!m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
-        auto n = todo.back();
-        todo.pop_back();
+        auto n = todo[head];
         queued.erase(n);
         if (!is_variable(n) || a.query_uses(n) != 1) continue;
         node_id parent;

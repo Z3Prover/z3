@@ -154,7 +154,9 @@ def run(args):
     commands = [[str(z3), "-T:5", "-st", "model_validate=true",
                  f"tactic.arena_solve_eqs={str(mode).lower()}", *opt.split()]
                 for z3, mode, opt in zip(binaries, modes, extra)]
-    stats_pattern = re.compile(r"^[ \t]*\(?:(arena-solve-eqs[-.][\w.-]+)[ \t]+(\d+(?:\.\d+)?)[ \t]*\)?$", re.M)
+    stats_pattern = re.compile(
+        r"^[ \t]*\(?:((?:arena-solve-eqs|arena-pipeline|arena-elim-unconstrained)[-.][\w.-]+|"
+        r"arena-elim-unconstrained|elim-unconstrained|solve-eqs-elim-vars)[ \t]+(\d+(?:\.\d+)?)[ \t]*\)?$", re.M)
 
     def execute(command, path):
         start = time.perf_counter()

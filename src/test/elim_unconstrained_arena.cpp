@@ -420,6 +420,38 @@ void even_multiplier_models() {
     ENSURE(eliminated.count("a"));
 }
 
+void query_order() {
+    // Fresh constants are created in assertion order, as by the legacy pass: their creation
+    // order decides the bit-blaster's variable order.
+    ast_manager m;
+    reg_decl_plugins(m);
+    bv_util bv(m);
+    expr_ref_vector originals(m), inputs(m);
+    base_dependent_expr_state state(m);
+    for (unsigned i = 0; i < 4; ++i) {
+        expr_ref x(m.mk_const(symbol(("order_x" + std::to_string(i)).c_str()), bv.mk_sort(8)), m);
+        expr_ref y(m.mk_const(symbol(("order_y" + std::to_string(i)).c_str()), bv.mk_sort(8)), m);
+        inputs.push_back(x);
+        inputs.push_back(y);
+        originals.push_back(m.mk_not(m.mk_eq(bv.mk_bv_add(bv.mk_bv_not(x), y), y)));
+        state.add(dependent_expr(m, originals.back(), nullptr, nullptr));
+    }
+    elim_unconstrained_arena pass(m, params_ref(), state);
+    pass.reduce();
+    ENSURE(counter(pass, "arena-elim-unconstrained") > 0);
+    unsigned previous = 0;
+    for (unsigned i = 0; i < state.qtail(); ++i) {
+        unsigned first = UINT_MAX;
+        expr_ref_vector root(m);
+        root.push_back(state[i].fml());
+        for (expr* e : subterms::all(root))
+            if (is_uninterp_const(e) && !inputs.contains(e)) first = std::min(first, e->get_id());
+        ENSURE(first != UINT_MAX && first > previous);
+        previous = first;
+    }
+    validate(m, state, originals);
+}
+
 void tst_elim_unconstrained_arena() {
     cascading_models();
     orphan_cascade();
@@ -431,4 +463,5 @@ void tst_elim_unconstrained_arena() {
     polymorphic_instances();
     proof_mode_pass_through();
     even_multiplier_models();
+    query_order();
 }
