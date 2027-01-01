@@ -391,6 +391,13 @@ difference is within the host noise measured in round 5.
 
 ![Round 6 paired wall times on the fixed cohort](arena_solve_eqs_r6.png)
 
+The second [full QF_BV CoZ3 run](https://github.com/Z3Prover/bench/actions/runs/53070966040)
+(tag `arena-qfbv-solve-eqs-r6-56b7fedd`) was dispatched with
+`perf/arena-solve-eqs` pinned to `56b7fedd5a1dd03db3dbb305b944ebc17d9a7bce`,
+using the same options as run 1587: `-T:5 -st model_validate=true
+tactic.arena_solve_eqs=true`, Ramon `--limit-time 10`, 128 workers on
+`rise-runner-2`.
+
 [1569]: https://github.com/Z3Prover/coz3/blob/main/run-1569-arena-qfbv-simplify-6c9e7201-stats.md
 [1578]: https://github.com/Z3Prover/coz3/blob/main/run-1578-arena-qfbv-arena-simplify-a09f1133-stats.md
 [1583]: https://github.com/Z3Prover/coz3/blob/main/run-1583-arena-qfbv-arena-simplify-solve-eqs-stats.md
