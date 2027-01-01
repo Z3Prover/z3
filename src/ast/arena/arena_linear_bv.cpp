@@ -671,8 +671,12 @@ linear_bv::result linear_bv::run(rewrite_builder& b, params_ref const& p,
             for (unsigned slot = 0; slot < b.a.num_root_slots(); ++slot) {
                 auto root = b.a.root(slot);
                 if (root == node_id{}) continue;
+                auto target = plan.replacement.find(root.index);
+                // As bv-canonical-sums' guard, the legacy shape blasts only the roots the
+                // rewrite changes; the other roots are the same on both sides.
+                if (plan.legacy && b.equal(root, target)) continue;
                 before.push_back(term(root));
-                after.push_back(term(plan.replacement.find(root.index)));
+                after.push_back(term(target));
             }
             obj_map<expr, expr*> leaves;
             auto fresh = [&](expr* e) {

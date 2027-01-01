@@ -77,6 +77,24 @@ public:
             if (is_ground(f) && !has_quantifiers(f)) indices.push_back(i);
         }
         if (indices.empty()) return;
+        // Sums (is_sum: linear and arithmetic) come only from bvadd and bvsub, and linear
+        // equalities need a sum: without them the translation below is skipped.
+        {
+            bv_util bv(m);
+            expr_fast_mark1 visited;
+            ptr_buffer<expr> todo;
+            bool found = false;
+            for (unsigned i : indices) todo.push_back(m_fmls[i].fml());
+            while (!todo.empty() && !found) {
+                expr* e = todo.back();
+                todo.pop_back();
+                if (visited.is_marked(e) || !is_app(e)) continue;
+                visited.mark(e);
+                if ((bv.is_bv_add(e) || bv.is_bv_sub(e)) && bv.get_bv_size(e) > 1) found = true;
+                for (expr* arg : *to_app(e)) todo.push_back(arg);
+            }
+            if (!found) { ++m_unchanged; return; }
+        }
         // As bv-canonical-sums: plan in a private manager, since arena nodes are terms and
         // later steps order by term ids. The goal's manager creates only the accepted result,
         // in the order of translation, and leaves keep the order of their original ids.
