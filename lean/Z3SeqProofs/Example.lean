@@ -21,6 +21,15 @@ abbrev Pred3 := RangePred 3
 def predZeroOne : Pred3 := RangePred.range 3 0 1                -- matches symbols 0 and 1
 def predTwo     : Pred3 := RangePred.singleton 3 2 (by decide)  -- matches symbol 2 only
 
+-- A single range need not be a singleton. Clipping at the alphabet
+-- boundary can turn a wider range into one.
+example : predTwo.singleton? = some 2 := by decide
+example : predZeroOne.singleton? = none := by decide
+example : (RangePred.botV 3).singleton? = none := by decide
+example : (RangePred.range 3 3 5).singleton? = some 3 := by decide
+example : (RangePred.topV 0).singleton? = some 0 := by decide
+example : ((RangePred.range 3 0 0).supV predTwo).singleton? = none := by decide +kernel
+
 def exampleRE : RE Pred3 :=
   .concat (.star (.pred predZeroOne)) (.pred predTwo)
 
