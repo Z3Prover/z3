@@ -202,7 +202,7 @@ try {
     "Z3_Arith_Swine_Power.ml", "Z3_Arith_Integer_Power.ml", "Z3_Arith_Integer_Indexed.ml",
     "Z3_Arith_Integer_RewriteIndexed.ml", "Z3_Arith_Integer_RewritePowerProduct.ml",
     "Z3_Arith_Real_Power_Model.ml", "Z3_Arith_Real_RewritePower.ml",
-    "Z3_Arith_Integer_Semantics.ml", "Z3_Semantics_Core.ml", "Z3_Arith_Soundness.ml", "Z3_Arith_RewriteDispatch.ml", "Z3_Arith_Integer_SplitReplay.ml", "Z3_Arith_Integer_DivisionSoundness.ml", "Z3_Arith_Integer_RewriteModular.ml", "Z3_Arith_Integer_RewriteQuotient.ml", "Z3_Arith_Integer_RewritePowerChoice.ml", "Z3_Arith_Integer_RewriteDivision.ml",
+    "Z3_Arith_Integer_Semantics.ml", "Z3_Semantics_Core.ml", "Z3_Proof_DistinctRewrite.ml", "Z3_Arith_Soundness.ml", "Z3_Arith_RewriteDispatch.ml", "Z3_Arith_Integer_SplitReplay.ml", "Z3_Arith_Integer_DivisionSoundness.ml", "Z3_Arith_Integer_RewriteModular.ml", "Z3_Arith_Integer_RewriteQuotient.ml", "Z3_Arith_Integer_RewritePowerChoice.ml", "Z3_Arith_Integer_RewriteDivision.ml",
     "Z3_Arith_Real_Semantics.ml", "Z3_Arith_Real_Linear.ml", "Z3_Arith_Real_Order.ml",
     "Z3_Arith_Real_Product.ml", "Z3_Quantifier_Semantics.ml", "Z3_Datatype_Soundness.ml", "Z3_Quantifier_SkolemSoundness.ml", "Z3_Quantifier_DependentSkolem.ml", "Z3_Quantifier_NnfReplay.ml", "Z3_Quantifier_ExistentialDer.ml", "Z3_Arith_Integer_Bounds.ml", "Z3_Arith_Real_Bounds.ml", "Z3_Arith_Real_Nonnegative.ml", "Z3_Arith_Real_GreaterOne.ml", "Z3_Arith_Real_DivisionClause.ml", "Z3_Arith_Integer_QuotientClause.ml", "Z3_Definition_Conditional.ml", "Z3_Arith_IteAdd.ml", "Z3_Proof_Checker.ml",
     "Z3_FiniteField_Tags.ml", "Z3_Native_Api.ml", "Z3_Native_Proof.ml", "Z3_Native_Cli.ml", "main.ml"
