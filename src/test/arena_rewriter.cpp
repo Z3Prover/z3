@@ -3755,6 +3755,20 @@ static void arena_equation_max_occs() {
         ENSURE((solver.stats().substitutions > 0) == (limit != 2));
         ENSURE(solver.arena().check_invariant());
     }
+    expr_ref x_zero(m.mk_eq(x, bv.mk_numeral(rational(0), 16)), m);
+    expr_ref x_one(m.mk_eq(x, bv.mk_numeral(rational(1), 16)), m);
+    for (bool required : {false, true}) {
+        params_ref params;
+        params.set_uint("solve_eqs.max_occs", 1);
+        arena::solve_eqs_arena solver(m, params);
+        if (required)
+            solver.set_policy(x, arena::solve_eqs_arena::policy::must);
+        solver.assert_expr(x_zero);
+        solver.assert_expr(x_one);
+        solver.reduce();
+        ENSURE((solver.stats().substitutions > 0) == required);
+        ENSURE((solver.stats().atom_use_visits > 0) == required);
+    }
 }
 static void arena_equation_shared_use_scans() {
     // Assertions sharing a deep DAG: use counts come from one walk of the shared DAG,
@@ -3782,9 +3796,9 @@ static void arena_equation_shared_use_scans() {
     ENSURE(solver.stats().substitutions > 0);
     auto visits = solver.stats().atom_use_visits;
     std::cout << "arena shared use visits: " << visits << " phases: " << solver.stats().phases << "\n";
-    // One walk visits about 2 * (depth + 4 * count) nodes and edges; a walk per assertion
-    // visits the chain for each of the 2 * count assertions.
-    ENSURE(visits <= 4 * (depth + 4 * count) * (solver.stats().phases + 1));
+    // Each phase must census the shared chain but need not propagate
+    // assertion reachability down it: it contains no candidate uses.
+    ENSURE(visits <= 2 * (depth + 4 * count) * (solver.stats().phases + 1));
     // The free-variable check also walks the shared chain once per phase, not once per
     // assertion.
     auto ground = solver.stats().ground_visits;

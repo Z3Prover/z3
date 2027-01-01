@@ -269,8 +269,11 @@ unsigned solve_eqs_arena::structural_hash(node_id root, node_index_map<unsigned>
 // operations for any query; per-assertion walks were quadratic on assertions that share a
 // large DAG (sage/app7: 24M visits). Representatives and symbols are numbered densely;
 // totals and incoming edges (CSR, parent position or nodes.size() + slot) are arrays.
-void solve_eqs_arena::count_uses(vector<proposal>& ps) {
+void solve_eqs_arena::count_uses(vector<proposal>& ps, unsigned max_occs) {
     if (ps.empty()) return;
+    bool const has_terms = std::any_of(ps.begin(), ps.end(), [&](proposal const& p) {
+        return !is_variable(p.candidate.variable);
+    });
     node_set seen;
     svector<node_id> post;
     struct frame { node_id n; unsigned next = 0; };
@@ -326,20 +329,25 @@ void solve_eqs_arena::count_uses(vector<proposal>& ps) {
     for (unsigned k = 0; k < count; ++k) {
         edge_begin.push_back(edge_child.size());
         for (auto child : b.args_view(nodes[k])) {
-            unsigned t = term_of(child), a = atom_of(child);
+            unsigned a = atom_of(child);
             edge_child.push_back(number[child]);
-            edge_term.push_back(t);
             edge_atom.push_back(a);
-            term_pairs.push_back({t, k});
+            if (has_terms) {
+                unsigned t = term_of(child);
+                edge_term.push_back(t);
+                term_pairs.push_back({t, k});
+            }
             if (a != UINT_MAX) atom_pairs.push_back({a, k});
         }
     }
     edge_begin.push_back(edge_child.size());
     unsigned_vector root_term, root_atom;
     for (unsigned s = 0; s < slots.size(); ++s) {
-        root_term.push_back(term_of(roots[s]));
         root_atom.push_back(atom_of(roots[s]));
-        term_pairs.push_back({root_term.back(), count + slots[s]});
+        if (has_terms) {
+            root_term.push_back(term_of(roots[s]));
+            term_pairs.push_back({root_term.back(), count + slots[s]});
+        }
         if (root_atom.back() != UINT_MAX) atom_pairs.push_back({root_atom.back(), count + slots[s]});
     }
     auto group = [](svector<std::pair<unsigned, unsigned>> const& pairs, unsigned ids,
@@ -352,17 +360,35 @@ void solve_eqs_arena::count_uses(vector<proposal>& ps) {
         for (auto const& [id, parent] : pairs) edges[next[id]++] = parent;
     };
     unsigned_vector term_begin, term_edges, atom_begin, atom_edges;
-    group(term_pairs, term_reps.size(), term_begin, term_edges);
     group(atom_pairs, atom_id.size(), atom_begin, atom_edges);
+    // As in legacy solve-eqs, the cap counts DAG parent edges and root occurrences,
+    // not per-assertion reachability. Apply it before computing the latter.
+    if (max_occs != UINT_MAX) {
+        unsigned live = 0;
+        for (unsigned i = 0; i < ps.size(); ++i) {
+            auto& p = ps[i];
+            auto variable = p.candidate.variable;
+            unsigned a;
+            if (p.tag != policy::must && is_variable(variable) &&
+                atom_id.find(m_arena.get_decl(variable)->get_id(), a) &&
+                atom_begin[a + 1] - atom_begin[a] > max_occs)
+                continue;
+            if (live != i) ps[live] = std::move(p);
+            ++live;
+        }
+        ps.shrink(live);
+        if (ps.empty()) return;
+    }
+    if (has_terms) group(term_pairs, term_reps.size(), term_begin, term_edges);
     svector<uint64_t> term_total(term_reps.size(), uint64_t(0)), atom_total(atom_id.size(), uint64_t(0));
     for (unsigned s = 0; s < slots.size(); ++s) {
-        ++term_total[root_term[s]];
+        if (has_terms) ++term_total[root_term[s]];
         if (root_atom[s] != UINT_MAX) ++atom_total[root_atom[s]];
     }
     // The dense ids each proposal counts: the structurally equal representatives of a term
     // variable (hashed children first with structural_hash's formula), or its atom's symbol.
     node_index_map<unsigned> hashes;
-    {
+    if (has_terms) {
         unsigned_vector h(count, 0u);
         for (unsigned k = count; k-- > 0;) {
             auto n = nodes[k];
@@ -393,32 +419,65 @@ void solve_eqs_arena::count_uses(vector<proposal>& ps) {
         for (; it != buckets.end() && it->first == h; ++it)
             if (b.equal(term_reps[it->second], variable)) ids[q].push_back(it->second);
     }
+
+    svector<bool> wanted_terms(term_reps.size(), false), wanted_atoms(atom_id.size(), false);
+    for (unsigned q = 0; q < ps.size(); ++q) {
+        auto& wanted = is_variable(ps[q].candidate.variable) ? wanted_atoms : wanted_terms;
+        for (unsigned id : ids[q]) wanted[id] = true;
+    }
+    auto counts_atom = [&](unsigned e) {
+        return edge_atom[e] != UINT_MAX && wanted_atoms[edge_atom[e]];
+    };
+    auto counts_term = [&](unsigned e) {
+        return has_terms && wanted_terms[edge_term[e]];
+    };
+    // An edge needs assertion reachability only if it counts a candidate use or
+    // leads to another such edge. Number the needed parents children-first.
+    unsigned_vector reach_id(count, UINT_MAX), active_begin, active_edges;
+    for (unsigned k = count; k-- > 0;) {
+        unsigned start = active_edges.size();
+        for (unsigned e = edge_begin[k]; e < edge_begin[k + 1]; ++e)
+            if (reach_id[edge_child[e]] != UINT_MAX || counts_atom(e) || counts_term(e))
+                active_edges.push_back(e);
+        if (active_edges.size() != start) {
+            reach_id[k] = active_begin.size();
+            active_begin.push_back(start);
+        }
+    }
+    unsigned active = active_begin.size();
+    active_begin.push_back(active_edges.size());
     svector<uint64_t> own(ps.size(), uint64_t(0));
     unsigned words = (num_assertions() + 63) / 64;
-    unsigned chunk = std::max(1u, std::min(words, static_cast<unsigned>((1u << 22) / std::max(1u, count))));
+    unsigned chunk = std::max(1u, std::min(words, static_cast<unsigned>((1u << 22) / std::max(1u, active))));
     svector<uint64_t> reach;
     uint64_t visits = count;
     for (unsigned base = 0; base < words; base += chunk) {
         unsigned w = std::min(chunk, words - base);
         reach.reset();
-        reach.resize(uint64_t(count) * w, 0);
+        reach.resize(uint64_t(active) * w, 0);
         for (unsigned s = 0; s < slots.size(); ++s) {
             unsigned i = slots[s];
             if (i / 64 < base || i / 64 >= base + w) continue;
-            reach[uint64_t(number[roots[s]]) * w + i / 64 - base] |= uint64_t(1) << (i % 64);
+            unsigned row = reach_id[number[roots[s]]];
+            if (row != UINT_MAX)
+                reach[uint64_t(row) * w + i / 64 - base] |= uint64_t(1) << (i % 64);
         }
-        for (unsigned k = 0; k < count; ++k) {
+        for (unsigned k = active; k-- > 0;) {
             if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
             uint64_t const* bits = reach.data() + uint64_t(k) * w;
             uint64_t weight = 0;
             for (unsigned j = 0; j < w; ++j) weight += std::popcount(bits[j]);
             if (!weight) continue;
-            for (unsigned e = edge_begin[k]; e < edge_begin[k + 1]; ++e) {
+            for (unsigned l = active_begin[k]; l < active_begin[k + 1]; ++l) {
+                unsigned e = active_edges[l];
                 ++visits;
-                uint64_t* target = reach.data() + uint64_t(edge_child[e]) * w;
-                for (unsigned j = 0; j < w; ++j) target[j] |= bits[j];
-                term_total[edge_term[e]] += weight;
-                if (edge_atom[e] != UINT_MAX) {
+                unsigned row = reach_id[edge_child[e]];
+                if (row != UINT_MAX) {
+                    uint64_t* target = reach.data() + uint64_t(row) * w;
+                    for (unsigned j = 0; j < w; ++j) target[j] |= bits[j];
+                }
+                if (counts_term(e)) term_total[edge_term[e]] += weight;
+                if (counts_atom(e)) {
                     auto& total = atom_total[edge_atom[e]];
                     if (total > UINT64_MAX - weight) throw std::overflow_error("arena atom use count overflow");
                     total += weight;
@@ -435,7 +494,7 @@ void solve_eqs_arena::count_uses(vector<proposal>& ps) {
                 for (unsigned k = begin[id]; k < begin[id + 1]; ++k) {
                     unsigned e = edges[k];
                     if (e >= count ? e - count == except
-                                   : (reach[uint64_t(e) * w + except / 64 - base] >> (except % 64)) & 1)
+                                   : (reach[uint64_t(reach_id[e]) * w + except / 64 - base] >> (except % 64)) & 1)
                         ++own[q];
                 }
         }
@@ -445,8 +504,6 @@ void solve_eqs_arena::count_uses(vector<proposal>& ps) {
         uint64_t total = 0;
         for (unsigned id : ids[q]) total += atom ? atom_total[id] : term_total[id];
         ps[q].uses = static_cast<unsigned>(std::min<uint64_t>(UINT_MAX, total - own[q]));
-        if (atom)
-            for (unsigned id : ids[q]) ps[q].occs += atom_begin[id + 1] - atom_begin[id];
     }
     m_stats.term_use_visits += visits;
     m_stats.atom_use_visits += visits;
@@ -472,18 +529,13 @@ vector<solve_eqs_arena::proposal> solve_eqs_arena::candidates() {
             }
         }
     }
-    count_uses(result);
-    bool drop_defs = arena_solve_eqs_params(m_params).drop_defs();
-    // solve_eqs.max_occs, as in legacy solve-eqs: optional eliminations of constants with more
-    // occurrences are skipped. QF_BV sets 2 in its preamble; eliminating widely used words by
-    // their byte decompositions (Sage2) defeated canonical sums and sharing and grew the circuit.
     unsigned max_occs = m_params.get_uint("solve_eqs_max_occs", tactic_params(m_params).solve_eqs_max_occs());
+    count_uses(result, max_occs);
+    bool drop_defs = arena_solve_eqs_params(m_params).drop_defs();
     unsigned live = 0;
     for (unsigned i = 0; i < result.size(); ++i) {
         auto& p = result[i];
         if (!p.uses && !(is_variable(p.candidate.variable) && (p.tag == policy::must || drop_defs)))
-            continue;
-        if (max_occs != UINT_MAX && p.tag != policy::must && is_variable(p.candidate.variable) && p.occs > max_occs)
             continue;
         m_plugins[p.plugin]->term_leaves(b, p.equation, p.candidate, p.leaves);
         if (live != i) result[live] = std::move(p);

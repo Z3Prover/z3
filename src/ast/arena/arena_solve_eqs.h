@@ -54,9 +54,6 @@ private:
         solve_eqs_plugin::candidate candidate;
         vector<node_id> leaves;
         unsigned uses = 0;
-        // DAG parent edges (and root occurrences) of a constant variable, as legacy solve-eqs
-        // counts them for solve_eqs.max_occs.
-        unsigned occs = 0;
         policy tag = policy::may;
     };
     struct definition {
@@ -136,7 +133,7 @@ private:
     unsigned structural_hash(node_id n, node_index_map<unsigned>& memo) const;
     void collect_symbols(node_id n, ptr_vector<func_decl>& symbols, node_set& seen,
                          obj_hashtable<func_decl>& present) const;
-    void count_uses(vector<proposal>& ps);
+    void count_uses(vector<proposal>& ps, unsigned max_occs);
     bool inconsistent();
     vector<proposal> candidates();
     bool order(vector<proposal> const& candidates, unsigned_vector const& plan,

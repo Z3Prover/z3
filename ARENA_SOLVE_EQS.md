@@ -1,0 +1,217 @@
+# QF_BV equation-solving rounds
+
+## CoZ3 baseline review
+
+The comparisons pair results by SMT-LIB path. All four reports use the raw
+QF_BV archive, `-T:5 -st model_validate=true`, the Ramon hard kill
+`--limit-time 10`, and the 128-worker configuration. The legacy and arena runs
+are on different revisions; their differences identify cases to investigate,
+not an isolated estimate of the effect of changing only solve-eqs.
+
+| Simplifier | Legacy -> arena CoZ3 runs | Solved (legacy -> arena) | Gained / lost | Capped seconds (legacy -> arena) |
+| --- | --- | ---: | ---: | ---: |
+| Legacy | [1569][1569] -> [1584][1584] | 41,040 -> 40,574 | 435 / 901 | 42,634.95 -> 44,992.62 |
+| Arena | [1578][1578] -> [1583][1583] | 41,078 -> 40,939 | 409 / 548 | 42,724.30 -> 43,129.17 |
+
+Both pairs cover 46,191 paths with no SAT/UNSAT disagreements. Sage2 accounts
+for 706 losses and 243 gains with legacy simplify; with arena simplify it
+accounts for 356 losses and 283 gains. Samba goes the other way under legacy
+simplify (131 gained, 101 lost), but not arena simplify (69 gained, 109 lost).
+Don't treat every timeout swap as preprocessing cost: compare equation
+candidate work and downstream solver statistics before changing heuristics.
+Catchconv lost six solves in the legacy-simplify pair, and the previous
+instrumented run identified per-phase use recounting there.
+
+The local panel is fixed before testing any candidate: take files solved in
+run 1569 in strictly more than 2 seconds, sort by SHA-256 of
+`b"arena-solve-eqs-v1\0"` followed by the UTF-8 archive path, and take the
+first 1,000 of 1,979 eligible files. Its LF-terminated path list has SHA-256
+`050dd074eb3553c44f806c8254e602ac4a3776e89f6b7c3fcfddc94c8ddd8d46`.
+By construction it favors legacy's solved set; the full-corpus gains above
+cannot be estimated from this panel. The scatter below uses **published CoZ3
+times**, not fresh measurements. On the panel, run 1584 solved 787/1,000
+without a disagreement, using 3,343.91 capped seconds versus 3,287.44.
+
+![Published CoZ3 wall times on the fixed 1,000-case cohort](arena_solve_eqs_coz3.png)
+
+## Source-guided experiments
+
+1. **Build only the use index the proposals need.** Legacy
+   [`collect_num_occs`](src/ast/simplifiers/solve_eqs.cpp) counts uninterpreted
+   constants on a shared DAG. The arena also counts compound terms for its
+   term-substitution policy. Round 1 avoids constructing that index when all
+   proposals name constants; it keeps exact assertion-slot counts and uses
+   compound matching whenever a compound proposal is present.
+2. **Apply cheap occurrence filters before exact reachability.** Sea-MLIR's
+   [`Engine::Impl`][sea] tests fanout before traversing ancestors outside the
+   defining conjunct. Z3 can similarly enforce its existing `max_occs` policy
+   using the exact DAG edge/root census before paying for the per-assertion
+   reachability matrix. Preserve required choices, duplicate edges and roots,
+   and the option to drop reconstructible definitions.
+3. **Reduce trial work after measuring it.** Legacy `extract_subst` selects
+   dependency-safe substitutions and normalizes them once in dependency
+   order. Sea-MLIR's [`planDelta`][sea-cost] marks ancestors of the changed
+   variables and uses speculative reference-count deltas. Measure trial,
+   full-query normalization and ordering counters on the panel before
+   choosing between a narrower cost measurement and reusing the phase
+   baseline. Do not replace exact cost acceptance with an unvalidated estimate.
+
+Local comparisons use the same source for legacy and initial arena modes, and
+pair each experimental binary against its immediate baseline. Alternate the
+order per input, cap aggregate times at five seconds, and report hard kills,
+errors, SAT/UNSAT disagreements and common-solved ratios separately. After
+every third completed round, dispatch a full QF_BV CoZ3 run at the published
+candidate revision with the same settings as run 1584.
+
+## Reproducing the local panel
+
+The harness requires Python 3.14 for streaming `.tar.zst` extraction and
+Pillow to render the scatter plots. With the Zenodo archive saved at the path
+below, freeze the panel and compare both modes of the same Release binary
+(initial source revision `e7c8b3d4ed3baa5d6ef0dc5ccef06a93e5c0e1bb`):
+
+```powershell
+$work = 'build\arena-solve-eqs'
+python scripts\arena_solve_eqs_bench.py prepare $work
+python scripts\arena_solve_eqs_bench.py extract $work "$work\QF_BV.tar.zst"
+python scripts\arena_solve_eqs_bench.py run $work "$work\baseline.json" --z3 "$work\baseline-z3.exe" --mode legacy --z3 "$work\baseline-z3.exe" --mode arena --jobs 10
+```
+
+Use `--mode arena` on both sides for subsequent binary comparisons. Keep each
+binary frozen until it has served as the preceding baseline. The harness
+records its SHA-256 alongside the cohort hash, per-case results and elapsed
+wall time.
+
+The Zenodo archive verified against its published MD5 and has SHA-256
+`c6b7010feac048f5ef6c455f7454de519cd07d7c4642da6a41465f92e3a8b560`.
+The first extraction attempt was stopped after reaching 928 files; using a
+buffered Zstandard stream, the retry authenticated the archive and extracted
+all 1,000 files in 85.56 s. This is staging time, not solver time.
+
+## Same-revision local baseline
+
+Windows x64, MSVC Release, Ninja, 12 compile jobs and 10 pair workers.
+The incremental baseline build refreshed 922 build edges in 381.10 s of
+Ninja time. The paired run took 615.30 s wall time. Both modes used the same
+`e7c8b3d4e` binary, SHA-256
+`3a5e4ff286a7548763707f8c72bfa22b331b4081611551e9dff0ff5595403bc0`.
+
+| Metric | Legacy solve-eqs | Arena solve-eqs |
+| --- | ---: | ---: |
+| SAT / UNSAT | 752 / 200 | 654 / 171 |
+| Solver timeouts | 48 | 175 |
+| Hard timeouts / errors | 0 / 0 | 0 / 0 |
+| Capped seconds | 3,008.62 | 3,099.02 |
+
+Arena gained 18 solves and lost 145 without a SAT/UNSAT disagreement. The
+time ratio for cases both solved was 0.888 (geometric mean). Sage2 contributed
+88 losses and 16 gains; Samba contributed 36 losses and no gains. The 892
+arena runs that emitted equation statistics accounted for 129.69 million
+use-index visits, 38.66 million ground-check visits, and 2,355 evaluated cost
+trials. The use-index count is exposed twice (once under each of the atom and
+term keys) and is counted only once here. Missing counters on some timeouts
+make these totals lower bounds.
+
+![Local paired baseline on the fixed 1,000-case cohort](arena_solve_eqs_baseline.png)
+
+## Round 1: Skip the unused compound use index
+
+Parent `e7c8b3d4e`, candidate `arena_solve_eqs.cpp` Git blob
+`6a37b7ae6283a2176a268ee74dff4685a135fd33`, candidate binary SHA-256
+`2307d1255857412f96c65bdf94f0ab47fa67c831b7475d23005b2765beae51d6`.
+The incremental `shell` / `test-arena` build took 13.62 s.
+`rewrite_arena`, `arena_rewriter` and `arena_theory_plugins` passed in 6.78 s
+wall, covering shared atom and compound counts, occurrence limits and proof
+paths. The paired run took 618.60 s wall at 10 workers.
+
+| Metric | Arena baseline | Round 1 |
+| --- | ---: | ---: |
+| Solved | 841 | 837 |
+| Solver timeouts | 159 | 163 |
+| Hard timeouts / errors | 0 / 0 | 0 / 0 |
+| Capped seconds | 3,064.46 | 3,063.59 |
+
+21 gains, 25 losses, no SAT/UNSAT disagreements. The common-solved time ratio
+was 0.9965; all 816 common solves had identical equation counters. Even the
+unchanged arena binary solved 841 here versus 825 in the earlier baseline
+pair. Keep the simpler atom-only path for the next comparison, but do not
+claim an end-to-end speedup from this result.
+
+A standalone `-st` replay of Samba `bin_eventlogadm_vc344385` produced
+901,953 use-index visits in 31 phases and only four cost trials in each
+binary. Both returned SAT with the same downstream SAT counters and peak
+memory (331.21 MB); the single-run wall times were 3.913 s and 3.991 s.
+This case motivates skipping exact use counting for ineligible proposals,
+not tuning the cost trial limit.
+
+![Round 1 paired wall times on the fixed cohort](arena_solve_eqs_r1.png)
+
+## Round 2: Filter by DAG occurrences before reachability
+
+Applied `solve_eqs.max_occs` using the same parent-edge and root-slot census
+before exact use counting, preserving required and compound proposals. The
+candidate `arena_solve_eqs.cpp` blob is
+`e44deb07879dac9c450e682d1b8aebd25301d29d` and the candidate binary SHA-256 is
+`86618b66e2c233a882f801fa53534fa111b941b87d65029354c5c1424ff9f91a`.
+The incremental build took 36.20 s; the same three suites passed in 7.20 s,
+including a regression that verifies early exit when all proposals are
+ineligible and confirms that required proposals still run.
+
+| Metric | Round 1 | Round 2 |
+| --- | ---: | ---: |
+| Solved | 490 | 502 |
+| Solver timeouts | 510 | 498 |
+| Hard timeouts / errors | 0 / 0 | 0 / 0 |
+| Capped seconds | 4,257.58 | 4,245.12 |
+
+This paired run took 274.93 s wall with 32 workers. It gained 36 solves and
+lost 24, without a SAT/UNSAT disagreement. The common-solved time ratio was
+0.9999. All 466 common solves had unchanged counters, including 43.46 million
+use-index visits and 1,234 cost trials. The 32-worker baseline timed out much
+more often than round 1's 10-worker baseline, so the solve-count shift is not
+evidence of a solver speedup. Keep the exact early filter as groundwork, but
+return to fewer workers and target use-index work even in mixed phases:
+avoid propagating reachability through query branches that lead to no
+remaining candidate use. The counters do not justify changing trial policy.
+
+![Round 2 paired wall times on the fixed cohort](arena_solve_eqs_r2.png)
+
+## Round 3: Restrict reachability to candidate-use branches
+
+Mark parent edges that count a surviving candidate's use or can reach one.
+Propagate assertion bits only along those edges and store rows only for their
+parents. Root-slot counts, duplicate operand edges and exclusion of the
+defining slot are unchanged. This borrows Sea-MLIR's use of ancestors to
+limit work without changing Z3's ranking or exact counts.
+
+The candidate `arena_solve_eqs.cpp` blob is
+`9582e298fc57562f116bb93e8a5b318deb8a284d` and candidate binary SHA-256 is
+`83cf1a0accdd83f8fc9e699ea3b22f1aed349eb8388bb36f8e0ab7edbe59b3e6`.
+The incremental build took 28.11 s, and five suites passed in 7.14 s
+(`rewrite_arena`, `arena_rewriter`, `arena_theory_plugins`, `arena_bv_sharing`,
+`arena_seq_rewriter`). The shared-DAG regression went from 4,112 to 1,744
+visits, and the wide-query regression from 425,974 to 153,598.
+
+| Metric | Round 2 | Round 3 |
+| --- | ---: | ---: |
+| Solved | 797 | 815 |
+| Solver timeouts | 203 | 185 |
+| Hard timeouts / errors | 0 / 0 | 0 / 0 |
+| Capped seconds | 3,175.79 | 3,153.34 |
+| Use-index visits on the 779 common solves | 95,312,443 | 35,629,059 |
+
+The 10-worker paired run took 638.86 s wall. Round 3 gained 36 solves and
+lost 18, with no SAT/UNSAT disagreements. The common-solved time ratio was
+0.9939, and the recorded equation counters other than use-index visits
+matched on every common solve. Retained: 62.6% fewer use-index visits is a
+clear work reduction, while the wall-time improvement is modest. Samba
+contributed nine gains and no losses.
+
+![Round 3 paired wall times on the fixed cohort](arena_solve_eqs_r3.png)
+
+[1569]: https://github.com/Z3Prover/coz3/blob/main/run-1569-arena-qfbv-simplify-6c9e7201-stats.md
+[1578]: https://github.com/Z3Prover/coz3/blob/main/run-1578-arena-qfbv-arena-simplify-a09f1133-stats.md
+[1583]: https://github.com/Z3Prover/coz3/blob/main/run-1583-arena-qfbv-arena-simplify-solve-eqs-stats.md
+[1584]: https://github.com/Z3Prover/coz3/blob/main/run-1584-arena-qfbv-solve-eqs-arena-stats.md
+[sea]: https://github.com/seahorn/sea-mlir/blob/b0cfe0524f2cda6f6e144f7e7871fcf24f5e33cc/lib/Expr/ArenaSolveEqs.cpp#L709-L831
+[sea-cost]: https://github.com/seahorn/sea-mlir/blob/b0cfe0524f2cda6f6e144f7e7871fcf24f5e33cc/lib/Expr/ArenaSolveEqs.cpp#L943
