@@ -283,6 +283,7 @@ namespace {
         arith_util a(m);
         no_trail trail;
         bv2int_translator t(m, trail);
+        expr_ref_vector terms(m);
         expr_ref x(m.mk_const(symbol("x"), a.mk_int()), m);
         expr_ref b(m.mk_const(symbol("b"), bv.mk_sort(8)), m);
         expr_ref one(a.mk_int(1), m), zero(a.mk_int(0), m), n(a.mk_int(256), m);
@@ -296,16 +297,19 @@ namespace {
         expr_ref mod_negative(a.mk_mod(x, a.mk_int(-7)), m);
         for (expr* e : { rem.get(), div.get(), choice.get(), mod_zero.get(), mod_large.get(), mod_negative.get() }) {
             expr_ref term(bv.mk_int2bv(8, e), m);
+            terms.push_back(term);
             t.ensure_translated(term);
             ENSURE(t.translated(term) == a.mk_mod(t.translated(e), n));
         }
         for (expr* e : { mod_small.get(), mod_full.get() }) {
             expr_ref term(bv.mk_int2bv(8, e), m);
+            terms.push_back(term);
             t.ensure_translated(term);
             ENSURE(t.translated(term) == t.translated(e));
         }
         expr_ref negative(a.mk_int(-6), m);
         expr_ref term(bv.mk_int2bv(8, negative), m);
+        terms.push_back(term);
         t.ensure_translated(term);
         ENSURE(t.translated(term) == a.mk_int(250));
         expr_ref bounded(bv.mk_ubv2int(b), m);
