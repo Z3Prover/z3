@@ -3730,6 +3730,37 @@ static void arena_equation_term_use_scans() {
     ENSURE(solver.arena().check_invariant());
 }
 
+static void arena_equation_term_only_no_op() {
+    // As a solve-eqs replacement, substitutions of compound terms without any solved variable
+    // leave the formulas unchanged: publishing the arena normal form (bvmul #xff -> bvneg)
+    // re-normalizes goals that later legacy steps decide in their own form (Sage2 QF_BV).
+    ast_manager m;
+    reg_decl_plugins(m);
+    bv_util bv(m);
+    sort_ref s(bv.mk_sort(8), m);
+    func_decl_ref f(m.mk_func_decl(symbol("term-only-f"), s, s), m);
+    func_decl_ref g(m.mk_func_decl(symbol("term-only-g"), s, s), m);
+    func_decl_ref p(m.mk_func_decl(symbol("term-only-p"), s, m.mk_bool_sort()), m);
+    expr_ref x(m.mk_const("term-only-x", s), m), y(m.mk_const("term-only-y", s), m);
+    expr_ref fx(m.mk_app(f, x.get()), m), gy(m.mk_app(g, y.get()), m);
+    expr_ref neg(bv.mk_bv_mul(bv.mk_numeral(rational(255), 8), fx), m);
+    expr_ref_vector input(m);
+    input.push_back(m.mk_eq(fx, gy));
+    input.push_back(m.mk_app(p, neg.get()));
+    input.push_back(m.mk_app(p, gy.get()));
+    params_ref params;
+    params.set_bool("arena_solve_eqs_cost", false);
+    arena::solve_eqs_arena engine(m, params);
+    for (expr* e : input) engine.assert_expr(e);
+    engine.reduce();
+    ENSURE(engine.stats().substitutions > 0 && engine.num_definitions() == 0);
+    base_dependent_expr_state state(m);
+    for (expr* e : input) state.add(dependent_expr(m, e, nullptr, nullptr));
+    solve_eqs_arena_simplifier simplify(m, params, state);
+    simplify.reduce();
+    ENSURE(state.qtail() == input.size());
+    for (unsigned i = 0; i < input.size(); ++i) ENSURE(state[i].fml() == input.get(i));
+}
 static void arena_equation_max_occs() {
     // solve_eqs.max_occs bounds optional eliminations of constants by their DAG occurrences,
     // as in legacy solve-eqs: a word used by many atoms is not replaced by its definition.
@@ -7411,6 +7442,7 @@ void tst_arena_rewriter() {
     arena_equation_assertion_scans();
     arena_equation_term_use_scans();
     arena_equation_max_occs();
+    arena_equation_term_only_no_op();
     arena_equation_shared_use_scans();
     arena_equation_wide_use_scans();
     arena_equation_inconsistent_stops();

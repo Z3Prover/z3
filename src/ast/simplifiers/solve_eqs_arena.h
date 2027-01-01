@@ -214,10 +214,10 @@ public:
             output.push_back(solver.read(i));
         }
         solver.get_definitions(definitions);
-        // As a solve-eqs replacement, a call that solved nothing leaves the formulas as they
-        // were, like legacy solve-eqs: publishing the arena normal form here re-normalizes
+        // As a solve-eqs replacement, a call that solved no variable leaves the formulas as they
+        // were, like legacy solve-eqs (substitutions of compound terms alone do not count): publishing the arena normal form here re-normalizes
         // goals that later (legacy) steps decide more easily in their own form (Sage2 QF_BV).
-        if (!m_pipeline && definitions.empty() && solver.stats().substitutions == 0 &&
+        if (!m_pipeline && definitions.empty() &&
             output.size() == end - first &&
             all_of(output, [&](dependent_expr const& d) { return !m.is_false(d.fml()); }))
             return;

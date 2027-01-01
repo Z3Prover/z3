@@ -23670,3 +23670,29 @@ predicates against th_rewriter, strict-mode symbolic blast, strict rejection of
 an uncased operator), tactic_unused_params, qfbv_default_params; test-arena
 rewrite_arena, arena_rewriter, arena_bv_sharing PASS; 30 random QF_BV files with
 model_validate=true, no errors. Incremental build ~4 min.
+## 2027-01-01 — solve-eqs-arena: no definitions means no rewrite (Sage2)
+
+Source: parent e7c8b3d4e; `solve_eqs_arena.h`, `test/arena_rewriter.cpp`.
+CoZ3: 593 Sage2 files lost by solve-eqs-arena in both run-1584 (b483f564) and run-1589
+(2531a878, perf branch) against legacy runs 1569/1590; 464 of them legacy solves <2.5s.
+Cause (bench_1313): solve-eqs-arena defines no variable (legacy solve-eqs eliminates
+nothing either) but makes 9 compound-term substitutions, so the no-op guard
+(`substitutions == 0`) did not fire and the arena normal form was published
+(bvmul #xff -> bvneg, literals -> bit2bool). Legacy's post-blast simplifier then no
+longer closes the goal (legacy: 15253 -> 1 expr, unsat 0.5s; arena: 14413 -> 13506,
+timeout). The guard now requires only that no definition was produced.
+
+Local (-T:10, 6 workers, legacy vs arena solve-eqs, no arena simplify):
+
+| sample | legacy | before | after |
+|---|---|---|---|
+| 40 persistent Sage2 losses | 40 | 4 | 36 |
+| 100 run-1579 losses | - | - | Sage2 26 vs 24, spear 19 vs 20, others equal |
+| 60 run-1579 gains | 47 | - | 48 |
+
+The 4 remaining misses enter SAT with the same size (bench_5213: 11106 vs 11102).
+New test arena_equation_term_only_no_op. test-arena rewrite_arena, arena_rewriter,
+solve_context_eqs_arena, arena_bv_sharing, arena_seq_rewriter, arena_theory_plugins;
+test-z3 qfbv_default_params, tactic_unused_params PASS.
+Also dispatched: QF_LIA/QF_BVFP/QF_IDL paired simplify vs arena-simplify at e7c8b3d4
+(-T:5, limit-time 10, 128 workers) to replace the 39274616 runs (limit-time 5).
