@@ -147,8 +147,13 @@ def run(args):
     binaries = [p.resolve() for p in args.z3]
     if len(modes) != len(binaries):
         raise ValueError("one --mode is required per --z3")
+    # Optional per-arm extra parameters ("" for none), e.g. --opt "" --opt "rewriter.x=false".
+    extra = args.opt or [""] * len(binaries)
+    if len(extra) != len(binaries):
+        raise ValueError("one --opt is required per --z3 when any is given")
     commands = [[str(z3), "-T:5", "-st", "model_validate=true",
-                 f"tactic.arena_solve_eqs={str(mode).lower()}"] for z3, mode in zip(binaries, modes)]
+                 f"tactic.arena_solve_eqs={str(mode).lower()}", *opt.split()]
+                for z3, mode, opt in zip(binaries, modes, extra)]
     stats_pattern = re.compile(r"^[ \t]*\(?:(arena-solve-eqs[-.][\w.-]+)[ \t]+(\d+(?:\.\d+)?)[ \t]*\)?$", re.M)
 
     def execute(command, path):
@@ -245,6 +250,7 @@ def main():
     bench.add_argument("output", type=Path)
     bench.add_argument("--z3", type=Path, action="append", required=True)
     bench.add_argument("--mode", choices=("legacy", "arena"), action="append", required=True)
+    bench.add_argument("--opt", action="append", help="extra parameters for the matching --z3 arm")
     bench.add_argument("--jobs", type=int, default=8)
     draw = sub.add_parser("plot")
     draw.add_argument("results", type=Path)

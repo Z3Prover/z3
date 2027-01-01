@@ -626,6 +626,63 @@ an exact work reduction.
 
 ![Round 10 paired wall times on the fixed cohort](arena_solve_eqs_r10.png)
 
+## Round 11: Sage2 diagnosis and cost-model ablation (negative)
+
+Sage2 dominates the remaining gap to legacy `solve-eqs`: 714 of run 1589's
+865 full-corpus losses against run 1569, and 127 of its 195 cohort losses.
+This round sampled 16 of the 83 cohort Sage2 files that legacy solved in run
+1569 but neither run 1589 nor the local round 10 arm solved. Each was run
+locally with the round 10 binary at `-T:20`, in both modes.
+
+* **Elimination counts mostly match.** Many files end with the same total
+  as legacy. For example, `bench_2835` has 19 eliminations in legacy and
+  2 arena plus 17 from a later legacy `solve-eqs` pass. It also has
+  identical bit-blasted sizes (11,156 gates after canonicalization, 34,190
+  guard bits, 8,037 SAT variables). Only the SAT search differs (87,529
+  against 14,768 conflicts). `bench_6882` is an exception: there the arena
+  plus the later pass eliminate 1,067 against legacy's 1,119, with 6
+  cost rejections.
+* **Only the normal form differs.** `(apply (then simplify propagate-values
+  solve-eqs[-arena]))` on `bench_2835` yields goals of the same size that
+  differ in two ways. The arena orders `bvadd` summands in its structural
+  order (descending coefficients, constant last), where legacy puts the
+  constant first with ascending coefficients. It also writes extracted bit
+  tests as `(not ((_ bit2bool 7) x))`, where legacy writes
+  `(= ((_ extract 7 7) x) #b0)`.
+* **Re-parsing removes legacy's advantage.** Re-solving both printed goals
+  with 3 seeds gave 11.0 s/timeouts for the legacy goal and 8.4–14.1 s for
+  the arena goal. Rewriting the arena goal's bit tests to extracts changed
+  nothing. The printed formulas are therefore not the cause. Legacy's
+  in-process advantage depends on AST creation order, which the arena's
+  canonical forms change.
+* **The search is heavily seed-dependent.** Across 4 seeds, `bench_2835` took
+  2.1–12.9 s in legacy and 13.0 s to a 20 s timeout in the arena.
+  `bench_6882` took 1.1–3.3 s against 1.3 s to timeout. `bench_13495`
+  reversed the pattern (legacy 3.0–18.2 s, arena 2.5–8.7 s).
+
+The `bvadd` order is the arena BV rewriter's shared canonical form, used by
+arena simplify and the certified sorting producers. It is outside this
+solve-eqs campaign's change cone, and the re-parse test did not establish that
+legacy order itself is faster.
+
+The sampled losses with cost rejections (`bench_6882`, `bench_3608`,
+`bench_16463`) ran much faster with `arena_solve_eqs_cost=false` (19.98 s→1.24 s,
+7.18 s→1.79 s, 13.45 s→5.82 s). The harness gained an optional per-arm `--opt`, and
+the same round 10 binary was paired against itself with and without the cost
+model (10 workers):
+
+| Metric | Cost model (default) | `arena_solve_eqs_cost=false` |
+| --- | ---: | ---: |
+| Solved | 867 | 846 |
+| Capped seconds | 2,950.75 | 2,984.06 |
+
+The 598.6 s paired run gained 39 solves (Sage2 28) and lost 60 (Sage2 48),
+with no SAT/UNSAT disagreements and a common-solved time ratio of 0.9912.
+Disabling the cost model is a net loss, so the default is retained and no
+solver source changed this round.
+
+![Round 11 cost-model ablation on the fixed cohort](arena_solve_eqs_r11.png)
+
 [1569]: https://github.com/Z3Prover/coz3/blob/main/run-1569-arena-qfbv-simplify-6c9e7201-stats.md
 [1578]: https://github.com/Z3Prover/coz3/blob/main/run-1578-arena-qfbv-arena-simplify-a09f1133-stats.md
 [1583]: https://github.com/Z3Prover/coz3/blob/main/run-1583-arena-qfbv-arena-simplify-solve-eqs-stats.md
