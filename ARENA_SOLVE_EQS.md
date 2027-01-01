@@ -553,6 +553,13 @@ an exact work reduction.
 
 ![Round 9 paired wall times on the fixed cohort](arena_solve_eqs_r9.png)
 
+The third [full QF_BV CoZ3 run](https://github.com/Z3Prover/bench/actions/runs/53077172667)
+(tag `arena-qfbv-solve-eqs-r9-2531a878`) was dispatched with
+`perf/arena-solve-eqs` pinned to `2531a8782ae54da10006bb75298fda21d276b14c`,
+using the same options as runs 1587 and 1588: `-T:5 -st model_validate=true
+tactic.arena_solve_eqs=true`, Ramon `--limit-time 10`, 128 workers on
+`rise-runner-2`.
+
 [1569]: https://github.com/Z3Prover/coz3/blob/main/run-1569-arena-qfbv-simplify-6c9e7201-stats.md
 [1578]: https://github.com/Z3Prover/coz3/blob/main/run-1578-arena-qfbv-arena-simplify-a09f1133-stats.md
 [1583]: https://github.com/Z3Prover/coz3/blob/main/run-1583-arena-qfbv-arena-simplify-solve-eqs-stats.md
