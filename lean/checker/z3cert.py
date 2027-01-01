@@ -2788,9 +2788,31 @@ def lp_solver(count, constraints):
     return s
 
 
+def lp_rational(term):
+    """Read an exact rational from Z3's SMT-LIB model printer."""
+    if isinstance(term, str):
+        return Fraction(term)
+    if len(term) == 2 and term[0] == "-":
+        return -lp_rational(term[1])
+    if len(term) == 3 and term[0] == "/":
+        return lp_rational(term[1]) / lp_rational(term[2])
+    raise ValueError("unexpected LP model value: %r" % (term,))
+
+
 def lp_values(model, positions):
-    """The values of the unknowns y_i, i in `positions`, in a model of `lp_solver`: Fractions."""
-    return [Fraction(str(model.eval(z3.Real("y%d" % i), model_completion=True).as_fraction())) for i in positions]
+    """Read the LP's Real constants in bulk, then return Fractions in the requested order."""
+    values = {}
+    zero = Fraction(0)
+    for definition in iter_sexpressions(model.sexpr()):
+        if (not isinstance(definition, list) or len(definition) != 5
+                or definition[0] != "define-fun" or definition[2:4] != [[], "Real"]
+                or not isinstance(definition[1], str) or not re.fullmatch(r"y[0-9]+", definition[1])):
+            raise ValueError("unexpected LP model definition: %r" % (definition,))
+        i = int(definition[1][1:])
+        term = definition[4]
+        values[i] = zero if term == "0.0" else lp_rational(term)
+    # A missing Real constant is unconstrained and model completion would give it zero.
+    return [values.get(i, zero) for i in positions]
 
 
 class Equalities:

@@ -8579,6 +8579,15 @@ keep earlier units that refute omitted disjuncts and add the negated
 target only after the inference. The Boolean and integer ITE unit cases
 now pass `z3check`; the checker rules are unchanged.
 
+## 2027-01-01: read Farkas LP models in bulk
+
+The compiled route's normalizer reads one exact SMT-LIB model per LP
+instead of evaluating each multiplier separately. On 15-node startup,
+normalization took 3.08 → 2.40 s with the same certificate size and
+checker verdict. The checker and certificate format are unchanged.
+Other inputs can produce different certificate bytes or step counts
+without changing the verdict.
+
 ## Completed first-milestone evidence
 
 - CMake/Ninja Release build with local Python bindings; full native build

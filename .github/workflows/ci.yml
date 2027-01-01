@@ -367,12 +367,15 @@ jobs:
           sudo apt-get update && sudo apt-get install -y elan
           elan toolchain install "$(cat lean/lean-toolchain)"
 
-      - name: Run the sparse CDCL proof cost test
+      - name: Run the sparse CDCL and LP model proof cost tests
         if: matrix.name == 'releaseClang'
         working-directory: lean/python
         env:
           PYTHONPATH: ${{ github.workspace }}/build/python
-        run: python -m unittest -v test_proof_to_lean_checker_case_search_cost.CaseSearchCostTests.test_sparse_level_zero_hints_do_not_scan_the_whole_trail
+        run: |
+          python -m unittest -v \
+            test_proof_to_lean_checker_case_search_cost.CaseSearchCostTests.test_sparse_level_zero_hints_do_not_scan_the_whole_trail \
+            test_proof_to_lean_checker_lp_model_cost
 
       - name: Run the unit-reduced Tseitin proof tests
         if: matrix.name == 'releaseClang'
