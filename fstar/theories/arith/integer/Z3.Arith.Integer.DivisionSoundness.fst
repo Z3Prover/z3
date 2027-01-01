@@ -258,6 +258,26 @@ let lemma_signed_remainder_zero_at (#base:sort -> Type0) (s:S.checked_schema) (b
 (* ---------------------------------------------------------------------- *)
 
 (* x and d of a canonical div x d / mod x d (by declaration identity only). *)
+(* A canonical numeral d is scoped everywhere, has its value, and the guard
+   `false` is false. *)
+let lemma_false_numeral_guard (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
+                              (model:T.scalar_model base) (other:V.interpretation base (S.signature s))
+                              (scope:list sort) (rho:V.environment base (S.signature s) scope)
+                              (d lit:expr)
+  : Lemma (requires lit = R.false_expr /\ Some? (numeral_of d))
+          (ensures D.scoped scope d /\ get_sort d == A.int_s /\
+                   AR.integer s bc model other scope rho d == Some?.v (numeral_of d) /\
+                   not (T.truth_at s bc model other scope rho lit)) =
+  match d with
+  | App k [] ->
+    assert (D.scoped scope d);
+    AR.lemma_int_numeral s bc model other scope rho (Some?.v (numeral_of d)) d;
+    assert_norm (D.scoped scope R.false_expr);
+    (match R.false_expr with
+     | App f [] -> T.lemma_evaluate_core_at s bc model other scope rho f []
+     | _ -> ())
+  | _ -> ()
+
 let lemma_zero_guard (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
                      (model:T.scalar_model base) (other:V.interpretation base (S.signature s))
                      (scope:list sort) (rho:V.environment base (S.signature s) scope)
@@ -266,7 +286,9 @@ let lemma_zero_guard (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_ca
           (ensures D.scoped scope d /\ get_sort d == A.int_s /\
                    (T.truth_at s bc model other scope rho lit <==>
                     AR.integer s bc model other scope rho d == 0)) =
-  match lit with
+  if lit = R.false_expr && Some? (numeral_of d) && Some?.v (numeral_of d) <> 0 then
+    lemma_false_numeral_guard s bc model other scope rho d lit
+  else match lit with
   | App f [a; z] ->
     V.lemma_sort_eq (get_sort a) A.int_s;
     V.lemma_sort_eq (get_sort z) A.int_s;
@@ -283,7 +305,10 @@ let lemma_sign_guard (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_ca
           (ensures D.scoped scope d /\ get_sort d == A.int_s /\
                    (T.truth_at s bc model other scope rho lit <==>
                     I.compare rel (AR.integer s bc model other scope rho d) 0)) =
-  match A.comparison lit with
+  if lit = R.false_expr && Some? (numeral_of d) &&
+     ((rel = A.Le && Some?.v (numeral_of d) > 0) || (rel = A.Ge && Some?.v (numeral_of d) < 0)) then
+    lemma_false_numeral_guard s bc model other scope rho d lit
+  else match A.comparison lit with
   | Some (r, a, z) ->
     AR.lemma_int_comparison s bc model other scope rho lit r a z;
     AR.lemma_int_numeral s bc model other scope rho 0 z

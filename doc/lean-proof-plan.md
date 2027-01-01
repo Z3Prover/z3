@@ -8528,6 +8528,57 @@ operand, retaining the Real sort when reading log terms. This lets the
 existing checked linear rules verify the mixed-row Real bound cut-outs
 without a new certificate rule or a fresh variable for the cast.
 
+## 2026-12-31: watched propagation in the compiled normalizer's case search
+
+CDCL watches two literals per clause and resumes replacement scans from
+the previous position, wrapping to reconsider literals freed by
+backjumping. Clauses retain their original order for RUP reasons. On the
+15-node startup benchmark, normalization took 3.62 → 3.15 s with zero
+checker failures and the same one existing obligation. The checker and
+certificate format are unchanged.
+
+## 2026-12-31: verified closing Boolean unit resolutions
+
+The Lean Arena now also sends propositional legacy `unit-resolution`
+cut-outs with one or two units and conclusion `false` to `z3check`.
+The existing normalizer matches each premise to the isolated source
+and emits a checked RUP step for the empty clause. Nonpropositional
+closures do not reach `z3check`; the verified route can still report an
+exporter's refusal as `UNSUPPORTED`. Closures with more than two units
+remain unrouted.
+
+## 2026-12-31: trace shared level-zero reasons once per native trim analysis
+
+The native trimmer expands each level-zero assignment's justification once
+per conflict analysis, keeping first-visit dependency order. The visited
+set resets for each analysis because backward replay can change the
+justifications. The certificate checker and trust boundary are unchanged.
+
+## 2026-12-31: verified Tseitin equivalence over predicates
+
+The compiled route preserves Boolean-valued uninterpreted applications as
+formula nodes (`fb`), with their function symbol and argument nodes. The
+existing Tseitin checks validate both ternary polarities over a predicate
+operand. Predicate-result congruence and Boolean-valued array operations
+remain outside this change.
+
+## 2027-01-01: order only the selected root reasons in CDCL hints
+
+The compiled normalizer records trail positions for level-zero
+implications and sorts only the reasons each RUP hint needs. Backjumps
+preserve those positions. The sparse-reason case-search pin checks both
+refutations with `z3check` and caps lookup growth at 16x. At 64 and 512
+gadgets, the counts dropped from 17,114 / 595,930 (34.82x growth) to
+8,666 / 69,594 (8.03x).
+
+## 2027-01-01: verified unit-reduced ITE Tseitin clauses
+
+The compiled route proves the full clause listed in a Tseitin hint, then
+checks the logged residual by reverse unit propagation. Arena cut-outs
+keep earlier units that refute omitted disjuncts and add the negated
+target only after the inference. The Boolean and integer ITE unit cases
+now pass `z3check`; the checker rules are unchanged.
+
 ## Completed first-milestone evidence
 
 - CMake/Ninja Release build with local Python bindings; full native build

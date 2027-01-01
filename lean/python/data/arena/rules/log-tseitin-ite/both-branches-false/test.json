@@ -1,0 +1,14 @@
+{
+ "rule": "log tseitin ite",
+ "description": "an inner ite in the then branch and the outer else branch are both false without fixing either guard",
+ "expect": {
+  "scripts": {
+   "negative, ternary": "ACCEPT",
+   "positive, ternary": "ACCEPT"
+  },
+  "verified": {
+   "negative, ternary": "ACCEPT",
+   "positive, ternary": "ACCEPT"
+  }
+ }
+}

@@ -190,7 +190,27 @@ static void test_multidimensional_array_indices() {
     VERIFY(l_false == check.check());
 }
 
+static void test_datatype_constructor_lower_bound() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    cmd_context cmd(false, &m);
+    std::istringstream input(R"(
+(declare-sort S)
+(declare-datatypes ((List 1)) ((par (T) ((nil) (cons (head T) (tail (List T)))))))
+(declare-datatypes ((Box 1)) ((par (T) ((box (value T))))))
+(declare-const xs (List S))
+(declare-const b (Box S))
+(assert (exists ((ys (List S))) (distinct xs ys)))
+(assert (exists ((c (Box S))) (distinct b c)))
+)");
+    VERIFY(parse_smt2_commands(cmd, input));
+    VERIFY(cmd.assertions().size() == 2);
+    VERIFY(m.is_true(apply_qe_lite(m, cmd.assertions()[0])));
+    VERIFY(has_quantifiers(apply_qe_lite(m, cmd.assertions()[1])));
+}
+
 void tst_qe_lite() {
+    test_datatype_constructor_lower_bound();
     test_multidimensional_array_indices();
     test_disequality_elimination();
     test_fully_forbidden_bv();

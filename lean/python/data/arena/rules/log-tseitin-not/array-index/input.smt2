@@ -1,0 +1,6 @@
+(declare-const p Bool)
+(declare-const a (Array Bool Int))
+(assert (= (select a (not p)) 1))
+(assert (distinct (select a false) 1))
+(assert p)
+(check-sat)

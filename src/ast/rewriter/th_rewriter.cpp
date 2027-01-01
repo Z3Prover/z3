@@ -851,6 +851,23 @@ struct th_rewriter_cfg : public default_rewriter_cfg {
                            expr * const * new_no_patterns,
                            expr_ref & result,
                            proof_ref & result_pr) {
+        // Two distinct constructors guarantee two values, regardless of the
+        // cardinalities of their fields.
+        if (is_exists(old_q) && old_q->get_num_decls() == 1) {
+            expr* eq = nullptr, *lhs = nullptr, *rhs = nullptr;
+            if (m().is_not(new_body, eq) && m().is_eq(eq, lhs, rhs)) {
+                if (!is_var(lhs))
+                    std::swap(lhs, rhs);
+                sort* s = old_q->get_decl_sort(0);
+                datatype_util dt(m());
+                if (is_var(lhs) && to_var(lhs)->get_idx() == 0 && is_ground(rhs) &&
+                    dt.is_datatype(s) && dt.is_declared(s) && dt.get_datatype_num_constructors(s) > 1) {
+                    result = m().mk_true();
+                    result_pr = m().proofs_enabled() ? m().mk_rewrite(old_q, result) : nullptr;
+                    return true;
+                }
+            }
+        }
         // A bound Boolean literal can falsify a universal conjunction or
         // satisfy an existential disjunction, including their negated forms.
         if (!is_lambda(old_q)) {

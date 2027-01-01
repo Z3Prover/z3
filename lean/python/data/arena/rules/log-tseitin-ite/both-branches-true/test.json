@@ -1,0 +1,14 @@
+{
+ "rule": "log tseitin ite",
+ "description": "two negated operands are both true and force the gate true without the selector",
+ "expect": {
+  "scripts": {
+   "negative, ternary": "ACCEPT",
+   "positive, ternary": "ACCEPT"
+  },
+  "verified": {
+   "negative, ternary": "ACCEPT",
+   "positive, ternary": "ACCEPT"
+  }
+ }
+}

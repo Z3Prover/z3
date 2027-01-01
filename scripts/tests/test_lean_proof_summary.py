@@ -169,7 +169,7 @@ class TestLeanProofSummary(unittest.TestCase):
             dict(key="th-lemma arith farkas", group="Theory lemmas", status="NO CASE", verified="N/A", tests=[]),
         ]
         html = page({"timestamp": "2026-12-16T21:00:00.5-05:00", "rows": records}, "abc123")
-        self.assertIn("0/1 cases as expected", html)
+        self.assertIn("Each of the other 1 has", html)
         self.assertIn("<code>rewrite &lt;x&gt;</code>", html)
         self.assertIn("Measured 2026-12-17 02:00 UTC", html)
         self.assertIn('"https://github.com/Z3Prover/z3/blob/abc123/lean/arena/results.json"', html)
@@ -207,7 +207,7 @@ class TestLeanProofSummary(unittest.TestCase):
                     tests=[dict(name=f"t{i}", problems=[], observed=o) for i, o in enumerate(observed)])
         html = page({"timestamp": "2026-12-17T02:00:00+00:00", "rows": [rule]}, "abc123")
         self.assertIn("<strong>2 of 6 cases accepted by Lean</strong>", html)
-        self.assertIn("6/6 cases as expected", html)
+        self.assertIn("Each of the other 4 has a step that Lean cannot check yet", html)
         table = html[html.index("<table>"):]
         self.assertLess(table.index("Accepted by Lean</th>"), table.index("as expected"))
         self.assertIn("<td>2/6</td><td><a ", table)

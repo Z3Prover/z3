@@ -1,0 +1,14 @@
+{
+ "rule": "log tseitin not",
+ "description": "a sign alias consumes the result of a Boolean ite",
+ "expect": {
+  "scripts": {
+   "negative, binary": "ACCEPT",
+   "positive, binary": "ACCEPT"
+  },
+  "verified": {
+   "negative, binary": "ACCEPT",
+   "positive, binary": "ACCEPT"
+  }
+ }
+}

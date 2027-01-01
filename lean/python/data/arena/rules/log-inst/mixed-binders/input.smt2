@@ -1,0 +1,6 @@
+(declare-fun R (Int Real) Bool)
+(declare-const i Int)
+(declare-const r Real)
+(assert (forall ((x Int) (y Real)) (R x y)))
+(assert (not (R i r)))
+(check-sat)

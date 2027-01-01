@@ -1,0 +1,9 @@
+{
+ "rule": "not-or-elim",
+ "description": "The last child of a four-way negated disjunction supplies the contradictory literal.",
+ "expect": {
+  "scripts": {
+   "atom over Bool": "ACCEPT"
+  }
+ }
+}

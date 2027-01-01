@@ -1,0 +1,8 @@
+(declare-sort U 0)
+(declare-const a U)
+(declare-const b U)
+(declare-fun f (U) U)
+(declare-fun g (U) U)
+(assert (forall ((x U) (y U)) (! (= (f x) (g y)) :pattern ((f x) (g y)))))
+(assert (distinct (f a) (g b)))
+(check-sat)

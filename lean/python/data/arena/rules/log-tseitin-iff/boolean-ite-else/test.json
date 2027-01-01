@@ -1,0 +1,14 @@
+{
+ "rule": "log tseitin iff",
+ "description": "two true operands force the equivalence in the selected else branch of a Boolean ite",
+ "expect": {
+  "scripts": {
+   "negative, ternary": "ACCEPT",
+   "positive, ternary": "ACCEPT"
+  },
+  "verified": {
+   "negative, ternary": "ACCEPT",
+   "positive, ternary": "ACCEPT"
+  }
+ }
+}

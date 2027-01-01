@@ -187,7 +187,8 @@ def ReadOverWrite (φ : Funs) (sel sto : Nat) : Prop :=
 
 /-- A node of the certificate's graph. Children are node ids smaller than the node's own.
 `app f isInt xs` is the application of function symbol `f` to the nodes `xs`, integer-valued
-when `isInt`. `idiv a k` and `imod a k d` are the integer quotient and remainder of node `a` by
+when `isInt`. `pred f xs` is a Boolean application, true when the function returns 1.
+`idiv a k` and `imod a k d` are the integer quotient and remainder of node `a` by
 the integer `k` (SMT-LIB's `div` and `mod` by a numeral); `d` is a hint for the checker, the
 node of the quotient, and has no part in the value. `arr sel sto` is the formula that the
 function symbols `sel` and `sto` are the `select` and the `store` of arrays (`ReadOverWrite`);
@@ -195,6 +196,7 @@ it has no children. `prod xs` is the product of the term nodes `xs`. -/
 inductive Node where
   | iv | rv | bv
   | app (f : Nat) (isInt : Bool) (xs : Array Nat)
+  | pred (f : Nat) (xs : Array Nat)
   | prod (xs : Array Nat)
   | arr (sel sto : Nat)
   | idiv (a : Nat) (k : Int) | imod (a : Nat) (k : Int) (d : Nat)
@@ -232,6 +234,7 @@ noncomputable def value (g : Array Node) (ρ : Nat → Int) (σ : Nat → Rat) (
   | some (.app f isInt xs) =>
     let v := φ f (xs.toList.map child)
     (if isInt then (v.floor : Rat) else v, false)
+  | some (.pred f xs) => (0, decide (φ f (xs.toList.map child) = 1))
   | some (.arr sel sto) => (0, @decide (ReadOverWrite φ sel sto) (Classical.propDecidable _))
   | some (.idiv a k) => ((Int.ediv (child a).1.floor k : Rat), false)
   | some (.imod a k _) => ((Int.emod (child a).1.floor k : Rat), false)

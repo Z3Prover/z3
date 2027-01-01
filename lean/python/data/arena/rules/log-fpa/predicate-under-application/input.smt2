@@ -1,0 +1,6 @@
+(declare-const x (_ FloatingPoint 3 3))
+(declare-fun P (Bool) Bool)
+(assert (P (fp.isZero x)))
+(assert (not (P false)))
+(assert (fp.isNormal x))
+(check-sat)

@@ -1,0 +1,5 @@
+{
+ "rule": "log eq2bit",
+ "description": "the same sign bit propagates into two different positions of the equal sign-extended vector",
+ "expect": {}
+}

@@ -18,6 +18,7 @@ Notes:
 
 --*/
 
+#include "ast/array_decl_plugin.h"
 #include "ast/expr_functors.h"
 #include "ast/for_each_expr.h"
 #include "ast/rewriter/th_rewriter.h"
@@ -329,12 +330,17 @@ void rule_properties::operator()(app* n) {
     func_decl_ref f_out(m);
     expr* n1 = nullptr, *n2 = nullptr;
     func_decl* f = n->get_decl();
+    func_decl* array_fn = nullptr;
     rational r;
     if (m_is_predicate(n)) {
         insert(m_interp_pred, m_rule);
     }    
     else if (is_uninterp(n) && !m_dl.is_rule_sort(f->get_range())) {
         m_uninterp_funs.insert(f, m_rule);
+    }
+    else if (array_util(m).is_as_array(n, array_fn) && is_uninterp(array_fn)) {
+        // The function is a declaration parameter, not an application in the rule.
+        m_uninterp_funs.insert(array_fn, m_rule);
     }
     else if (m_dt.is_accessor(n)) {
         if (!check_accessor(n))

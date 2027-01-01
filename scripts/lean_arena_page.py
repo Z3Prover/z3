@@ -412,7 +412,7 @@ def page(data, revision, benchmarks=None, history=None):
 <code>{escape(revision[:12])}</code>.</p>
 <p><strong>{accepted} of {cases} cases accepted by Lean</strong>: every step got through each checker
 that reads its rule. The cases are unit tests of {len(tested)} of the {len(records)} inference rules.</p>
-<p>{passed}/{cases} cases as expected: a case may record that Lean does not support its rule yet.</p>
+{f"<p>Each of the other {cases - accepted} has a step that Lean cannot check yet. Click one of its dots above to see what stopped it.</p>" if accepted < cases else ""}
 {'<p>See also the <a href="#benchmarks">whole benchmarks</a> that Lean verifies.</p>' if benchmarks else ""}
 {progress_section(history)}{gap_table(records, revision)}
 <p>Each disk is one inference rule with unit tests: Lean scripts on the left, verified checker on the right.
@@ -420,8 +420,8 @@ Dots show observed case results.{" A red ring marks a case that missed its expec
 {"A dashed disk means no rule step was observed. " if "stroke-dasharray" in graphic else ""}Hover over a disk or dot for its status; click a disk for
 the rule's unit tests on GitHub, a dot for one test: whether it got through, and if not, what stopped it.</p>
 <p class="legend">{legend}</p>
-<p>The case count measures pinned expectations, not support: a case that expects nothing yet records a
-gap, so a rule can have all its cases as expected and still be UNSUPPORTED. The route columns show what the checkers accepted:
+<p>Each case records the result it should have today. "Cases as expected" counts the cases that had it,
+so a rule that Lean does not support yet can have all its cases as expected. The route columns show what the checkers accepted:
 ACCEPT (all sampled steps), PARTIAL (some), FAIL or UNSUPPORTED (none), UNSOUND (a mutant accepted),
 NO CASE (no observed step), and N/A (verified checker not applicable).</p>
 <div class="results">

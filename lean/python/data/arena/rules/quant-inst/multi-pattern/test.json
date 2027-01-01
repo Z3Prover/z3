@@ -1,0 +1,5 @@
+{
+ "rule": "quant-inst",
+ "description": "Two ground applications jointly match an explicit multipattern and bind distinct variables.",
+ "expect": {}
+}

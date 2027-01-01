@@ -1,0 +1,5 @@
+{
+ "rule": "not-or-elim",
+ "description": "Selecting a two-variable existential produces a negated existential for NNF.",
+ "expect": {}
+}

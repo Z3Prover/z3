@@ -1,0 +1,14 @@
+{
+ "rule": "log tseitin or",
+ "description": "A three-input OR is reified in a Boolean datatype constructor field.",
+ "expect": {
+  "scripts": {
+   "negative, wide": "ACCEPT",
+   "positive, binary": "ACCEPT"
+  },
+  "verified": {
+   "negative, wide": "ACCEPT",
+   "positive, binary": "ACCEPT"
+  }
+ }
+}

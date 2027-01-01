@@ -1,0 +1,6 @@
+(declare-const p Bool)
+(declare-fun P (Bool) Bool)
+(assert p)
+(assert (P (not p)))
+(assert (not (P false)))
+(check-sat)

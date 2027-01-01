@@ -1,0 +1,14 @@
+{
+ "rule": "log tseitin or",
+ "description": "An OR gate supplies a conjunct of a first-class AND gate.",
+ "expect": {
+  "scripts": {
+   "negative, ternary": "ACCEPT",
+   "positive, binary": "ACCEPT"
+  },
+  "verified": {
+   "negative, ternary": "ACCEPT",
+   "positive, binary": "ACCEPT"
+  }
+ }
+}

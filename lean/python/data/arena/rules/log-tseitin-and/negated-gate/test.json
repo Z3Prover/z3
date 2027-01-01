@@ -1,0 +1,14 @@
+{
+ "rule": "log tseitin and",
+ "description": "a Boolean argument uses the negative polarity of a conjunction gate",
+ "expect": {
+  "scripts": {
+   "negative, binary": "ACCEPT",
+   "positive, ternary": "ACCEPT"
+  },
+  "verified": {
+   "negative, binary": "ACCEPT",
+   "positive, ternary": "ACCEPT"
+  }
+ }
+}

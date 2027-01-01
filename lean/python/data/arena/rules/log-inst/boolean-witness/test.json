@@ -1,0 +1,5 @@
+{
+ "rule": "log inst",
+ "description": "a two-term E-matching pattern supplies one binding from each trigger",
+ "expect": {}
+}

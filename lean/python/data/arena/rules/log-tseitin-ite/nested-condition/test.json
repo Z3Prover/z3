@@ -1,0 +1,14 @@
+{
+ "rule": "log tseitin ite",
+ "description": "an inner Boolean ite supplies the selector of another Boolean ite",
+ "expect": {
+  "scripts": {
+   "negative, ternary": "ACCEPT",
+   "positive, ternary": "ACCEPT"
+  },
+  "verified": {
+   "negative, ternary": "ACCEPT",
+   "positive, ternary": "ACCEPT"
+  }
+ }
+}

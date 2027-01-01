@@ -1,0 +1,8 @@
+(declare-const a Bool)
+(declare-const b Bool)
+(declare-const c Bool)
+(assert (= c (= a b)))
+(assert c)
+(assert a)
+(assert (not b))
+(check-sat)

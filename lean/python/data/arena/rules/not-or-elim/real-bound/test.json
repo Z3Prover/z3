@@ -1,0 +1,9 @@
+{
+ "rule": "not-or-elim",
+ "description": "Preprocessing rewrites a strict Real comparison to a negated child; elimination gives the nonstrict bound.",
+ "expect": {
+  "scripts": {
+   "atom over Real": "ACCEPT"
+  }
+ }
+}

@@ -3356,6 +3356,23 @@ static void check_solver2tactic_proof_mode() {
     }
 }
 
+static void check_horn_uninterpreted_as_array() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    cmd_context cmd(false, &m);
+    cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+    std::ostringstream out;
+    cmd.set_regular_stream(out);
+    std::istringstream input(R"(
+(declare-fun f (Int) Int)
+(declare-fun g (Int) Int)
+(assert (= f g))
+(check-sat-using horn)
+)");
+    ENSURE(parse_smt2_commands(cmd, input));
+    ENSURE(out.str() == "unknown\n");
+}
+
 static void check_horn_proof_mode() {
     ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
@@ -4606,6 +4623,7 @@ void tst_smt_context()
     check_ctx_solver_simplify_unsat_core();
     check_solver2tactic_proof_mode();
     check_horn_proof_mode();
+    check_horn_uninterpreted_as_array();
     check_proof_mode_compositions();
     check_proof_mode_sls();
     check_proof_mode_fallbacks();

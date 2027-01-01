@@ -1,0 +1,14 @@
+{
+ "rule": "log tseitin iff",
+ "description": "a root Boolean equality constrains a non-root equivalence gate",
+ "expect": {
+  "scripts": {
+   "negative, ternary": "ACCEPT",
+   "positive, ternary": "ACCEPT"
+  },
+  "verified": {
+   "negative, ternary": "ACCEPT",
+   "positive, ternary": "ACCEPT"
+  }
+ }
+}

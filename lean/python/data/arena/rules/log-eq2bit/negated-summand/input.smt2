@@ -1,0 +1,7 @@
+(declare-const x (_ BitVec 3))
+(declare-const y (_ BitVec 3))
+(assert (= (bvadd x y) #b000))
+(assert (= ((_ extract 2 2) x) #b0))
+(assert (= ((_ extract 1 0) y) #b01))
+(assert (= ((_ extract 2 2) y) #b0))
+(check-sat)

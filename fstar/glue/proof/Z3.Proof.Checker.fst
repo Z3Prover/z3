@@ -1101,6 +1101,33 @@ let lemma_remainder_upper_negative (#base:sort -> Type0) (s:S.checked_schema) (b
      | _ -> ())
   | _ -> ()
 
+let lemma_remainder_upper_constant (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
+                                   (eq:T.scalar_model base) (other:V.interpretation base (S.signature s))
+                                   (conclusion guard body:expr)
+  : Lemma (requires DV.division_laws s bc eq other /\ D.scoped [] conclusion /\ get_sort conclusion == bool_sort /\
+                    L.mem guard (DT.literals conclusion) /\ L.mem body (DT.literals conclusion) /\
+                    remainder_upper_constant guard body)
+          (ensures T.truth s bc eq other conclusion) =
+  lemma_literals_of conclusion;
+  lemma_literals_scoped (DT.literals conclusion) guard;
+  lemma_literals_scoped (DT.literals conclusion) body;
+  let rho = T.empty_environment (S.signature s) in
+  match LA.comparison body with
+  | Some (LA.Le, m, c) ->
+    AR.lemma_int_comparison s bc eq other [] rho body LA.Le m c;
+    let x, d = Some?.v (DV.remainder_arguments m) in
+    let limit = Some?.v (DV.numeral_of c) in
+    let k = Some?.v (DV.numeral_of d) in
+    AR.lemma_int_numeral s bc eq other [] rho limit c;
+    DV.lemma_zero_guard s bc eq other [] rho d guard;
+    DV.lemma_remainder_arguments s bc eq other [] rho m x d;
+    AR.lemma_int_numeral s bc eq other [] rho k d;
+    if T.truth s bc eq other guard then lemma_clause_member s bc eq other conclusion guard
+    else (
+      DV.lemma_euclid (integer_value s bc eq other x) k;
+      lemma_clause_member s bc eq other conclusion body)
+  | _ -> ()
+
 let lemma_decomposed (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
                      (eq:T.scalar_model base) (other:V.interpretation base (S.signature s))
                      (x sum guard:expr)
@@ -1152,6 +1179,7 @@ let lemma_division_literals (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boo
   if remainder_lower guard body then lemma_remainder_lower s bc eq other conclusion guard body
   else if remainder_upper_positive guard body then lemma_remainder_upper_positive s bc eq other conclusion guard body
   else if remainder_upper_negative guard body then lemma_remainder_upper_negative s bc eq other conclusion guard body
+  else if remainder_upper_constant guard body then lemma_remainder_upper_constant s bc eq other conclusion guard body
   else lemma_remainder_decomposition s bc eq other conclusion guard body
 
 let lemma_division_clause (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)

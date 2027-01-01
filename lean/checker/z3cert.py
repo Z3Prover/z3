@@ -55,14 +55,16 @@ and writes one line-based text certificate:
 
 A literal of node n is n + 1 (true) or -(n + 1) (false). Clause ids are those of earlier steps.
 
-NODE KINDS: iv NAME, iv NAME SORT, rv NAME, bv NAME, bv NAME (_ BitVec W) BIT, fi F A.. ; NAME, fr F A.. ; NAME, k Q,
+NODE KINDS: iv NAME, iv NAME SORT, rv NAME, bv NAME, bv NAME (_ BitVec W) BIT, fi F A.. ; NAME, fr F A.. ; NAME,
+fb F A.. ; NAME, k Q,
 + A.., - A.., ~ A, * Q A, prod A B.., div A K, mod A K D, T, F, ! A, & A.., | A.., => A B, <=> A B, xor A B,
 ite C A B, <= A B, < A B, >= A B, > A B, = A B, distinct A.., arr SEL STO
-(iv, rv: an integer or real variable; Q: a rational constant, written P or P/Q; fi, fr: the
-application of the uninterpreted function number F, Int- or Real-valued, to the nodes A.., with
+(iv, rv: an integer or real variable; Q: a rational constant, written P or P/Q; fi, fr, fb: the
+application of the uninterpreted function number F, Int-, Real- or Bool-valued, to the nodes A.., with
 the function's name after ` ; ` for the reader. The checker gives an application a value that
 depends on F and on the values of A.. only; one number F is one name and signature, and the
-checker refuses a certificate that gives one number two names. iv NAME SORT: the constant NAME
+checker refuses a certificate that gives one number two names. An fb node is a formula, true
+when the function returns 1, with no linear form. iv NAME SORT: the constant NAME
 of the uninterpreted sort SORT, a node for each name and sort. The checker has no sorts and
 reads no text after iv: an element of a sort is an integer variable to it, and a function to a
 sort is integer-valued (fi). Only =, distinct, ite and uninterpreted functions take an element,
@@ -334,14 +336,14 @@ class Graph:
         return self.function_index[signature]
 
     def application(self, name, params, sort, args, builtin=False):
-        """Node of an uninterpreted function applied to the nodes args: kind fi or fr, the number
+        """Node of an uninterpreted function applied to the nodes args: kind fi, fr or fb, the number
         of the function (one per name and signature), then args. It stays an application in the
         certificate, so that the checker's theorem is about the function. A parameter or the
         value may be of an uninterpreted sort, by its name in the signature: f from U to U and f
         from V to V are two functions. A value of such a sort is read as an integer (fi). The
         same holds of an array sort. builtin: the function is the `select` or the `store` of
         an array sort, which is no declared function, whatever an input declares."""
-        if not self.known(sort) or sort == "Bool":
+        if not self.known(sort) or (builtin and sort == "Bool"):
             raise ValueError("unsupported sort of the function %s: %s" % (name, sort_text(sort)))
         for param in params:
             if not self.known(param):
@@ -349,7 +351,8 @@ class Graph:
         if len(args) != len(params):
             raise ValueError("%s takes %d arguments, not %d" % (name, len(params), len(args)))
         number = self.function(name, params, sort, builtin)
-        return self.node("fr" if sort == "Real" else "fi", [number] + list(args), sort)
+        kind = "fb" if sort == "Bool" else "fr" if sort == "Real" else "fi"
+        return self.node(kind, [number] + list(args), sort)
 
 
 _Z3_KINDS = {
@@ -1887,12 +1890,14 @@ class Normalizer:
             if got is None:
                 got = self.theory(lits)
             return self.fail(lits, "nla lemma not justified") if got is None else got
-        premises = [p for p in hint_literals(self.log, hint)]
-        lemma = list(dict.fromkeys([-self.lit(p) for p in premises]))
+        # Tseitin hints list the clause's disjuncts, not the premises of a contradiction.
+        sign = 1 if name == "tseitin" else -1
+        lemma = list(dict.fromkeys(sign * self.lit(p) for p in hint_literals(self.log, hint)))
         got = self.theory(lits)  # the logged clause itself, when it is the whole lemma
         if got is not None:
             return got
-        got = self.theory(lemma) if premises and sorted(lemma) != sorted(lits) else None
+        has_full_lemma = bool(lemma) and sorted(lemma) != sorted(lits)
+        got = self.theory(lemma) if has_full_lemma else None
         if got is None and name == "euf":
             # no linear lemma and no tautology: a congruence of `=` over two equality atoms
             got = self.equality_atoms(lits)
@@ -1903,12 +1908,12 @@ class Normalizer:
             got = self.product(lits)
             if got is not None:
                 return got
-            got = self.product(lemma) if premises and sorted(lemma) != sorted(lits) else None
+            got = self.product(lemma) if has_full_lemma else None
         if got is None and name == "tseitin":
             got = self.by_cases(lits)
             if got is not None:
                 return got
-            if premises and sorted(lemma) != sorted(lits):
+            if has_full_lemma:
                 got = self.by_cases(lemma)
             if got is None:  # with Farkas lemmas as theory conflicts
                 got = self.by_cases(lits, conflict_limit=500, theory=50)
@@ -1919,8 +1924,8 @@ class Normalizer:
             got = self.rounded(lits)
             if got is not None:
                 return got
-            got = self.rounded(lemma) if premises and sorted(lemma) != sorted(lits) else None
-        if got is None and name == "euf" and premises and sorted(lemma) != sorted(lits):
+            got = self.rounded(lemma) if has_full_lemma else None
+        if got is None and name == "euf" and has_full_lemma:
             # the congruence of two equality atoms, logged without a premise that is true at
             # level 0: the hint lists the whole lemma, and the logged clause follows from it
             got = self.equality_atoms(lemma)
@@ -2374,14 +2379,12 @@ def cdcl(norm, target, local, conflict_limit, theory_limit=0):
     learned clause, with `target` added, is emitted as a RUP step whose hint is its resolution
     chain in trail order; the last step is `target` itself. Returns its id, or None."""
     clauses = {cid: norm.clauses[cid] for cid in local}
-    occ = {}
-    for cid, c in clauses.items():
-        for l in c:
-            occ.setdefault(l, []).append(cid)
+    watches = {}
     # the atoms of `target` too: one that no clause mentions is assigned all the same, and the
     # search is over when every variable is
     variables = sorted({abs(l) for c in clauses.values() for l in c} | {abs(l) for l in target})
     value, level, reason, trail, lims = {}, {}, {}, [], []
+    root_order = {}
     activity, bump = dict.fromkeys(variables, 0.0), [1.0]
     # The next decision is the unassigned variable of the largest activity, the smaller one on a
     # tie. `heap` holds an entry (-activity, variable) for every unassigned variable, and `queued`
@@ -2403,7 +2406,11 @@ def cdcl(norm, target, local, conflict_limit, theory_limit=0):
         return None if v is None else v == (l > 0)
 
     def assign(l, r):
-        value[abs(l)], level[abs(l)], reason[abs(l)] = l > 0, len(lims), r
+        v = abs(l)
+        value[v], level[v], reason[v] = l > 0, len(lims), r
+        # Backjumps never remove these assignments or change their trail positions.
+        if not lims and r is not None:
+            root_order[v] = len(trail)
         trail.append(l)
 
     def backjump(to):
@@ -2418,7 +2425,7 @@ def cdcl(norm, target, local, conflict_limit, theory_limit=0):
             heap[:] = [entry for entry in heap if queued.get(entry[1]) == -entry[0]]
             heapq.heapify(heap)
         del lims[to:]
-        qhead[0] = len(trail)
+        qhead[0] = min(qhead[0], len(trail))
 
     def decision():
         """The unassigned variable of the largest activity (there is one), off the heap."""
@@ -2429,26 +2436,57 @@ def cdcl(norm, target, local, conflict_limit, theory_limit=0):
                 if v not in value:
                     return v
 
+    def attach(cid, first=0, second=1):
+        # Reorder only the watch copy, not the clause used by conflict analysis and RUP.
+        c = list(clauses[cid])
+        c[0], c[first] = c[first], c[0]
+        if second == 0:
+            second = first
+        c[1], c[second] = c[second], c[1]
+        watch = [cid, c, 2]
+        watches.setdefault(c[0], []).append(watch)
+        watches.setdefault(c[1], []).append(watch)
+
     def propagate_local():
         while qhead[0] < len(trail):
-            l = trail[qhead[0]]
+            false_lit = -trail[qhead[0]]
             qhead[0] += 1
-            for cid in occ.get(-l, ()):
-                open_lit, n = None, 0
-                for x in clauses[cid]:
-                    v = val(x)
-                    if v is True:
-                        n = 2
-                        break
-                    if v is None:
-                        n += 1
-                        open_lit = x
-                        if n > 1:
+            bucket = watches.get(false_lit)
+            if bucket is None:
+                continue
+            kept = 0
+            for i, watch in enumerate(bucket):
+                cid, c, cursor = watch
+                other_pos = c[0] == false_lit
+                other = c[other_pos]
+                v = val(other)
+                if v is not True:
+                    # Resume where the last replacement stopped, wrapping to reconsider
+                    # literals that may have become unassigned on a backjump.
+                    end = len(c)
+                    j = cursor
+                    for _ in range(end - 2):
+                        if j == end:
+                            j = 2
+                        x = c[j]
+                        if val(x) is not False:
+                            c[not other_pos], c[j] = x, false_lit
+                            watch[2] = j + 1
+                            watches.setdefault(x, []).append(watch)
                             break
-                if n == 0:
-                    return cid
-                if n == 1:
-                    assign(open_lit, cid)
+                        j += 1
+                    else:
+                        if v is False:
+                            # Keep this watch and the entries not yet visited.
+                            del bucket[kept:i]
+                            return cid
+                        assign(other, cid)
+                        bucket[kept] = watch
+                        kept += 1
+                    continue
+                bucket[kept] = watch
+                kept += 1
+            del bucket[kept:]
         return None
 
     def level0_reasons(seed_clauses):
@@ -2456,26 +2494,27 @@ def cdcl(norm, target, local, conflict_limit, theory_limit=0):
         need, pending = set(), [x for c in seed_clauses for x in clauses[c]]
         while pending:
             v = abs(pending.pop())
-            if level.get(v) == 0 and reason.get(v) is not None and v not in need:
+            if v in root_order and v not in need:
                 need.add(v)
                 pending.extend(clauses[reason[v]])
-        return [reason[abs(l)] for l in trail if abs(l) in need]
+        return [reason[v] for v in sorted(need, key=root_order.__getitem__)]
 
     def emit(lits, chain):
         cid = norm.emit("r", lits, " ; " + " ".join(map(str, level0_reasons(chain) + chain)))
         norm.index(cid)
         clauses[cid] = lits
-        for l in lits:
-            occ.setdefault(l, []).append(cid)
         return cid
 
     for l in target:
         assign(-l, None)
-    for cid, c in list(clauses.items()):
-        if len(c) == 1 and val(c[0]) is None:
-            assign(c[0], cid)
-        elif all(val(x) is False for x in c):
+    for cid, c in clauses.items():
+        if len(c) >= 2:
+            attach(cid)
+        elif not c or val(c[0]) is False:
             return emit(target, [cid])
+        elif val(c[0]) is None:
+            assign(c[0], cid)
+
     def theory_conflict():
         """A Farkas lemma refuting the arithmetic literals of the current model, emitted and added
         to the clauses (all its literals false now); its id, or None if they are consistent."""
@@ -2509,8 +2548,11 @@ def cdcl(norm, target, local, conflict_limit, theory_limit=0):
             return None
         norm.index(cid)
         clauses[cid] = lemma
-        for l in lemma:
-            occ.setdefault(l, []).append(cid)
+        if len(lemma) >= 2:
+            # The lemma is already false. Watch its highest levels so it is not
+            # left with two false watches after the conflict's backjump.
+            first, second = heapq.nlargest(2, range(len(lemma)), key=lambda i: level[abs(lemma[i])])
+            attach(cid, first, second)
         return cid
 
     conflicts = 0
@@ -2560,7 +2602,10 @@ def cdcl(norm, target, local, conflict_limit, theory_limit=0):
             learnt = [-p] + learnt
             chain.reverse()
             cid = emit(learnt + target, chain)
-            backjump(max((level[abs(x)] for x in learnt[1:]), default=0))
+            second = max(range(1, len(learnt)), key=lambda i: level[abs(learnt[i])], default=0)
+            backjump(level[abs(learnt[second])] if second else 0)
+            if len(clauses[cid]) >= 2:
+                attach(cid, second=second or 1)
             assign(-p, cid)
             continue
         v = decision()
@@ -2569,7 +2614,7 @@ def cdcl(norm, target, local, conflict_limit, theory_limit=0):
 
 
 def hint_literals(log, hint):
-    """The premise literals of a theory hint (coefficients and annotations dropped)."""
+    """The literals of a theory hint (coefficients and annotations dropped)."""
     name, args = hint[0], hint[1:]
     if name in ("farkas", "bound", "implied-eq", "cut"):
         args = [args[i + 1] for i in range(0, len(args), 2)]
@@ -3323,7 +3368,7 @@ def certificate_header(graph, assertions):
         # a name is joined on whitespace: a quoted symbol with a line break is not to end the line
         words = " ".join(sort_text(a) if isinstance(a, tuple) else str(a) for a in args).split()
         line = "n %d %s %s" % (i, kind, " ".join(words)) if args else "n %d %s" % (i, kind)
-        if kind in refcheck.APPLICATIONS:
+        if kind in refcheck.APPLICATION_NODES:
             line += " ; " + " ".join(graph.functions[args[0]].split())
         lines.append(line)
     lines.extend("A %d" % a for a in assertions)

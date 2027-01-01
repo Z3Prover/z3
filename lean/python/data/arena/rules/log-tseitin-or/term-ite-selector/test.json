@@ -1,0 +1,14 @@
+{
+ "rule": "log tseitin or",
+ "description": "An OR of integer bounds selects the Real-valued then branch of a term ITE.",
+ "expect": {
+  "scripts": {
+   "negative, ternary": "ACCEPT",
+   "positive, binary": "ACCEPT"
+  },
+  "verified": {
+   "negative, ternary": "ACCEPT",
+   "positive, binary": "ACCEPT"
+  }
+ }
+}
