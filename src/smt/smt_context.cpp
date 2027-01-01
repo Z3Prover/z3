@@ -3975,6 +3975,9 @@ namespace smt {
             m_relevancy_lvl = std::min(m_fparams.m_relevancy_lvl, m_relevancy_lvl);
             return;
         }
+        // the definitions of macros that are not expanded are not among the formulas yet
+        if (m_asserted_formulas.get_num_macros() > 0 && !m_fparams.m_macro_finder && !m_fparams.m_quasi_macros)
+            use_static_features = false;
         m_setup(get_config_mode(use_static_features));
         m_relevancy_lvl = m_fparams.m_relevancy_lvl;
         setup_components();

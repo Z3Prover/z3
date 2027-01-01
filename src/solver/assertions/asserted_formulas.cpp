@@ -327,9 +327,13 @@ void asserted_formulas::reduce() {
         return;
     if (m_simplifier_pending && !simplify())
         return;
-    if (!has_quantifiers() && !m_smt_params.m_preprocess)
+    m_has_quantifiers |= m_macro_manager.has_macros(); // a copy of the context has not seen the quantifiers of its macros
+    if (!m_has_quantifiers && !m_smt_params.m_preprocess)
         return;
-    if (m_macro_manager.has_macros())
+    // the definitions of the macros are not among the formulas, they are needed when the macros are not expanded
+    if (!m_find_macros.should_apply())
+        m_macro_manager.assert_macros(m_qhead, m_formulas);
+    else if (m_macro_manager.has_macros())
         invoke(m_find_macros);
 
     TRACE(before_reduce, display(tout););

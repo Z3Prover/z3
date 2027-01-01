@@ -416,7 +416,11 @@ struct macro_manager::macro_expander_cfg : public default_rewriter_cfg {
         quantifier * q = nullptr;
         func_decl * d  = n->get_decl();
         TRACE(macro_manager, tout << "trying to expand:\n" << mk_pp(n, m) << "\nd:\n" << d->get_name() << "\n";);
-        if (d != mm.m_no_expand && mm.m_decl2macro.find(d, q)) {
+        if (d != mm.m_no_expand && !mm.m_no_interp_set.contains(d) && mm.m_decl2macro.find(d, q)) {
+            if (!mm.m_expand) {
+                mm.unsafe_macros().insert(d);
+                return false;
+            }
             app * head = nullptr;
             expr_ref def(m);
             bool revert = false;
@@ -572,6 +576,25 @@ void macro_manager::revert_unsafe_macros(vector<justified_expr> & new_fmls) {
             flet<func_decl *> _no_expand(m_no_expand, f);
             expand_macros(m_decl2macro[f], pr, nullptr, new_q, new_pr, new_dep);
             new_fmls.push_back(justified_expr(m, new_q, new_pr));
+            if (!m_expand && !m_no_interp_set.contains(f)) {
+                m_no_interp_set.insert(f);
+                m_no_interp.push_back(f);
+            }
         }
     }
+}
+
+/**
+   \brief The macros are not expanded in the formulas from qhead on: assert the quantifiers of those that occur there again.
+   They are ordinary functions until the scope is popped.
+*/
+void macro_manager::assert_macros(unsigned qhead, vector<justified_expr> & fmls) {
+    m_unsafe_macros.reset(); // an interrupted call leaves its macros here, their scope can be popped by now
+    flet<bool> _expand(m_expand, false);
+    expr_ref r(m);
+    proof_ref pr(m);
+    expr_dependency_ref dep(m);
+    for (unsigned i = qhead; i < fmls.size(); ++i)
+        expand_macros(fmls[i].fml(), fmls[i].pr(), nullptr, r, pr, dep);
+    revert_unsafe_macros(fmls);
 }

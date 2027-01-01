@@ -49,7 +49,8 @@ class macro_manager {
     func_decl_ref_vector             m_forbidden;
     obj_hashtable<func_decl>         m_unsafe_macros;
     func_decl *                      m_no_expand = nullptr; // macro that is not expanded, see revert_unsafe_macros
-    obj_hashtable<func_decl>         m_no_interp_set; // macros without a macro interpretation, see revert_unsafe_macros
+    bool                             m_expand = true;       // false: no macro is expanded, see assert_macros
+    obj_hashtable<func_decl>         m_no_interp_set; // macros that are not expanded and have no macro interpretation, see revert_unsafe_macros
     ptr_vector<func_decl>            m_no_interp;
     family_id                        m_array_fid;
     struct scope {
@@ -96,6 +97,7 @@ public:
     void expand_macros(expr * n, proof * pr, expr_dependency * dep, expr_ref & r, proof_ref & new_pr, expr_dependency_ref & new_dep);
     obj_hashtable<func_decl>& unsafe_macros() { return m_unsafe_macros; }
     void revert_unsafe_macros(vector<justified_expr> & new_fmls);
+    void assert_macros(unsigned qhead, vector<justified_expr> & fmls);
 
 };
 
