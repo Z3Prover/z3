@@ -11,6 +11,7 @@ on:
       - 'lean/arena/results.json'
       - 'lean/arena/benchmarks.json'
       - 'scripts/lean_arena_page.py'
+      - 'scripts/lean_arena_details.js'
       - 'scripts/lean_arena_graph.js'
       - 'scripts/lean_arena_history.py'
       - 'scripts/lean_proof_summary.py'
