@@ -794,10 +794,34 @@ def _propagates_to_conflict(clauses, units):
     return False
 
 
+def _tseitin_premises(entries, definitions, index, hint, original):
+    """Earlier live units that refute the hint disjuncts omitted from the logged clause."""
+    residual = {_sexpr_text(_expand(literal, definitions)) for literal in original}
+    disjuncts = [_expand(literal, definitions) for literal in hint[1:]]
+    missing = [_sexpr_text(_negate(literal)) for literal in disjuncts
+               if _sexpr_text(literal) not in residual]
+    if not missing:
+        return []
+    units = {}
+    for entry in entries[:index]:
+        if entry[0] not in ("assume", "infer", "del"):
+            continue
+        clause = entry[1:] if entry[0] == "del" else _log_literals(entry)
+        if len(clause) != 1:
+            continue
+        key = _sexpr_text(_expand(clause[0], definitions))
+        if entry[0] == "del":
+            units.pop(key, None)
+        else:
+            units[key] = clause
+    return [units[key] for key in dict.fromkeys(missing) if key in units]
+
+
 def isolate_log(source, entries, definitions, index, mutant=False):
     """(source, clause log) of the unit test of one clause-log step. The step keeps its own
     justification; the input asserts the complements of its literals, which the log assumes;
-    a rup step also assumes the earlier clauses; the log ends with the empty clause by rup."""
+    a rup or reduced Tseitin step also assumes the relevant earlier clauses; the log ends
+    with the empty clause by rup."""
     step = list(entries[index])
     kind = step[0]
     literals = step[1:] if kind == "assume" else step[1:-1]
@@ -814,7 +838,11 @@ def isolate_log(source, entries, definitions, index, mutant=False):
             return expand(definitions[expr]) if expr in definitions else expr
         return [expand(item) for item in expr]
 
-    original = entries[index][1:] if kind == "assume" else entries[index][1:-1]
+    original = _log_literals(entries[index])
+    hint = step[-1] if kind == "infer" else None
+    if isinstance(hint, str):
+        hint = definitions.get(hint, hint)
+    tseitin = kind == "infer" and isinstance(hint, list) and hint[:1] == ["tseitin"]
     premises = []
     if kind == "infer" and step[-1] == "rup":
         clauses = {}
@@ -833,10 +861,11 @@ def isolate_log(source, entries, definitions, index, mutant=False):
             rest = [other for other in premises if other is not clause]
             if _propagates_to_conflict([[_sexpr_text(expand(l)) for l in c] for c in rest], target):
                 premises = rest
+    elif tseitin:
+        premises = _tseitin_premises(entries, definitions, index, hint, original)
     elif kind == "infer":
         # A theory lemma's hint may rest on literals that are true at level 0, which the log
         # leaves out of the clause: they are assumed as unit clauses.
-        hint = definitions.get(step[-1], step[-1])
         clause_premises = {_sexpr_text(expand(_negate(literal))) for literal in original}
         for argument in (hint[1:] if isinstance(hint, list) else []):
             if _is_literal(argument, definitions, entries) and \
@@ -921,7 +950,7 @@ def isolate_log(source, entries, definitions, index, mutant=False):
     stated += ["(assert %s)" % _sexpr_text(expand(claim)) for claim in claims]
     log = [_sexpr_text(entry) for entry in header]
     log += ["(assume %s)" % " ".join(_sexpr_text(literal) for literal in clause) for clause in premises]
-    if kind == "assume":
+    if kind == "assume" or tseitin:
         log.append(_sexpr_text(step))
         log += ["(assume %s)" % _sexpr_text(claim) for claim in claims]
     else:
@@ -943,7 +972,7 @@ def isolate_log(source, entries, definitions, index, mutant=False):
         why = "rup: the clause follows by unit propagation from earlier clauses of the log"
         given = _readable_smt([_sexpr_text(formula(clause)) for clause in premises], declarations)
     else:
-        hint = expand(definitions.get(step[-1], step[-1]))
+        hint = expand(hint)
         words = {"farkas": "a Farkas combination of the clause's negated literals is a contradiction",
                  "bound": "a bound implied by other bounds", "implied-eq": "an equality implied by arithmetic",
                  "euf": "congruence closure", "tseitin": "a Tseitin clause of a connective",

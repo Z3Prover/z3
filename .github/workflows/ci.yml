@@ -374,6 +374,21 @@ jobs:
           PYTHONPATH: ${{ github.workspace }}/build/python
         run: python -m unittest -v test_proof_to_lean_checker_case_search_cost.CaseSearchCostTests.test_sparse_level_zero_hints_do_not_scan_the_whole_trail
 
+      - name: Run the unit-reduced Tseitin proof tests
+        if: matrix.name == 'releaseClang'
+        working-directory: lean/python
+        env:
+          PYTHONPATH: ${{ github.workspace }}/build/python
+          Z3_EXE: ${{ github.workspace }}/build/z3
+          Z3_LEAN_ARENA_JOBS: '1'
+          Z3_LEAN_SLOW_TESTS: '1'
+        run: |
+          python -m unittest -v \
+            test_proof_to_lean_arena.TestLeanArena.test_log_tseitin_ite__units_first \
+            test_proof_to_lean_arena.TestLeanArena.test_log_tseitin_ite_term__guard_unit_first \
+            test_proof_to_lean_checker_unit_tseitin.UnitTseitinTests.test_ite_unit_requires_the_logged_guard \
+            test_proof_to_lean_arena.TseitinCutOutTests
+
       - name: Run proof canaries
         if: matrix.name == 'releaseClang'
         run: |

@@ -988,5 +988,27 @@
    "UNSOUND": 0
   },
   "note": "Expand ITE and NOT Tseitin suites and record unit-reduction gaps"
+ },
+ {
+  "round": "218",
+  "timestamp": "2027-01-01T12:01:34.880336+00:00",
+  "revision": "d9683c5b11d79a76043699ebf3638d93ba347e44",
+  "counts": {
+   "ACCEPT": 26,
+   "PARTIAL": 13,
+   "FAIL": 2,
+   "UNSUPPORTED": 16,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 19,
+   "PARTIAL": 3,
+   "FAIL": 0,
+   "UNSUPPORTED": 4,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "Verify unit-reduced Tseitin clauses from checked hints and prior units"
  }
 ]

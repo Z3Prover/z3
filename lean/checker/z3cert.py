@@ -1890,12 +1890,14 @@ class Normalizer:
             if got is None:
                 got = self.theory(lits)
             return self.fail(lits, "nla lemma not justified") if got is None else got
-        premises = [p for p in hint_literals(self.log, hint)]
-        lemma = list(dict.fromkeys([-self.lit(p) for p in premises]))
+        # Tseitin hints list the clause's disjuncts, not the premises of a contradiction.
+        sign = 1 if name == "tseitin" else -1
+        lemma = list(dict.fromkeys(sign * self.lit(p) for p in hint_literals(self.log, hint)))
         got = self.theory(lits)  # the logged clause itself, when it is the whole lemma
         if got is not None:
             return got
-        got = self.theory(lemma) if premises and sorted(lemma) != sorted(lits) else None
+        has_full_lemma = bool(lemma) and sorted(lemma) != sorted(lits)
+        got = self.theory(lemma) if has_full_lemma else None
         if got is None and name == "euf":
             # no linear lemma and no tautology: a congruence of `=` over two equality atoms
             got = self.equality_atoms(lits)
@@ -1906,12 +1908,12 @@ class Normalizer:
             got = self.product(lits)
             if got is not None:
                 return got
-            got = self.product(lemma) if premises and sorted(lemma) != sorted(lits) else None
+            got = self.product(lemma) if has_full_lemma else None
         if got is None and name == "tseitin":
             got = self.by_cases(lits)
             if got is not None:
                 return got
-            if premises and sorted(lemma) != sorted(lits):
+            if has_full_lemma:
                 got = self.by_cases(lemma)
             if got is None:  # with Farkas lemmas as theory conflicts
                 got = self.by_cases(lits, conflict_limit=500, theory=50)
@@ -1922,8 +1924,8 @@ class Normalizer:
             got = self.rounded(lits)
             if got is not None:
                 return got
-            got = self.rounded(lemma) if premises and sorted(lemma) != sorted(lits) else None
-        if got is None and name == "euf" and premises and sorted(lemma) != sorted(lits):
+            got = self.rounded(lemma) if has_full_lemma else None
+        if got is None and name == "euf" and has_full_lemma:
             # the congruence of two equality atoms, logged without a premise that is true at
             # level 0: the hint lists the whole lemma, and the logged clause follows from it
             got = self.equality_atoms(lemma)
@@ -2612,7 +2614,7 @@ def cdcl(norm, target, local, conflict_limit, theory_limit=0):
 
 
 def hint_literals(log, hint):
-    """The premise literals of a theory hint (coefficients and annotations dropped)."""
+    """The literals of a theory hint (coefficients and annotations dropped)."""
     name, args = hint[0], hint[1:]
     if name in ("farkas", "bound", "implied-eq", "cut"):
         args = [args[i + 1] for i in range(0, len(args), 2)]

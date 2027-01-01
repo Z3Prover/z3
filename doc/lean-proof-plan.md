@@ -8571,6 +8571,14 @@ refutations with `z3check` and caps lookup growth at 16x. At 64 and 512
 gadgets, the counts dropped from 17,114 / 595,930 (34.82x growth) to
 8,666 / 69,594 (8.03x).
 
+## 2027-01-01: verified unit-reduced ITE Tseitin clauses
+
+The compiled route proves the full clause listed in a Tseitin hint, then
+checks the logged residual by reverse unit propagation. Arena cut-outs
+keep earlier units that refute omitted disjuncts and add the negated
+target only after the inference. The Boolean and integer ITE unit cases
+now pass `z3check`; the checker rules are unchanged.
+
 ## Completed first-milestone evidence
 
 - CMake/Ninja Release build with local Python bindings; full native build
