@@ -648,6 +648,10 @@
     "glue/checker/Z3.Checker.DefinitionFallback.fst",
     "glue/checker/Z3.Checker.ArrayFallback.fsti",
     "glue/checker/Z3.Checker.ArrayFallback.fst",
+    "theories/quantifier/Z3.Quantifier.SkolemOnce.fsti",
+    "theories/quantifier/Z3.Quantifier.SkolemOnce.fst",
+    "glue/checker/Z3.Checker.SkolemFirst.fsti",
+    "glue/checker/Z3.Checker.SkolemFirst.fst",
     "glue/native/Z3.Native.Api.fsti",
     "glue/native/Z3.Native.Proof.fsti",
     "glue/native/Z3.Native.Proof.fst"

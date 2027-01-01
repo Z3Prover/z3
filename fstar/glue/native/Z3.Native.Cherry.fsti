@@ -13,24 +13,31 @@ let rational_op = Z3.Ast.Tags.op_num_rational
 type marshaled = {
   document: P.document;
   schema: Z3.Datatype.Signature.schema;
+  (* `sk` steps that carry witness annotations (`nnf.sk_witnesses`). *)
+  skolem_witnesses: nat;
 }
 
 let marshal ([@@@FStar.Attributes.cherry_borrowed] assertions:list Z3.Native.Api.ast)
             (proof:Z3.Native.Api.ast) : ML marshaled =
-  let doc, schema = Z3.Native.Proof.marshal_with_datatypes assertions proof in
-  { document = doc; schema = schema }
+  let doc, schema, witnesses = Z3.Native.Proof.marshal_with_annotations assertions proof in
+  { document = doc; schema = schema; skolem_witnesses = witnesses }
 
 (* A pending sorted verdict is certified when finite-field replay
    (Z3.Checker.FieldFallback) root-certifies the document, when some pending
    obligation mentions arrays and array replay (Z3.Checker.ArrayFallback)
    selects an array route, or, when some
    pending obligation is an NNF/quantifier, Skolem or definition step,
-   when definition, NNF and Skolem replay (Z3.Checker.DefinitionFallback)
+   when the Skolem choice-context route (Z3.Checker.SkolemFirst, tried
+   first and only for proofs whose `sk` steps carry witness annotations)
+   or definition, NNF and Skolem replay (Z3.Checker.DefinitionFallback)
    does. The gate keeps the costly replay off proofs it cannot help. *)
 let replayable (o:P.unmet_obligation) : bool =
   match o.P.obligation_rule with
   | Skolemization | QuantifierIntroduction _ | DefinitionIntroduction | ApplyDefinition -> true
   | _ -> false
+
+let skolem_first (m:marshaled) : bool =
+  m.skolem_witnesses > 0 && Z3.Checker.SkolemFirst.certified m.schema m.document
 
 let array_pending (o:P.unmet_obligation) : bool =
   Z3.Checker.ArrayFallback.mentions_array o.P.obligation_source
@@ -40,7 +47,7 @@ let pending_certified (m:marshaled) (obligations:list P.unmet_obligation) : bool
   (FStar.List.Tot.existsb array_pending obligations &&
    Z3.Checker.ArrayFallback.certified m.schema m.document) ||
   (FStar.List.Tot.existsb replayable obligations &&
-   Z3.Checker.DefinitionFallback.certified m.schema m.document)
+   (skolem_first m || Z3.Checker.DefinitionFallback.certified m.schema m.document))
 
 let diagnose (_force_sorted:bool) ([@@@FStar.Attributes.cherry_borrowed] m:marshaled)
   : P.document_diagnostic =

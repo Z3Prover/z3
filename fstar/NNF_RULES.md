@@ -137,6 +137,99 @@ PARTIAL). The bench workflow's 60 s per-file limit for interactive F* cases
 may turn some of these into timeouts, so it should be revisited for Cherry.
 The proof-rule unit tests and QF_FF inputs are unaffected.
 
+## Prototype: Skolem witness annotations
+
+Question: can Z3 annotate its `sk` inferences so that checking them is cheap?
+
+**Producer.** With `nnf.sk_witnesses=true` the skolemizer
+(`src/ast/normal_forms/nnf.cpp`) attaches its witness terms to each `sk` step
+as AST parameters, one per bound variable starting with `(VAR 0)`:
+`((_ sk y!0 x!1) (~ (exists ((x Int) (y Int)) ...) ...))`. The option is off by
+default, so existing proofs are unchanged.
+
+**Transport.** The Cherry and OCaml native readers expose the parameters
+like `quant-inst` bindings. The marshaller counts annotated `sk` steps
+(top level and inside NNF binder certificates) without changing the document.
+Both checkers accept `--skolem-witnesses`, which sets the Z3 option, reports
+`skolem_witnesses=N` with `--stats`, and enables the route below.
+
+**Checker.** For a pending proof with annotated `sk` steps, the checker first
+tries `Z3.Checker.SkolemFirst`, and only then the definition replay cascade.
+SkolemFirst is the closed plus argument-dependent Skolem choice-context route
+in the new verified module `Z3.Quantifier.SkolemOnce`, which builds each
+context once and shares it between the elaborated re-check and the closure
+coverage gate. `SkolemRoot.check_dependent` builds both contexts twice.
+The soundness proof reuses the existing model-extension lemmas and depends only
+on the contexts' ordering and input freshness.
+
+### Where the time goes
+
+OCaml, `Pulse.Checker.Match-2` query 1 (3,479 proof nodes, 58 closed Skolem
+definitions), one dependent Skolem route (4.2 s):
+
+| step | time |
+|---|---|
+| closed context (collect, order, eligibility, order check, input freshness) | 0.46 s |
+| dependent context | 0.37 s |
+| elaboration | 0.09 s |
+| re-check of the elaborated document | 1.30 s |
+| `root_covered` gate | 1.12 s |
+| closures (both contexts rebuilt) | 0.83 s |
+
+The base check is about 1.3 s, and the definition cascade runs it again before
+reaching this route.
+
+### Findings
+
+* **The witnesses cannot yet skip matching.** `E.eligible`, the invariant of
+  every certified Skolem definition, re-derives the definition with
+  `SK.definition_of`. So within the current soundness proof, the annotation
+  cannot replace matching. It only tells the checker which route to run.
+  Matching, ordering and freshness together cost about 0.5 s here: 12% of the
+  route.
+* **Most of the cost is dispatch and duplication.** That is the base check
+  repeated inside `check_definition`, strategies tried and failed in the
+  cascade, and contexts rebuilt for the closure gate. SkolemOnce removes the
+  rebuild.
+* **Same proof, same answer, less time.** On Match-2 query 1, Cherry's check
+  takes 12.8 s with annotations (base check, then SkolemFirst) against 17.6 s
+  through the cascade. An earlier variant that ran SkolemFirst before the base
+  check took 7.8 s, but it made proofs the base check already accepts slower. The OCaml checker certifies it with no replay option, in 3.3 s
+  against 3.7 s with `--definition-replay`.
+* **Not every pending proof is certified by this route.** The Bijection
+  reproducer needs binder elaboration (`SkolemRoot.check_binder_selected`). The
+  cascade still certifies it.
+* **The annotations perturb Z3.** The parameterized `sk` declarations shift AST
+  ids, so Z3's search and proofs differ. For example, Bijection query 14 has 16
+  pending obligations instead of 6, and Euclid-3 has 8 proof checks instead of
+  7. Per-query comparisons across the two modes are therefore noisy.
+
+### 24-file run (Cherry, base check first, then SkolemFirst, then the cascade)
+
+| mode | ACCEPT | PARTIAL | total check time | total wall time | timeouts |
+|---|---|---|---|---|---|
+| without witnesses | 576 | 38 | 2,659 s | 4,266 s | 2 |
+| `--skolem-witnesses` | 578 | 36 | 2,906 s | 4,299 s | 2 |
+
+OrdSet-3 becomes fully ACCEPT. Fold.Nested (100 → 65 s), Match-2 (22 → 14 s),
+CanonCommSemiring-1, Typeclasses-1, AssertWithBinders-4, Main-2 and
+Combinators-4 get faster. Bijection, Euclid-3, ST, Heap-1/-4, Action-3, Base-1
+and IndirectionTheoryActions-2 get slower, because the route fails on some
+pending proofs before the cascade runs, or because their proofs differ.
+
+### What annotations need in order to pay off
+
+1. Make annotated definitions first-class. Replace the `definition_of`
+   round trip in `E.eligible` with a check of the supplied witnesses
+   (substitution and injectivity), so no matching is needed.
+2. Build one context, then dispatch by proof shape. Certify annotated `sk`
+   steps inside the base check's epsilon route with no size budget, so the
+   proof is checked once instead of base check plus re-check.
+3. Share expressions (ids or hash-consing). Equality on unfolded trees
+   dominates large formulas; this would cover `TermEq-1` q58.
+4. Emit the witness declarations without perturbing ids, or accept the
+   perturbation and turn the option on by default.
+
 ## Next steps
 
 * Reduce and analyse the 8 within-budget residual queries (category C).

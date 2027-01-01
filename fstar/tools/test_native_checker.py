@@ -1376,6 +1376,24 @@ class DirectCheckerTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("unsat\n; proof-check ACCEPT\n", result.stdout)
 
+    def test_skolem_witnesses_reach_the_checker(self):
+        # With --skolem-witnesses Z3 annotates each sk step with its witness terms
+        # (nnf.sk_witnesses); the checker counts them and, for pending annotated proofs,
+        # tries the Skolem choice-context route (Z3.Checker.SkolemFirst) before the
+        # definition replay cascade. Annotations never change the verdict's soundness basis.
+        source = (Path(__file__).resolve().parent / "nnf" /
+                  "bijection-skolem-chain.smt2").read_text(encoding="utf-8")
+        options = self.run_checker("", "--help")
+        replay = (("--definition-replay",)
+                  if "--definition-replay" in options.stdout + options.stderr else ())
+        result = self.run_checker(source, "--interactive", "--stats", "--skolem-witnesses", *replay)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("unsat\n; proof-check ACCEPT\n", result.stdout)
+        witnesses = re.findall(r"skolem_witnesses=(\d+)", result.stdout + result.stderr)
+        self.assertTrue(witnesses and int(witnesses[-1]) > 0, result.stdout + result.stderr)
+        plain = self.run_checker(source, "--interactive", "--stats", *replay)
+        self.assertNotIn("skolem_witnesses=", plain.stdout + plain.stderr)
+
     def test_finite_field_proofs_are_certified_in_both_modes(self):
         cases = (*FINITE_FIELD_CASES, *FINITE_FIELD_THEORY_LEMMA_CASES,
                  *((f"unit-ideal-{prime}", unit_ideal(prime)) for prime in

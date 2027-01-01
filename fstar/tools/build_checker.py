@@ -112,7 +112,8 @@ def build(args):
                    "Z3.Definition.SkolemReplay", "Z3.Definition.SkolemDocument",
                    "Z3.Bool.Context", "Z3.Checker.CertificateFallback",
                    "Z3.Document.RootReplay", "Z3.Checker.ScopeLookup",
-                   "Z3.Document.CachedReplay", "Z3.Proof.BinderScope"):
+                   "Z3.Document.CachedReplay", "Z3.Proof.BinderScope",
+                   "Z3.Checker.SkolemFirst"):
         command.extend(["--custard_entry_module", module])
     command.append("glue/native/Z3.Native.Checker.fst")
     run(command, cwd=ROOT, timeout=args.timeout)

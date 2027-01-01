@@ -739,6 +739,10 @@ func_decl * basic_decl_plugin::mk_proof_decl(basic_op_kind k, unsigned num_param
     case PR_REWRITE: {
         return mk_proof_decl("rewrite", k, num_parameters, params, num_parents);
     }
+    case PR_SKOLEMIZE: {
+        SASSERT(num_parents == 0);
+        return mk_proof_decl("sk", k, num_parameters, params, num_parents);
+    }
     default:
         UNREACHABLE();
         return nullptr;
