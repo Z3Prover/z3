@@ -120,7 +120,8 @@ let operation_typed (f:func_decl) (op:operation) : bool =
   | Implication -> f.domain = [bool_sort; bool_sort] && f.range = bool_sort
   | Nary _ -> boolean_sorts f.domain && f.range = bool_sort
   | Equality s -> f = R.eq_decl s
-  | Distinct s -> Distinct.distinct_declaration f && f.domain = [s; s]
+  | Distinct s ->
+    Distinct.distinct_declaration f && (match f.domain with [] -> s = bool_sort | t :: _ -> t = s)
   | Choice s -> f = ite_decl s
   | Other -> true
 
@@ -140,13 +141,26 @@ let classify (f:func_decl) : op:operation{operation_typed f op} =
            f.decl_name = "xor" && f.interp = Some op_xor) then
     Nary (if f.interp = Some op_and then B.And
           else if f.interp = Some op_or then B.Or else B.Xor)
-  else if Distinct.distinct_declaration f &&
-          (match f.domain with [_; _] -> true | _ -> false) then
-    (match f.domain with [s; _] -> Distinct s | _ -> Other)
+  else if Distinct.distinct_declaration f then
+    (match f.domain with [] -> Distinct bool_sort | s :: _ -> Distinct s)
   else match f.domain with
   | [s; _] -> if f = R.eq_decl s then Equality s else Other
   | [_; s; _] -> if f = ite_decl s then Choice s else Other
   | _ -> Other
+
+(* Pairwise distinctness of a list of values: SMT-LIB `distinct` at every
+   arity (true for fewer than two arguments). *)
+let rec distinct_from (#base:sort -> Type0) (equality:scalar_equality base)
+                      (v:V.tree base) (vs:list (V.tree base)) : GTot bool (decreases vs) =
+  match vs with
+  | [] -> true
+  | w :: rest -> not (equal_tree equality v w) && distinct_from equality v rest
+
+let rec distinct_values (#base:sort -> Type0) (equality:scalar_equality base)
+                        (vs:list (V.tree base)) : GTot bool (decreases vs) =
+  match vs with
+  | [] -> true
+  | v :: rest -> distinct_from equality v rest && distinct_values equality rest
 
 (* Ghost specification (the `other` interpretation and scalar equality are
    ghost); `classify` above stays Tot and executable. *)
@@ -169,10 +183,7 @@ let application (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier
     (match xs with
      | [x; y] -> boolean s bc (equal_tree equality.reflection x y)
      | _ -> FStar.Pervasives.false_elim ())
-  | Distinct _ ->
-    (match xs with
-     | [x; y] -> boolean s bc (not (equal_tree equality.reflection x y))
-     | _ -> FStar.Pervasives.false_elim ())
+  | Distinct _ -> boolean s bc (distinct_values equality.reflection xs)
   | Choice _ ->
     (match xs with
      | [c; x; y] -> if truth_value s bc c then x else y

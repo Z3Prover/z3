@@ -364,11 +364,14 @@ These fingerprints are lossy and do not by themselves establish that the
 underlying obligations share a valid proof.
 `glue/proof/Z3.Proof.DistinctSoundness.fsti` and `glue/proof/Z3.Proof.DistinctSoundness.fst` now specify pairwise
 distinctness over sort-indexed values and prove duplicate-argument rewrites
-under an explicit distinctness model law. `Z3.Proof.DistinctRoot` constructs
-typed-root interpretations satisfying that law and the existing root
-contract, while preserving the choice of non-distinct symbols. The executable
-checker does not treat an arbitrary interpretation of `distinct` as
-the SMT-LIB operator.
+under an explicit distinctness model law. The trusted root semantics
+(`Z3.Semantics.Model`) and the Sorted core (`Z3.Semantics.Core`) interpret
+`distinct` at every arity as pairwise distinctness of its arguments, so
+`Z3.Proof.DistinctSoundness.lemma_model` proves the law for every Sorted
+interpretation. The main checker therefore certifies closed, premise-free
+`distinct` rewrites (pairwise expansion, duplicate arguments, Int literals;
+`Z3.Proof.DistinctRewrite`) and their def-axiom clauses
+(`Z3.Proof.Checker.distinct_rewrite`) without a replay option.
 `Z3.Proof.DistinctReplay` separately augments a document with only
 closed, premise-free duplicate-`distinct` rewrite equations and proves that
 epsilon-root certification of the transformed document refutes the original

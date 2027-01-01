@@ -1018,6 +1018,7 @@ let rec lemma_factors_within (#base:sort -> Type0) (s:S.checked_schema) (bc:S.bo
   match pending with
   | [] -> ()
   | e :: rest ->
+    if fuel = 0 then () else
     match e with
     | App f args ->
       if product_tags f && length_within room args && length_within room f.domain &&

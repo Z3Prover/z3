@@ -33,7 +33,7 @@ module Z3.Semantics.Model
    not SMT-LIB sorts and are likewise rejected by the support checks.
 
    Interpreted operators (canonical metadata only, see `classify`): true, false,
-   not, =>, n-ary and/or/xor, = and binary distinct at every sort, ite at every
+   not, =>, n-ary and/or/xor, = and distinct (pairwise, every arity) at every sort, ite at every
    sort, Int and Real
    numerals (op_num_rational), + * - over Int or Real (n-ary, including the
    native binary Int op_plus/op_mul records; nullary + and * are the empty
@@ -49,7 +49,7 @@ module Z3.Semantics.Model
    datatype-free array sort (any arity, nested), lambda at every
    datatype-free array sort, forall/exists over every sort. Everything else
    is a free choice in `symbols` (uninterpreted symbols, Int div
-   and mod by ZERO, n-ary distinct, const-array, array-ext, BV/FF/FP
+   and mod by ZERO, const-array, array-ext, BV/FF/FP
    operators and Seq operators other than canonical length,
    real division by zero, ill-matched datatype selectors, and
    select/store/lambda at array sorts mentioning a datatype). Int div/mod
@@ -393,7 +393,7 @@ let lemma_difference (#a #b:Type0) (fn gn:func_space a b) (fallback:a)
 (* and the expected mathematical value (F* bool/int/FStar.Real operators,  *)
 (* typed argument lists, constructor trees) as its conclusion. Kernels     *)
 (* cite these laws; they never need to unfold `interpreted`/`standard`.    *)
-(* Operators outside this list (n-ary distinct, op_num_int numerals,          *)
+(* Operators outside this list (op_num_int numerals,                       *)
 (* Int div/mod by ZERO, to_int/is_int, const-array, array-ext, op_oeq,     *)
 (* n-ary =, n-ary =>, BV/FF/Seq/FP/String/Regex, real x/0, unmatched       *)
 (* selectors,                                                              *)
@@ -501,13 +501,26 @@ let law_equality (#u:uninterpreted) (#sch:S.checked_schema) (i:interp u sch) (f:
           (ensures truth sch (i.application f [x; y]) == true <==> x == y) =
   lemma_operator i f [x; y]
 
+#push-options "--fuel 3"
+let lemma_pairwise_pair (#a:Type) (x y:a)
+  : Lemma (pairwise_distinct [x; y] == not (decide (x == y))) = ()
+#pop-options
+
 let law_distinct (#u:uninterpreted) (#sch:S.checked_schema) (i:interp u sch) (f:func_decl) (s:sort)
                  (x y:tvalue u sch s)
-  : Lemma (requires root_model u sch i /\ classify (S.signature sch) f == Distinct s)
+  : Lemma (requires root_model u sch i /\ classify (S.signature sch) f == Distinct s /\
+                    f.domain == [s; s])
           (ensures truth sch (i.application f [x; y]) == true <==> not (x == y)) =
-  assert (classify (S.signature sch) f == Distinct s);
-  assert (f.domain == [s; s]);
-  lemma_operator i f [x; y]
+  lemma_operator i f [x; y];
+  lemma_truth_boolean #u sch (pairwise_distinct #(V.tree (carrier u)) [x; y]);
+  lemma_pairwise_pair #(V.tree (carrier u)) x y
+
+let law_distinct_values (#u:uninterpreted) (#sch:S.checked_schema) (i:interp u sch) (f:func_decl)
+                        (s:sort) (xs:targuments u sch f.domain)
+  : Lemma (requires root_model u sch i /\ classify (S.signature sch) f == Distinct s)
+          (ensures truth sch (i.application f xs) == pairwise_distinct #(V.tree (carrier u)) xs) =
+  lemma_operator i f xs;
+  lemma_truth_boolean #u sch (pairwise_distinct #(V.tree (carrier u)) xs)
 
 let law_ite (#u:uninterpreted) (#sch:S.checked_schema) (i:interp u sch) (f:func_decl) (s:sort)
             (c:tvalue u sch bool_sort) (x y:tvalue u sch s)

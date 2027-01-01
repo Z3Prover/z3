@@ -134,8 +134,10 @@ let test_unsupported = Quantifier Forall_k [test_unsupported_sort] bool_sort
   (App { decl_name = "q"; domain = [test_unsupported_sort]; range = bool_sort;
          interp = None; int_params = [] } [Var 0 test_unsupported_sort])
 
+(* The duplicate-argument rewrite is now certified by the main checker
+   (Z3.Proof.Checker.distinct_rewrite); replay keeps certifying it. *)
 let test_refutation_replay () : Lemma True =
-  assert_norm (Root.check_root_document_epsilon test_schema test_refutation = Root.RootPending 1);
+  assert_norm (Root.check_root_document_epsilon test_schema test_refutation = Root.RootCertified);
   assert_norm (Root.check_root_document_epsilon test_schema (augment test_refutation) = Root.RootCertified);
   assert_norm (Root.check_root_document_epsilon test_schema
     (augment { test_refutation with P.assertions = [test_negated; test_unsupported] }) = Root.RootUncovered)

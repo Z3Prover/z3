@@ -199,6 +199,16 @@ RULE_EXTENSION_CASES = (
      "(assert (= (C a) (C b)))(assert (not (= a b)))"),
     ("datatype-selector", "(declare-datatype T ((C (field Int))))"
      "(declare-const a Int)(assert (not (= (field (C a)) a)))"),
+    # n-ary distinct is pairwise in the trusted semantics: its expansion rewrite and def-axiom.
+    ("distinct-expansion", "(declare-const x Int)(declare-const y Int)(declare-const z Int)"
+     "(assert (distinct x y z))(assert (= x z))"),
+    ("distinct-duplicate", "(declare-sort U 0)(declare-const x U)(declare-const e0 U)"
+     "(declare-const e1 U)(declare-const e2 U)(assert (distinct e0 e1 e2))"
+     "(assert (= x e0))(assert (= x e1))"),
+    ("distinct-def-axiom", "(declare-sort U 0)(declare-const x0 U)(declare-const x1 U)"
+     "(declare-const e0 U)(declare-const e1 U)(declare-const e2 U)(assert (distinct e0 e1 e2))"
+     "(assert (or (= x0 e0) (= x1 e0)))(assert (or (= x0 e1) (= x1 e1)))"
+     "(assert (or (= x0 e2) (= x1 e2)))"),
 )
 
 PENDING_RULE_EXTENSION_CASES = (
