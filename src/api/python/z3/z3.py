@@ -1302,7 +1302,7 @@ def _coerce_expr_merge(s, a, ctx=None):
             if z3_debug():
                 _z3_assert(s1.ctx == s.ctx, "context mismatch")
                 _z3_assert(False, "sort mismatch")        
-    elif isinstance(a, float) and (s is None or isinstance(s, ArithSortRef)):
+    elif isinstance(a, float) and (s is None or s.kind() in (Z3_BOOL_SORT, Z3_INT_SORT)):
         return RealSort(s.ctx if s is not None else ctx)
     else:
         return s
@@ -10025,6 +10025,10 @@ def Sum(*args):
     1/2 + ToReal(a)
     >>> Sum(a, True, 0.5)
     ToReal(a) + 1 + 1/2
+    >>> Sum(Bool('p'), 0.5, a)
+    If(p, 1, 0) + 1/2 + ToReal(a)
+    >>> Sum(Complex('z'), 0.5)
+    z + complex.make(1/2, 0)
     """
     args = _get_args(args)
     if len(args) == 0:
