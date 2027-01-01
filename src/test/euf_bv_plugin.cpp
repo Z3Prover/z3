@@ -9,7 +9,11 @@ Copyright (c) 2023 Microsoft Corporation
 #include "ast/euf/euf_bv_plugin.h"
 #include "ast/reg_decl_plugins.h"
 #include "ast/ast_pp.h"
+#include "cmd_context/cmd_context.h"
+#include "parsers/smt2/smt2parser.h"
+#include "solver/solver.h"
 #include <iostream>
+#include <sstream>
 
 static unsigned s_var = 0;
 static euf::enode* get_node(euf::egraph& g, bv_util& b, expr* e) {
@@ -169,9 +173,86 @@ static void test6() {
 }
 
 
+static lbool run_sat_euf_smt2(char const* spec) {
+    ast_manager m;
+    reg_decl_plugins(m);
+    cmd_context ctx(false, &m);
+    std::istringstream is(spec);
+    ENSURE(parse_smt2_commands(ctx, is));
+    params_ref p;
+    p.set_bool("euf", true);
+    scoped_ptr<solver> s = mk_smt2_solver(m, p);
+    for (expr* f : ctx.assertions())
+        s->assert_expr(f);
+    return s->check_sat();
+}
+
+// Issue #12260: ne2bit propagation uses bits of the equivalence-class roots
+// m_v1, m_v2 of the two sides of a disequality. Its explanation must include
+// the equalities linking the equality arguments to m_v1 and m_v2.
+static void test_ne2bit_antecedents() {
+    char const* sat_case =
+        "(declare-const g1 Bool)"
+        "(declare-const r2 Bool)"
+        "(declare-const a Bool)"
+        "(declare-const g2 Bool)"
+        "(declare-const d Bool)"
+        "(declare-const k0 Bool)"
+        "(declare-const r1 Bool)"
+        "(declare-const x (_ BitVec 2))"
+        "(declare-const y (_ BitVec 2))"
+        "(declare-const A (Array (_ BitVec 2) (_ BitVec 2)))"
+        "(assert (or (not a) (= (select A x) y)))"
+        "(assert (or (not (= ((_ extract 1 1) y) #b1)) (not d)))"
+        "(assert (or (not d) (not (= (select A x) #b00))))"
+        "(assert (or (not (= ((_ extract 0 0) y) #b1)) r1))"
+        "(assert (or (not (= ((_ extract 0 0) y) #b1)) r2))"
+        "(assert (or (not r1) (not r2) (not d)))"
+        "(assert (or d (not k0)))"
+        "(assert (or d k0))"
+        "(assert (or a g2 g1))";
+    ENSURE(run_sat_euf_smt2(sat_case) == l_true);
+
+    // Swapped argument order on the disequality and transitive EUF equality.
+    char const* swapped_sat_case =
+        "(declare-const a Bool)"
+        "(declare-const b Bool)"
+        "(declare-const c Bool)"
+        "(declare-const x (_ BitVec 2))"
+        "(declare-const y (_ BitVec 2))"
+        "(declare-const z (_ BitVec 2))"
+        "(declare-const A (Array (_ BitVec 2) (_ BitVec 2)))"
+        "(assert (or (not a) (= (select A x) z)))"
+        "(assert (or (not b) (= z y)))"
+        "(assert (or (not c) (not (= #b00 (select A x)))))"
+        "(assert (or (not c) (not (= ((_ extract 1 1) y) #b1))))"
+        "(assert (or c (not (= ((_ extract 0 0) y) #b1))))"
+        "(assert (or (not a) b c))";
+    ENSURE(run_sat_euf_smt2(swapped_sat_case) == l_true);
+
+    // Unsat counterpart: when the branch equality is unconditionally asserted,
+    // the formula is genuinely unsatisfiable.
+    char const* unsat_case =
+        "(declare-const d Bool)"
+        "(declare-const r1 Bool)"
+        "(declare-const r2 Bool)"
+        "(declare-const x (_ BitVec 2))"
+        "(declare-const y (_ BitVec 2))"
+        "(declare-const A (Array (_ BitVec 2) (_ BitVec 2)))"
+        "(assert (= (select A x) y))"
+        "(assert (not d))"
+        "(assert (not (= (select A x) #b00)))"
+        "(assert (not (= ((_ extract 1 1) y) #b1)))"
+        "(assert (or (not (= ((_ extract 0 0) y) #b1)) r1))"
+        "(assert (or (not (= ((_ extract 0 0) y) #b1)) r2))"
+        "(assert (or (not r1) (not r2)))";
+    ENSURE(run_sat_euf_smt2(unsat_case) == l_false);
+}
+
 void tst_euf_bv_plugin() {
     // enable_trace("bv");
     // enable_trace("plugin");
+    test_ne2bit_antecedents();
     test6();
     return;
     test1();

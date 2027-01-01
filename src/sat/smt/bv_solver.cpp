@@ -338,6 +338,18 @@ namespace bv {
             r.push_back(c.m_antecedent);
             SASSERT(s().value(c.m_antecedent) == l_true);
             SASSERT(c.m_consequent == l);
+            // m_v1, m_v2 are the class roots of the two sides of the disequality;
+            // explain why each argument equals its root before using its bits.
+            euf::enode* n = expr2enode(bool_var2expr(c.m_antecedent.var()));
+            SASSERT(m.is_eq(n->get_expr()));
+            euf::enode* n1 = var2enode(c.m_v1);
+            euf::enode* n2 = var2enode(c.m_v2);
+            if (n->get_arg(0)->get_root() != n1->get_root())
+                std::swap(n1, n2);
+            SASSERT(n->get_arg(0)->get_root() == n1->get_root());
+            SASSERT(n->get_arg(1)->get_root() == n2->get_root());
+            ctx.add_eq_antecedent(probing, n->get_arg(0), n1);
+            ctx.add_eq_antecedent(probing, n->get_arg(1), n2);
             unsigned idx = c.m_idx;
             for (unsigned i = m_bits[c.m_v1].size(); i-- > 0; ) {
                 sat::literal a = m_bits[c.m_v1][i];
