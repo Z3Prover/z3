@@ -314,7 +314,7 @@ namespace smt {
                 m_var2orig.insert(v, v);
             }
             else {
-                if (!pushed) pushed = true, push();                
+                if (!pushed) push(), pushed = true; // push throws when the resource limit is reached
                 expr_ref c(m.mk_fresh_const("v", v->get_sort()), m);
                 expr_ref eq(m.mk_eq(c, v), m);
                 assert_expr(eq);
@@ -327,7 +327,7 @@ namespace smt {
                 assumptions.push_back(a);
             }
             else {
-                if (!pushed) pushed = true, push();                
+                if (!pushed) push(), pushed = true; // push throws when the resource limit is reached
                 expr_ref c(m.mk_fresh_const("a", a->get_sort()), m);
                 expr_ref eq(m.mk_eq(c, a), m);
                 assert_expr(eq);
