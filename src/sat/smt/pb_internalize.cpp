@@ -108,17 +108,29 @@ namespace pb {
             wl.second.neg();
             k += rational(wl.first);
         }
+        // If the original pble bound exceeds the sum of the coefficients, k is negative,
+        // meaning the constraint is valid and its negation is unsatisfiable.
+        if (k.is_neg()) {
+            if (root && s().num_user_scopes() == 0) {
+                if (sign)
+                    s().add_clause(0, nullptr, sat::status::th(false, get_id()));
+                return sat::null_literal;
+            }
+            k = rational::zero();
+        }
         check_unsigned(k);
         if (root && s().num_user_scopes() == 0) {
-            unsigned k1 = k.get_unsigned();
             if (sign) {
-                k1 = 1 - k1;
+                k = rational::one() - k;
                 for (wliteral& wl : wlits) {
                     wl.second.neg();
-                    k1 += wl.first;
+                    k += rational(wl.first);
                 }
+                if (k.is_neg())
+                    k = rational::zero();
+                check_unsigned(k);
             }
-            add_pb_ge(sat::null_bool_var, sign, wlits, k1);
+            add_pb_ge(sat::null_bool_var, false, wlits, k.get_unsigned());
             return sat::null_literal;
         }
         else {
@@ -137,15 +149,19 @@ namespace pb {
         svector<wliteral> wlits;
         convert_pb_args(t, wlits);
         if (root && s().num_user_scopes() == 0) {
-            unsigned k1 = k.get_unsigned();
             if (sign) {
-                k1 = 1 - k1;
+                k = rational::one() - k;
                 for (wliteral& wl : wlits) {
                     wl.second.neg();
-                    k1 += wl.first;
+                    k += rational(wl.first);
                 }
+                // The constraint is unsatisfiable when k exceeds the sum of the
+                // coefficients, so its negation is valid.
+                if (k.is_neg())
+                    k = rational::zero();
+                check_unsigned(k);
             }
-            add_pb_ge(sat::null_bool_var, sign, wlits, k1);
+            add_pb_ge(sat::null_bool_var, false, wlits, k.get_unsigned());
             return sat::null_literal;
         }
         else {

@@ -17,6 +17,11 @@ Copyright (c) 2015 Microsoft Corporation
 #include "ast/pb_decl_plugin.h"
 #include "ast/rewriter/th_rewriter.h"
 #include "tactic/fd_solver/fd_solver.h"
+#include "cmd_context/cmd_context.h"
+#include "parsers/smt2/smt2parser.h"
+#include "sat/sat_solver/inc_sat_solver.h"
+#include "sat/tactic/sat_tactic.h"
+#include "solver/tactic2solver.h"
 #include "solver/solver.h"
 #include "ast/arith_decl_plugin.h"
 #include <iostream>
@@ -206,7 +211,81 @@ static void test4() {
     std::cout << "is_atom: " << is_atom(m, eq) << "\n";
 }
 
+static lbool run_sat_smt2(char const* spec, bool use_tactic, bool euf = false) {
+    ast_manager m;
+    reg_decl_plugins(m);
+    cmd_context ctx(false, &m);
+    std::istringstream is(spec);
+    ENSURE(parse_smt2_commands(ctx, is));
+    params_ref p;
+    if (euf)
+        p.set_bool("euf", true);
+    scoped_ptr<solver> s = use_tactic ? mk_tactic2solver(m, mk_sat_tactic(m, p), p) : mk_inc_sat_solver(m, p);
+    for (expr* f : ctx.assertions())
+        s->assert_expr(f);
+    return s->check_sat();
+}
+
+// Issue #12261: negating a top-level pbge whose bound exceeds the sum of its
+// coefficients wrapped around in unsigned arithmetic inside convert_pb_ge.
+static void test_sat_pb_negated_bounds() {
+    char const* sat_pbge =
+        "(declare-const a Bool)"
+        "(declare-const b Bool)"
+        "(assert a)"
+        "(assert (not ((_ pbge 5 1 2) a b)))";
+    for (bool use_tactic : { false, true }) {
+        ENSURE(run_sat_smt2(sat_pbge, use_tactic) == l_true);
+        ENSURE(run_sat_smt2(sat_pbge, use_tactic, true) == l_true);
+
+        char const* sat_pbge_no_a =
+            "(declare-const a Bool)"
+            "(declare-const b Bool)"
+            "(assert (not ((_ pbge 5 1 2) a b)))";
+        ENSURE(run_sat_smt2(sat_pbge_no_a, use_tactic) == l_true);
+
+        char const* unsat_pbge_zero =
+            "(declare-const a Bool)"
+            "(declare-const b Bool)"
+            "(assert (not ((_ pbge 0 1 2) a b)))";
+        ENSURE(run_sat_smt2(unsat_pbge_zero, use_tactic) == l_false);
+
+        char const* sat_pbge_boundary =
+            "(declare-const a Bool)"
+            "(declare-const b Bool)"
+            "(assert (not ((_ pbge 4 1 2) a b)))";
+        ENSURE(run_sat_smt2(sat_pbge_boundary, use_tactic) == l_true);
+
+        char const* sat_pbge_tight =
+            "(declare-const a Bool)"
+            "(declare-const b Bool)"
+            "(assert (not ((_ pbge 3 1 2) a b)))";
+        ENSURE(run_sat_smt2(sat_pbge_tight, use_tactic) == l_true);
+
+        char const* unsat_pbge_tight_asserted =
+            "(declare-const a Bool)"
+            "(declare-const b Bool)"
+            "(assert a)"
+            "(assert b)"
+            "(assert (not ((_ pbge 3 1 2) a b)))";
+        ENSURE(run_sat_smt2(unsat_pbge_tight_asserted, use_tactic) == l_false);
+
+        char const* unsat_pble_large =
+            "(declare-const a Bool)"
+            "(declare-const b Bool)"
+            "(assert (not ((_ pble 5 1 2) a b)))";
+        ENSURE(run_sat_smt2(unsat_pble_large, use_tactic) == l_false);
+
+        char const* sat_pble_large =
+            "(declare-const a Bool)"
+            "(declare-const b Bool)"
+            "(assert ((_ pble 5 1 2) a b))";
+        ENSURE(run_sat_smt2(sat_pble_large, use_tactic) == l_true);
+    }
+}
+
 void tst_pb2bv() {
+    test_sat_pb_negated_bounds();
     test1();
     test2();
     test3();
