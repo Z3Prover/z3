@@ -22,7 +22,8 @@ let fixture (rule:U.rule) : C.marshaled =
       P.assertions = [R.false_expr];
       P.entries = [{ P.rule = rule; P.formula = R.false_expr; P.premise_ids = [] }];
       P.root = 0 };
-    C.schema = { Z3.Datatype.Signature.sorts = []; Z3.Datatype.Signature.cases = [] } }
+    C.schema = { Z3.Datatype.Signature.sorts = []; Z3.Datatype.Signature.cases = [] };
+    C.skolem_witnesses = 0 }
 
 let rec repeat_entries (count:nat) (e:P.entry) (entries:list P.entry)
   : Tot (list P.entry) (decreases count) =
@@ -468,7 +469,8 @@ let real_farkas_document (a b:A.expr) (ids:list int) (cs:list Z3.Arith.Linear.Sy
                    { P.rule = U.Asserted; P.formula = b; P.premise_ids = [] };
                    { P.rule = U.ArithmeticFarkas cs; P.formula = R.false_expr; P.premise_ids = ids }];
       P.root = 2 };
-    C.schema = { Z3.Datatype.Signature.sorts = []; Z3.Datatype.Signature.cases = [] } }
+    C.schema = { Z3.Datatype.Signature.sorts = []; Z3.Datatype.Signature.cases = [] };
+    C.skolem_witnesses = 0 }
 
 let real_equality_controls () : bool =
   let x = real_constant "x" [] in
@@ -755,7 +757,8 @@ let real_product_controls () : bool =
                      { P.rule = U.Unverified "th-lemma"; P.formula = R.false_expr;
                        P.premise_ids = [0; 1; 2; 3] }];
         P.root = 4 };
-      C.schema = { Z3.Datatype.Signature.sorts = []; Z3.Datatype.Signature.cases = [] } } in
+      C.schema = { Z3.Datatype.Signature.sorts = []; Z3.Datatype.Signature.cases = [] };
+    C.skolem_witnesses = 0 } in
   let check a b d = C.check true (document (ge z RP.zero) a b d) in
   let bound = le (mul x y) RP.zero in
   let indirect = R.mk_not_expr
@@ -880,7 +883,7 @@ let ite_rewrite_document (schema:Z3.Datatype.Signature.schema) (l r:A.expr) : C.
                    { P.rule = U.RewriteRule; P.formula = e; P.premise_ids = [] };
                    { P.rule = U.UnitResolution; P.formula = R.false_expr; P.premise_ids = [0; 1] }];
       P.root = 2 };
-    C.schema = schema }
+    C.schema = schema; C.skolem_witnesses = 0 }
 
 let direct_ite_controls () : bool =
   let core = { Z3.Datatype.Signature.sorts = []; Z3.Datatype.Signature.cases = [] } in
@@ -1120,7 +1123,8 @@ let elim_document (rule:U.rule) (q e:A.expr) : C.marshaled =
                    { P.rule = rule; P.formula = f; P.premise_ids = [] };
                    { P.rule = U.UnitResolution; P.formula = R.false_expr; P.premise_ids = [0; 1] }];
       P.root = 2 };
-    C.schema = { Z3.Datatype.Signature.sorts = []; Z3.Datatype.Signature.cases = [] } }
+    C.schema = { Z3.Datatype.Signature.sorts = []; Z3.Datatype.Signature.cases = [] };
+    C.skolem_witnesses = 0 }
 
 let direct_elim_controls () : bool =
   let captured = qe_forall [qe_term] R.true_expr in
@@ -1264,7 +1268,7 @@ let ro_clause_document (schema:Z3.Datatype.Signature.schema) (clause:A.expr) : C
                    { P.rule = U.Unverified "th-lemma"; P.formula = clause; P.premise_ids = [] };
                    { P.rule = U.UnitResolution; P.formula = R.false_expr; P.premise_ids = [0; 1] }];
       P.root = 2 };
-    C.schema = schema }
+    C.schema = schema; C.skolem_witnesses = 0 }
 
 let ro_real_datatype : Z3.Datatype.Signature.schema =
   let real_box = { A.decl_name = "real-box"; A.domain = []; A.range = real_s;

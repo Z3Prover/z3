@@ -1,0 +1,5 @@
+(declare-const x (_ BitVec 3))
+(declare-const y (_ BitVec 3))
+(assert (bvsle x y))
+(assert (bvslt y x))
+(check-sat)

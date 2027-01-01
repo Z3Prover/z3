@@ -76,6 +76,12 @@ lookups at 100 / 200 / 400 / 800 choices (7.8 times). `CaseSearchResultTests` ch
 itself: what it derives against Z3 and every step it emits, on random clause sets and on a
 pigeonhole problem, whose search is long whatever the sample, and there also that the heap
 stays within a multiple of the variables.
+
+The wide-clause pin counts literal hash lookups while a chain of binary clauses falsifies a
+disjunction one literal at a time. At widths 64 and 512 the old occurrence scans made 4,546
+and 150,818 lookups (33.18x). Two watches and a rolling replacement scan reduce that to 2,463
+and 19,487 (7.91x); the 16x bound allows twice linear growth. Both refutations are checked
+with z3check.
 """
 
 import heapq
@@ -243,6 +249,57 @@ def choice_clauses(frame, implied):
     return clauses, [Literal(t)]
 
 
+def wide_clause_search(z3cert, width):
+    graph = z3cert.Graph()
+    atoms = [Literal(graph.constant(f"p{i}", "Bool") + 1) for i in range(width)]
+    p, q = atoms[0], Literal(graph.constant("q", "Bool") + 1)
+    # Deciding ~p propagates ~p1, ~p2, ... one at a time into the wide
+    # disjunction. The other polarity of p makes q and ~q unit.
+    clauses = [[a, -b] for a, b in zip(atoms, atoms[1:])]
+    clauses += [atoms, [-p, q], [-p, -q]]
+    return clause_search_certificate(z3cert, graph, clauses)
+
+
+def clause_search_certificate(z3cert, graph, clauses):
+    def node(lit):
+        atom = int(abs(lit)) - 1
+        return atom if lit > 0 else graph.node("!", [atom], "Bool")
+
+    assertions = [node(c[0]) if len(c) == 1 else graph.node("|", [node(l) for l in c], "Bool")
+                  for c in clauses]
+    norm = z3cert.Normalizer(graph, assertions, z3cert.Log(graph, ""))
+    norm.occurrences = {}
+    local = []
+    for i, clause in enumerate(clauses):
+        cid = norm.emit("a", clause, prefix=f"{i} ")
+        norm.index(cid)
+        local.append(cid)
+    Literal.lookups = 0
+    result = z3cert.cdcl(norm, [], local, conflict_limit=2000)
+    lookups = Literal.lookups
+    certificate = "\n".join(z3cert.certificate_header(graph, assertions) + norm.out) + "\n"
+    return result, lookups, certificate
+
+
+def sparse_reason_search(z3cert, size):
+    graph = z3cert.Graph()
+
+    def atom(name):
+        return Literal(graph.constant(name, "Bool") + 1)
+
+    root, implied = atom("root"), atom("implied")
+    choices = [(atom(f"x{i}"), atom(f"y{i}")) for i in range(size)]
+    padding = [atom(f"pad{i}") for i in range(size)]
+    clauses = [[root], [-root, implied], *([p] for p in padding)]
+    # Each ~x decision gives a conflict whose hint needs the ordered root
+    # reasons, but none of the unrelated unit facts. Once x is learned,
+    # x -> y makes y a root fact instead of a repeated decision.
+    for x, y in choices:
+        clauses.extend(([x, y, -implied], [x, -y, -implied], [-x, y]))
+    clauses.append([-x for x, _ in choices])
+    return clause_search_certificate(z3cert, graph, clauses)
+
+
 class CaseSearchCostTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -254,6 +311,22 @@ class CaseSearchCostTests(unittest.TestCase):
                         "the normalizer does not justify %s: %s" % (what, result["stats"]))
         derived, failed, obligations, summary = z3check(result["certificate"])
         self.assertTrue(derived and failed == 0 and obligations == 0, "z3check on %s: %s" % (what, summary))
+
+    def test_sparse_level_zero_hints_do_not_scan_the_whole_trail(self):
+        z3cert, _ = checker_modules()
+        counts = []
+        for size in (64, 512):
+            result, lookups, certificate = sparse_reason_search(z3cert, size)
+            self.assertIsNotNone(result, "CDCL did not finish the refutation")
+            derived, failed, obligations, summary = z3check(certificate)
+            self.assertEqual((derived, failed, obligations), (True, 0, 0), summary)
+            counts.append(lookups)
+
+        # Eight times as many independent conflicts and unit facts; allow
+        # twice linear growth instead of a trail scan for every RUP hint.
+        self.assertLessEqual(counts[1], 16 * counts[0],
+                             f"CDCL made {counts[0]:,} literal lookups at size 64 and "
+                             f"{counts[1]:,} at size 512 (bound: 16x growth)")
 
     def test_lines_grow_with_the_choices_a_case_search_decides_not_their_square(self):
         """An input clause the normalizer derives by case analysis, in an assertion with `frame`
@@ -302,6 +375,21 @@ class CaseSearchCostTests(unittest.TestCase):
             "for %d times the choices, as when it went over every variable for every decision."
             % (counts[0], SEARCH_SIZES[0], counts[1], SEARCH_SIZES[1], SEARCH_GROWTH,
                SEARCH_SIZES[1] // SEARCH_SIZES[0]))
+
+    def test_wide_clause_propagation_does_not_rescan_false_prefixes(self):
+        z3cert, _ = checker_modules()
+        counts = []
+        for width in (64, 512):
+            result, lookups, certificate = wide_clause_search(z3cert, width)
+            self.assertIsNotNone(result, f"no refutation at width {width}")
+            derived, failed, obligations, summary = z3check(certificate)
+            self.assertEqual((derived, failed, obligations), (True, 0, 0), summary)
+            counts.append(lookups)
+
+        # The base does 4,546 and 150,818 lookups. Allow twice linear growth.
+        self.assertLessEqual(counts[1], 16 * counts[0],
+                             f"CDCL made {counts[0]:,} literal lookups at width 64 and "
+                             f"{counts[1]:,} at width 512; a growing false prefix is rescanned")
 
     @lean_test_support.slow("normalizes a benchmark with every line counted: 18 s under the bound, 45 s up to it")
     def test_a_benchmark_of_long_case_searches_normalizes_within_its_lines(self):
@@ -380,11 +468,14 @@ class CaseSearchResultTests(unittest.TestCase):
     """`cdcl` by itself on clauses written here. Since iteration 175 it takes its next decision
     from a heap of the unassigned variables, kept up to date where a backjump unassigns them."""
 
-    def checked_steps(self, steps, target, derived, what):
-        """Every step the search emitted is an `r` step that carries the target, names earlier
-        clauses only and follows by unit propagation along its hint; if the target was derived,
-        the last step is the target."""
+    def checked_steps(self, steps, target, derived, what, theory=()):
+        """Check theory steps against the supplied lemmas. Every other step is an `r` step
+        that carries the target, names earlier clauses only and follows by unit propagation
+        along its hint; if the target was derived, the last step is the target."""
         for kind, number, lits, extra in steps.out:
+            if kind == "th":
+                self.assertIn(frozenset(lits), theory, (what, number))
+                continue
             self.assertEqual(kind, "r")
             self.assertTrue(set(target) <= set(lits), (what, number))
             hint = [int(x) for x in extra.split(";")[1].split()]
@@ -392,6 +483,47 @@ class CaseSearchResultTests(unittest.TestCase):
             self.assertTrue(follows_by_propagation(steps.clauses, lits, hint), (what, number, lits, hint))
         if derived is not None:
             self.assertEqual(steps.out[-1][:3], ("r", derived, target))
+
+    def test_inserted_clauses_propagate_after_backjump(self):
+        z3cert, _ = checker_modules()
+
+        class TheorySteps(Steps):
+            def __init__(self, clauses, lemmas):
+                super().__init__(clauses)
+                self.lemmas = list(map(frozenset, lemmas))
+                self.k = self
+                self.kn = {l: ("le", l) for c in clauses for v in c for l in (v, -v)}
+
+            def lit_key(self, lit):
+                return lit
+
+            def theory(self, lemma):
+                return self.emit("th", lemma)
+
+            def farkas(self, premises):
+                # Model a theory oracle with a fixed set of valid lemmas, reported
+                # in assignment order, as in a real Farkas conflict.
+                false = {-p[1] for p in premises}
+                for lemma in self.lemmas:
+                    if lemma <= false:
+                        return [int(-p[1] in lemma) for p in premises]
+                return None
+
+        cases = [
+            ("learned", [[3, 1, -4], [4, -1, 3], [-3, 5, -4], [-3, -2], [-5, -1, -4]],
+             [[3, 4, 1, 2], [3, 5, 2], [2, 4], [-5, 1], [1, -2], [-2, 5, 3]]),
+            ("theory", [[2, 5, -4], [2, -4, -5], [-1, -3, -2], [5, 3, 2], [4, -3], [-2, -4, -3]],
+             [[3, 1, 4], [1, 3, 5, -4], [-1, 2], [-1, 3, 5], [-5, 3, -2]]),
+        ]
+        for kind, clauses, lemmas in cases:
+            with self.subTest(watches=kind):
+                steps = TheorySteps(clauses, lemmas)
+                # Watching the first two literals on insertion misses a unit and
+                # needs a seventh non-root conflict in the corresponding case.
+                with mock.patch.object(z3cert, "farkas", steps.farkas):
+                    derived = z3cert.cdcl(steps, [], list(steps.clauses), conflict_limit=6, theory_limit=10)
+                self.assertIsNotNone(derived, "missed refutation within the conflict budget")
+                self.checked_steps(steps, [], derived, kind, steps.lemmas)
 
     def test_random_clauses_give_the_target_exactly_when_it_follows_by_steps_that_check(self):
         """Seeded random clause sets of three literals around the satisfiability threshold, with

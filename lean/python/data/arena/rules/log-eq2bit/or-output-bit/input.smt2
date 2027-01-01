@@ -1,0 +1,6 @@
+(declare-const x (_ BitVec 3))
+(declare-const y (_ BitVec 3))
+(assert (= (bvor x y) y))
+(assert ((_ bit2bool 1) x))
+(assert (not ((_ bit2bool 1) y)))
+(check-sat)

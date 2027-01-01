@@ -1,0 +1,5 @@
+{
+ "rule": "log bv",
+ "description": "the unsigned vector-to-integer axiom sums the three weighted input bits",
+ "expect": {}
+}

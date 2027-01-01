@@ -739,6 +739,10 @@ func_decl * basic_decl_plugin::mk_proof_decl(basic_op_kind k, unsigned num_param
     case PR_REWRITE: {
         return mk_proof_decl("rewrite", k, num_parameters, params, num_parents);
     }
+    case PR_SKOLEMIZE: {
+        SASSERT(num_parents == 0);
+        return mk_proof_decl("sk", k, num_parameters, params, num_parents);
+    }
     default:
         UNREACHABLE();
         return nullptr;
@@ -1946,8 +1950,14 @@ sort * ast_manager::substitute(sort* s, unsigned n, sort * const * src, sort * c
     if (!change) {
         return s;
     }
+    // The size depends on the new parameters, so the plugin has to compute it.
+    // Keep the name: the plugin calls (Seq Unicode) String.
+    sort * t = mk_sort(s->get_family_id(), s->get_decl_kind(), ps.size(), ps.data());
+    if (t && t->get_name() == s->get_name())
+        return t;
+    sort_size sz = t ? t->get_num_elements() : s->get_num_elements();
     decl_info dinfo(s->get_family_id(), s->get_decl_kind(), ps.size(), ps.data(), s->private_parameters());
-    sort_info sinfo(std::move(dinfo), s->get_num_elements());
+    sort_info sinfo(std::move(dinfo), sz);
     return mk_sort(s->get_name(), &sinfo);
 }
 

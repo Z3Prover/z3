@@ -1,0 +1,5 @@
+{
+ "rule": "log fpa",
+ "description": "the rounding-mode sort constraint bounds the encoding of a symbolic mode excluded from all five constants",
+ "expect": {}
+}

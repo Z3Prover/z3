@@ -812,5 +812,225 @@
    "UNSOUND": 0
   },
   "note": "Expand legacy LP linear, commutativity, and DER fixtures; check native branch shapes without checker changes."
+ },
+ {
+  "round": "206",
+  "timestamp": "2026-12-31T09:19:02.614345+00:00",
+  "revision": "a246e7862c79dd09e6a0fa533e40c6cade4e4964",
+  "counts": {
+   "ACCEPT": 27,
+   "PARTIAL": 12,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 22,
+   "PARTIAL": 0,
+   "FAIL": 0,
+   "UNSUPPORTED": 4,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "Verify both polarities of legacy Boolean equivalence and conditional assertions"
+ },
+ {
+  "round": "207",
+  "timestamp": "2026-12-31T11:36:12.719311+00:00",
+  "revision": "630be731bd019caac2ddfa5c60c7abed7f3cf64e",
+  "counts": {
+   "ACCEPT": 27,
+   "PARTIAL": 12,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 20,
+   "PARTIAL": 2,
+   "FAIL": 0,
+   "UNSUPPORTED": 4,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "Expand binder elimination, bit equality, and arithmetic bound suites"
+ },
+ {
+  "round": "209",
+  "timestamp": "2026-12-31T15:14:29.965158+00:00",
+  "revision": "de3738232229b61392e8a30748401815ab8fe573",
+  "counts": {
+   "ACCEPT": 27,
+   "PARTIAL": 12,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 21,
+   "PARTIAL": 1,
+   "FAIL": 0,
+   "UNSUPPORTED": 4,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "Verify mixed Int/Real bound propagation by lowering to_real to the same numeric value"
+ },
+ {
+  "round": "210",
+  "timestamp": "2026-12-31T20:18:38.196681+00:00",
+  "revision": "861f3907d80259560b9a7356ebe4adcfccfffd4a",
+  "counts": {
+   "ACCEPT": 27,
+   "PARTIAL": 12,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 20,
+   "PARTIAL": 2,
+   "FAIL": 0,
+   "UNSUPPORTED": 4,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "Expand the log bv, log eq2bit, and log fpa emitter suites without checker changes"
+ },
+ {
+  "round": "212",
+  "timestamp": "2027-01-01T00:54:15.642601+00:00",
+  "revision": "7e034da04a0c9e7402991ec0151440ae6be22cce",
+  "counts": {
+   "ACCEPT": 27,
+   "PARTIAL": 12,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 20,
+   "PARTIAL": 2,
+   "FAIL": 0,
+   "UNSUPPORTED": 4,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "Verify propositional legacy unit resolution to false with one or two units."
+ },
+ {
+  "round": "213",
+  "timestamp": "2027-01-01T03:21:06.586050+00:00",
+  "revision": "74ee3fb178642db5df3cac83c788c75ad49b34ae",
+  "counts": {
+   "ACCEPT": 27,
+   "PARTIAL": 12,
+   "FAIL": 2,
+   "UNSUPPORTED": 16,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 19,
+   "PARTIAL": 3,
+   "FAIL": 0,
+   "UNSUPPORTED": 4,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "Expand the log inst, log tseitin and, and log tseitin iff emitter suites without checker changes"
+ },
+ {
+  "round": "215",
+  "timestamp": "2027-01-01T08:05:29.251831+00:00",
+  "revision": "9add0d8d973cd1b8f65ac73556cb49ed1a9faa0b",
+  "counts": {
+   "ACCEPT": 27,
+   "PARTIAL": 12,
+   "FAIL": 2,
+   "UNSUPPORTED": 16,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 20,
+   "PARTIAL": 2,
+   "FAIL": 0,
+   "UNSUPPORTED": 4,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "Verify ternary Tseitin equivalence over Boolean-valued predicates"
+ },
+ {
+  "round": "216",
+  "timestamp": "2027-01-01T09:50:39.800071+00:00",
+  "revision": "7246cdf6af9768bcb9ea270b46b5782b0e090d81",
+  "counts": {
+   "ACCEPT": 26,
+   "PARTIAL": 13,
+   "FAIL": 2,
+   "UNSUPPORTED": 16,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 18,
+   "PARTIAL": 4,
+   "FAIL": 0,
+   "UNSUPPORTED": 4,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "Expand ITE and NOT Tseitin suites and record unit-reduction gaps"
+ },
+ {
+  "round": "218",
+  "timestamp": "2027-01-01T12:01:34.880336+00:00",
+  "revision": "d9683c5b11d79a76043699ebf3638d93ba347e44",
+  "counts": {
+   "ACCEPT": 26,
+   "PARTIAL": 13,
+   "FAIL": 2,
+   "UNSUPPORTED": 16,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 19,
+   "PARTIAL": 3,
+   "FAIL": 0,
+   "UNSUPPORTED": 4,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "Verify unit-reduced Tseitin clauses from checked hints and prior units"
+ },
+ {
+  "round": "219",
+  "timestamp": "2027-01-01T13:42:42.653090+00:00",
+  "revision": "72353d8e499bc0349c04033752a159d3636db433",
+  "counts": {
+   "ACCEPT": 25,
+   "PARTIAL": 14,
+   "FAIL": 2,
+   "UNSUPPORTED": 16,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 19,
+   "PARTIAL": 3,
+   "FAIL": 0,
+   "UNSUPPORTED": 4,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "Expand OR Tseitin, negated-OR elimination, and quantifier-instantiation fixture suites; no checker changes"
  }
 ]

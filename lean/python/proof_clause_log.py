@@ -255,12 +255,12 @@ _DECLARATION_COMMANDS = ("declare-sort", "declare-datatypes", "declare-fun")
 # tokens, comments and bit-vector numerals use the same lexer as replay.
 _TRIMMED_PART = re.compile(r'\([^();"|#]*\)|[^\s();"|#][^();"|#]*|'
                            + _TOKEN.pattern + r'|(.)', re.DOTALL)
-# The exact spelling emitted by the trimmer; other definitions use the full parser.
+# The exact dependency spelling emitted by the trimmer.
 _NATIVE_DEPS = re.compile(r'\(define-const ([^\s();"|#]+) Proof \(deps (\d+(?: \d+)*)\)\)')
 
 
 def _trimmed_commands(text):
-    """Yield the command span, head, annotation name and native dependency number span."""
+    """Yield the command span, head, definition or annotation name, and native number span."""
     position = 0
     while position < len(text):
         start = position
@@ -282,6 +282,7 @@ def _trimmed_commands(text):
                 yield (start, position), "define-const", native[1], native.span(2)
                 continue
         depth, head, tail = 1, None, None
+        arity, definition_name = 0, None
         for part in _TRIMMED_PART.finditer(text, position):
             offset, end = part.span()
             token = text[offset]
@@ -295,7 +296,13 @@ def _trimmed_commands(text):
                     position = end
                     if head is None:
                         raise ProofExportError("empty command in trimmed clause log")
-                    name = _annotation_name(text, tail) if head in ("assume", "infer") else None
+                    name = None
+                    if head == "define-const":
+                        if arity != 3 or definition_name is None:
+                            raise ProofExportError("malformed or duplicate trimmed-log definition")
+                        name = definition_name
+                    elif head in ("assume", "infer"):
+                        name = _annotation_name(text, tail)
                     yield (start, end), head, name, None
                     break
                 continue
@@ -305,6 +312,16 @@ def _trimmed_commands(text):
                     head = header.group()
                     if token != "(":
                         offset = header.end()
+                if head == "define-const":
+                    if token == "(":
+                        arity += 1
+                    else:
+                        # A batched span can contain several top-level atoms.
+                        for atom in _TOKEN.finditer(text, offset, end):
+                            if not text[atom.start()].isspace():
+                                if arity == 0:
+                                    definition_name = atom.group()
+                                arity += 1
                 tail = (offset, end) if token != "(" and offset < end else None
             if token == "(" and end == offset + 1:
                 depth += 1
@@ -342,11 +359,6 @@ def _dependency_core(text):
     last = None
     for span, head, name, numbers_span in _trimmed_commands(text):
         if head == "define-const":
-            if name is None:
-                command = parse(span)
-                if len(command) != 4 or not isinstance(command[1], str):
-                    raise ProofExportError("malformed or duplicate trimmed-log definition")
-                name = command[1]
             if name in definitions:
                 raise ProofExportError("malformed or duplicate trimmed-log definition")
             definitions[name] = span
@@ -391,7 +403,7 @@ def _dependency_core(text):
             visiting.add(ident)
             pending.append((ident, True))
             pending.extend((dep, False) for dep in reversed(entries[ident][1]))
-    required, clauses = set(), []
+    preamble, clauses = {span: _text(parse(span)) for span in declarations}, []
     for ident in ordered:
         command = parse(entries[ident][0])
         clauses.append(_text(command))
@@ -400,19 +412,22 @@ def _dependency_core(text):
             part = pending.pop()
             if isinstance(part, list):
                 pending.extend(part)
-            elif part in definitions and part not in required:
-                required.add(part)
+            elif part in definitions:
                 definition = definitions[part]
+                if definition in preamble:
+                    continue
                 numbers_span = native_definitions.get(definition)
                 if numbers_span is None:
-                    pending.append(parse(definition)[3])
+                    alias = parse(definition)
+                    preamble[definition] = _text(alias)
+                    pending.append(alias[3])
                 else:
+                    start, end = definition
+                    preamble[definition] = text[start:end]
                     # Preserve the generic walk's lookup of every body token.
                     pending.append("deps")
                     pending.extend(native_numbers(numbers_span))
-    preamble = sorted(declarations + [definitions[name] for name in required])
-    result = [text[span[0]:span[1]] if span in native_definitions else _text(parse(span))
-              for span in preamble]
+    result = [preamble[span] for span in sorted(preamble)]
     return "\n".join(result + clauses) + "\n"
 
 

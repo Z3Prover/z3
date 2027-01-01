@@ -65,8 +65,10 @@ and the underlying node must be a formula, so the full value is preserved (`iteA
 Matching only the truth key would not check the numeric part of an `ite` with a term branch.
 Not covered: general `ite` equivalences, Bool arguments that
 are equal by a congruence of their own while neither truth value is known (`f (= x 12)` against `f (= z 12)`
-under `x = z`), and Bool-valued functions, which `z3cert.py`
-refuses.
+under `x = z`), and congruence with a Bool-valued conclusion. Bool-valued uninterpreted
+applications are `fb` formula nodes: their truth value is whether the interpretation returns
+1 at the given arguments (any predicate can be represented by returning 1 or 0). The
+checker treats each such node as an atom in propositional steps, including Tseitin clauses.
 
 To Z3's congruence closure an equality atom is an application of `=`, and a congruence of two
 atoms that a refutation has used ten times becomes a clause of its own (dynamic
@@ -295,7 +297,9 @@ operations, hashing).
 The assertions are the certificate's graph. That this graph is the SMT-LIB input is not
 proved: the normalizer builds it from Z3's parse of the input (`from_z3`: a node for each
 term, read from z3's handle by its declaration kind, its arguments and, where the operator
-does not give it, its sort; never from how z3 prints it).
+does not give it, its sort; never from how z3 prints it). The normalizer reads `to_real`
+as the same rational value as its Int operand and uses the original sorts for overload
+selection. It does not erase `to_int`, which changes the value.
 
 Real variables and Real-valued functions range over the rationals. For linear arithmetic
 this loses nothing: a set of linear constraints with rational coefficients that has a real

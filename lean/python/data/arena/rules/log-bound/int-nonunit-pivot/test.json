@@ -1,0 +1,12 @@
+{
+ "rule": "log bound",
+ "description": "Solving a row for an integer variable with coefficient two gives a nonunit explanation multiplier.",
+ "expect": {
+  "scripts": {
+   "Int, unit": "ACCEPT"
+  },
+  "verified": {
+   "Int, unit": "ACCEPT"
+  }
+ }
+}

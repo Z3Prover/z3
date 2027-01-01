@@ -1,6 +1,7 @@
 {
- "timestamp": "2026-12-31T02:07:24+00:00",
- "revision": "5ba345829249b0738bf521db4ece1d45ac233052",
+ "timestamp": "2027-01-01T08:17:33+00:00",
+ "revision": "7c005b09687ac10c760aea138fc398b707c919c0",
+ "lean_limit": 20,
  "labels": {
   "log nla-unsupported": [
    "nla (no evidence from Z3)",
@@ -614,16 +615,16 @@
     },
     "QF_AUFLIA": {
      "total": 25,
-     "verified": 18,
+     "verified": 19,
      "rules": {
-      "log array": 6,
-      "log assume": 18,
-      "log euf": 4,
-      "log euf cc": 7,
-      "log euf comm": 7,
+      "log array": 7,
+      "log assume": 19,
+      "log euf": 5,
+      "log euf cc": 8,
+      "log euf comm": 8,
       "log farkas": 8,
       "log implied-eq": 1,
-      "log rup": 13
+      "log rup": 14
      },
      "benchmarks": [
       [
@@ -794,9 +795,16 @@
       ],
       [
        "storecomm_t3_pp_sf_ni_00040_003.cvc.smt2",
-       "timeout",
-       null,
-       "Lean checking timed out"
+       "lean-verified",
+       {
+        "log array": 156,
+        "log assume": 81,
+        "log euf": 478,
+        "log euf cc": 24,
+        "log euf comm": 17,
+        "log rup": 133
+       },
+       ""
       ],
       [
        "storeinv_t3_pp_sf_ai_00008_001.cvc.smt2",
@@ -862,13 +870,13 @@
     },
     "QF_AX": {
      "total": 25,
-     "verified": 12,
+     "verified": 19,
      "rules": {
-      "log array": 12,
-      "log assume": 12,
-      "log euf cc": 12,
-      "log euf comm": 11,
-      "log rup": 12
+      "log array": 19,
+      "log assume": 19,
+      "log euf cc": 19,
+      "log euf comm": 18,
+      "log rup": 19
      },
      "benchmarks": [
       [
@@ -885,15 +893,27 @@
       ],
       [
        "storecomm_t1_np_nf_ai_00030_006.cvc.smt2",
-       "timeout",
-       null,
-       "Lean checking timed out"
+       "lean-verified",
+       {
+        "log array": 121,
+        "log assume": 326,
+        "log euf cc": 149,
+        "log euf comm": 217,
+        "log rup": 65
+       },
+       ""
       ],
       [
        "storecomm_t1_np_nf_ai_00030_009.cvc.smt2",
-       "timeout",
-       null,
-       "Lean checking timed out"
+       "lean-verified",
+       {
+        "log array": 121,
+        "log assume": 308,
+        "log euf cc": 140,
+        "log euf comm": 200,
+        "log rup": 61
+       },
+       ""
       ],
       [
        "storecomm_t1_np_nf_ai_00040_004.cvc.smt2",
@@ -909,9 +929,15 @@
       ],
       [
        "storecomm_t2_np_nf_ai_00020_003.cvc.smt2",
-       "timeout",
-       null,
-       "Lean checking timed out"
+       "lean-verified",
+       {
+        "log array": 81,
+        "log assume": 162,
+        "log euf cc": 46,
+        "log euf comm": 139,
+        "log rup": 86
+       },
+       ""
       ],
       [
        "storecomm_t2_np_nf_ai_00040_006.cvc.smt2",
@@ -969,15 +995,27 @@
       ],
       [
        "storecomm_t3_np_sf_ai_00040_001.cvc.smt2",
-       "timeout",
-       null,
-       "Lean checking timed out"
+       "lean-verified",
+       {
+        "log array": 161,
+        "log assume": 679,
+        "log euf cc": 223,
+        "log euf comm": 423,
+        "log rup": 125
+       },
+       ""
       ],
       [
        "storeinv_t1_np_sf_ai_00009_001.cvc.smt2",
-       "timeout",
-       null,
-       "Lean checking timed out"
+       "lean-verified",
+       {
+        "log array": 40,
+        "log assume": 38,
+        "log euf cc": 158,
+        "log euf comm": 54,
+        "log rup": 163
+       },
+       ""
       ],
       [
        "storeinv_t2_np_nf_ai_00001_001.cvc.smt2",
@@ -1016,9 +1054,15 @@
       ],
       [
        "storeinv_t3_np_sf_ai_00010_001.cvc.smt2",
-       "timeout",
-       null,
-       "Lean checking timed out"
+       "lean-verified",
+       {
+        "log array": 43,
+        "log assume": 42,
+        "log euf cc": 125,
+        "log euf comm": 41,
+        "log rup": 143
+       },
+       ""
       ],
       [
        "swap_t1_np_nf_ai_00006_004.cvc.smt2",
@@ -1046,9 +1090,15 @@
       ],
       [
        "swap_t1_np_sf_ai_00007_007.cvc.smt2",
-       "timeout",
-       null,
-       "Lean checking timed out"
+       "lean-verified",
+       {
+        "log array": 77,
+        "log assume": 33,
+        "log euf cc": 123,
+        "log euf comm": 42,
+        "log rup": 123
+       },
+       ""
       ],
       [
        "swap_t2_np_sf_ai_00004_005.cvc.smt2",
@@ -1362,7 +1412,7 @@
        "vlsat3_b03.smt2",
        "timeout",
        null,
-       "skipped: the proof-free run timed out within the same limit"
+       "native certificate production timed out"
       ],
       [
        "vlsat3_b14.smt2",
@@ -1410,24 +1460,24 @@
     },
     "QF_IDL": {
      "total": 25,
-     "verified": 3,
+     "verified": 6,
      "rules": {
-      "log assume": 3,
+      "log assume": 6,
       "log bound": 1,
       "log euf": 1,
-      "log farkas": 2,
-      "log rup": 3,
-      "log tseitin and": 2,
-      "log tseitin iff": 1,
+      "log farkas": 3,
+      "log rup": 6,
+      "log tseitin and": 3,
+      "log tseitin iff": 2,
       "log tseitin ite": 1,
-      "log tseitin or": 2
+      "log tseitin or": 3
      },
      "benchmarks": [
       [
        "10.700.graph.smt2",
        "timeout",
        null,
-       "native certificate production timed out"
+       "skipped: the proof-free run timed out within the same limit"
       ],
       [
        "13.400.graph.smt2",
@@ -1437,9 +1487,13 @@
       ],
       [
        "24.100.graph.smt2",
-       "timeout",
-       null,
-       "Lean checking timed out"
+       "lean-verified",
+       {
+        "log assume": 33,
+        "log farkas": 2,
+        "log rup": 34
+       },
+       ""
       ],
       [
        "BinarySearch_safe_bgmc002.smt2",
@@ -1467,15 +1521,24 @@
       ],
       [
        "FISCHER6-4-ninc.smt2",
-       "timeout",
-       null,
-       "Lean checking timed out"
+       "lean-verified",
+       {
+        "log assume": 345,
+        "log rup": 230
+       },
+       ""
       ],
       [
        "MinMax_live_blmc002.smt2",
-       "timeout",
-       null,
-       "Lean checking timed out"
+       "lean-verified",
+       {
+        "log assume": 11,
+        "log rup": 1,
+        "log tseitin and": 20,
+        "log tseitin iff": 2,
+        "log tseitin or": 10
+       },
+       ""
       ],
       [
        "OOO_neg.3steps.smt2",
@@ -1524,7 +1587,7 @@
        "ckt_PROP3_tf_30.smt2",
        "timeout",
        null,
-       "native certificate production timed out"
+       "Lean checking timed out"
       ],
       [
        "jobshop18-2-9-9-4-4-11.smt2",
@@ -1596,24 +1659,25 @@
     },
     "QF_LIA": {
      "total": 25,
-     "verified": 15,
+     "verified": 16,
      "rules": {
-      "log assume": 15,
+      "log assume": 16,
       "log bound": 2,
       "log cut": 3,
-      "log euf": 3,
+      "log euf": 4,
       "log euf cc": 1,
-      "log farkas": 11,
+      "log farkas": 12,
       "log implied-eq": 3,
-      "log rup": 15,
-      "log tseitin and": 1
+      "log rup": 16,
+      "log tseitin and": 1,
+      "log tseitin or": 1
      },
      "benchmarks": [
       [
        "RC-01.smt2",
        "timeout",
        null,
-       "Lean checking timed out"
+       "native certificate production timed out"
       ],
       [
        "RC-05.smt2",
@@ -1636,9 +1700,15 @@
       ],
       [
        "RC-11.smt2",
-       "timeout",
-       null,
-       "Lean checking timed out"
+       "lean-verified",
+       {
+        "log assume": 142,
+        "log euf": 2,
+        "log farkas": 2,
+        "log rup": 4,
+        "log tseitin or": 1
+       },
+       ""
       ],
       [
        "RC-14.smt2",
@@ -1832,18 +1902,20 @@
     },
     "QF_LRA": {
      "total": 25,
-     "verified": 7,
+     "verified": 10,
      "rules": {
-      "log assume": 7,
-      "log bound": 1,
-      "log euf": 3,
-      "log euf cc": 2,
-      "log farkas": 3,
-      "log rup": 6,
-      "log tseitin and": 3,
-      "log tseitin iff": 3,
-      "log tseitin ite-term": 2,
-      "log tseitin or": 2
+      "log assume": 10,
+      "log bound": 3,
+      "log euf": 5,
+      "log euf cc": 4,
+      "log euf comm": 2,
+      "log farkas": 5,
+      "log implied-eq": 1,
+      "log rup": 9,
+      "log tseitin and": 6,
+      "log tseitin iff": 5,
+      "log tseitin ite-term": 3,
+      "log tseitin or": 5
      },
      "benchmarks": [
       [
@@ -1854,9 +1926,15 @@
       ],
       [
        "Carpark2-ausgabe-6.smt2",
-       "timeout",
-       null,
-       "Lean checking timed out"
+       "lean-verified",
+       {
+        "log assume": 19,
+        "log rup": 81,
+        "log tseitin and": 139,
+        "log tseitin iff": 16,
+        "log tseitin or": 2
+       },
+       ""
       ],
       [
        "Carpark2-t1-2.smt2",
@@ -1905,7 +1983,7 @@
        "_standard_copyInit_ground.i_3_2_2.bpl_7.smt2",
        "timeout",
        null,
-       "native certificate production timed out"
+       "skipped: the proof-free run timed out within the same limit"
       ],
       [
        "_standard_init5_ground.i_3_2_2.bpl_7.smt2",
@@ -1924,15 +2002,26 @@
       ],
       [
        "clocksynchro_3clocks.main_invar.base.smt2",
-       "timeout",
-       null,
-       "Lean checking timed out"
+       "lean-verified",
+       {
+        "log assume": 19,
+        "log bound": 20,
+        "log euf": 10,
+        "log euf cc": 11,
+        "log euf comm": 1,
+        "log farkas": 18,
+        "log implied-eq": 1,
+        "log rup": 104,
+        "log tseitin and": 49,
+        "log tseitin or": 12
+       },
+       ""
       ],
       [
        "clocksynchro_8clocks.main_invar.base.smt2",
        "timeout",
        null,
-       "native certificate production timed out"
+       "Lean checking timed out"
       ],
       [
        "clocksynchro_8clocks.worst_case_skew.base.smt2",
@@ -1948,13 +2037,25 @@
        "clocksynchro_9clocks.main_invar.induct.smt2",
        "timeout",
        null,
-       "native certificate production timed out"
+       "skipped: the proof-free run timed out within the same limit"
       ],
       [
        "current_frame.base.smt2",
-       "timeout",
-       null,
-       "Lean checking timed out"
+       "lean-verified",
+       {
+        "log assume": 32,
+        "log bound": 16,
+        "log euf": 16,
+        "log euf cc": 10,
+        "log euf comm": 2,
+        "log farkas": 14,
+        "log rup": 99,
+        "log tseitin and": 76,
+        "log tseitin iff": 8,
+        "log tseitin ite-term": 7,
+        "log tseitin or": 13
+       },
+       ""
       ],
       [
        "intersection-example-simple.proof-node606.smt2",
@@ -2008,7 +2109,7 @@
        "uart-28.base.cvc.smt2",
        "timeout",
        null,
-       "native certificate production timed out"
+       "skipped: the proof-free run timed out within the same limit"
       ],
       [
        "water_tank-node4029.smt2",
@@ -2039,20 +2140,22 @@
     },
     "QF_NIA": {
      "total": 25,
-     "verified": 5,
+     "verified": 7,
      "rules": {
-      "log assume": 5,
-      "log bound": 1,
-      "log cut": 1,
-      "log euf": 2,
-      "log euf cc": 3,
-      "log euf comm": 1,
+      "log assume": 7,
+      "log bound": 3,
+      "log cut": 2,
+      "log euf": 4,
+      "log euf cc": 5,
+      "log euf comm": 3,
       "log farkas": 5,
-      "log rup": 5,
-      "log tseitin and": 4,
+      "log implied-eq": 2,
+      "log nla-unsupported": 1,
+      "log rup": 7,
+      "log tseitin and": 6,
       "log tseitin iff": 3,
-      "log tseitin ite-term": 1,
-      "log tseitin or": 2
+      "log tseitin ite-term": 3,
+      "log tseitin or": 4
      },
      "benchmarks": [
       [
@@ -2144,15 +2247,39 @@
       ],
       [
        "geo1-u_valuebound1-O0.smt2",
-       "timeout",
-       null,
-       "Lean checking timed out"
+       "lean-verified",
+       {
+        "log assume": 255,
+        "log bound": 2,
+        "log cut": 3,
+        "log euf": 30,
+        "log euf cc": 8,
+        "log euf comm": 2,
+        "log implied-eq": 2,
+        "log nla-unsupported": 1,
+        "log rup": 267,
+        "log tseitin and": 68,
+        "log tseitin ite-term": 9,
+        "log tseitin or": 6
+       },
+       ""
       ],
       [
        "geo2-ll_valuebound1-O0.smt2",
-       "timeout",
-       null,
-       "Lean checking timed out"
+       "lean-verified",
+       {
+        "log assume": 266,
+        "log bound": 1,
+        "log euf": 11,
+        "log euf cc": 9,
+        "log euf comm": 4,
+        "log implied-eq": 2,
+        "log rup": 185,
+        "log tseitin and": 69,
+        "log tseitin ite-term": 7,
+        "log tseitin or": 4
+       },
+       ""
       ],
       [
        "geo3-ll_valuebound1-O0.smt2",
@@ -2404,16 +2531,17 @@
     },
     "QF_UF": {
      "total": 25,
-     "verified": 5,
+     "verified": 10,
      "rules": {
-      "log assume": 5,
-      "log euf cc": 4,
-      "log euf comm": 4,
-      "log rup": 5,
-      "log tseitin and": 5,
-      "log tseitin iff": 2,
+      "log assume": 10,
+      "log euf": 2,
+      "log euf cc": 8,
+      "log euf comm": 8,
+      "log rup": 10,
+      "log tseitin and": 10,
+      "log tseitin iff": 3,
       "log tseitin ite-term": 1,
-      "log tseitin or": 1
+      "log tseitin or": 5
      },
      "benchmarks": [
       [
@@ -2424,9 +2552,14 @@
       ],
       [
        "QF_UF_cambridge.3.prop1_ab_reg_max.smt2",
-       "timeout",
-       null,
-       "Lean checking timed out"
+       "lean-verified",
+       {
+        "log assume": 90,
+        "log rup": 1,
+        "log tseitin and": 47,
+        "log tseitin iff": 3
+       },
+       ""
       ],
       [
        "QF_UF_resistance.2.prop3_ab_cti_max.smt2",
@@ -2552,15 +2685,31 @@
       ],
       [
        "iso_brn085.smt2",
-       "timeout",
-       null,
-       "Lean checking timed out"
+       "lean-verified",
+       {
+        "log assume": 200,
+        "log euf": 1,
+        "log euf cc": 152,
+        "log euf comm": 141,
+        "log rup": 301,
+        "log tseitin and": 188,
+        "log tseitin or": 29
+       },
+       ""
       ],
       [
        "iso_icl093.smt2",
-       "timeout",
-       null,
-       "Lean checking timed out"
+       "lean-verified",
+       {
+        "log assume": 194,
+        "log euf": 1,
+        "log euf cc": 209,
+        "log euf comm": 137,
+        "log rup": 294,
+        "log tseitin and": 192,
+        "log tseitin or": 21
+       },
+       ""
       ],
       [
        "iso_icl458.smt2",
@@ -2576,9 +2725,16 @@
       ],
       [
        "iso_icl478.smt2",
-       "timeout",
-       null,
-       "Lean checking timed out"
+       "lean-verified",
+       {
+        "log assume": 165,
+        "log euf cc": 197,
+        "log euf comm": 83,
+        "log rup": 162,
+        "log tseitin and": 55,
+        "log tseitin or": 9
+       },
+       ""
       ],
       [
        "iso_icl484.smt2",
@@ -2594,9 +2750,16 @@
       ],
       [
        "iso_icl701.smt2",
-       "timeout",
-       null,
-       "Lean checking timed out"
+       "lean-verified",
+       {
+        "log assume": 215,
+        "log euf cc": 369,
+        "log euf comm": 184,
+        "log rup": 564,
+        "log tseitin and": 194,
+        "log tseitin or": 109
+       },
+       ""
       ]
      ]
     },
@@ -2820,7 +2983,7 @@
        "vlsat3_e19.smt2",
        "timeout",
        null,
-       "skipped: the proof-free run timed out within the same limit"
+       "native certificate production timed out"
       ],
       [
        "vlsat3_e21.smt2",
@@ -2916,18 +3079,18 @@
     },
     "QF_UFLIA": {
      "total": 25,
-     "verified": 17,
+     "verified": 18,
      "rules": {
-      "log assume": 17,
-      "log bound": 6,
-      "log cut": 6,
-      "log euf": 7,
-      "log euf cc": 7,
-      "log euf comm": 4,
-      "log farkas": 10,
-      "log implied-eq": 7,
-      "log rup": 17,
-      "log tseitin and": 5,
+      "log assume": 18,
+      "log bound": 7,
+      "log cut": 7,
+      "log euf": 8,
+      "log euf cc": 8,
+      "log euf comm": 5,
+      "log farkas": 11,
+      "log implied-eq": 8,
+      "log rup": 18,
+      "log tseitin and": 6,
       "log tseitin ite-term": 1
      },
      "benchmarks": [
@@ -3116,9 +3279,20 @@
       ],
       [
        "xs-08-20-3-2-4-5.smt2",
-       "timeout",
-       null,
-       "Lean checking timed out"
+       "lean-verified",
+       {
+        "log assume": 53,
+        "log bound": 8,
+        "log cut": 6,
+        "log euf": 41,
+        "log euf cc": 157,
+        "log euf comm": 19,
+        "log farkas": 37,
+        "log implied-eq": 47,
+        "log rup": 227,
+        "log tseitin and": 12
+       },
+       ""
       ],
       [
        "xs-10-18-2-2-5-3.smt2",
@@ -3189,15 +3363,15 @@
     },
     "QF_UFLRA": {
      "total": 25,
-     "verified": 5,
+     "verified": 14,
      "rules": {
-      "log assume": 5,
-      "log bound": 1,
-      "log euf": 1,
+      "log assume": 14,
+      "log bound": 3,
+      "log euf": 3,
       "log euf cc": 1,
-      "log farkas": 1,
+      "log farkas": 3,
       "log implied-eq": 1,
-      "log rup": 5,
+      "log rup": 14,
       "log tseitin and": 1,
       "log tseitin or": 1
      },
@@ -3235,15 +3409,27 @@
       ],
       [
        "pb_real_20_0400_10_12.smt2",
-       "timeout",
-       null,
-       "Lean checking timed out"
+       "lean-verified",
+       {
+        "log assume": 282,
+        "log bound": 11,
+        "log euf": 3,
+        "log farkas": 29,
+        "log rup": 189
+       },
+       ""
       ],
       [
        "pb_real_20_0600_10_16.smt2",
-       "timeout",
-       null,
-       "Lean checking timed out"
+       "lean-verified",
+       {
+        "log assume": 245,
+        "log bound": 5,
+        "log euf": 2,
+        "log farkas": 25,
+        "log rup": 72
+       },
+       ""
       ],
       [
        "pb_real_30_0750_10_14.smt2",
@@ -3265,15 +3451,21 @@
       ],
       [
        "pb_real_30_75_45_12.smt2",
-       "timeout",
-       null,
-       "Lean checking timed out"
+       "lean-verified",
+       {
+        "log assume": 343,
+        "log rup": 200
+       },
+       ""
       ],
       [
        "pb_real_30_75_45_23.smt2",
-       "timeout",
-       null,
-       "Lean checking timed out"
+       "lean-verified",
+       {
+        "log assume": 293,
+        "log rup": 127
+       },
+       ""
       ],
       [
        "pb_real_30_75_45_24.smt2",
@@ -3286,15 +3478,21 @@
       ],
       [
        "pb_real_30_75_45_25.smt2",
-       "timeout",
-       null,
-       "Lean checking timed out"
+       "lean-verified",
+       {
+        "log assume": 380,
+        "log rup": 239
+       },
+       ""
       ],
       [
        "pb_real_30_75_45_42.smt2",
-       "timeout",
-       null,
-       "Lean checking timed out"
+       "lean-verified",
+       {
+        "log assume": 284,
+        "log rup": 126
+       },
+       ""
       ],
       [
        "pb_real_30_75_45_65.smt2",
@@ -3304,15 +3502,21 @@
       ],
       [
        "pb_real_30_75_45_90.smt2",
-       "timeout",
-       null,
-       "Lean checking timed out"
+       "lean-verified",
+       {
+        "log assume": 328,
+        "log rup": 145
+       },
+       ""
       ],
       [
        "pb_real_30_75_45_94.smt2",
-       "timeout",
-       null,
-       "Lean checking timed out"
+       "lean-verified",
+       {
+        "log assume": 324,
+        "log rup": 150
+       },
+       ""
       ],
       [
        "pb_real_50_150_30_17.smt2",
@@ -3322,9 +3526,12 @@
       ],
       [
        "pb_real_50_150_30_36.smt2",
-       "timeout",
-       null,
-       "Lean checking timed out"
+       "lean-verified",
+       {
+        "log assume": 654,
+        "log rup": 342
+       },
+       ""
       ],
       [
        "pb_real_50_150_30_50.smt2",
@@ -3624,9 +3831,9 @@
       ],
       [
        "x2015_09_10_16_54_02_380_1100754.smt_in.smt2",
-       "unsupported",
+       "timeout",
        null,
-       "only quantifier-free expressions are supported"
+       "skipped: the proof-free run timed out within the same limit"
       ],
       [
        "x2015_09_10_16_55_09_268_1386388.smt_in.smt2",
@@ -4075,530 +4282,564 @@
    "layout": {
     "nodes": {
      "F*": [
-      254.4,
-      -141.5
+      344.2,
+      -43.8
      ],
      "QF_AUFLIA": [
-      -44.3,
-      -167
+      202.9,
+      -137
      ],
      "QF_AX": [
-      38.3,
-      -227.5
+      132.2,
+      -205.6
      ],
      "QF_IDL": [
-      193.7,
-      61.9
+      173.1,
+      108.1
      ],
      "QF_LIA": [
-      -176,
-      -66.9
+      -17.6,
+      33.1
      ],
      "QF_LRA": [
-      85.8,
-      77.8
+      2.8,
+      93.6
      ],
      "QF_NIA": [
-      -31.4,
-      59.9
+      -118.6,
+      18.8
      ],
      "QF_UF": [
-      -75.2,
-      -16.8
+      -16.3,
+      -100.7
      ],
      "QF_UFLIA": [
-      -197.8,
-      -6.3
+      -117.1,
+      -62.3
      ],
      "QF_UFLRA": [
-      218,
-      -28.1
+      237.7,
+      47.5
      ],
      "log array": [
-      86.5,
-      -364.7
+      272.2,
+      -318.4
      ],
      "log assume": [
-      47.4,
-      -58.4
+      116,
+      -23.9
      ],
      "log bound": [
-      11.6,
-      322.6
+      -232.5,
+      276.5
      ],
      "log cut": [
-      -533.8,
-      178
+      -523.1,
+      -158.2
      ],
      "log euf": [
-      -182,
-      248
+      -305.4,
+      125.6
      ],
      "log euf cc": [
-      -199.4,
-      -178.5
+      -40.8,
+      -215.6
      ],
      "log euf comm": [
-      -184.3,
-      -259.8
+      29.4,
+      -278.9
      ],
      "log farkas": [
-      -201.7,
-      110.2
+      -88,
+      191.2
      ],
      "log implied-eq": [
-      -512.7,
-      -194.5
+      -301.9,
+      -252.4
      ],
      "log nla": [
-      434.7,
-      -221.9
+      557.4,
+      -64.9
+     ],
+     "log nla-unsupported": [
+      -641,
+      201.9
      ],
      "log rup": [
-      112.8,
-      -69.3
+      90,
+      -62.1
      ],
      "log tseitin and": [
-      -50.7,
-      154.3
+      -259.8,
+      -42.7
      ],
      "log tseitin iff": [
-      188.5,
-      268
+      -26,
+      313.2
      ],
      "log tseitin ite": [
-      669.9,
-      110
+      586.5,
+      321.8
      ],
      "log tseitin ite-term": [
-      -563.9,
-      54.4
+      -530.8,
+      10.5
      ],
      "log tseitin or": [
-      383,
-      166.9
+      128.3,
+      247.6
      ]
     },
     "edges": [
      [
       "F*",
       "log assume",
-      "M211.4 -126.8L165.7 -111.2L154.3 -107.2L151.4 -106.3L150.7 -106L149.5 -105.6L146.7 -104.6L136 -101L126.3 -97.5L117.5 -94.4L109.6 -91.6L102.7 -89L96.7 -86.7L91.6 -84.7L87.5 -83L84.3 -81.6L82.1 -80.4L80.6 -79.5L77.8 -77.7L66.3 -70.4"
+      "M301.2 -40L147.4 -26.7"
      ],
      [
       "F*",
       "log nla",
-      "M297.2 -160.6L415.3 -213.2"
+      "M387.2 -48L537.7 -63"
      ],
      [
       "F*",
       "log rup",
-      "M212.6 -120.2L131.7 -78.9"
+      "M301.2 -46.9L109.7 -60.7"
      ],
      [
       "QF_AUFLIA",
       "log array",
-      "M-34.8 -190L-19.4 -227.3L-15.6 -236.7L-14.6 -239L-14 -240.7L-12.8 -243.3L-8 -252.8L-2.5 -260.9L-1.1 -262.7L-0.7 -263.1L-0.3 -263.6L0.6 -264.7L4.2 -268.9L18.6 -285.6L76.2 -352.7"
+      "M211.7 -160L267.6 -306.4"
      ],
      [
       "QF_AUFLIA",
       "log assume",
-      "M-24.8 -144L37.2 -70.4"
+      "M185.3 -114L125.2 -35.9"
      ],
      [
       "QF_AUFLIA",
       "log euf",
-      "M-58.7 -144L-102.7 -74.1L-113.7 -56.6L-116.4 -52.2L-117.1 -51.1L-117.4 -50.6L-117.6 -50.3L-118.4 -48.9L-121.2 -43.2L-123.1 -37.1L-123.5 -35.5L-123.6 -35.1L-123.6 -35L-123.7 -34.7L-123.8 -33.9L-124.5 -30.8L-127.1 -18.1L-137.6 32.7L-179.6 236"
+      "M159.9 -121.1L91.9 -95.8L57.9 -83.2L53.6 -81.6L51.5 -80.8L49.7 -80.1L47.3 -79.3L29.2 -72.6L12.3 -66.3L-3.4 -60.6L-17.8 -55.3L-31 -50.5L-43 -46.1L-53.8 -42.3L-63.3 -38.9L-71.7 -36L-78.8 -33.5L-84.6 -31.6L-93.6 -28.8L-104.3 -25.7L-125.8 -19.4L-147.2 -13.2L-158 -10.1L-159.3 -9.7L-160.2 -9.4L-160.6 -9.3L-161.6 -8.8L-163.8 -7.5L-166.6 -5.6L-169.9 -3L-173.6 0.2L-177.9 4.1L-180.2 6.3L-181.1 7.2L-183.3 9.2L-187.7 13.4L-222.7 46.8L-292.8 113.6"
      ],
      [
       "QF_AUFLIA",
       "log euf cc",
-      "M-87.3 -170.2L-168 -176.2"
+      "M159.9 -150.9L-10.3 -205.8"
      ],
      [
       "QF_AUFLIA",
       "log euf comm",
-      "M-78.9 -190L-166.2 -247.8"
+      "M159.9 -152.4L110.5 -170L98.2 -174.4L95.1 -175.5L93.9 -175.9L93.5 -176L92 -176.6L87.1 -179L84 -181.7L83.6 -182.3L83.5 -182.5L83.2 -182.9L82.7 -183.9L80.5 -187.8L71.6 -203.6L36.2 -266.9"
      ],
      [
       "QF_AUFLIA",
       "log farkas",
-      "M-58.7 -144L-71.2 -124L-77.5 -114.1L-78.3 -112.9L-78.7 -112.2L-79.2 -111.3L-80.1 -110L-86.5 -99.7L-92.5 -90L-98.1 -81L-103.3 -72.6L-108 -64.8L-112.3 -57.6L-116.2 -51L-119.6 -45.1L-122.6 -39.8L-125.2 -35.1L-127.4 -31L-129.2 -27.6L-130.3 -25L-132.1 -21.1L-135.7 -13.3L-139.2 -5.6L-141 -1.7L-141.5 -0.6L-142.3 1.2L-144.2 5L-148.8 14.1L-154.5 25.1L-161.4 38L-169.5 52.8L-178.7 69.4L-183.8 78.4L-184.4 79.6L-184.9 80.4L-185.1 80.7L-185.5 81.4L-188.6 87L-194.9 98.2"
+      "M193.7 -114L172.4 -61.2L161.8 -34.7L160.5 -31.4L159.8 -29.8L159.4 -28.8L158.1 -25.6L155.4 -19.5L150.1 -8.9L144.9 -0.5L143.5 1.3L142.9 2.2L142.6 2.6L141.7 3.7L139.9 5.9L125.8 23.7L97.6 59.4L69.4 95.1L55.3 112.9L53.5 115.2L52.7 116.3L52.4 116.6L52.2 116.8L51.7 117.4L48.9 119.9L45.2 122.4L42.9 123.6L41.7 124.3L41 124.6L39 125.7L34.8 127.8L1.6 145L-64.8 179.2"
      ],
      [
       "QF_AUFLIA",
       "log implied-eq",
-      "M-87.3 -165.5L-107.3 -164.9L-125.7 -164.3L-142.3 -163.9L-157.2 -163.5L-170.3 -163.2L-181.8 -163L-191.5 -162.9L-199.4 -162.8L-215 -162.8L-218 -162.9L-222 -163.1L-227.1 -163.5L-233.2 -163.9L-240.4 -164.6L-248.6 -165.3L-257.9 -166.2L-268.3 -167.2L-279.7 -168.4L-292.1 -169.7L-305.6 -171.1L-320.2 -172.7L-335.8 -174.4L-352.5 -176.3L-370.2 -178.3L-389 -180.4L-465.7 -189.1"
+      "M159.9 -146.7L129.9 -153.5L100.9 -160.1L73.1 -166.4L46.3 -172.4L20.7 -178.2L-3.9 -183.8L-27.3 -189.1L-49.7 -194.2L-70.9 -199.1L-91.1 -203.7L-110.1 -208L-128.1 -212.2L-145 -216L-160.7 -219.7L-175.4 -223L-188.9 -226.2L-256.4 -241.9"
      ],
      [
       "QF_AUFLIA",
       "log rup",
-      "M-7.3 -144L95.1 -80.3"
+      "M168.3 -114L107.1 -73.5"
      ],
      [
       "QF_AX",
       "log array",
-      "M46.4 -250.5L82.3 -352.7"
+      "M160.7 -228.6L257.3 -306.4"
      ],
      [
       "QF_AX",
       "log assume",
-      "M39.5 -204.5L46.7 -70.4"
+      "M130.1 -182.6L117.1 -35.9"
      ],
      [
       "QF_AX",
       "log euf cc",
-      "M-4.7 -218.6L-168 -185"
+      "M89.2 -208.1L-9.4 -213.8"
      ],
      [
       "QF_AX",
       "log euf comm",
-      "M-4.7 -233.7L-145.1 -254.1"
+      "M99.9 -228.6L46.3 -266.9"
      ],
      [
       "QF_AX",
       "log rup",
-      "M49.1 -204.5L107.1 -81.3"
+      "M125.4 -182.6L93.5 -74.1"
      ],
      [
       "QF_IDL",
       "log assume",
-      "M165.7 38.9L62 -46.4"
+      "M163.2 85.1L121.2 -11.9"
      ],
      [
       "QF_IDL",
       "log bound",
-      "M177.6 84.9L20 310.6"
+      "M130.2 126.9L68.2 154L52.7 160.8L48.8 162.5L47.9 162.9L47.2 163.2L46 163.7L41.3 165.7L23.4 173.6L6.5 180.9L-9.3 187.7L-24.1 194L-37.8 199.8L-50.4 205.1L-62 210L-72.5 214.3L-81.9 218.1L-90.3 221.4L-92.2 222.2L-94.6 223.1L-99.9 225.1L-121.2 233.4L-206.2 266.3"
      ],
      [
       "QF_IDL",
       "log euf",
-      "M160.7 84.9L154.4 89.2L151.3 91.4L150.9 91.7L150.1 92.2L147.2 94.2L141.5 98L118.2 111.7L115.2 113.3L113.8 114L111.1 115.4L99.6 121.2L76.5 133L53.5 144.8L41.9 150.7L36.1 153.6L29.6 156.8L22.3 160.3L14.2 164.1L5.2 168.2L-4.6 172.6L-15.2 177.3L-26.6 182.3L-38.9 187.6L-52 193.3L-65.9 199.2L-80.6 205.4L-96.2 212L-98.2 212.8L-99.2 213.3L-99.7 213.4L-100.9 214L-103.3 215L-123.1 223.3L-162.5 239.8"
+      "M130.1 112.3L104 114.9L97.5 115.6L95.8 115.7L94.6 115.8L92.4 116L83.5 116.8L64.7 118.2L44.5 119.4L22.9 120.3L-0.1 120.9L-12.1 121.2L-15.2 121.2L-16 121.2L-17.3 121.3L-20.4 121.3L-33 121.5L-83.6 122.3L-285.7 125.3"
      ],
      [
       "QF_IDL",
       "log farkas",
-      "M160.7 84.9L142.9 97.2L138.5 100.3L137.4 101.1L136.7 101.5L135.7 102.1L130.6 103.7L123.2 104.6L121 104.7L120.5 104.7L120.3 104.7L120 104.7L119.1 104.7L115.7 104.8L102.1 105L47.6 105.9L-170.3 109.7"
+      "M130.1 121.8L-57.4 181.5"
      ],
      [
       "QF_IDL",
       "log rup",
-      "M179.5 38.9L120.2 -57.3"
+      "M154.9 85.1L93 7.1L87.7 0.2L83.9 -4.9L81.7 -8.5L80.9 -10.3L80.9 -30.9L81.2 -35.1L82 -39.7L83.3 -44.7L85.2 -50.1"
      ],
      [
       "QF_IDL",
       "log tseitin and",
-      "M160.7 84.9L147.1 94.3L140 99.2L131.3 103.7L121.1 107.5L118.4 108.3L117.7 108.5L116.9 108.7L115.5 109.1L109.7 110.7L86.4 117L-6.6 142.3"
+      "M140.6 85.1L61.2 29L41.3 15L36.3 11.5L35.1 10.6L34.7 10.3L34.6 10.3L34.3 10.1L33.3 9.4L29.1 7.1L24.8 5.7L23.8 5.5L23.5 5.4L23.5 5.4L22.5 5.2L19.8 4.8L8.9 2.9L-34.7 -4.5L-209.2 -34.1"
      ],
      [
       "QF_IDL",
       "log tseitin iff",
-      "M193.1 84.9L188.8 256"
+      "M150.8 131.1L-14.4 301.2"
      ],
      [
       "QF_IDL",
       "log tseitin ite",
-      "M236.7 66.2L619 104.8"
+      "M214.7 129.6L563.3 309.8"
      ],
      [
       "QF_IDL",
       "log tseitin or",
-      "M234.1 84.3L361.4 154.9"
+      "M165.7 131.1L132.1 235.6"
      ],
      [
       "QF_LIA",
       "log assume",
-      "M-133 -65.2L16 -59.6"
+      "M25.4 14.7L88.3 -12.1"
      ],
      [
       "QF_LIA",
       "log bound",
-      "M-159.1 -43.9L-156.7 -40.6L-155.5 -38.9L-154.4 -37.4L-153.2 -35.1L-150.7 -28.8L-148.3 -20.3L-147.7 -17.8L-147.4 -16.6L-147.3 -16L-146.9 -14.2L-146.1 -10.7L-139.8 17.2L-127.2 73.2L-114.6 129.1L-108.3 157L-107.5 160.5L-107.1 162.3L-107 162.7L-106.8 163.3L-106.5 164.5L-104.2 169.8L-100.6 175.8L-98.3 179.1L-97 180.8L-96.9 181.1L-96.4 181.7L-94.4 184.2L-90.6 189.3L-59.6 229.7L2.4 310.6"
+      "M-37.9 56.1L-222 264.5"
      ],
      [
       "QF_LIA",
       "log cut",
-      "M-218.2 -46L-225.3 -42.5L-227 -41.7L-227.5 -41.4L-228.7 -40.8L-232.1 -39L-240 -34.4L-249.2 -28.6L-259.8 -21.5L-271.6 -13.2L-278 -8.6L-279.7 -7.4L-280.1 -7.1L-281.2 -6.3L-284 -4.3L-295.1 3.9L-339.6 36.3L-517.6 166.2"
+      "M-48.1 10.1L-57.2 3.2L-58.3 2.3L-61 0.4L-66.7 -3.5L-72.2 -6.7L-77.4 -9.2L-82.5 -11.1L-83.2 -11.3L-84.7 -11.8L-87.9 -12.7L-94.5 -14.7L-120.8 -22.6L-134 -26.6L-140.6 -28.6L-143.7 -29.5L-145.9 -30.2L-154 -32.8L-161 -35.3L-166.9 -37.7L-171.8 -40L-182.2 -45.7L-192.9 -51.7L-198.1 -54.5L-199.7 -55.2L-201.9 -56L-204.7 -57.1L-208.2 -58.4L-212.4 -59.8L-217.3 -61.5L-222.8 -63.3L-228.9 -65.4L-235.7 -67.6L-243.2 -70L-251.3 -72.7L-260.1 -75.5L-269.6 -78.5L-279.7 -81.7L-290.4 -85.1L-301.8 -88.7L-313.9 -92.5L-320.2 -94.5L-323.3 -95.5L-325.8 -96.3L-345.5 -102.5L-503.4 -152"
      ],
      [
       "QF_LIA",
       "log euf",
-      "M-159.1 -43.9L-156.2 -39.9L-154.7 -37.9L-153 -35.3L-151.7 -32.8L-151.2 -30.4L-151.1 -29.8L-151.1 -29.6L-151.1 -28.4L-151.1 -22.9L-151.1 -12L-151.1 -1L-151.1 4.5L-151.2 7.2L-151.4 11L-151.8 16.2L-152.5 22.7L-153.3 30.6L-154.4 39.9L-155.7 50.5L-157.2 62.5L-158.9 75.9L-160.8 90.6L-162.9 106.7L-165.2 124.1L-167.8 142.9L-168.1 145.4L-168.3 146.6L-168.3 147.2L-168.6 148.9L-169.1 152.4L-172.8 180.3L-180.4 236"
+      "M-60.6 46.9L-285.7 119.3"
      ],
      [
       "QF_LIA",
       "log euf cc",
-      "M-180.9 -89.9L-196.9 -166.5"
+      "M-27.4 10.1L-42.7 -26L-50.3 -44L-53.9 -52.4L-56.8 -59.6L-59.1 -65.8L-60.9 -71.1L-62.2 -75.4L-62.9 -78.7L-63 -80L-63.1 -80.5L-63.1 -81.8L-63.1 -87.6L-63.1 -99.1L-63.1 -110.6L-63.1 -116.4L-62.9 -120.4L-62.4 -124.9L-61.5 -130.6L-60.2 -137.3L-58.4 -145.2L-56.3 -154.2L-55.1 -159.1L-54.1 -162.8L-50.7 -176.4L-43.9 -203.6"
      ],
      [
       "QF_LIA",
       "log farkas",
-      "M-159.1 -43.9L-156.2 -39.9L-154.7 -37.9L-153 -35.3L-151.7 -32.8L-151.2 -30.4L-151.1 -29.8L-151.1 -29.6L-151.1 -28L-151.1 -20.8L-151.1 -6.3L-151.1 8.2L-151.1 15.4L-151.1 16.9L-151.1 17.2L-151.2 17.9L-152.4 21.6L-154.9 26.8L-156.6 30.1L-157.6 31.9L-157.9 32.5L-158.7 33.8L-160.1 36.4L-171.7 57L-194.9 98.2"
+      "M-35.5 56.1L-36.9 57.9L-37.3 58.3L-37.4 58.5L-37.8 59L-39 60.7L-43.6 68.6L-48 78.5L-49 81.2L-49.3 82L-49.5 82.6L-49.9 83.7L-51.5 88.3L-57.9 106.5L-83.8 179.2"
      ],
      [
       "QF_LIA",
       "log implied-eq",
-      "M-219 -83.2L-481 -182.5"
+      "M-27.6 10.1L-58.1 -60.7L-65.8 -78.3L-67.7 -82.8L-68.2 -83.9L-68.4 -84.3L-68.5 -84.5L-68.9 -85.4L-71 -88.6L-73.8 -91.4L-74.6 -92L-74.8 -92.1L-74.9 -92.2L-75.1 -92.3L-75.7 -92.8L-78.2 -94.5L-88 -101.4L-127.4 -129.2L-284.9 -240.4"
      ],
      [
       "QF_LIA",
       "log rup",
-      "M-133 -68.5L-106.1 -69.5L-81.1 -70.4L-58.3 -71.2L-37.6 -71.9L-18.9 -72.5L-2.4 -73L12.1 -73.4L24.5 -73.7L34.8 -74L43 -74.1L46.4 -74.1L47.1 -74.1L47.4 -74.1L47.6 -74.1L48.1 -74.1L50.3 -74.1L52.5 -74.1L53 -74.1L53.2 -74.1L53.9 -74.1L55.8 -74.1L63.6 -74L78.6 -73.3L93.1 -72"
+      "M8.4 10.1L76.4 -50.1"
      ],
      [
       "QF_LIA",
       "log tseitin and",
-      "M-159.1 -43.9L-158.6 -43.2L-158.5 -43.1L-158.5 -43.1L-158 -42.4L-156.5 -40.3L-153.1 -35L-149.2 -28.6L-144.8 -20.9L-139.8 -11.9L-137.2 -7L-136.5 -5.7L-135.9 -4.7L-135 -3L-131.3 4L-116.5 31.6L-57.1 142.3"
+      "M-48.1 10.1L-61.5 0L-64.8 -2.6L-66.3 -3.7L-67.5 -4.5L-73 -7.3L-79.7 -9.3L-81.6 -9.7L-82 -9.8L-82.7 -9.9L-84.2 -10.2L-90.2 -11.3L-114 -15.7L-209.5 -33.4"
+     ],
+     [
+      "QF_LIA",
+      "log tseitin or",
+      "M24.3 54.2L39.5 61.8L43.3 63.7L44.9 64.5L45.8 65.1L49 67.9L51.6 71.9L52.2 73L52.3 73.3L52.4 73.4L52.7 74.1L53.5 76L56.8 83.6L70 114L123 235.6"
      ],
      [
       "QF_LRA",
       "log assume",
-      "M79.3 54.8L50.8 -46.4"
+      "M25 70.6L104.5 -11.9"
      ],
      [
       "QF_LRA",
       "log bound",
-      "M78.8 100.8L15.2 310.6"
+      "M-32.5 116.6L-77.1 145.6L-99.5 160.2L-109.7 167.2L-118.7 173.6L-126.5 179.4L-133 184.8L-135.8 187.2L-136.4 187.8L-136.9 188.3L-137.9 189.2L-141.8 192.8L-157.4 207.1L-219.5 264.5"
      ],
      [
       "QF_LRA",
       "log euf",
-      "M65.4 100.8L22.9 148.7L12.2 160.7L9.6 163.6L8.9 164.4L8.6 164.7L8.4 165L7.5 165.9L3.7 169.3L-0.2 171.7L-1.2 172.2L-1.5 172.3L-1.5 172.3L-2.2 172.6L-4.1 173.4L-11.6 176.5L-41.8 189.2L-162.5 239.8"
+      "M-40.2 98L-285.7 123.6"
      ],
      [
       "QF_LRA",
       "log euf cc",
-      "M64.1 54.8L15.9 3.5L3.8 -9.3L-2 -15.4L-7.2 -20.9L-17.2 -31L-26.7 -40.2L-35.7 -48.5L-44.2 -55.8L-48.2 -59.2L-49.2 -59.9L-49.5 -60.1L-50.1 -60.6L-51.7 -61.9L-58 -66.9L-83.2 -86.8L-184.2 -166.5"
+      "M20.7 70.6L26 63.7L28 60.6L29 56.6L29.1 54.3L29.1 53.9L29.1 52.5L29.2 49.1L29.2 42.5L29.5 15.8L29.6 2.4L29.7 -4.3L29.7 -5.9L29.7 -6.8L29.7 -8.2L29.8 -15.3L29.9 -28.9L30 -41.6L30.1 -53.3L30.2 -64L30.3 -73.7L30.3 -82.5L30.3 -90.4L30.4 -97.2L30.4 -100.3L30.4 -101.9L30.4 -104.5L30.4 -109.9L30.4 -120.5L30.4 -123.2L30.4 -124.5L30.4 -125.3L30 -126.6L29 -128.5L27.4 -130.9L25.2 -133.8L24.6 -134.6L24.3 -135L24 -135.3L23.3 -136.3L17.2 -143.7L-31.1 -203.6"
+     ],
+     [
+      "QF_LRA",
+      "log euf comm",
+      "M20.7 70.6L24.5 65.7L27.8 61.1L28.6 58.5L29.1 55.3L29.1 54.4L29.1 54L29.1 52L29.2 42.5L29.4 23.4L29.6 4.3L29.7 -5.2L29.7 -6.4L29.7 -8.2L29.8 -13.3L29.9 -23.2L30 -41.6L30.2 -58L30.3 -72.4L30.3 -84.9L30.4 -95.4L30.4 -104.4L30.3 -110.2L30.3 -117.5L30.3 -126.1L30.2 -136.1L30.2 -147.6L30.1 -160.4L30 -174.6L30 -190.3L29.9 -207.3L29.8 -225.8L29.6 -245.6L29.5 -266.9"
      ],
      [
       "QF_LRA",
       "log farkas",
-      "M42.8 83L27.9 84.8L12.5 86.6L-3.6 88.4L-20.3 90.3L-37.6 92.3L-55.5 94.3L-74.1 96.3L-93.2 98.4L-170.3 106.8"
+      "M-18.6 116.6L-76.9 179.2"
+     ],
+     [
+      "QF_LRA",
+      "log implied-eq",
+      "M-39.1 72.5L-57.8 63.1L-60.1 61.9L-61.1 61.4L-62.5 60.5L-64.2 58.8L-64.6 57.9L-64.6 57.8L-64.7 56.3L-65.1 52.9L-65.9 46.2L-68.9 19L-70.4 5.5L-71.2 -1.3L-71.5 -4.3L-71.6 -4.7L-73.1 -7.4L-76.3 -9.2L-76.9 -9.4L-77.4 -9.6L-78.6 -9.9L-80.9 -10.6L-90 -13.4L-108.3 -18.9L-144.8 -29.8L-153.9 -32.6L-158.5 -34L-160.5 -34.6L-160.7 -34.6L-162.5 -36L-165.1 -38.8L-168.2 -43L-172.1 -48.6L-173.1 -50.2L-173.7 -51.1L-174.1 -51.8L-175.8 -54.4L-189 -75.1L-294.3 -240.4"
      ],
      [
       "QF_LRA",
       "log rup",
-      "M90 54.8L110.6 -57.3"
+      "M20.7 70.6L21.1 70L21.2 69.8L21.3 69.8L21.8 69.1L23.2 67.2L29.4 57.8L35.9 46.1L37.5 42.8L37.9 42L38.3 41.3L38.8 40.3L41 36L49.6 18.7L84 -50.1"
      ],
      [
       "QF_LRA",
       "log tseitin and",
-      "M45.7 100.3L-29.3 142.3"
+      "M-40.2 81.3L-126.7 56.6L-148.3 50.4L-153.7 48.8L-155 48.5L-155.6 48.3L-156.1 48.1L-157.8 47.6L-163.5 45.6L-167.3 43.6L-167.9 43.1L-168 43L-168.4 42.6L-169.3 41.8L-173 38.3L-187.8 24.5L-247 -30.7"
      ],
      [
       "QF_LRA",
       "log tseitin iff",
-      "M98.2 100.8L182 256"
+      "M-0.2 116.6L-24.5 301.2"
      ],
      [
       "QF_LRA",
       "log tseitin ite-term",
-      "M42.8 83.1L29 84.6L16.3 85.7L4.8 86.4L-5.5 86.6L-52.2 86.6L-56.4 86.5L-62.5 86.3L-70.5 86L-80.4 85.5L-92.2 84.8L-106 84.1L-121.6 83.2L-139.1 82.1L-158.6 80.9L-179.9 79.6L-203.2 78.1L-228.3 76.5L-255.4 74.8L-284.4 72.9L-315.2 70.9L-348 68.7L-493.5 59.1"
+      "M-40.2 86.9L-462 21.2"
      ],
      [
       "QF_LRA",
       "log tseitin or",
-      "M128.8 90.7L343 154.9"
+      "M21.5 116.6L118.5 235.6"
      ],
      [
       "QF_NIA",
       "log assume",
-      "M-16.1 36.9L39.4 -46.4"
+      "M-75.6 9.3L-59.9 6.2L-42.7 3L-24.2 -0.3L-4.2 -3.7L84.6 -18.7"
      ],
      [
       "QF_NIA",
       "log bound",
-      "M-21.1 82.9L-4.7 119.5L-0.6 128.7L0.4 131L0.8 131.8L1 132.1L1.5 133.5L3.2 138.9L4.1 144.7L4.2 146.2L4.2 146.6L4.2 146.7L4.2 147.3L4.3 149.3L4.7 156.9L5.9 187.7L11.1 310.6"
+      "M-128.8 41.8L-227.2 264.5"
      ],
      [
       "QF_NIA",
       "log cut",
-      "M-74.4 67.1L-158.2 81.3L-179.1 84.8L-189.2 86.5L-198.5 88.1L-216.4 91.5L-233.3 95L-249.2 98.6L-264.1 102.3L-271.1 104.2L-272.9 104.7L-273.3 104.8L-274.4 105.1L-277.2 105.9L-288.5 109.1L-333.6 121.8L-514.1 172.5"
+      "M-161.6 8.7L-267.6 -16.1L-294.1 -22.3L-300.7 -23.8L-302.4 -24.2L-303 -24.3L-303.1 -24.4L-303.7 -24.5L-305.7 -25L-313.1 -27.3L-318.9 -29.9L-320.1 -30.6L-320.4 -30.8L-320.5 -30.8L-321.2 -31.3L-323.4 -32.7L-332.1 -38.1L-366.8 -59.9L-505.5 -147.1"
      ],
      [
       "QF_NIA",
       "log euf",
-      "M-53 82.9L-71.7 102.8L-76.4 107.8L-77.6 109L-78.4 109.9L-79.7 111.3L-84.6 116.6L-93.8 126.8L-102 136.4L-109.4 145.3L-115.8 153.7L-118.6 157.6L-119.3 158.6L-120.4 160.1L-122.9 163.7L-133.1 178.2L-173.6 236"
+      "M-158.3 41.5L-287 115.2"
      ],
      [
       "QF_NIA",
       "log euf cc",
-      "M-71.9 37.5L-99 22.5L-112.5 15L-114.2 14.1L-115.5 13.4L-116.4 12.9L-118.2 11.7L-120.7 9.4L-122 7L-122.1 6.5L-122.1 6.2L-122.2 5.9L-122.2 5L-122.4 3.2L-123.4 -11.5L-125.5 -40.9L-127.6 -70.3L-128.7 -84.9L-128.8 -86.8L-128.9 -87.7L-128.9 -88L-129 -88.4L-129.1 -89.4L-130.7 -93.5L-133.6 -98.4L-135.6 -101.2L-136.8 -102.6L-137.2 -103.1L-138.3 -104.4L-140.3 -106.9L-156.7 -126.8L-189.5 -166.5"
+      "M-98.2 -4.2L-83.5 -20.8L-76.1 -29.1L-74.5 -31L-73.8 -31.7L-72.7 -33.1L-71.1 -35.9L-70.2 -38.6L-70.1 -39.2L-70.1 -39.5L-70 -40.5L-69.9 -41.9L-68.9 -53.5L-67.1 -76.7L-65.3 -99.9L-64.3 -111.5L-64.1 -114.1L-64 -115.1L-63.8 -117.4L-63.1 -122.5L-62.1 -128.1L-60.9 -134.4L-59.4 -141.3L-43.9 -203.6"
      ],
      [
       "QF_NIA",
       "log euf comm",
-      "M-71.9 37.5L-99 22.5L-112.5 15L-114.2 14.1L-115.5 13.4L-116.4 12.9L-118.2 11.7L-120.7 9.4L-122 7L-122.1 6.5L-122.1 6.2L-122.2 5.9L-122.2 5L-122.3 3.2L-123.4 -11.3L-125.5 -40.3L-127.6 -69.3L-128.6 -83.8L-128.8 -85.7L-128.8 -86.6L-128.8 -86.8L-128.9 -87.4L-129.1 -88.7L-129.6 -91.8L-130.6 -95.6L-131.8 -100.1L-133.4 -105.4L-135.3 -111.5L-136.3 -114.8L-136.7 -116L-137.6 -118.6L-139.3 -123.7L-153 -165.1L-180.3 -247.8"
+      "M-98.2 -4.2L-77.6 -27.5L-75 -30.4L-73.8 -31.7L-72.3 -33.7L-70.5 -37.5L-70.1 -39.4L-70.1 -39.6L-69.9 -41.5L-69.6 -45.9L-68.9 -54.7L-66.1 -89.8L-64.7 -107.3L-64 -116.1L-63.8 -118.3L-63.7 -119.4L-63.7 -120L-63.6 -120.8L-62 -127.1L-58.9 -132.7L-58.4 -133.3L-58.1 -133.8L-57.4 -134.6L-56.1 -136.2L-51 -142.7L-40.7 -155.7L-20.2 -181.6L-15.1 -188.1L-12.5 -191.4L-11.3 -192.8L-11 -193.2L-8.5 -196.9L-5.8 -201.3L-3 -206.6L-0.1 -212.7L1.6 -216.3L4.1 -221.9L24.1 -266.9"
      ],
      [
       "QF_NIA",
       "log farkas",
-      "M-74.4 72.6L-170.8 101.1"
+      "M-114.5 41.8L-90.1 179.2"
+     ],
+     [
+      "QF_NIA",
+      "log implied-eq",
+      "M-137.7 -4.2L-144.7 -12.6L-146.5 -14.7L-146.9 -15.3L-147.3 -15.7L-148.1 -16.7L-151.4 -20.8L-158.4 -30L-166 -40.6L-174.3 -52.6L-183.1 -66L-187.8 -73.2L-189 -75.1L-189.8 -76.4L-191 -78.3L-195.9 -86L-215.6 -116.9L-294.3 -240.4"
+     ],
+     [
+      "QF_NIA",
+      "log nla-unsupported",
+      "M-161.6 33.9L-606.8 189.9"
      ],
      [
       "QF_NIA",
       "log rup",
-      "M-5.8 36.9L99.4 -57.3"
+      "M-75.6 2.1L70.3 -54.5"
      ],
      [
       "QF_NIA",
       "log tseitin and",
-      "M-36.1 82.9L-48.3 142.3"
+      "M-161.6 0.1L-232.3 -30.7"
      ],
      [
       "QF_NIA",
       "log tseitin iff",
-      "M-7.1 82.9L175.8 256"
+      "M-109 41.8L-73.4 126.6L-64.5 147.8L-62.3 153.1L-61.7 154.4L-61.4 155.2L-61 156.2L-59.5 159.9L-56.8 166.6L-54.6 172.6L-52.9 177.8L-51.7 182.1L-51.3 184L-51.2 184.4L-51.1 185L-50.8 186.4L-49.7 191.9L-45.4 213.7L-28.4 301.2"
      ],
      [
       "QF_NIA",
       "log tseitin ite-term",
-      "M-74.4 59.4L-493.5 55.1"
+      "M-161.6 17.9L-460.4 11.9"
      ],
      [
       "QF_NIA",
       "log tseitin or",
-      "M4.9 82.9L24.7 95.4L29.7 98.5L31.8 99.9L33.5 100.8L37.3 102.5L41.9 104.1L47.3 105.6L53.4 107L56.8 107.7L57.7 107.9L57.9 107.9L58.2 108L59.1 108.1L62.3 108.7L75.4 111.1L127.5 120.5L336.2 158.5"
+      "M-101.7 41.8L-63.3 94L-53.7 107L-51.3 110.3L-50.7 111.1L-50.4 111.5L-50.1 111.9L-48.8 113.5L-43.7 119.4L-38.2 124.4L-36.8 125.5L-36.5 125.8L-36.4 125.8L-35.8 126.3L-34 127.6L-27.1 132.7L0.7 153.3L112 235.6"
      ],
      [
       "QF_UF",
       "log assume",
-      "M-32.2 -31.4L17.2 -48.2"
+      "M18.8 -77.7L27 -72.4L29 -71L29.5 -70.7L29.7 -70.6L30.3 -70.2L32 -69.1L38.5 -64.8L50.2 -57.4L60.1 -51.2L68.2 -46.4L74.4 -43L76.8 -41.8L78.3 -41.1L80.6 -40.1L89.6 -35.9"
+     ],
+     [
+      "QF_UF",
+      "log euf",
+      "M-35.4 -77.7L-53.6 -55.9L-62.6 -44.9L-64.6 -42.5L-65.6 -41.4L-67.4 -39.5L-70.9 -36.5L-74.3 -34.5L-75.1 -34.2L-75.5 -34.1L-75.7 -34L-76.6 -33.8L-78.2 -33.3L-91.4 -29.4L-117.8 -21.7L-144.3 -14L-157.5 -10.2L-159.1 -9.7L-159.9 -9.5L-160.2 -9.4L-160.6 -9.3L-161.6 -8.8L-163.8 -7.5L-166.6 -5.6L-169.9 -3L-173.6 0.2L-177.9 4.1L-180.2 6.3L-181.1 7.2L-183.3 9.2L-187.7 13.4L-222.7 46.8L-292.8 113.6"
      ],
      [
       "QF_UF",
       "log euf cc",
-      "M-91.4 -39.8L-101.3 -53.6L-110.7 -66.6L-119.7 -78.9L-128.3 -90.4L-136.5 -101.2L-144.3 -111.2L-151.6 -120.5L-158.5 -129L-189.5 -166.5"
+      "M-21.3 -123.7L-38.3 -203.6"
      ],
      [
       "QF_UF",
       "log euf comm",
-      "M-85.5 -39.8L-178.9 -247.8"
+      "M-10.4 -123.7L26.3 -266.9"
      ],
      [
       "QF_UF",
       "log rup",
-      "M-32.2 -23.9L38.2 -35.4L55.8 -38.3L60.2 -39L62 -39.3L63 -39.5L66.6 -40.1L72.9 -41.2L77.8 -42.3L81.4 -43.2L83.7 -44L84.3 -44.3L85.4 -45.2L88.1 -47.7L99.1 -57.3"
+      "M26.7 -85.1L70.3 -69.3"
      ],
      [
       "QF_UF",
       "log tseitin and",
-      "M-76.4 6.2L-77.2 22.1L-77.7 36.4L-78 48.9L-78.1 59.9L-78.1 81.3L-77.8 84.5L-76.8 88.6L-75.1 93.8L-72.7 100L-55.6 142.3"
+      "M-59.3 -97.3L-128 -91.8L-145.1 -90.5L-149.4 -90.1L-150.5 -90.1L-151.1 -90L-151.7 -90L-154 -89.7L-158.1 -89.3L-161.6 -88.7L-164.5 -88.1L-166.8 -87.5L-167.7 -87.1L-167.9 -87L-168.3 -86.8L-169.1 -86.5L-172.2 -84.9L-184.7 -78.9L-234.9 -54.7"
      ],
      [
       "QF_UF",
       "log tseitin iff",
-      "M-34.7 5.5L-9.7 19.4L2.8 26.3L5.7 27.8L7.1 28.7L9.8 30.3L13.8 33.4L16.1 36.1L16.4 36.7L16.6 37L16.8 37.8L17.3 39.1L20.6 49.1L27.3 69.2L34 89.3L37.4 99.3L37.8 100.6L38.1 101.4L38.2 101.7L38.5 102.3L39.6 104L41.3 106.2L43.5 109L46.4 112.4L49.9 116.2L51.8 118.4L52.1 118.7L52.7 119.4L55.1 122.1L60 127.4L99.2 170.3L177.5 256"
+      "M-26.7 -77.7L-46.3 -34L-56.1 -12.1L-57.3 -9.4L-57.9 -8L-58.2 -7.3L-59.2 -5.2L-60.8 -1.4L-62.1 2L-63.1 4.8L-63.8 7.1L-64.2 8.8L-64.3 9.5L-64.3 9.8L-64.3 11.2L-64.3 17.7L-64.3 30.9L-64.3 44L-64.3 50.5L-64.2 54.9L-63.9 57.8L-63.5 61.6L-62.9 66.2L-62.2 71.6L-61.3 77.9L-60.3 84.9L-59.2 92.8L-58 101.5L-56.6 111L-55 121.4L-53.3 132.5L-51.4 145.3L-43.6 197.3L-27.8 301.2"
      ],
      [
       "QF_UF",
       "log tseitin ite-term",
-      "M-117.4 3.9L-139.4 14.6L-144.8 17.3L-146.2 18L-147 18.4L-147.9 18.8L-153 20.1L-160.3 21.1L-162.5 21.3L-163 21.4L-163.2 21.4L-163.5 21.4L-164.5 21.5L-168.4 21.8L-183.8 23.1L-245.8 28.2L-493.5 48.6"
+      "M-59.3 -97.3L-90.5 -94.8L-106.1 -93.6L-108 -93.4L-109 -93.4L-110.9 -93.2L-119.2 -92.5L-134.8 -91.1L-149.2 -89.6L-162.2 -88L-173.9 -86.4L-184.3 -84.7L-189 -83.9L-191.3 -83.4L-194.7 -82.7L-209.5 -79.7L-239.1 -73.7L-268.7 -67.7L-283.6 -64.7L-287 -64L-289.2 -63.5L-294.3 -62.4L-300 -61L-306.3 -59.3L-313.3 -57.5L-320.9 -55.3L-329.2 -53L-338.1 -50.4L-347.6 -47.5L-357.7 -44.4L-368.5 -41.1L-380 -37.5L-392.1 -33.7L-394.9 -32.8L-396.9 -32.2L-400.7 -30.9L-431.5 -21.1L-493.1 -1.5"
      ],
      [
       "QF_UF",
       "log tseitin or",
-      "M-32.2 -2.8L56.5 26.2L100.9 40.7L106.4 42.5L109.2 43.4L110.4 43.8L113.8 45L119.7 47L124.6 48.8L128.4 50.3L131.1 51.5L132.8 52.5L133.2 52.9L133.3 53.1L133.7 54.2L135.7 59.4L139.8 69.8L143.8 80.2L145.8 85.5L146.2 86.5L146.3 86.7L146.8 87.1L148.6 88.2L151.7 89.6L156 91.3L161.5 93.3L168.3 95.6L172.1 96.9L172.6 97.1L173.6 97.4L177 98.5L183.8 100.8L238.1 118.8L346.9 154.9"
+      "M-6.6 -77.7L14.1 -28.6L35.2 21.9L56.7 73.8L78.7 127L123.3 235.6"
      ],
      [
       "QF_UFLIA",
       "log assume",
-      "M-155.6 -27L-135.3 -37L-130.2 -39.4L-129 -40.1L-128.1 -40.5L-126.9 -41L-121.7 -42.9L-116.3 -44L-114.9 -44.1L-114.5 -44.2L-114.5 -44.2L-113.9 -44.2L-112.4 -44.4L-106.3 -44.9L-81.8 -47.1L16 -55.6"
+      "M-74.1 -55.2L84.6 -29.1"
      ],
      [
       "QF_UFLIA",
       "log bound",
-      "M-185.8 16.7L-134.6 114.3L-121.8 138.7L-118.6 144.8L-117.8 146.3L-117.3 147.2L-116.8 148.2L-114.5 152.4L-110.3 160L-106.4 166.7L-102.9 172.5L-99.6 177.4L-98.1 179.4L-97.7 179.9L-97.7 180L-97.2 180.6L-96.1 182.1L-91.4 188.2L-72.6 212.7L2.4 310.6"
+      "M-137.5 -39.3L-156.2 -18.1L-160.9 -12.9L-162.1 -11.5L-162.5 -11L-162.7 -10.9L-163.2 -10.2L-165.1 -6.6L-166.8 -1.6L-167.2 -0.1L-167.2 0.3L-167.3 0.4L-167.3 0.7L-167.5 1.4L-168.3 4.5L-171.2 16.9L-182.9 66.4L-229.7 264.5"
      ],
      [
       "QF_UFLIA",
       "log cut",
-      "M-238.4 16L-515.2 167.8"
+      "M-160.1 -72.4L-503.4 -153.5"
      ],
      [
       "QF_UFLIA",
       "log euf",
-      "M-190.7 16.7L-181.4 46.7L-176.8 61.7L-171.8 78L-169.8 84.8L-168.3 90.3L-167.3 94.6L-166.7 97.6L-166.6 102.2L-166.6 107.3L-166.6 112.4L-166.6 115L-166.6 116.6L-166.7 119.2L-167 122.7L-167.4 127L-167.9 132.2L-168.5 138.2L-169.3 145.1L-170.2 152.9L-171.2 161.6L-172.4 171.1L-173.6 181.4L-175 192.7L-176.6 204.8L-176.8 206.4L-176.9 207.4L-177 208L-177.1 209.1L-178.2 218.1L-180.5 236"
+      "M-140.1 -39.3L-293.3 113.6"
      ],
      [
       "QF_UFLIA",
       "log euf cc",
-      "M-214.8 -29.3L-217.7 -33.3L-219.2 -35.3L-220.9 -37.9L-222.1 -40.4L-222.7 -42.8L-222.8 -43.3L-222.8 -43.6L-222.8 -44.9L-222.8 -51.2L-222.8 -63.7L-222.8 -76.2L-222.8 -82.4L-222.8 -83.8L-222.7 -84.6L-222.6 -86.5L-222.1 -90.9L-221.1 -96.5L-219.7 -103L-217.9 -110.6L-215.7 -119.3L-214.4 -124.1L-213.4 -127.6L-209.8 -140.6L-202.7 -166.5"
+      "M-105.6 -85.3L-46.8 -203.6"
      ],
      [
       "QF_UFLIA",
       "log euf comm",
-      "M-214.8 -29.3L-218.2 -33.9L-218.6 -34.5L-219.4 -35.7L-220.9 -38.5L-223 -45.5L-223.7 -49.6L-223.7 -50.2L-223.8 -51.4L-224.1 -54.2L-224.6 -59.8L-226.8 -82.3L-227.9 -93.5L-228.4 -99.1L-228.5 -100.5L-228.6 -101.2L-228.7 -102.4L-229.4 -109L-230.5 -121.2L-231.5 -132.4L-232.3 -142.5L-233 -151.4L-233.6 -159.3L-234.1 -166.1L-234.3 -171.8L-234.5 -176.4L-234.5 -178.3L-234.5 -179.1L-234.5 -180.4L-234.5 -183L-234.5 -188.2L-234.5 -190.6L-233.8 -193.1L-231.8 -196.7L-228.7 -201.5L-224.3 -207.5L-221.7 -211L-218.5 -215.1L-193.5 -247.8"
+      "M-98.5 -85.3L-49.5 -145.8L-37.3 -160.9L-34.2 -164.7L-31.5 -168L-26.7 -174.1L-18.3 -184.8L-11.5 -193.9L-6.4 -201.2L-2.8 -206.9L-1.7 -209L-1.4 -209.5L-1 -210.6L0.2 -213.3L5 -224L24.1 -266.9"
      ],
      [
       "QF_UFLIA",
       "log farkas",
-      "M-198.6 16.7L-201.3 98.2"
+      "M-98 -39.3L-86.3 -25.3L-80.5 -18.3L-78 -15.2L-76.1 -12.7L-73.3 -8.2L-72 -4.7L-71.9 -3.9L-71.9 -2.7L-71.9 1.5L-71.9 9.9L-71.9 18.2L-71.9 22.4L-71.9 23.6L-71.9 25.5L-72.1 30.4L-72.5 36.4L-73 43.6L-73.6 52.1L-74.5 61.7L-75.5 72.6L-76.6 84.6L-78 97.9L-79.5 112.4L-81.1 128.1L-82.9 145L-84.9 163.2L-85.2 165.5L-85.3 166.7L-85.3 167L-85.4 167.2L-85.4 167.7L-85.8 171.5L-86.7 179.2"
      ],
      [
       "QF_UFLIA",
       "log implied-eq",
-      "M-236.3 -29.3L-492.6 -182.5"
+      "M-139.4 -85.3L-290.2 -240.4"
      ],
      [
       "QF_UFLIA",
       "log rup",
-      "M-155.6 -27L-144.4 -32.5L-141.6 -33.9L-140.9 -34.2L-139.4 -34.9L-136 -36.6L-122.4 -42.2L-109.5 -46.3L-106.3 -47.1L-105.6 -47.3L-104.9 -47.4L-103.8 -47.7L-99.2 -48.7L-80.9 -52.9L-7.6 -69.6L-0.5 -71.1L6 -72.3L11.8 -73.2L16.9 -73.8L21.3 -74.1L23.6 -74.1L26.5 -74.1L37.9 -74.1L49.4 -74.1L52.3 -74.1L55.8 -74.1L63.6 -74L78.6 -73.3L93.1 -72"
+      "M-74.1 -62.3L70.3 -62.2"
      ],
      [
       "QF_UFLIA",
       "log tseitin and",
-      "M-176.8 16.7L-61.7 142.3"
+      "M-160.1 -56.4L-208.9 -49.7"
      ],
      [
       "QF_UFLIA",
       "log tseitin ite-term",
-      "M-240.8 0.8L-495.9 43.1"
+      "M-160.1 -61.4L-259.6 -59.5L-284.5 -59L-290.7 -58.9L-292.2 -58.9L-293.1 -58.8L-294.1 -58.8L-298 -58.7L-305.3 -58.3L-312 -57.6L-317.9 -56.7L-323.2 -55.5L-325.5 -54.9L-326.1 -54.7L-326.2 -54.7L-326.9 -54.4L-328.9 -53.8L-336.7 -51.3L-368 -41.4L-493.1 -1.5"
      ],
      [
       "QF_UFLRA",
       "log assume",
-      "M175 -35.7L78.8 -52.8"
+      "M198.7 24.6L136.4 -11.9"
      ],
      [
       "QF_UFLRA",
       "log bound",
-      "M192.2 -5.1L167.8 16.6L155.7 27.5L154.1 28.8L153 29.8L152.1 30.6L150.5 32.2L148 35.1L146.6 37.4L146.4 37.9L146.4 38.2L146 40.1L143.9 49.8L139.9 69.1L135.9 88.3L133.9 98L133.4 100L133.3 100.4L133 101.4L131.7 104.4L129.8 108.5L127.1 113.8L123.6 120.3L119.4 128L117.1 132.3L116.8 132.9L116.2 133.9L114.3 137.3L110.4 144.3L79.7 199.7L18.2 310.6"
+      "M194.7 60.6L158.1 71.8L139.8 77.3L137.5 78L136.4 78.4L135.9 78.5L134.3 79L131.4 80.1L125.8 82.6L120.5 85.6L119.3 86.4L118.6 86.8L118.2 87.2L116.6 88.3L113.4 90.5L87.9 108.4L36.7 144.2L-14.4 180L-39.9 197.8L-43.1 200.1L-44.7 201.2L-45.2 201.5L-45.8 201.9L-47.1 202.8L-53.4 206.4L-61.3 210L-65.8 211.9L-68.2 212.9L-69.2 213.3L-71.9 214.3L-77.3 216.4L-120.2 233L-206.2 266.3"
      ],
      [
       "QF_UFLRA",
       "log euf",
-      "M175.1 -9.1L81.9 32.1L70.2 37.3L68.8 37.9L67.9 38.3L66.3 39L63.3 40.4L57.7 42.9L52.8 45.2L48.6 47.2L45 49L42.1 50.6L39.8 51.9L38.2 53L37.3 53.8L37.2 54L36.7 54.6L35.7 56.2L33.6 59.3L25.3 71.6L21.2 77.8L19.1 80.9L18.2 82.3L17.8 82.8L15.6 84.8L12.3 87.1L7.8 89.6L2.2 92.2L0.6 92.9L-0.2 93.3L-1.6 93.9L-4.4 95.1L-15.6 99.9L-37.9 109.5L-82.6 128.8L-93.8 133.7L-99.4 136.1L-101.8 137.1L-102 137.2L-103.6 138.2L-107.1 141.5L-109 143.9L-109.5 144.5L-109.7 144.9L-109.9 145.2L-110.8 146.4L-117.8 156.4L-173.6 236"
+      "M194.7 50.5L50.5 60.4L14.5 62.8L5.5 63.5L3.2 63.6L1.7 63.7L-0.4 63.9L-8.7 64.5L-24.1 65.8L-37.7 67.3L-49.5 68.8L-59.7 70.5L-64.1 71.4L-65.1 71.6L-65.3 71.7L-66.3 71.9L-68.9 72.5L-79.2 74.8L-120.5 84.1L-285.7 121.2"
      ],
      [
       "QF_UFLRA",
       "log euf cc",
-      "M184.9 -51.1L160.1 -68.4L147.6 -77L144.9 -78.9L143.4 -79.9L140.4 -81.7L133.9 -84.8L126.8 -87.2L124.9 -87.7L123.9 -88L123.4 -88.1L121.7 -88.5L118.3 -89.3L91.3 -95.9L37.4 -109L-16.5 -122.1L-43.5 -128.7L-46.9 -129.5L-48.6 -129.9L-49.6 -130.2L-52.8 -131L-59.4 -132.6L-85.3 -139.7L-110.9 -147.6L-123.6 -151.8L-129.9 -154L-131.3 -154.5L-132 -154.8L-133.5 -155.3L-145.5 -159.5L-169.5 -168"
+      "M214.9 24.5L190.6 0L184.5 -6.1L183 -7.7L182.6 -8.1L182.2 -8.5L181.4 -9.3L178.2 -12.5L165.6 -25.1L153.5 -37.2L141.8 -48.7L130.7 -59.6L119.9 -70L109.7 -79.9L99.9 -89.1L90.5 -97.9L81.7 -106.1L73.3 -113.7L69 -117.5L64.4 -121.6L46.1 -138L-27.4 -203.6"
      ],
      [
       "QF_UFLRA",
       "log farkas",
-      "M175 -19.2L-1.9 17.4L-46.1 26.5L-57.1 28.8L-59.9 29.4L-60.9 29.6L-61.1 29.6L-61.9 29.8L-64.9 30.5L-70.3 31.7L-74.7 32.8L-78.2 33.9L-80.6 34.8L-81.5 35.3L-81.7 35.4L-82.2 35.7L-83.3 36.4L-88.1 39.4L-106.9 51.1L-182.4 98.2"
+      "M194.7 60.6L154.5 72.9L144.4 75.9L141.9 76.7L140.1 77.2L137.4 78.1L126.5 82.1L115.8 86.9L113.2 88.2L112.5 88.5L112.3 88.6L111.6 89L109.5 90.1L101.2 94.3L68.1 111.3L-64.6 179.2"
      ],
      [
       "QF_UFLRA",
       "log implied-eq",
-      "M175 -31.1L84.6 -37.5L39.4 -40.8L33.7 -41.2L30.9 -41.4L29.8 -41.4L27 -41.6L22 -42.1L13.8 -43.1L7.8 -44.4L6.7 -44.7L6.2 -44.9L5.8 -45L4.8 -45.4L2.6 -46.1L-14.4 -52.3L-48.5 -64.5L-82.6 -76.8L-99.7 -82.9L-101.8 -83.7L-103.5 -84.3L-105.8 -85.1L-111.5 -86.9L-118.5 -89.1L-127 -91.6L-136.9 -94.5L-148.2 -97.7L-160.9 -101.3L-175.1 -105.2L-190.6 -109.4L-207.6 -114L-225.9 -118.9L-245.7 -124.2L-266.9 -129.8L-272.1 -131.1L-275.9 -132.2L-283.6 -134.2L-345.3 -150.4L-468.7 -182.9"
+      "M214.9 24.5L161.7 -29.1L135.1 -56L131.8 -59.3L130.1 -61L129.3 -61.9L126.8 -64.3L122.3 -68.8L118.3 -72.6L114.8 -75.7L111.9 -78.2L109.5 -80.1L108.5 -80.8L108 -81.1L107.1 -81.6L105.8 -82.4L95.3 -88.7L74.3 -101.2L53.2 -113.8L42.7 -120.1L40.5 -121.4L39.5 -122L36.9 -123.2L33.5 -124.8L29.2 -126.7L24 -128.9L17.9 -131.4L11 -134.2L3.1 -137.3L-5.6 -140.7L-15.1 -144.4L-25.6 -148.4L-36.9 -152.7L-49.1 -157.3L-52.5 -158.6L-56.8 -160.2L-65.3 -163.4L-133.6 -189.1L-270 -240.4"
      ],
      [
       "QF_UFLRA",
       "log rup",
-      "M175 -44.9L132.4 -61.6"
+      "M214.9 24.5L177.8 -12.8L168.5 -22.2L166.2 -24.5L165.2 -25.5L164.5 -26.2L162 -28.7L157.4 -33L153.4 -36.5L150.1 -39.1L147.5 -40.8L146.4 -41.4L145.5 -41.7L143.8 -42.3L137 -44.9L109.7 -54.9"
      ],
      [
       "QF_UFLRA",
       "log tseitin and",
-      "M175.1 -9.1L108.5 20.4L75.2 35.1L71 36.9L69 37.8L67.6 38.4L63.3 40.4L55.5 43.9L49.2 46.9L44.1 49.5L40.4 51.5L38.1 53.1L37.4 53.7L37.2 53.9L36.6 54.7L34 58.6L28.9 66.3L23.7 74.1L21.1 77.9L18.9 81L15.7 84.9L11.3 89.8L5.8 95.9L-0.9 103L-8.8 111.2L-13.1 115.8L-14.2 116.8L-14.6 117.3L-15.6 118.3L-23.4 126.3L-39 142.3"
+      "M194.7 39.1L174.8 35.1L169.8 34.1L168.6 33.9L168.3 33.8L168.2 33.8L167.6 33.7L166 33.4L159.5 32.1L134.1 27.1L109.4 22.3L85.4 17.7L62.2 13.3L39.8 9.1L18.1 5.1L-2.9 1.3L-23 -2.3L-42.5 -5.7L-61.2 -9L-65.7 -9.7L-69.4 -10.4L-76.1 -11.5L-102.7 -16L-209.2 -34.1"
      ],
      [
       "QF_UFLRA",
       "log tseitin or",
-      "M237.4 -5.1L372.9 154.9"
+      "M233 70.5L224.6 111.6L222.5 121.8L222 124.4L221.7 125.4L221.6 125.9L221.2 127.6L219 134L216 139.4L215.1 140.6L214.9 140.9L214.5 141.4L213.6 142.5L210 146.9L195.6 164.7L138 235.6"
      ]
     ]
    }
@@ -5885,9 +6126,9 @@
       ],
       [
        "vlsat3_b03.smt2",
-       "timeout",
+       "unsupported",
        null,
-       "skipped: the proof-free run timed out within the same limit"
+       "enumeration datatypes are certified through the clause log only"
       ],
       [
        "vlsat3_b14.smt2",
@@ -5942,7 +6183,7 @@
        "10.700.graph.smt2",
        "timeout",
        null,
-       "native certificate production timed out"
+       "skipped: the proof-free run timed out within the same limit"
       ],
       [
        "13.400.graph.smt2",
@@ -6092,22 +6333,22 @@
     },
     "QF_LIA": {
      "total": 25,
-     "verified": 11,
+     "verified": 14,
      "rules": {
-      "and-elim": 6,
-      "asserted": 11,
-      "commutativity": 3,
+      "and-elim": 9,
+      "asserted": 14,
+      "commutativity": 5,
       "def-axiom": 1,
-      "hypothesis": 1,
-      "lemma": 1,
-      "monotonicity": 11,
-      "mp": 11,
+      "hypothesis": 3,
+      "lemma": 3,
+      "monotonicity": 14,
+      "mp": 14,
       "not-or-elim": 1,
-      "rewrite": 11,
-      "symm": 3,
-      "th-lemma": 8,
-      "trans": 11,
-      "unit-resolution": 4
+      "rewrite": 14,
+      "symm": 5,
+      "th-lemma": 11,
+      "trans": 14,
+      "unit-resolution": 6
      },
      "benchmarks": [
       [
@@ -6176,9 +6417,20 @@
       ],
       [
        "RF-00.smt2",
-       "timeout",
-       null,
-       "Lean checking timed out"
+       "lean-verified",
+       {
+        "and-elim": 3,
+        "asserted": 146,
+        "commutativity": 73,
+        "monotonicity": 10,
+        "mp": 147,
+        "rewrite": 84,
+        "symm": 73,
+        "th-lemma": 223,
+        "trans": 9,
+        "unit-resolution": 74
+       },
+       ""
       ],
       [
        "RF-07.smt2",
@@ -6230,9 +6482,19 @@
       ],
       [
        "cut_lemma_03_012.smt2",
-       "timeout",
-       null,
-       "Lean checking timed out"
+       "lean-verified",
+       {
+        "and-elim": 21,
+        "asserted": 1,
+        "hypothesis": 3,
+        "lemma": 3,
+        "monotonicity": 186,
+        "mp": 1,
+        "rewrite": 210,
+        "th-lemma": 63,
+        "trans": 166
+       },
+       ""
       ],
       [
        "ex11200_2600_100.smt2",
@@ -6314,9 +6576,22 @@
       ],
       [
        "ring_2exp4_5vars_0ite_unsat.smt2",
-       "timeout",
-       null,
-       "Lean checking timed out"
+       "lean-verified",
+       {
+        "and-elim": 5,
+        "asserted": 1,
+        "commutativity": 1,
+        "hypothesis": 1,
+        "lemma": 1,
+        "monotonicity": 216,
+        "mp": 2,
+        "rewrite": 251,
+        "symm": 1,
+        "th-lemma": 13,
+        "trans": 176,
+        "unit-resolution": 2
+       },
+       ""
       ],
       [
        "ring_2exp4_5vars_3ite_unsat.smt2",
@@ -6358,17 +6633,20 @@
     },
     "QF_LRA": {
      "total": 25,
-     "verified": 3,
+     "verified": 5,
      "rules": {
-      "and-elim": 3,
-      "asserted": 3,
-      "monotonicity": 3,
-      "mp": 3,
+      "and-elim": 5,
+      "asserted": 5,
+      "def-axiom": 1,
+      "hypothesis": 1,
+      "lemma": 1,
+      "monotonicity": 5,
+      "mp": 5,
       "not-or-elim": 2,
-      "rewrite": 3,
-      "th-lemma": 2,
-      "trans": 3,
-      "unit-resolution": 3
+      "rewrite": 5,
+      "th-lemma": 4,
+      "trans": 5,
+      "unit-resolution": 4
      },
      "benchmarks": [
       [
@@ -6423,7 +6701,7 @@
        "_standard_copyInit_ground.i_3_2_2.bpl_7.smt2",
        "timeout",
        null,
-       "native certificate production timed out"
+       "skipped: the proof-free run timed out within the same limit"
       ],
       [
        "_standard_init5_ground.i_3_2_2.bpl_7.smt2",
@@ -6460,15 +6738,23 @@
       ],
       [
        "clocksynchro_8clocks.worst_case_skew.base.smt2",
-       "timeout",
-       null,
-       "Lean checking timed out"
+       "lean-verified",
+       {
+        "and-elim": 6,
+        "asserted": 1,
+        "monotonicity": 76,
+        "mp": 1,
+        "rewrite": 99,
+        "th-lemma": 1,
+        "trans": 80
+       },
+       ""
       ],
       [
        "clocksynchro_9clocks.main_invar.induct.smt2",
        "timeout",
        null,
-       "native certificate production timed out"
+       "skipped: the proof-free run timed out within the same limit"
       ],
       [
        "current_frame.base.smt2",
@@ -6507,7 +6793,7 @@
        "simple_startup_11nodes.synchro.base.smt2",
        "timeout",
        null,
-       "Lean checking timed out"
+       "native certificate production timed out"
       ],
       [
        "simple_startup_15nodes.synchro.base.smt2",
@@ -6525,7 +6811,7 @@
        "uart-28.base.cvc.smt2",
        "timeout",
        null,
-       "native certificate production timed out"
+       "skipped: the proof-free run timed out within the same limit"
       ],
       [
        "water_tank-node4029.smt2",
@@ -6545,28 +6831,41 @@
       ],
       [
        "windowreal-safe-2.smt2",
-       "timeout",
-       null,
-       "Lean checking timed out"
+       "lean-verified",
+       {
+        "and-elim": 5,
+        "asserted": 1,
+        "def-axiom": 40,
+        "hypothesis": 8,
+        "lemma": 5,
+        "monotonicity": 409,
+        "mp": 7,
+        "rewrite": 482,
+        "th-lemma": 3,
+        "trans": 388,
+        "unit-resolution": 71
+       },
+       ""
       ]
      ]
     },
     "QF_NIA": {
      "total": 25,
-     "verified": 3,
+     "verified": 4,
      "rules": {
-      "and-elim": 3,
-      "asserted": 3,
-      "def-axiom": 3,
-      "hypothesis": 3,
-      "lemma": 3,
-      "monotonicity": 3,
-      "mp": 3,
-      "rewrite": 3,
-      "symm": 3,
-      "th-lemma": 3,
-      "trans": 3,
-      "unit-resolution": 3
+      "and-elim": 4,
+      "asserted": 4,
+      "commutativity": 1,
+      "def-axiom": 4,
+      "hypothesis": 4,
+      "lemma": 4,
+      "monotonicity": 4,
+      "mp": 4,
+      "rewrite": 4,
+      "symm": 4,
+      "th-lemma": 4,
+      "trans": 4,
+      "unit-resolution": 4
      },
      "benchmarks": [
       [
@@ -6601,9 +6900,23 @@
       ],
       [
        "PodelskiRybalchenko-LICS2004-Fig2-TACAS2011-Fig3-iter4.smt2",
-       "timeout",
-       null,
-       "Lean checking timed out"
+       "lean-verified",
+       {
+        "and-elim": 17,
+        "asserted": 1,
+        "commutativity": 3,
+        "def-axiom": 3,
+        "hypothesis": 1,
+        "lemma": 1,
+        "monotonicity": 146,
+        "mp": 7,
+        "rewrite": 170,
+        "symm": 1,
+        "th-lemma": 6,
+        "trans": 117,
+        "unit-resolution": 12
+       },
+       ""
       ],
       [
        "STC_0473.smt2",
@@ -6919,21 +7232,21 @@
     },
     "QF_UF": {
      "total": 25,
-     "verified": 2,
+     "verified": 5,
      "rules": {
-      "and-elim": 1,
-      "asserted": 2,
-      "commutativity": 1,
-      "def-axiom": 2,
-      "hypothesis": 1,
-      "lemma": 1,
-      "monotonicity": 2,
-      "mp": 2,
-      "rewrite": 2,
-      "symm": 1,
-      "trans": 2,
-      "trans*": 1,
-      "unit-resolution": 2
+      "and-elim": 2,
+      "asserted": 5,
+      "commutativity": 3,
+      "def-axiom": 5,
+      "hypothesis": 3,
+      "lemma": 3,
+      "monotonicity": 5,
+      "mp": 5,
+      "rewrite": 5,
+      "symm": 3,
+      "trans": 5,
+      "trans*": 3,
+      "unit-resolution": 5
      },
      "benchmarks": [
       [
@@ -6944,21 +7257,42 @@
       ],
       [
        "QF_UF_cambridge.3.prop1_ab_reg_max.smt2",
-       "timeout",
-       null,
-       "Lean checking timed out"
+       "lean-verified",
+       {
+        "asserted": 90,
+        "def-axiom": 139,
+        "monotonicity": 37,
+        "mp": 135,
+        "rewrite": 209,
+        "trans": 123,
+        "unit-resolution": 142
+       },
+       ""
       ],
       [
        "QF_UF_resistance.2.prop3_ab_cti_max.smt2",
-       "timeout",
-       null,
-       "Lean checking timed out"
+       "lean-verified",
+       {
+        "asserted": 151,
+        "commutativity": 3,
+        "def-axiom": 229,
+        "hypothesis": 2,
+        "lemma": 2,
+        "monotonicity": 78,
+        "mp": 187,
+        "rewrite": 307,
+        "symm": 14,
+        "trans": 188,
+        "trans*": 8,
+        "unit-resolution": 250
+       },
+       ""
       ],
       [
        "QF_UF_sokoban.3.prop1_ab_br_max.smt2",
        "timeout",
        null,
-       "Lean checking timed out"
+       "native certificate production timed out"
       ],
       [
        "QF_UF_train-gate.6.prop1_ab_reg_max.smt2",
@@ -7008,7 +7342,7 @@
        "gensys_icl1228.smt2",
        "timeout",
        null,
-       "Lean checking timed out"
+       "native certificate production timed out"
       ],
       [
        "gensys_icl388.smt2",
@@ -7070,7 +7404,7 @@
        "iso_brn043.smt2",
        "timeout",
        null,
-       "native certificate production timed out"
+       "Lean checking timed out"
       ],
       [
        "iso_brn085.smt2",
@@ -7086,9 +7420,23 @@
       ],
       [
        "iso_icl458.smt2",
-       "timeout",
-       null,
-       "Lean checking timed out"
+       "lean-verified",
+       {
+        "and-elim": 138,
+        "asserted": 14,
+        "commutativity": 59,
+        "def-axiom": 31,
+        "hypothesis": 44,
+        "lemma": 24,
+        "monotonicity": 880,
+        "mp": 231,
+        "rewrite": 560,
+        "symm": 204,
+        "trans": 458,
+        "trans*": 135,
+        "unit-resolution": 226
+       },
+       ""
       ],
       [
        "iso_icl478.smt2",
@@ -7328,9 +7676,9 @@
       ],
       [
        "vlsat3_e19.smt2",
-       "timeout",
+       "unsupported",
        null,
-       "skipped: the proof-free run timed out within the same limit"
+       "enumeration datatypes are certified through the clause log only"
       ],
       [
        "vlsat3_e21.smt2",
@@ -7426,23 +7774,23 @@
     },
     "QF_UFLIA": {
      "total": 25,
-     "verified": 11,
+     "verified": 16,
      "rules": {
-      "and-elim": 2,
-      "asserted": 11,
-      "commutativity": 1,
-      "def-axiom": 1,
-      "hypothesis": 2,
-      "lemma": 2,
-      "monotonicity": 11,
-      "mp": 11,
-      "not-or-elim": 2,
-      "rewrite": 11,
-      "symm": 1,
-      "th-lemma": 4,
-      "trans": 11,
-      "trans*": 2,
-      "unit-resolution": 5
+      "and-elim": 7,
+      "asserted": 16,
+      "commutativity": 6,
+      "def-axiom": 6,
+      "hypothesis": 7,
+      "lemma": 7,
+      "monotonicity": 16,
+      "mp": 16,
+      "not-or-elim": 3,
+      "rewrite": 16,
+      "symm": 6,
+      "th-lemma": 9,
+      "trans": 16,
+      "trans*": 7,
+      "unit-resolution": 10
      },
      "benchmarks": [
       [
@@ -7455,7 +7803,7 @@
        "hard17.smt2",
        "timeout",
        null,
-       "Lean checking timed out"
+       "native certificate production timed out"
       ],
       [
        "hard20.smt2",
@@ -7465,9 +7813,24 @@
       ],
       [
        "hard5.smt2",
-       "timeout",
-       null,
-       "Lean checking timed out"
+       "lean-verified",
+       {
+        "and-elim": 51,
+        "asserted": 1,
+        "commutativity": 7,
+        "def-axiom": 14,
+        "hypothesis": 106,
+        "lemma": 128,
+        "monotonicity": 267,
+        "mp": 18,
+        "rewrite": 51,
+        "symm": 196,
+        "th-lemma": 557,
+        "trans": 56,
+        "trans*": 251,
+        "unit-resolution": 839
+       },
+       ""
       ],
       [
        "hash_uns_03_04.smt2",
@@ -7615,21 +7978,66 @@
       ],
       [
        "xs-07-10-2-4-5-3.smt2",
-       "timeout",
-       null,
-       "Lean checking timed out"
+       "lean-verified",
+       {
+        "and-elim": 18,
+        "asserted": 1,
+        "commutativity": 20,
+        "def-axiom": 31,
+        "hypothesis": 45,
+        "lemma": 38,
+        "monotonicity": 149,
+        "mp": 76,
+        "rewrite": 104,
+        "symm": 97,
+        "th-lemma": 362,
+        "trans": 65,
+        "trans*": 16,
+        "unit-resolution": 278
+       },
+       ""
       ],
       [
        "xs-08-15-4-2-1-4.smt2",
-       "timeout",
-       null,
-       "Lean checking timed out"
+       "lean-verified",
+       {
+        "and-elim": 20,
+        "asserted": 1,
+        "commutativity": 24,
+        "def-axiom": 40,
+        "hypothesis": 75,
+        "lemma": 67,
+        "monotonicity": 159,
+        "mp": 142,
+        "rewrite": 116,
+        "symm": 84,
+        "th-lemma": 280,
+        "trans": 75,
+        "trans*": 39,
+        "unit-resolution": 547
+       },
+       ""
       ],
       [
        "xs-08-20-3-2-4-5.smt2",
-       "timeout",
-       null,
-       "Lean checking timed out"
+       "lean-verified",
+       {
+        "and-elim": 20,
+        "asserted": 1,
+        "commutativity": 31,
+        "def-axiom": 40,
+        "hypothesis": 82,
+        "lemma": 75,
+        "monotonicity": 209,
+        "mp": 118,
+        "rewrite": 116,
+        "symm": 144,
+        "th-lemma": 198,
+        "trans": 95,
+        "trans*": 58,
+        "unit-resolution": 742
+       },
+       ""
       ],
       [
        "xs-10-18-2-2-5-3.smt2",
@@ -7673,9 +8081,25 @@
       ],
       [
        "xs_6_11.smt2",
-       "timeout",
-       null,
-       "Lean checking timed out"
+       "lean-verified",
+       {
+        "and-elim": 23,
+        "asserted": 1,
+        "commutativity": 14,
+        "def-axiom": 12,
+        "hypothesis": 47,
+        "lemma": 41,
+        "monotonicity": 168,
+        "mp": 68,
+        "not-or-elim": 1,
+        "rewrite": 165,
+        "symm": 85,
+        "th-lemma": 278,
+        "trans": 103,
+        "trans*": 15,
+        "unit-resolution": 273
+       },
+       ""
       ],
       [
        "xs_8_18.smt2",
@@ -7687,22 +8111,22 @@
     },
     "QF_UFLRA": {
      "total": 25,
-     "verified": 3,
+     "verified": 4,
      "rules": {
-      "and-elim": 1,
-      "asserted": 3,
-      "commutativity": 1,
+      "and-elim": 2,
+      "asserted": 4,
+      "commutativity": 2,
       "def-axiom": 1,
-      "hypothesis": 1,
-      "lemma": 1,
-      "monotonicity": 1,
-      "mp": 1,
-      "rewrite": 1,
-      "symm": 1,
-      "th-lemma": 1,
-      "trans": 1,
+      "hypothesis": 2,
+      "lemma": 2,
+      "monotonicity": 2,
+      "mp": 2,
+      "rewrite": 2,
+      "symm": 2,
+      "th-lemma": 2,
+      "trans": 2,
       "trans*": 1,
-      "unit-resolution": 1
+      "unit-resolution": 2
      },
      "benchmarks": [
       [
@@ -7734,9 +8158,22 @@
       ],
       [
        "pb_real_10_0200_10_27.smt2",
-       "timeout",
-       null,
-       "Lean checking timed out"
+       "lean-verified",
+       {
+        "and-elim": 77,
+        "asserted": 1,
+        "commutativity": 2,
+        "hypothesis": 24,
+        "lemma": 22,
+        "monotonicity": 517,
+        "mp": 57,
+        "rewrite": 497,
+        "symm": 2,
+        "th-lemma": 19,
+        "trans": 405,
+        "unit-resolution": 232
+       },
+       ""
       ],
       [
        "pb_real_20_0400_10_12.smt2",
@@ -8124,9 +8561,9 @@
       ],
       [
        "x2015_09_10_16_54_02_380_1100754.smt_in.smt2",
-       "unsupported",
+       "timeout",
        null,
-       "only quantifier-free expressions are supported"
+       "skipped: the proof-free run timed out within the same limit"
       ],
       [
        "x2015_09_10_16_55_09_268_1386388.smt_in.smt2",
@@ -8575,529 +9012,549 @@
    "layout": {
     "nodes": {
      "QF_AUFLIA": [
-      -205.4,
-      90.1
+      157.6,
+      77.9
      ],
      "QF_LIA": [
-      -224.2,
-      20.1
+      271,
+      -41.3
      ],
      "QF_LRA": [
-      -220.9,
-      -52.5
+      259,
+      20.5
      ],
      "QF_NIA": [
-      92.1,
-      -84.3
+      -83.6,
+      87.7
      ],
      "QF_UF": [
-      164.1,
-      27.6
+      -114.4,
+      -71.2
      ],
      "QF_UFLIA": [
-      -25.8,
-      147.7
+      -6.2,
+      -116
      ],
      "QF_UFLRA": [
-      227.8,
-      122.5
+      -218.5,
+      -64.6
      ],
      "and-elim": [
-      -143.8,
-      -168.9
+      118,
+      169.5
      ],
      "asserted": [
-      48.7,
-      75.4
+      -19.3,
+      -10
      ],
      "commutativity": [
-      48.2,
-      324.2
+      -246.1,
+      -230.6
      ],
      "def-axiom": [
-      304.4,
-      -12.3
+      -308.6,
+      -8.1
      ],
      "hypothesis": [
-      250,
-      -167
+      -246.5,
+      156.1
      ],
      "lemma": [
-      310.3,
-      -97.5
+      -142,
+      200.8
      ],
      "monotonicity": [
-      -60,
-      62.5
+      89.7,
+      -46.6
      ],
      "mp": [
-      -88.7,
-      -23.5
+      59.2,
+      -7
      ],
      "not-or-elim": [
-      -540,
-      -5.1
+      611.8,
+      -127.1
      ],
      "rewrite": [
-      -89.3,
-      24.2
+      32,
+      43.4
      ],
      "symm": [
-      132.9,
-      -210.1
+      -310.3,
+      89.6
      ],
      "th-lemma": [
-      -50.6,
-      -188.5
+      23.9,
+      191
      ],
      "trans": [
-      -11.8,
-      0.6
+      114.1,
+      -85.3
      ],
      "trans*": [
-      402.2,
-      229.7
+      -81.7,
+      -317.3
      ],
      "unit-resolution": [
-      -32.6,
-      -107.3
+      -166.7,
+      33.2
      ]
     },
     "edges": [
      [
       "QF_AUFLIA",
       "and-elim",
-      "M-190.6 67.1L-184.2 57.2L-180.9 52L-179.4 48.4L-177.9 44.1L-176.6 39.1L-175.4 33.3L-174.9 30.1L-174.7 29.3L-174.7 29.1L-174.6 28.3L-174.2 26.1L-172.9 17.4L-167.4 -17.4L-145.7 -156.9"
+      "M147.6 100.9L123.2 157.5"
      ],
      [
       "QF_AUFLIA",
       "asserted",
-      "M-162.4 87.6L9.5 77.7"
+      "M118.3 55.1L106.8 48.5L96 42.4L85.9 36.9L76.5 31.9L67.8 27.4L59.8 23.5L52.5 20.1L46 17.2L9.4 2"
      ],
      [
       "QF_AUFLIA",
       "commutativity",
-      "M-180.5 113.1L35.2 312.2"
+      "M118.6 55L71 27.1L59.1 20.1L56.2 18.4L54.9 17.7L54.2 17.3L51.5 15.6L46.9 12.8L43.3 10.4L40.7 8.5L39.1 7.1L38.7 6.6L38.4 6L37.8 4.6L35.2 -0.8L25.2 -22.3L23 -25.4L18.6 -29.5L15.7 -32L14.9 -32.6L13.5 -33.8L10 -36.5L-3.7 -47.3L-17.5 -58.2L-20.9 -60.9L-21.7 -61.6L-22.4 -62.1L-23.4 -62.9L-27.9 -66.5L-33 -70.4L-38.6 -74.7L-44.7 -79.4L-51.4 -84.5L-58.5 -90L-66.2 -95.9L-74.5 -102.1L-83.3 -108.8L-92.6 -115.8L-102.4 -123.2L-112.8 -131L-123.7 -139.2L-135.1 -147.8L-147 -156.7L-159.5 -166.1L-172.5 -175.8L-186.1 -185.9L-200.2 -196.4L-214.8 -207.3L-229.9 -218.6"
      ],
      [
       "QF_AUFLIA",
       "monotonicity",
-      "M-162.4 81.9L-113.7 72.7"
+      "M145 54.9L96.3 -34.6"
      ],
      [
       "QF_AUFLIA",
       "mp",
-      "M-183.7 67.1L-167.8 50.3L-163.9 46.1L-162.9 45.1L-162.6 44.8L-162 44.2L-160.4 42.5L-154.4 36.1L-148.8 30.3L-143.6 24.9L-138.9 20.1L-134.7 15.8L-130.8 12L-127.5 8.7L-124.6 5.9L-122.1 3.6L-118.4 0.5L-115.2 -2.1L-102.4 -12.4"
+      "M130.9 54.9L72.4 4.4"
      ],
      [
       "QF_AUFLIA",
       "rewrite",
-      "M-165.5 67.4L-110.4 36.2"
+      "M114.6 66.1L66.7 52.9"
      ],
      [
       "QF_AUFLIA",
       "symm",
-      "M-183.7 67.1L-159.7 41.7L-147.6 29L-141.6 22.6L-139.6 20.5L-137.9 18.7L-132 13L-127.2 9.2L-123.7 7.2L-123.2 7.1L-121.6 6.6L-118.3 5.7L-111.7 3.9L-85.3 -3.3L-78.7 -5.1L-77 -5.6L-76.1 -5.9L-75.1 -6.2L-70.2 -8.4L-64.4 -12L-57.6 -16.8L-56.7 -17.5L-56.3 -17.9L-55.4 -18.6L-50.2 -22.6L-39.9 -30.8L-19.1 -47.1L1.7 -63.4L12 -71.5L17.2 -75.6L20.2 -77.9L25.1 -81.9L29.2 -85.3L32.7 -88.3L35.4 -90.8L37.3 -92.8L38.6 -94.4L39.8 -97.1L42.2 -103L43.4 -106L44.1 -107.2L45.3 -108.9L47 -111.1L49.1 -113.8L51.7 -117L54.7 -120.7L58.2 -124.8L62.1 -129.5L66.6 -134.7L71.4 -140.3L76.8 -146.4L82.6 -153L88.8 -160.2L92.1 -163.9L93.8 -165.8L94.4 -166.5L98.4 -171L106.4 -180L122.3 -198.1"
+      "M114.6 86L43.9 99.3L8.6 105.9L4.2 106.7L0.3 107.5L-5.4 108.5L-15.8 110.4L-24.9 111.9L-32.4 113.1L-38.6 113.9L-43.3 114.3L-45.2 114.4L-45.9 114.5L-48.2 114.5L-58.6 114.5L-79.5 114.4L-100.4 114.4L-110.9 114.4L-113.3 114.4L-114.7 114.4L-118.1 114.3L-122 114.1L-126.6 113.7L-131.8 113.3L-137.6 112.7L-144 112L-150.9 111.2L-158.5 110.3L-166.7 109.3L-175.5 108.1L-184.9 106.9L-194.9 105.5L-197.3 105.2L-199.1 105L-202.6 104.5L-230.6 100.6L-286.7 92.9"
      ],
      [
       "QF_AUFLIA",
       "th-lemma",
-      "M-190.6 67.1L-187.6 62.4L-186.1 60.1L-185.5 59.2L-184.2 57.1L-181.4 52.4L-178.6 47.1L-175.6 41.3L-172.4 34.8L-169.1 27.7L-167.4 24L-166.6 22L-166.3 21.4L-165.7 20.1L-164.6 17.5L-155.4 -3.4L-137.1 -45.1L-118.8 -86.8L-109.6 -107.6L-108.4 -110.2L-107.9 -111.5L-107.7 -112L-107.3 -112.8L-106.5 -114.6L-103.1 -121.1L-99.3 -127.1L-97.2 -130L-96.2 -131.3L-95.1 -132.7L-93.7 -134.4L-82.5 -148.4L-60.1 -176.5"
+      "M130.4 100.9L38.1 179"
      ],
      [
       "QF_AUFLIA",
       "trans",
-      "M-163.4 69.2L-148.7 61.9L-141.4 58.2L-139.3 57.2L-136.1 55.6L-130 52.8L-124.7 50.5L-119.9 48.6L-115.8 47.2L-112.4 46.3L-110.9 46.1L-110.2 46L-108.4 45.8L-99.9 44.9L-83 43.2L-66 41.5L-57.6 40.6L-55.8 40.5L-55.4 40.4L-54.5 40.2L-50.8 38.8L-47.1 36.3L-45.1 34.6L-44.1 33.6L-42.7 32.1L-36.3 25.6L-23.6 12.6"
+      "M156 54.9L151 -21.5L149.7 -40.6L149.4 -45.3L149.3 -46.5L149.3 -47.2L149.2 -47.9L149 -50.6L148.5 -55.2L148 -58.8L147.5 -61.4L146.8 -63L146.5 -63.5L145.5 -64.2L142.8 -66L131.9 -73.3"
      ],
      [
       "QF_AUFLIA",
       "unit-resolution",
-      "M-188.1 67.1L-142.6 6.5L-131.2 -8.6L-128.3 -12.4L-127.1 -14L-126.2 -15.2L-122.8 -19.7L-116.5 -27.8L-111.1 -34.5L-106.5 -39.9L-102.8 -43.9L-101.2 -45.5L-100.8 -45.8L-99.9 -46.7L-97.3 -49L-87 -58.2L-45.9 -95.3"
+      "M114.6 73L84.2 69.5L55.8 66L29.3 62.7L4.8 59.6L-17.7 56.6L-38.3 53.7L-56.9 50.9L-73.5 48.3L-101.7 43.8"
      ],
      [
       "QF_LIA",
       "and-elim",
-      "M-199.1 -2.9L-184.5 -16.3L-180.9 -19.6L-179.3 -21L-178.4 -22L-175.1 -26.5L-173 -31.7L-172.6 -33.1L-172.5 -33.5L-172.4 -34.1L-172.1 -35.5L-170.9 -41.3L-166 -64.4L-146.3 -156.9"
+      "M232.5 -18.3L222.5 -12.3L217.6 -9.4L215.8 -8.3L214.7 -7.4L213 -5.4L212.1 -3.1L212 -2.5L212 -2.2L212 -2L211.9 -1L211.8 1.1L210.6 17.1L208.3 49.2L206 81.3L204.8 97.4L204.6 99.4L204.6 100.4L204.6 100.7L204.5 101L204.4 101.6L203.2 104.3L200.7 107.1L199.1 108.5L198.2 109.2L197.7 109.6L196.5 110.5L194 112.4L174 127.4L134 157.5"
      ],
      [
       "QF_LIA",
       "asserted",
-      "M-181.2 29L-170.3 31.2L-164.9 32.3L-164.2 32.5L-163.9 32.5L-162.7 32.8L-157.2 33.9L-146.8 35.8L-136.9 37.5L-127.6 38.9L-119 40L-110.9 40.8L-107 41L-105.2 41.2L-101.9 41.3L-87.4 42.1L-58.4 43.7L-29.3 45.3L-14.8 46.1L-13 46.2L-11.7 46.3L-10.9 46.3L-9.3 46.5L-3.2 47.6L2.5 49.4L8.1 52.3L14.6 56L27.6 63.4"
+      "M228 -37.7L211.5 -36.3L195.9 -35L181.1 -33.8L167 -32.6L153.8 -31.5L141.4 -30.5L129.7 -29.6L118.9 -28.7L108.9 -28L99.7 -27.2L95.3 -26.9L94.3 -26.8L93.8 -26.8L93.2 -26.8L90.9 -26.6L81.9 -25.9L72.8 -25.2L70.6 -25.1L69.1 -24.9L66.8 -24.8L57.6 -23.9L38.9 -21.5L19.7 -18.3"
      ],
      [
       "QF_LIA",
       "commutativity",
-      "M-189.4 43.1L-167.3 57.7L-159.4 63.8L-153 70.7L-115.6 118.9L-110.1 125.9L-104.1 133.5L-97.6 141.9L-90.5 150.9L-82.8 160.6L-74.5 171L-65.7 182.1L-56.4 193.8L-46.5 206.3L-36 219.4L-25 233.1L-13.4 247.6L-1.3 262.8L11.4 278.6L24.7 295.1L38.5 312.2"
+      "M228.5 -61.5L207.3 -71.4L187.6 -80.5L169.5 -88.9L152.9 -96.4L137.8 -103.1L124.2 -109L112.2 -114.1L101.6 -118.4L69.6 -131.1L65.5 -132.7L60.3 -134.6L54.1 -136.8L46.9 -139.3L38.7 -142L29.5 -145.1L19.2 -148.4L8 -152L-4.3 -155.9L-17.6 -160.2L-31.9 -164.7L-47.2 -169.5L-63.6 -174.5L-80.9 -179.9L-99.3 -185.6L-118.7 -191.5L-206.9 -218.6"
      ],
      [
       "QF_LIA",
       "def-axiom",
-      "M-181.2 12.3L-164 9.2L-148.1 6.3L-133.4 3.6L-120 1.1L-107.8 -1.1L-96.9 -3.2L-87.3 -5L-78.9 -6.6L-71.8 -8L-65.9 -9.2L-61.3 -10.2L-57.9 -11L-56.7 -11.3L-56.1 -11.4L-55.9 -11.5L-55.5 -11.6L-54.2 -12L-54 -12L-53.9 -12L-53.2 -12.2L-49.3 -13.1L-44.6 -13.8L-39.2 -14.3L-33.1 -14.7L-26.2 -15L-18.6 -15.1L-17 -15.1L-16.8 -15.1L-16.3 -15.1L-13.1 -15.1L-12.3 -15.1L-11.9 -15.1L-11.6 -15.1L-10.3 -15.1L-7.4 -15.1L-3.7 -15.1L0.6 -15.1L5.5 -15L11.1 -15L17.4 -14.9L24.3 -14.9L31.9 -14.8L40.1 -14.8L49 -14.7L58.5 -14.6L68.7 -14.5L79.6 -14.4L91.1 -14.3L103.3 -14.2L116.2 -14.1L129.7 -14L143.8 -13.8L158.6 -13.7L174.1 -13.6L190.2 -13.4L207 -13.3L224.4 -13.1L242.6 -12.9L261.3 -12.7"
+      "M228 -30.1L179.2 -17.4L154.8 -11.1L151.7 -10.3L150.2 -9.9L147.7 -9.2L137.1 -6.5L127.3 -4L118.3 -1.7L110 0.3L102.6 2.2L95.9 3.8L90 5.2L84.9 6.3L80.6 7.2L77 7.9L74.3 8.4L72.3 8.7L71.1 8.7L69.1 8.7L65.3 8.7L61.5 8.7L59.5 8.7L58.9 8.7L57.3 8.7L53.8 8.7L45.7 8.6L36.1 8.4L24.9 8.2L12.2 7.9L-2 7.5L-17.7 7L-27.5 6.6L-39.3 6.1L-53 5.5L-68.7 4.7L-86.4 3.9L-106.1 2.9L-127.7 1.8L-151.3 0.5L-176.9 -0.8L-204.5 -2.3L-234 -3.9L-265.5 -5.7"
      ],
      [
       "QF_LIA",
       "hypothesis",
-      "M-182.4 -1.2L-155.1 -15.2L-151.6 -17L-151.2 -17.2L-150.1 -17.7L-147.8 -18.9L-143.2 -21.2L-125.9 -29.8L-110 -37.1L-95.7 -43.3L-82.9 -48.3L-81.4 -48.8L-78.8 -49.7L-73.3 -51.7L-62.3 -55.7L-18.2 -71.5L3.8 -79.4L14.9 -83.4L17.6 -84.4L19 -84.9L19.9 -85.2L21.8 -85.9L28.4 -88.4L33.3 -90.5L36.6 -92.3L38.3 -93.6L38.8 -94.7L39.5 -96.4L40.9 -99.9L43.7 -106.8L44.9 -109.8L45.5 -110.2L46.8 -110.7L48.6 -111.4L51.1 -112.2L54.3 -113.2L58.1 -114.3L62.5 -115.6L67.5 -117L70.2 -117.8L71.7 -118.2L72.6 -118.4L74.4 -118.9L89.1 -123L206.7 -155.1"
+      "M229.1 -20.1L43.1 74L-3.4 97.5L-15 103.4L-17.9 104.9L-18.6 105.2L-18.9 105.4L-19.1 105.5L-20 105.9L-23.2 107.5L-29 110.3L-33.9 112.5L-38 114.1L-41.3 115.2L-42.6 115.6L-42.9 115.7L-43 115.7L-43.6 115.8L-45.5 116.2L-52.8 117.6L-82.3 123.5L-200 146.9"
      ],
      [
       "QF_LIA",
       "lemma",
-      "M-181.2 12.3L-167.3 9.8L-154.3 7.4L-142.1 5.2L-130.6 3.1L-120 1.1L-110.2 -0.7L-101.2 -2.4L-92.9 -3.9L-85.5 -5.3L-78.9 -6.6L-73.1 -7.8L-68.1 -8.8L-63.9 -9.6L-60.5 -10.4L-57.9 -11L-56.1 -11.4L-55 -11.7L-53.3 -12.2L-51 -12.7L-48 -13.4L-44.5 -14.3L-40.3 -15.3L-35.6 -16.4L-30.2 -17.7L-24.2 -19.2L-17.6 -20.7L-10.4 -22.4L-2.5 -24.3L5.9 -26.3L15 -28.4L24.6 -30.7L34.9 -33.1L45.8 -35.7L57.3 -38.4L69.4 -41.2L82.2 -44.2L95.5 -47.3L109.5 -50.6L124.1 -54L139.2 -57.6L155 -61.3L171.4 -65.1L188.5 -69.1L206.1 -73.2L224.4 -77.5L243.2 -81.9L262.7 -86.4L282.8 -91.1"
+      "M231.5 -18.5L197.8 1.1L164.9 20.2L132.8 38.9L101.5 57.2L71.1 75L41.4 92.4L12.5 109.4L-15.6 126L-121.7 188.8"
      ],
      [
       "QF_LIA",
       "monotonicity",
-      "M-181.2 31.2L-106.4 50.5"
+      "M228 -42.5L144.5 -45"
      ],
      [
       "QF_LIA",
       "mp",
-      "M-181.2 6.3L-104.5 -18.4"
+      "M228 -34.3L75 -9.6"
      ],
      [
       "QF_LIA",
       "not-or-elim",
-      "M-267.2 16.7L-489.1 -1"
+      "M314 -52.1L564.7 -115.2"
      ],
      [
       "QF_LIA",
       "rewrite",
-      "M-181.2 21.4L-124.6 23.1"
+      "M228 -26.4L212.1 -20.9L196.9 -15.7L182.5 -10.7L168.8 -5.9L155.9 -1.4L143.7 2.8L132.3 6.8L121.6 10.5L111.6 14L102.4 17.3L93.9 20.2L86.1 23L79.1 25.5L72.9 27.7L67.3 29.7L62.6 31.4"
      ],
      [
       "QF_LIA",
       "symm",
-      "M-199.1 -2.9L-195.1 -6.6L-193.1 -8.4L-192.9 -8.6L-192.7 -8.8L-192.1 -9.3L-189.3 -12L-183.8 -17.3L-173.6 -28.2L-164.4 -39.3L-162.2 -42.1L-161.2 -43.5L-159.2 -46.1L-150.6 -57.9L-133.2 -81.6L-115.9 -105.2L-107.2 -117.1L-106.1 -118.5L-105.6 -119.3L-105.4 -119.5L-105.2 -119.8L-104.6 -120.4L-102.8 -121.6L-100.4 -123.1L-97.2 -124.6L-93.3 -126.3L-88.7 -128.2L-86.1 -129.1L-85.8 -129.3L-85.6 -129.3L-84.8 -129.6L-81 -131L-73.4 -133.9L-12.4 -156.4L109.6 -201.4"
+      "M228 -30.1L200 -22.9L174.2 -16.3L150.4 -10.2L128.6 -4.6L108.9 0.4L91.2 4.8L75.6 8.7L62 12L50.5 14.8L41 17L25.1 20.6L-7.5 28L-40.6 35.7L-57.6 39.7L-62.8 40.8L-68.6 42.1L-75.1 43.5L-82.3 45L-90.1 46.6L-98.6 48.4L-107.7 50.2L-117.5 52.2L-128 54.3L-139.1 56.5L-150.9 58.8L-163.3 61.3L-176.5 63.9L-190.2 66.6L-204.7 69.4L-219.7 72.3L-235.5 75.3L-251.9 78.5L-269 81.7L-286.7 85.1"
      ],
      [
       "QF_LIA",
       "th-lemma",
-      "M-199.1 -2.9L-192.7 -8.8L-183.8 -17.3L-175.5 -26L-167.9 -34.8L-161 -43.8L-138.5 -74.4L-130.2 -85.6L-121.5 -97.3L-112.3 -109.4L-102.7 -121.9L-92.7 -134.9L-82.3 -148.4L-71.4 -162.2L-60.1 -176.5"
+      "M231.5 -18.5L149.8 28.7L129.4 40.5L124.3 43.5L123 44.2L122.4 44.6L121.8 44.9L119.8 46.1L116.1 48.5L113 50.8L110.5 53L108.6 55L107.9 56L107.7 56.3L107.7 56.3L107.4 56.8L106.5 58.3L102.9 64L88.6 87L31.3 179"
      ],
      [
       "QF_LIA",
       "trans",
-      "M-181.2 15L-164.9 13.2L-149.3 11.6L-134.3 10.1L-120.1 8.7L-106.6 7.4L-93.7 6.3L-81.5 5.4L-70 4.5L-39.3 2.5"
+      "M228 -53.4L141.6 -77.6"
      ],
      [
       "QF_LIA",
       "unit-resolution",
-      "M-189.6 -2.9L-50.7 -95.3"
+      "M228 -30.1L135 -5.9L111.7 0.1L105.9 1.6L104.5 2L103.6 2.2L102.4 2.5L97.8 3.7L89.1 5.7L81 7.5L73.5 8.8L66.7 9.8L63.5 10.2L62.8 10.3L62.6 10.3L61.9 10.4L60 10.6L52.3 11.3L21.8 14.4L-100.2 26.6"
      ],
      [
       "QF_LRA",
       "and-elim",
-      "M-205.7 -75.5L-151.7 -156.9"
+      "M244 43.5L221 79L215.2 87.8L213.8 90.1L212.7 91.6L211.1 94.1L207.8 98.6L204.7 102.5L201.8 105.8L199 108.5L197.6 109.6L197.3 109.9L196.9 110.2L196.2 110.7L193.2 112.9L181.4 121.9L134 157.5"
      ],
      [
       "QF_LRA",
       "asserted",
-      "M-177.9 -35.4L-166.8 -31.1L-156.4 -27.1L-146.5 -23.3L-137.4 -19.8L-128.8 -16.6L-120.9 -13.6L-113.7 -11L-107 -8.6L-101 -6.5L-95.7 -4.6L-91 -3.1L-86.9 -1.8L-85.1 -1.3L-83.9 -0.9L-83.2 -0.7L-81.6 -0.3L-75.6 1.4L-74.9 1.6L-74.5 1.7L-72.9 2.1L-66.1 4.1L-60.3 6L-55.5 7.6L-51.8 9.1L-49.1 10.4L-47.4 11.5L-47.2 11.8L-46.8 12.2L-46.7 12.3L-46.6 12.4L-46 13L-44.3 14.3L-41.9 16L-38.5 18.4L-34.3 21.2L-29.3 24.6L-23.4 28.5L-16.6 33L-9 38L-0.5 43.6L8.9 49.6L19.1 56.2L30.1 63.4"
+      "M216 18.2L124.4 13.3L101.4 12L95.7 11.7L90.5 11.4L81 10.9L72.4 10.4L64.5 9.8L57.5 9.3L51.4 8.8L46 8.4L41.5 7.9L37.8 7.4L34.9 7L31.4 6.1L28.5 5.2L17 1.5"
+     ],
+     [
+      "QF_LRA",
+      "def-axiom",
+      "M216 18.5L180.8 16.9L147 15.3L114.5 13.8L83.4 12.3L53.6 10.9L25.2 9.5L-1.9 8.2L-27.7 6.9L-52.1 5.7L-75.2 4.6L-96.9 3.5L-117.3 2.4L-136.3 1.5L-154 0.5L-170.4 -0.4L-185.4 -1.2L-265.5 -5.7"
+     ],
+     [
+      "QF_LRA",
+      "hypothesis",
+      "M216 29.4L162.5 40.5L135.7 46.1L132.4 46.8L130.7 47.1L129.7 47.3L126.8 47.9L121.2 49.2L111.5 51.8L103.7 54.4L102.1 55L101.3 55.3L100.9 55.5L99.6 56L97.2 57.1L77.5 65.5L38.2 82.3L-1.1 99.2L-20.8 107.6L-23.2 108.6L-24.5 109.1L-24.9 109.3L-25.9 109.7L-28.1 110.6L-33.3 112.3L-39.6 114.1L-47 116L-55.5 118L-65.1 120L-70.3 121.1L-71.9 121.4L-74.4 121.9L-79.4 122.9L-119.6 130.9L-200 146.9"
+     ],
+     [
+      "QF_LRA",
+      "lemma",
+      "M216 29.4L143.6 44.4L125.5 48.2L121 49.1L119.9 49.4L119.4 49.5L119 49.6L117.4 49.9L111.2 51.9L105.3 54.6L103.9 55.3L103.6 55.5L103.5 55.6L103.2 55.7L102.6 56.1L99.9 57.7L89.4 63.9L47.2 88.9L-121.7 188.8"
      ],
      [
       "QF_LRA",
       "monotonicity",
-      "M-197.8 -29.5L-157.1 11.2L-146.9 21.3L-144.4 23.8L-143.3 24.9L-142.6 25.6L-139.9 28.3L-134.9 32.9L-130.7 36.6L-127.1 39.3L-124.2 41.1L-123 41.6L-122.2 41.9L-121 42.3L-116 44L-96.2 50.5"
+      "M216 3.4L120 -34.6"
      ],
      [
       "QF_LRA",
       "mp",
-      "M-177.9 -43L-104.5 -26.9"
+      "M216 14.6L75 -4.8"
      ],
      [
       "QF_LRA",
       "not-or-elim",
-      "M-263.9 -46.1L-489.1 -12.6"
+      "M302 2.5L583.1 -115.1"
      ],
      [
       "QF_LRA",
       "rewrite",
-      "M-181.7 -29.6L-109.9 12.2"
+      "M216 24.8L67.3 39.8"
      ],
      [
       "QF_LRA",
       "th-lemma",
-      "M-192.1 -75.5L-65.6 -176.5"
+      "M244 43.5L221.2 78.6L209.8 96.2L208.3 98.4L207.6 99.5L207.4 99.9L206.9 100.6L205.8 102L203.7 104.2L201.4 105.7L200.8 105.9L200.5 106.1L200.3 106.2L199.2 106.6L197.1 107.4L180 113.9L145.8 126.9L111.6 139.9L94.5 146.4L92.3 147.2L91.3 147.6L90.8 147.8L89.6 148.3L87.1 149.3L77.7 153.6L69 158.6L61.1 164L54.2 169L40.4 179"
      ],
      [
       "QF_LRA",
       "trans",
-      "M-177.9 -35.4L-136.8 -19.1L-126.5 -15L-123.9 -14L-122.1 -13.3L-119.5 -12.2L-114.6 -10.5L-110.3 -9.1L-106.6 -8.1L-103.6 -7.4L-102.3 -7.2L-101.9 -7.2L-100.9 -7.1L-97.9 -6.9L-86.2 -5.8L-39.3 -1.8"
+      "M228.2 -2.5L218.4 -9.8L209.1 -16.8L200.3 -23.3L192 -29.5L184.2 -35.2L176.9 -40.6L170.1 -45.6L163.9 -50.2L158.1 -54.5L152.8 -58.3L148.1 -61.8L143.8 -64.9L140.1 -67.6L136.9 -69.9L134.1 -71.8L131.9 -73.3"
      ],
      [
       "QF_LRA",
       "unit-resolution",
-      "M-177.9 -65L-73.8 -95.3"
+      "M216 21.7L187.9 22.4L161 23.2L135.4 23.9L111 24.6L87.8 25.2L65.8 25.8L45 26.4L25.5 27L7.2 27.5L-9.9 28L-25.8 28.5L-40.5 29L-53.9 29.4L-66.1 29.8L-77.1 30.1L-86.9 30.5L-100.2 30.9"
      ],
      [
       "QF_NIA",
       "and-elim",
-      "M59.7 -107.3L49.8 -114.3L47.4 -116L44.2 -118.2L36.1 -122.3L26.3 -125.8L23.6 -126.5L22.9 -126.7L22.1 -126.9L20.6 -127.3L14.6 -128.8L-9.4 -134.9L-105.4 -159.2"
+      "M-40.6 105.2L88.4 157.5"
      ],
      [
       "QF_NIA",
       "asserted",
-      "M85.8 -61.3L52 63.4"
+      "M-68.4 64.7L-27.2 2"
+     ],
+     [
+      "QF_NIA",
+      "commutativity",
+      "M-87.8 64.7L-94.5 28.8L-95.3 24.3L-95.4 23.5L-95.5 23.2L-95.6 22.6L-96.3 20.2L-98.1 16.4L-99.2 15L-99.4 14.8L-100.6 13.6L-103.6 10.8L-109.5 5.1L-133 -17.5L-144.7 -28.8L-150.6 -34.4L-153.2 -37L-154.1 -37.8L-157.1 -41L-159.4 -44L-161.1 -46.9L-162.2 -49.5L-162.4 -50.2L-162.7 -51.8L-163.6 -55.3L-165.2 -62.4L-168.4 -76.6L-169.9 -83.2L-170.8 -86L-172.4 -89.7L-174.5 -94.4L-177.2 -100.2L-180.6 -107L-184.6 -114.9L-189.1 -123.7L-194.3 -133.6L-199.9 -144.1L-204.3 -152.4L-239.7 -218.6"
      ],
      [
       "QF_NIA",
       "def-axiom",
-      "M135.1 -69.7L269 -24.3"
+      "M-126.6 76.9L-199.3 58.5L-217.4 53.9L-222 52.7L-223.1 52.4L-223.7 52.3L-224.3 52.1L-226.7 51.5L-230.9 50.3L-234.4 49.2L-237.1 48.1L-239.2 47.1L-239.9 46.6L-240.1 46.5L-240.3 46.3L-240.9 45.8L-243.4 43.8L-253.5 35.8L-293.5 3.9"
      ],
      [
       "QF_NIA",
       "hypothesis",
-      "M133.5 -106L227.1 -155"
+      "M-126.6 105.8L-217.9 144.1"
      ],
      [
       "QF_NIA",
       "lemma",
-      "M135.1 -86.9L282.8 -95.9"
+      "M-95.5 110.7L-135.8 188.8"
      ],
      [
       "QF_NIA",
       "monotonicity",
-      "M75.5 -61.3L42.4 -15.5L34.1 -4L32.1 -1.2L31.2 0L30.6 0.8L28.5 3.7L24.4 8.9L20.8 13.1L17.5 16.5L14.6 19L13.3 19.9L13 20.1L12.1 20.6L9.6 22L-0.2 27.7L-39.4 50.5"
+      "M-54.2 64.7L-45.1 57.6L-36.6 51.1L-28.8 45L-21.8 39.5L-15.3 34.6L-9.6 30.2L-4.5 26.3L-0.1 23L3.6 20.2L6.7 17.9L7.9 17L8.5 16.5L9.2 16.1L11.7 14.3L14.3 12.4L14.9 12L16.2 11L19.1 8.6L24.1 3.5L28.1 -2.2L35.3 -15L37.1 -18.2L37.8 -19.4L38.3 -20.1L39.9 -21.6L42.3 -23.3L45.3 -25.2L49.1 -27.2L51.3 -28.3L52.8 -29L55.2 -30.1L64.6 -34.6"
      ],
      [
       "QF_NIA",
       "mp",
-      "M49.1 -69.8L-72.9 -28.8"
+      "M-54.2 64.7L-35.8 50.3L-31.2 46.7L-30 45.8L-28.3 44.4L-24.2 41.2L-16.7 35.6L-10.2 30.9L-4.5 27L0.2 24L2.2 22.9L3.5 22.2L5.4 21.2L13 17.2L43.5 1.2"
      ],
      [
       "QF_NIA",
       "rewrite",
-      "M50.4 -62.9L17.9 -46.3L9.7 -42.1L7.7 -41.1L7.2 -40.8L6.2 -40.3L3.9 -39.1L-4.8 -34.6L-12.9 -30.4L-20.2 -26.5L-26.8 -22.9L-32.6 -19.7L-37.8 -16.8L-42.2 -14.2L-45.8 -11.9L-48.8 -9.9L-57.5 -2.8L-75.1 12.2"
+      "M-40.6 71.3L0.9 55.3"
      ],
      [
       "QF_NIA",
       "symm",
-      "M99.5 -107.3L129 -198.1"
+      "M-126.6 88.1L-286.7 89.4"
      ],
      [
       "QF_NIA",
       "th-lemma",
-      "M60.6 -107.3L-34.1 -176.5"
+      "M-59.6 110.7L11.4 179"
      ],
      [
       "QF_NIA",
       "trans",
-      "M63.9 -61.3L2.9 -11.4"
+      "M-54.2 64.7L-45.1 57.6L-36.6 51.1L-28.8 45L-21.8 39.5L-15.3 34.6L-9.6 30.2L-4.5 26.3L-0.1 23L3.6 20.2L6.7 17.9L7.9 17L8.7 16.4L9.8 15.7L14.1 12.6L18.4 9.4L20.3 8.1L21.5 6.7L23.4 2.8L24.5 -2.7L29.3 -45.6L30.5 -56.3L30.8 -58.9L30.9 -59.9L31 -60L31.1 -60.4L32.7 -62.1L35.9 -63.6L36.9 -63.9L37.2 -64L38.1 -64.2L40.4 -64.9L49.6 -67.4L86.7 -77.7"
      ],
      [
       "QF_NIA",
       "unit-resolution",
-      "M49.1 -90.6L35.3 -92.9L22.5 -95.3"
+      "M-118.7 64.7L-148.4 45.2"
      ],
      [
       "QF_UF",
       "and-elim",
-      "M121.2 8.5L-32.2 -60L-70.5 -77.1L-80.1 -81.4L-82.5 -82.5L-83.4 -82.9L-83.6 -83L-84.5 -83.4L-87.9 -84.9L-93.8 -87.7L-98.3 -90.1L-101.6 -92.1L-103.7 -93.6L-104.2 -94.2L-104.3 -94.4L-104.5 -94.6L-104.9 -95.4L-106.4 -98.3L-112.6 -110L-137.4 -156.9"
+      "M-98.8 -48.2L-81.5 -22.8L-76.9 -16L-72.4 -9.7L-68.3 -4L-64.5 1.1L-60.9 5.6L-57.7 9.5L-54.7 12.8L-52 15.6L-34.6 32.4L-31 35.8L-26.7 39.9L-21.8 44.5L-16.1 49.7L-9.8 55.5L-2.8 61.8L4.9 68.8L13.2 76.3L22.2 84.4L31.9 93.1L42.3 102.4L53.4 112.2L65.1 122.7L77.6 133.7L90.7 145.3L104.4 157.5"
      ],
      [
       "QF_UF",
       "asserted",
-      "M121.1 45.4L77.7 63.4"
+      "M-78.6 -48.2L-38 -22"
      ],
      [
       "QF_UF",
       "commutativity",
-      "M155.1 50.6L52.8 312.2"
+      "M-133.4 -94.2L-236.1 -218.6"
      ],
      [
       "QF_UF",
       "def-axiom",
-      "M207.1 15.4L264.1 -0.8"
+      "M-153.7 -48.4L-161.6 -43.8L-163.5 -42.7L-166.1 -41.2L-172.1 -38.5L-178.5 -36.5L-180.2 -36.1L-180.6 -36L-181.1 -35.9L-182.1 -35.7L-186.1 -34.8L-202.1 -31.3L-266 -17.4"
      ],
      [
       "QF_UF",
       "hypothesis",
-      "M174.3 4.6L244.7 -155"
+      "M-146.2 -48.2L-209.8 -2.1L-225.7 9.4L-229.6 12.2L-230.6 13L-231.1 13.3L-231.3 13.5L-232.4 14.3L-235.5 17.3L-237 20L-237.2 20.7L-237.2 20.9L-237.2 20.9L-237.2 21.4L-237.3 22.8L-237.7 28.6L-239.3 51.7L-245.7 144.1"
      ],
      [
       "QF_UF",
       "lemma",
-      "M191 4.6L296.3 -85.5"
+      "M-109.8 -48.2L-105.1 -25.2L-104.6 -22.3L-104.5 -22L-104.3 -21L-103.9 -18.9L-103.1 -14.8L-101.6 -7.2L-100.3 -0.4L-99.2 5.6L-98.3 10.8L-97.6 15.3L-97 19L-96.7 21.9L-96.5 24L-96.5 28.3L-96.5 37.3L-96.5 41.8L-96.5 44.1L-96.5 45.1L-96.6 45.5L-97.6 48.3L-100.2 50.2L-100.6 50.4L-102 50.9L-105 52L-111.1 54.2L-123.2 58.5L-126.3 59.6L-127.8 60.1L-128.5 60.4L-129.3 61.6L-130 64.2L-130.7 68.2L-131.3 73.6L-131.5 75.2L-131.5 76L-131.6 76.6L-131.7 78.1L-132.7 90.4L-141 188.8"
      ],
      [
       "QF_UF",
       "monotonicity",
-      "M121.1 34.3L-5.4 54"
+      "M-71.4 -66L34.9 -53.2"
      ],
      [
       "QF_UF",
       "mp",
-      "M121.1 14.9L71.6 0.3L46.6 -7L35 -10.2L25 -12.7L16.6 -14.6L9.8 -15.7L6.9 -16.1L6.3 -16.1L4.8 -16.2L1.1 -16.5L-13.7 -17.7L-72.9 -22.2"
+      "M-71.4 -57L-46.1 -48.7L-39.8 -46.6L-38.2 -46.1L-37.9 -46L-36.8 -45.6L-33.9 -44.7L-23.2 -41.1L-13.4 -37.9L-4.6 -34.9L3.3 -32.2L10.3 -29.7L16.3 -27.6L21.4 -25.7L25.5 -24.1L28.7 -22.8L31 -21.8L32.3 -21.2L34.5 -20L43.5 -15.2"
      ],
      [
       "QF_UF",
       "rewrite",
-      "M121.1 27L-54 24.7"
+      "M-98.8 -48.2L-75.7 -14.1L-69.9 -5.6L-68.4 -3.5L-67.9 -2.6L-67.6 -2.2L-66.5 -0.7L-62.4 4.1L-58.3 7.2L-57.4 7.6L-57.1 7.7L-56.1 8.1L-53.4 9.2L-42.3 13.7L2 31.4"
      ],
      [
       "QF_UF",
       "symm",
-      "M161.1 4.6L134.5 -198.1"
+      "M-146.2 -48.2L-180.2 -23.5L-188.7 -17.4L-190.8 -15.8L-192.3 -14.8L-194.4 -13.3L-202.4 -7.4L-209.9 -1.9L-216.8 3.3L-223.2 8.1L-229 12.6L-234.2 16.8L-238.9 20.6L-243.1 24.1L-246.6 27.2L-249.7 30L-251.3 31.6L-253.5 33.8L-262.4 42.6L-298.1 77.6"
      ],
      [
       "QF_UF",
       "trans",
-      "M121.1 21L15.7 4.8"
+      "M-71.4 -73.9L86.6 -83.6"
      ],
      [
       "QF_UF",
       "trans*",
-      "M201.3 50.6L242.6 76.1L252.9 82.5L255.5 84.1L257.5 85.3L260.8 87.4L272.6 95.8L282.3 104.1L284.4 106.1L284.9 106.7L285 106.8L285.4 107.3L286.7 108.6L291.6 113.8L311.5 134.5L390.7 217.7"
+      "M-111.3 -94.2L-83.3 -305.3"
      ],
      [
       "QF_UF",
       "unit-resolution",
-      "M130.6 4.6L-15.1 -95.3"
+      "M-125.9 -48.2L-160.7 21.2"
      ],
      [
       "QF_UFLIA",
       "and-elim",
-      "M-17.7 124.7L-11.5 106.9L-10 102.5L-9.2 100.2L-8.2 97.6L-6.1 91.1L-4.3 85.6L-3 81.1L-2.1 77.5L-1.5 72.2L-1.5 56.4L-1.5 52.5L-1.5 50.7L-1.5 50L-2.5 47.3L-4.6 44.7L-6.1 43.4L-6.6 43.1L-7.9 42.1L-10.6 40.1L-32.8 23.8L-38.4 19.7L-39.1 19.2L-39.5 18.9L-40.1 18.3L-42.6 15.7L-44.7 12.5L-45.8 10.3L-48.4 4.9L-58.6 -16.7L-61.3 -22.4L-64.4 -28.7L-71.1 -41.2L-78.3 -53.4L-80.2 -56.4L-81.3 -58L-83.2 -61L-90.9 -73L-91.4 -73.8L-92.2 -74.9L-94.3 -78.3L-99.2 -86.6L-105.1 -96.9L-111.9 -109.2L-119.7 -123.6L-128.5 -139.9L-129.6 -142.1L-130.2 -143.1L-130.2 -143.3L-130.5 -143.9L-131.2 -145L-132.4 -147.4L-137.4 -156.9"
+      "M2.2 -93L20.9 -42.3L30.2 -16.9L31.4 -13.7L32 -12.1L32.3 -11.2L33.5 -8.1L35.6 -2.8L37.4 1.7L39 5.3L40.4 7.9L41.5 9.6L42 10.1L42.2 10.2L43.1 10.8L47.2 13.2L55.3 18.2L63.5 23.2L67.6 25.6L68.5 26.2L68.7 26.3L69.2 26.9L70.3 28.7L71.7 31.7L73.3 35.7L75.2 40.7L77.4 46.8L78.5 50.3L78.9 51.4L79.6 53.5L81 57.7L92 91L114 157.5"
      ],
      [
       "QF_UFLIA",
       "asserted",
-      "M-2.1 124.7L36.3 87.4"
+      "M-9.1 -93L-17.8 -22"
      ],
      [
       "QF_UFLIA",
       "commutativity",
-      "M-16.2 170.7L43.1 312.2"
+      "M-48.7 -136.3L-220.9 -218.6"
      ],
      [
       "QF_UFLIA",
       "def-axiom",
-      "M17.2 130.7L133.2 84.9L162.2 73.5L169.4 70.7L171.3 69.9L172.5 69.5L174.3 68.7L181.1 66L193.1 61.1L203 56.8L210.6 53.2L216.1 50.4L218 49.2L218.4 48.9L218.8 48.7L219.6 48.1L222.8 45.8L235.8 36.6L287.6 -0.3"
+      "M-26 -93L-55.5 -58.7L-62.8 -50.1L-64.7 -48L-65.3 -47.2L-65.4 -47.1L-65.9 -46.6L-68.3 -45L-71.2 -44L-72.1 -43.8L-72.3 -43.8L-72.4 -43.8L-73.1 -43.7L-75.4 -43.3L-84.4 -41.9L-120.7 -36.5L-265.5 -14.6"
      ],
      [
       "QF_UFLIA",
       "hypothesis",
-      "M-17.5 124.7L-5.1 90.1L1.1 72.8L1.9 70.6L2.5 69L3 67.6L4.3 64.7L7.5 59.5L11.3 54.9L12.4 53.9L13 53.4L13.3 53.1L14.2 52.3L16.1 50.6L31.1 37.4L61.2 10.9L91.2 -15.6L106.2 -28.9L109.7 -31.9L112 -34L116.9 -38.4L127.4 -47.9L138.9 -58.6L151.3 -70.4L164.7 -83.3L179.1 -97.3L186.7 -104.7L188.4 -106.4L189.4 -107.3L191.3 -109.2L206.8 -124.5L237.8 -155"
+      "M-20.5 -93L-29.8 -78L-30.9 -76.1L-31.1 -75.9L-31.8 -74.7L-33.5 -72L-36.8 -66.7L-42.9 -56.7L-48.4 -47.4L-53.5 -38.8L-58.1 -30.9L-62.1 -23.7L-65.6 -17.2L-68.6 -11.4L-71.1 -6.3L-75.6 3.4L-84.6 23L-89.1 32.7L-91.3 37.6L-92.4 39.9L-92.8 40.8L-94.7 44.3L-96.5 47L-98.4 49L-100.2 50.2L-100.6 50.4L-101.8 50.8L-104.3 51.7L-109.4 53.6L-119.7 57.2L-124.5 59L-126.5 60.1L-129.5 62L-133.3 64.7L-138 68.1L-143.5 72.4L-150 77.5L-157.4 83.3L-165.6 89.9L-174.2 97L-180.6 102.2L-231.8 144.1"
      ],
      [
       "QF_UFLIA",
       "lemma",
-      "M17.2 130.7L127.4 87.2L182.5 65.5L189.4 62.8L192.8 61.4L193.7 61.1L194 61L196.6 59.9L201.2 58L205 56.2L208 54.7L210.3 53.3L211.8 52.1L212.3 51.6L212.5 51.4L212.9 50.7L213.5 49.6L218.5 40.7L228.6 23.1L238.6 5.4L243.6 -3.4L248.1 -11.1L253.2 -19.3L259.1 -28.2L265.8 -37.9L273.2 -48.3L281.5 -59.5L286 -65.4L286.9 -66.7L287.2 -67.1L287.8 -67.8L292.2 -73.7L301.2 -85.5"
+      "M-20.5 -93L-29.8 -78L-30.9 -76.1L-31.1 -75.9L-31.8 -74.7L-33.5 -72L-36.8 -66.7L-42.9 -56.7L-48.4 -47.4L-53.5 -38.8L-58.1 -30.9L-62.1 -23.7L-65.6 -17.2L-68.6 -11.4L-71.1 -6.3L-75.6 3.4L-84.6 23L-89.1 32.7L-91.3 37.6L-92.4 39.9L-92.8 40.8L-94.7 44.3L-96.5 47L-98.4 49L-100.2 50.2L-100.6 50.4L-102 50.9L-105 52L-111.1 54.2L-123.2 58.5L-126.3 59.6L-127.8 60.1L-128.5 60.4L-129.3 61.6L-130 64.2L-130.7 68.2L-131.3 73.6L-131.5 75.2L-131.5 76L-131.6 76.6L-131.7 78.1L-132.7 90.4L-141 188.8"
      ],
      [
       "QF_UFLIA",
       "monotonicity",
-      "M-35 124.7L-55.2 74.5"
+      "M25.6 -93L73.1 -58.6"
      ],
      [
       "QF_UFLIA",
       "mp",
-      "M-17.7 124.7L-9.8 102.1L-8.8 99.2L-7.4 95.1L-4.9 87.5L-3.1 81.5L-1.9 76.9L-1.5 73.9L-1.5 69.3L-1.5 59.3L-1.5 54.3L-1.5 51.8L-1.5 50.7L-1.5 50.2L-2.8 46.9L-6 43.5L-12.5 38.8L-19.3 33.7L-21 32.5L-21.9 31.8L-22.4 31.5L-23.5 30.6L-31.6 24.7L-37.9 19.8L-42.7 16L-45.8 13.2L-47.7 11.3L-49.3 9.9L-51.3 8.1L-54 5.8L-57.1 3L-60.8 -0.1L-65.1 -3.7L-69.9 -7.8L-75.2 -12.2"
+      "M3.9 -93L18.8 -59L22.6 -50.5L24.3 -46.7L25.6 -43.7L28 -38.6L30.1 -34.5L31.8 -31.4L33.2 -29.4L34.7 -27.9L37 -26L45.9 -18.4"
      ],
      [
       "QF_UFLIA",
       "not-or-elim",
-      "M-68.8 141.8L-196.4 124.4L-228.2 120L-236.2 118.9L-238.2 118.7L-238.9 118.6L-239.1 118.6L-239.7 118.5L-242.1 118.1L-250.9 116.3L-258.4 114.1L-260 113.4L-260.4 113.3L-260.5 113.2L-260.8 113.1L-261.5 112.8L-264.5 111.6L-276.2 106.6L-323.3 86.6L-511.7 6.9"
+      "M36.8 -116.9L63.4 -117.4L89.4 -117.9L114.8 -118.4L139.5 -118.9L163.5 -119.3L186.8 -119.8L209.5 -120.2L231.5 -120.6L252.9 -121.1L273.6 -121.4L293.6 -121.8L313 -122.2L331.7 -122.6L349.7 -122.9L367.1 -123.2L383.8 -123.6L399.9 -123.9L415.2 -124.1L430 -124.4L444 -124.7L457.4 -124.9L470.1 -125.2L482.2 -125.4L493.6 -125.6L504.3 -125.8L514.4 -126L523.8 -126.1L532.6 -126.3L540.7 -126.4L548.1 -126.5L554.8 -126.7L560.9 -126.8"
      ],
      [
       "QF_UFLIA",
       "rewrite",
-      "M-56.5 124.7L-85.7 102.8L-100.3 91.9L-103.7 89.3L-106 87.6L-109.9 84.5L-113.1 81.9L-115.6 79.6L-117.3 77.8L-118.3 76.5L-118.5 75.9L-118.5 75.7L-118.5 74.9L-118.5 71L-118.5 63.2L-118.5 55.4L-118.5 51.5L-118.5 50.4L-118.4 49.7L-117.1 47L-114.4 43.9L-110.9 40.9L-108.8 39.3L-104.8 36.2"
+      "M1.4 -93L11.4 -62.6L13.9 -55L15.3 -50.8L16.9 -46L19.6 -37.4L21.7 -29.8L23.3 -23.5L24.4 -18.3L24.8 -16.1L24.9 -14.7L25.2 -12.5L26.3 -3.8L30.6 31.4"
      ],
      [
       "QF_UFLIA",
       "symm",
-      "M-17.7 124.7L-11.3 106.2L-5.5 89.5L-0.4 74.7L4.1 61.7L7.8 50.6L8.7 48.1L9 47.3L9 47.1L9.2 46.6L9.8 44.7L10.5 42.8L10.6 42.3L10.7 42.2L11 41.3L11.8 38.8L15.2 27.5L18.7 14.3L22.4 -0.8L26.2 -17.8L30.2 -36.7L41 -89.6L43.7 -102.9L44.4 -106.2L44.5 -107L44.6 -107.3L44.7 -107.5L44.9 -108.2L46.5 -111.5L49.3 -115.4L50.2 -116.4L50.4 -116.7L50.8 -117.1L51.6 -118.1L55 -121.9L68.4 -137.1L122.3 -198.1"
+      "M-26 -93L-49.8 -65.3L-61.7 -51.4L-63.2 -49.7L-63.9 -48.8L-64.2 -48.5L-64.8 -47.9L-66 -46.7L-71.4 -43.2L-72.2 -42.8L-72.6 -42.7L-72.9 -42.6L-74.4 -42L-77.5 -40.9L-101.7 -32L-150.1 -14.3L-198.6 3.5L-222.8 12.3L-225.8 13.5L-227.4 14L-227.8 14.2L-228.5 14.5L-230 15L-235.5 18L-240.9 21.8L-243.5 24L-244.7 25.2L-245.2 25.6L-246.2 26.7L-248.3 28.7L-264.9 45L-298.1 77.6"
      ],
      [
       "QF_UFLIA",
       "th-lemma",
-      "M-17.7 124.7L-13.4 112.1L-9.3 100.4L-5.5 89.5L-2 79.4L1.2 70.2L4.1 61.7L6.7 54.1L9 47.3L14.8 30.1L17 22.6L19.3 13.8L21.4 3.7L23.4 -7.6L31.5 -55.6L32.9 -64.2L34.2 -72L35.2 -79L36.1 -85.2L36.7 -90.6L37.2 -95.2L37.5 -99L37.6 -102L37.6 -120.4L36.7 -122.2L33.9 -125L29.4 -128.9L23.1 -133.8L-34.4 -176.5"
+      "M1.4 -93L8.9 -70.2L12.7 -58.8L14.6 -53.1L16.8 -46.1L18.8 -39.8L20.5 -34.4L21.8 -29.8L22.7 -26.1L23.3 -23.3L23.6 -21.4L23.6 -15.1L23.6 -1.8L23.6 1.5L23.6 2.7L23.6 3.2L23.2 4.8L20.9 7.6L20.4 8L18.7 9.2L15.2 11.7L8.3 16.7L1.4 21.7L-2 24.1L-3.8 25.4L-4.3 25.8L-6.5 28.6L-6.9 30.2L-7 30.7L-7 31.7L-7 34.5L-7 45.5L-7 51L-6.8 52.8L-6.5 55.3L-6 58.4L-5.3 62.1L-4.5 66.5L-3.5 71.6L-2.3 77.2L-0.9 83.5L0.6 90.4L2.3 98L4.1 106.2L6.1 115.1L8.3 124.6L9.5 129.6L10.1 132.1L10.3 133.1L11.9 139.7L14.9 152.8L21.1 179"
      ],
      [
       "QF_UFLIA",
       "trans",
-      "M-17.7 124.7L-8.7 98.8L-5.5 89.5L-3.3 82.2L-1.9 76.9L-1.5 73.6L-1.5 59.9L-1.6 56.5L-2 52.3L-2.6 47.5L-3.4 41.9L-4.5 35.7L-5.8 28.7L-7.3 21L-9.1 12.6"
+      "M36.8 -105L86.6 -92.3"
      ],
      [
       "QF_UFLIA",
       "trans*",
-      "M17.2 155.9L370.8 223.6"
+      "M-14.9 -139L-77.2 -305.3"
      ],
      [
       "QF_UFLIA",
       "unit-resolution",
-      "M-17.7 124.7L-11.3 106.2L-5.5 89.5L-0.4 74.7L4.1 61.7L7.8 50.6L8.7 48.1L9 47.2L9.1 46.8L9.7 45.1L11.9 38.7L14 32.2L14.6 30.6L15.3 28.4L16.8 23.6L18.8 15.5L19.4 9.3L19.4 -6.1L19.4 -9.9L19.4 -11.5L19.2 -12.5L18.2 -15.5L16.2 -19.8L13.3 -25.5L9.6 -32.5L7.4 -36.5L4.5 -41.4L-1.5 -52.2L-25.9 -95.3"
+      "M-26 -93L-48.2 -67.2L-53.7 -60.8L-56.3 -57.7L-58.5 -55.2L-67.1 -46.1L-75 -38.8L-76.8 -37.3L-77.3 -36.9L-77.8 -36.6L-78.6 -35.9L-82.1 -33.2L-96 -22.3L-151.4 21.2"
      ],
      [
       "QF_UFLRA",
       "and-elim",
-      "M190.7 99.5L176.5 90.7L163 82.2L150.3 74.2L138.3 66.5L127 59.2L116.4 52.3L106.5 45.8L97.4 39.7L89 34L81.3 28.7L77.7 26.2L76.9 25.6L76.5 25.4L76.3 25.2L75.6 24.7L72.5 22.5L69.4 20.3L68.7 19.8L68.5 19.7L68 19.3L66.9 18.5L62.2 15.3L43.2 2L23.2 -11.4L2.4 -25.2L-19.2 -39.1L-41.7 -53.3L-82.5 -78.9L-92.7 -85.2L-95.3 -86.8L-96.2 -87.4L-96.6 -87.6L-97.8 -88.5L-102.3 -92.6L-106.2 -98L-107.1 -99.5L-107.3 -99.9L-107.8 -100.9L-109.2 -103.6L-114.9 -114.3L-137.4 -156.9"
+      "M-184.4 -41.6L-133.6 -7L-84.1 27.1L-36 60.6L10.7 93.5L101.1 157.5"
      ],
      [
       "QF_UFLRA",
       "asserted",
-      "M184.8 111.2L86.9 85.4"
+      "M-175.5 -49.7L-153.4 -43.1L-129.6 -36.8L-57.9 -19.4"
      ],
      [
       "QF_UFLRA",
       "commutativity",
-      "M207.3 145.5L58.8 312.2"
+      "M-222.3 -87.6L-244.1 -218.6"
      ],
      [
       "QF_UFLRA",
       "def-axiom",
-      "M240.9 99.5L297.6 -0.3"
+      "M-255.1 -41.6L-289.5 -20.1"
      ],
      [
       "QF_UFLRA",
       "hypothesis",
-      "M229.6 99.5L249.1 -155"
+      "M-223.6 -41.6L-228.5 -20.1L-229.7 -14.7L-230 -13.3L-230.2 -12.4L-230.5 -11L-231.7 -5.4L-235.7 16.3L-238.2 36.7L-238.6 41.6L-238.7 42.8L-238.8 44.8L-239.1 49.5L-240.5 68.4L-245.7 144.1"
      ],
      [
       "QF_UFLRA",
       "lemma",
-      "M232.4 99.5L249.3 13.8L253.6 -7.7L254.6 -13L254.9 -14.4L255 -15L255.1 -15.6L255.6 -18L256.6 -22.1L257.5 -25.5L258.4 -28.2L259.3 -30.2L259.8 -30.9L259.9 -31L260.1 -31.3L260.6 -31.9L262.5 -34.5L270.2 -44.7L301.2 -85.5"
+      "M-223.6 -41.6L-226.8 -27.5L-228.4 -20.4L-228.6 -19.5L-228.7 -19.1L-229 -17.9L-230.2 -12.4L-232.3 -2.6L-234 5.8L-235.4 12.7L-236.3 18.2L-236.8 22.3L-236.9 25.2L-236.9 28.7L-237 35.7L-237 42.7L-237 46.2L-236.9 47.1L-236.8 47.7L-236 49.4L-234.6 52.1L-232.5 55.6L-229.9 60L-226.7 65.3L-224.8 68.3L-224.2 69.4L-222.7 71.7L-219.8 76.4L-196.3 113.9L-149.5 188.8"
      ],
      [
       "QF_UFLRA",
       "monotonicity",
-      "M184.8 116.4L91.7 103.3L68.4 100L62.6 99.1L57.2 98.4L47.6 97L38.9 95.7L30.9 94.4L23.8 93.3L17.5 92.2L12 91.1L7.3 90.2L3.5 89.3L0.4 88.5L-1.8 87.8L-4.2 86.8L-9.8 84.3L-32.3 74.5"
+      "M-175.5 -49.5L-175.3 -49.5L-168.3 -47.3L-161.7 -45.7L-155.5 -44.8L-149.6 -44.5L-114.4 -44.5L-103.7 -44.5L-90.8 -44.6L-75.6 -44.7L-58.1 -44.8L-38.2 -45L-16.1 -45.3L8.2 -45.6L34.9 -45.9"
      ],
      [
       "QF_UFLRA",
       "mp",
-      "M185.1 102.8L152.8 87.9L144.8 84.2L142.7 83.3L142.2 83L141.3 82.6L138.9 81.5L129.9 77.4L113 69.9L98 63.5L84.8 58.2L73.3 53.9L68.3 52.2L67.1 51.8L65.4 51.3L61.7 50.1L46.7 45.2L-13.1 26L-23.3 22.6L-31.5 19.8L-37.8 17.6L-42 15.9L-44.3 14.8L-44.9 14.3L-45.6 13.5L-46.4 12.7L-46.6 12.5L-47.1 11.9L-49.5 9.7L-53.5 6.1L-59.2 1.3L-66.4 -4.8L-75.2 -12.2"
+      "M-175.5 -49.5L-175.3 -49.5L-175.3 -49.5L-175.3 -49.5L-174.8 -49.3L-172.5 -48.6L-167.6 -47.1L-156.6 -44.7L-143.8 -42.8L-140.4 -42.4L-138.6 -42.2L-138 -42.1L-136.5 -42L-133.6 -41.7L-110.2 -39.3L-63.4 -34.6L-16.6 -29.8L6.8 -27.4L9.7 -27.1L11.2 -27L11.6 -26.9L12.6 -26.8L14.4 -26.6L20.7 -25.6L25.5 -24.4L29.2 -22.8L34 -20.2L43.5 -15.2"
      ],
      [
       "QF_UFLRA",
       "rewrite",
-      "M185.1 102.8L131.8 78.2L118.5 72.1L115.1 70.6L113.7 69.9L112.6 69.4L108.5 67.6L100.8 64.3L93.5 61.6L86.8 59.3L80.6 57.6L77.7 57L77 56.8L76.2 56.7L74.7 56.4L68.6 55.2L44 50.4L-54 31.1"
+      "M-175.6 -45.4L-160.9 -38.8L-146.8 -32.5L-133.3 -26.5L-120.5 -20.8L-108.3 -15.4L-96.7 -10.3L-85.7 -5.5L-75.4 -1L-65.7 3.2L-56.6 7.2L-48.1 10.8L-40.2 14.1L-33 17.2L-26.4 19.9L-20.4 22.4L-15.1 24.6L2 31.4"
      ],
      [
       "QF_UFLRA",
       "symm",
-      "M224.6 99.5L216.4 40.6L214.3 25.8L213.8 22.2L213.6 20.6L213.4 19.7L212.9 16L209.9 1.6L205.9 -12.1L204.8 -15.4L204.5 -16.2L204.4 -16.4L204.1 -17.2L203.4 -19.3L200.2 -27.8L187.6 -61.9L137.3 -198.1"
+      "M-232.2 -41.6L-303.2 77.6"
      ],
      [
       "QF_UFLRA",
       "th-lemma",
-      "M190.6 99.5L137.2 66.5L130.5 62.4L129.2 61.6L128.6 61.2L127.3 60.4L122.7 57.3L118.9 54.2L115.9 51.3L113.7 48.6L113.5 48.2L112 45.9L108.5 40.5L101.6 29.7L73.9 -13.3L60 -34.8L53.1 -45.6L51.3 -48.3L50.5 -49.6L50 -50.3L49.5 -51.1L46.4 -56.8L44.9 -61.3L44.8 -61.8L44.5 -64.6L43.8 -70.9L42.3 -83.5L39.3 -108.6L38.5 -114.9L38.2 -118L38 -119.4L38 -119.6L37.2 -121.4L35.6 -123.6L33 -126L29.6 -128.9L28.6 -129.6L28.1 -130L27.8 -130.3L26.9 -130.9L20.1 -136L-34.4 -176.5"
+      "M-184.4 -41.6L-173.1 -34L-162.4 -26.7L-152.1 -19.8L-142.4 -13.2L-133.2 -6.9L-124.6 -1L-116.4 4.6L-108.8 9.8L-101.7 14.7L-95.2 19.2L-89.1 23.4L-83.6 27.3L-78.6 30.8L-74.1 34L-70.1 36.8L-66.7 39.3L-39.5 59.1L-38 60.7L-36.2 63.4L-34 67.3L-31.5 72.4L18.3 179"
      ],
      [
       "QF_UFLRA",
       "trans",
-      "M186 101.3L11.6 12.5"
+      "M-179.1 -87.4L-171.6 -91.8L-170.7 -92.4L-168.8 -93.4L-164.8 -95.3L-157.3 -97.6L-153.9 -97.9L-153.5 -97.9L-152 -97.9L-148.7 -97.9L-142.2 -97.9L-116 -97.9L-103 -97.9L-96.4 -97.9L-90.5 -97.9L-80.8 -97.7L-73.1 -97.3L-67.6 -96.7L-64.2 -95.8L-60.6 -93.8L-57.1 -91.8L-55.4 -90.8L-53.7 -90.5L-50.6 -90.1L-46.1 -89.8L-40.1 -89.4L-32.7 -89.1L-24 -88.8L-13.8 -88.4L-2.1 -88.1L4.2 -87.9L7.5 -87.9L10.2 -87.8L18.7 -87.6L86.6 -86"
      ],
      [
       "QF_UFLRA",
       "trans*",
-      "M265.3 145.5L382.6 217.7"
+      "M-206 -87.6L-193.5 -110.8L-181.7 -132.8L-170.5 -153.4L-160.1 -172.8L-150.3 -190.8L-141.2 -207.6L-132.8 -223.2L-125.1 -237.4L-118.1 -250.4L-111.8 -262.1L-106.2 -272.5L-101.2 -281.6L-97 -289.4L-93.4 -296L-90.6 -301.3L-88.4 -305.3"
      ],
      [
       "QF_UFLRA",
       "unit-resolution",
-      "M190.6 99.5L143 70.1L131.1 62.8L128.1 60.9L126.9 60.2L126.5 59.9L124.7 58.8L118.2 54L112.5 49L111.2 47.7L110.9 47.3L110.8 47.3L110.3 46.7L108.7 45L102.5 38.3L77.7 11.6L-21.5 -95.3"
+      "M-206.3 -41.6L-173.1 21.2"
      ]
     ]
    }

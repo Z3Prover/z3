@@ -1,0 +1,14 @@
+{
+ "rule": "log tseitin ite",
+ "description": "a first-class ite under a predicate, refuted by selecting its false then branch in the full input",
+ "expect": {
+  "scripts": {
+   "negative, ternary": "ACCEPT",
+   "positive, ternary": "ACCEPT"
+  },
+  "verified": {
+   "negative, ternary": "ACCEPT",
+   "positive, ternary": "ACCEPT"
+  }
+ }
+}

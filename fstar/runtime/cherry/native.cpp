@@ -735,7 +735,8 @@ extern "C" Z3_Native_Api_proof_view Z3_Native_Api_view_proof(Z3_ast ast) {
              keep(Z3_get_quantifier_body(c, lambda))});
     }
     std::vector<Z3_ast> instantiations;
-    if (Z3_get_decl_kind(c, decl) == Z3_OP_PR_QUANT_INST)
+    auto decl_kind = Z3_get_decl_kind(c, decl);
+    if (decl_kind == Z3_OP_PR_QUANT_INST || decl_kind == Z3_OP_PR_SKOLEMIZE)
         for (unsigned i = 0; i < count; ++i) {
             if (Z3_get_decl_parameter_kind(c, decl, i) != Z3_PARAMETER_AST)
                 throw NativeError("Malformed native quantified instance parameter");

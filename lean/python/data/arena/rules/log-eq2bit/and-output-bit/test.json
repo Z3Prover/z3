@@ -1,0 +1,5 @@
+{
+ "rule": "log eq2bit",
+ "description": "a false conjunction output, lowered through De Morgan, conflicts with a true bit of the equal vector",
+ "expect": {}
+}

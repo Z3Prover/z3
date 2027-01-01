@@ -1,0 +1,5 @@
+{
+ "rule": "log bit2eq",
+ "description": "Multi-bit slice equalities provide bit agreement through eq2bit instead of single-bit slice equalities.",
+ "expect": {}
+}

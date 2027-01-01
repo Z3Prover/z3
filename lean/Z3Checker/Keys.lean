@@ -207,7 +207,7 @@ def nodeInfo (g : Array Node) (infos : Array Info) (n : Nat) (node : Node) (tab 
       | none => false) then some (termVar n true) else none)
   | .bv => formula (tab.intern (.b n true))
   -- a formula about the function symbols: an atom of its own, used only by the step that names it
-  | .arr _ _ => formula (tab.intern (.atom n true))
+  | .pred .. | .arr .. => formula (tab.intern (.atom n true))
   | .tt => formula (1, tab)
   | .ff => formula (0, tab)
   | .not a => formula (neg a, tab)

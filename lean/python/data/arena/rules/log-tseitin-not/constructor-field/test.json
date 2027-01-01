@@ -1,0 +1,14 @@
+{
+ "rule": "log tseitin not",
+ "description": "a signed Boolean term is attached inside a datatype constructor field",
+ "expect": {
+  "scripts": {
+   "negative, binary": "ACCEPT",
+   "positive, binary": "ACCEPT"
+  },
+  "verified": {
+   "negative, binary": "ACCEPT",
+   "positive, binary": "ACCEPT"
+  }
+ }
+}

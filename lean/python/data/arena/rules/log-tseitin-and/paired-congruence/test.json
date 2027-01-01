@@ -1,0 +1,14 @@
+{
+ "rule": "log tseitin and",
+ "description": "two binary conjunction gates with a shared false operand make separate applications congruent",
+ "expect": {
+  "scripts": {
+   "negative, binary": "ACCEPT",
+   "positive, ternary": "ACCEPT"
+  },
+  "verified": {
+   "negative, binary": "ACCEPT",
+   "positive, ternary": "ACCEPT"
+  }
+ }
+}

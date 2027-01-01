@@ -1,0 +1,5 @@
+{
+ "rule": "log inst",
+ "description": "the trigger occurs in a ground equality and the conflict uses an equivalent predicate argument",
+ "expect": {}
+}

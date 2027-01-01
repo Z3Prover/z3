@@ -1,0 +1,9 @@
+{
+ "rule": "not-or-elim",
+ "description": "An array equality disjunct is eliminated negatively and conflicts with a store of the current value.",
+ "expect": {
+  "scripts": {
+   "atom over Bool": "ACCEPT"
+  }
+ }
+}

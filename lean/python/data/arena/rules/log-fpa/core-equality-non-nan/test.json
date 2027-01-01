@@ -1,0 +1,5 @@
+{
+ "rule": "log fpa",
+ "description": "core equality of a symbolic float and a constructor is linked to their encoding and contradicts IEEE disequality outside NaN",
+ "expect": {}
+}

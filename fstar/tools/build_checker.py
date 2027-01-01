@@ -106,13 +106,14 @@ def build(args):
     ]
     for module in ("Z3.Native.Checker", "Z3.Native.Proof", "Z3.Checker.Main",
                    "Z3.FiniteField.Witness", "Z3.FiniteField.Replay",
-                   "Z3.FiniteField.Document",
+                   "Z3.FiniteField.Document", "Z3.Checker.FieldFallback",
                    "Z3.Array.Document", "Z3.Definition.Ground",
                    "Z3.Definition.Document", "Z3.Definition.NnfDocument",
                    "Z3.Definition.SkolemReplay", "Z3.Definition.SkolemDocument",
                    "Z3.Bool.Context", "Z3.Checker.CertificateFallback",
                    "Z3.Document.RootReplay", "Z3.Checker.ScopeLookup",
-                   "Z3.Document.CachedReplay", "Z3.Proof.BinderScope"):
+                   "Z3.Document.CachedReplay", "Z3.Proof.BinderScope",
+                   "Z3.Checker.SkolemFirst"):
         command.extend(["--custard_entry_module", module])
     command.append("glue/native/Z3.Native.Checker.fst")
     run(command, cwd=ROOT, timeout=args.timeout)

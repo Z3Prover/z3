@@ -1,0 +1,5 @@
+{
+ "rule": "quant-inst",
+ "description": "A nested uninterpreted application yields a ground equality with the bound value on its right.",
+ "expect": {}
+}

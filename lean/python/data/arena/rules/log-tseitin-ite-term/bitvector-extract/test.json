@@ -1,0 +1,5 @@
+{
+ "rule": "log tseitin ite-term",
+ "description": "extract distributes across a bit-vector ite, leaving a gate over the sliced branches",
+ "expect": {}
+}

@@ -621,7 +621,7 @@ theorem nodeInfo_spec {g : Array Node} {tab : Tab} {infos : Array Info} {node : 
   | bv =>
     apply finish_formula hc hi (intern_builds hg _ (by simp [KNode.members]))
     intro ρ σ β φ; rw [hholds, value]; simp [hgn, KNode.evalWith]
-  | arr sel sto =>
+  | pred _ _ | arr _ _ =>
     apply finish_formula hc hi (intern_builds hg _ (by simp [KNode.members]))
     intro ρ σ β φ; simp [KNode.evalWith]
   | tt =>

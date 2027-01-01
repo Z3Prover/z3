@@ -1,0 +1,14 @@
+{
+ "rule": "log tseitin or",
+ "description": "A disequality is the signed operand that forces a binary OR true.",
+ "expect": {
+  "scripts": {
+   "negative, ternary": "ACCEPT",
+   "positive, binary": "ACCEPT"
+  },
+  "verified": {
+   "negative, ternary": "ACCEPT",
+   "positive, binary": "ACCEPT"
+  }
+ }
+}

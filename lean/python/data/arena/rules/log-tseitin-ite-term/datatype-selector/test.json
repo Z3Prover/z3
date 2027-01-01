@@ -1,0 +1,5 @@
+{
+ "rule": "log tseitin ite-term",
+ "description": "a datatype-valued ite is the argument of a constructor selector",
+ "expect": {}
+}

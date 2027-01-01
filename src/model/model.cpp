@@ -138,7 +138,9 @@ expr * model::get_fresh_value(sort * s) {
 }
 
 void model::register_value(expr* e) {
-    get_factory(e->get_sort())->register_value(e);
+    for (expr* t : subterms::all(expr_ref(e, m)))
+        if (value_factory* f = get_factory(t->get_sort()))
+            f->register_value(t);
 }
 
 bool model::get_some_values(sort * s, expr_ref& v1, expr_ref& v2) {

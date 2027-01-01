@@ -1,0 +1,5 @@
+{
+ "rule": "log bv",
+ "description": "the primitive unsigned multiply no-overflow predicate is defined by its bit circuit",
+ "expect": {}
+}

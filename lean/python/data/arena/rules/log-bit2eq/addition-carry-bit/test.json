@@ -1,0 +1,5 @@
+{
+ "rule": "log bit2eq",
+ "description": "Fixed sum equality cites a high-bit gate that depends on a carry from the low bit.",
+ "expect": {}
+}

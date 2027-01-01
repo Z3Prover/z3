@@ -1,0 +1,8 @@
+(declare-datatype D ((box (value Int)) (empty)))
+(declare-const c Bool)
+(declare-const x D)
+(declare-const y D)
+(assert (= (value (ite c x y)) 0))
+(assert (not (= (value x) 0)))
+(assert (not (= (value y) 0)))
+(check-sat)

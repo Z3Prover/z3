@@ -1,0 +1,5 @@
+{
+ "rule": "log fpa",
+ "description": "the floating-point to Real conversion links either signed zero to rational zero",
+ "expect": {}
+}

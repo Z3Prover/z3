@@ -1,0 +1,5 @@
+{
+ "rule": "log bit2eq",
+ "description": "The equality hint cites Boolean disjunction gates for output bits of bvor.",
+ "expect": {}
+}

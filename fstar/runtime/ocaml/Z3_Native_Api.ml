@@ -615,7 +615,8 @@ let view_proof a =
       | _ -> fail "Malformed native proof binder"
     else None in
   let instantiations =
-    if Z3enums.decl_kind_of_int (Z3native.get_decl_kind c d) = Z3enums.OP_PR_QUANT_INST then
+    let kind = Z3enums.decl_kind_of_int (Z3native.get_decl_kind c d) in
+    if kind = Z3enums.OP_PR_QUANT_INST || kind = Z3enums.OP_PR_SKOLEMIZE then
       List.init count (fun i ->
           if parameter_kind i <> Z3enums.PARAMETER_AST then
             fail "Malformed native quantified instance parameter";

@@ -50,7 +50,7 @@ class fpa_value_factory : public value_factory {
         mpf_manager & mpfm = m_util.fm();
         
         if (m_util.is_rm(s))
-            v1 = v2 = m_util.mk_round_toward_zero();
+            v1 = m_util.mk_round_toward_zero(), v2 = m_util.mk_round_toward_positive();
         else {
             scoped_mpf q(mpfm);
             mpfm.set(q, m_util.get_ebits(s), m_util.get_sbits(s), 0);
@@ -61,7 +61,7 @@ class fpa_value_factory : public value_factory {
         return true;
     }
     
-    expr * get_fresh_value(sort * s) override { return get_some_value(s); }
+    expr * get_fresh_value(sort *) override { return nullptr; }
     void register_value(expr *) override { /* Ignore */ }
     
     app * mk_value(mpf const & x) {

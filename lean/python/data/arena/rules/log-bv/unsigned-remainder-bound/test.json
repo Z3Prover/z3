@@ -1,0 +1,5 @@
+{
+ "rule": "log bv",
+ "description": "the unsigned remainder magnitude axiom rules out reaching a nonzero symbolic divisor",
+ "expect": {}
+}

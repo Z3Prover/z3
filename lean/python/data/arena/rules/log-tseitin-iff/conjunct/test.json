@@ -1,0 +1,14 @@
+{
+ "rule": "log tseitin iff",
+ "description": "an equivalence gate supplies a true operand of a nested conjunction",
+ "expect": {
+  "scripts": {
+   "negative, ternary": "ACCEPT",
+   "positive, ternary": "ACCEPT"
+  },
+  "verified": {
+   "negative, ternary": "ACCEPT",
+   "positive, ternary": "ACCEPT"
+  }
+ }
+}

@@ -39,8 +39,8 @@ let () =
   require (New.context schema { doc with P.assertions = [inst] } = []) "nonfresh witness accepted";
   require (New.context schema { doc with P.entries = [{ entry with P.premise_ids = [Z.zero] }] } = [])
     "Skolem premise accepted";
-  let too_large, _, _ = document 4100 in
-  require (New.context schema too_large = []) "candidate exceeding 8192 nodes accepted";
+  let too_large, _, _ = document 65540 in
+  require (New.context schema too_large = []) "candidate exceeding 131072 nodes accepted";
   let false_entry = { P.rule = U.Asserted; formula = R.false_expr; premise_ids = [] } in
   let refutation = { doc with P.assertions = [R.false_expr];
     entries = [entry; false_entry]; root = Z.one } in

@@ -1,0 +1,8 @@
+(declare-const c Bool)
+(declare-const i Int)
+(declare-const j Int)
+(declare-fun Q (Int) Bool)
+(assert c)
+(assert (Q (ite c i j)))
+(assert (not (Q i)))
+(check-sat)
