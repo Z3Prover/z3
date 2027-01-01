@@ -106,6 +106,30 @@ static void test_issue_11882() {
     VERIFY(l_false == ctx.check());
 }
 
+// The variables that replace mod terms are bounded by the divisor.
+// The bound has to be part of the result.
+static void test_nested_mod_bound() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    smt_params params;
+    qe::expr_quant_elim qelim(m, params);
+    std::pair<char const*, char const*> const tests[] = {
+        { "(exists ((a Int)) (and (= (mod a 2) 1) (= (mod (+ a i) 2) 1)))", "(= (mod i 2) 0)" },
+        { "(exists ((a Int)) (and (>= (mod a 5) 4) (>= (mod (+ a i) 5) 4)))", "(= (mod i 5) 0)" },
+        { "(exists ((a Int) (b Int)) (and (>= (mod a 3) 2) (>= (mod (+ a b i) 3) 2) (>= (mod b 3) 2)))", "(= (mod i 3) 1)" }
+    };
+    for (auto const& [formula, equivalent] : tests) {
+        expr_ref fml = parse_fml(m, formula);
+        expr_ref expected = parse_fml(m, equivalent);
+        expr_ref result(m);
+        qelim(m.mk_true(), fml, result);
+        VERIFY(!has_quantifiers(result));
+        smt::context ctx(m, params);
+        ctx.assert_expr(m.mk_not(m.mk_iff(result, expected)));
+        VERIFY(l_false == ctx.check());
+    }
+}
+
 static void test_nested_array_store_elimination() {
     ast_manager m;
     reg_decl_plugins(m);
@@ -695,6 +719,7 @@ static void test_project() {
 
 
 void tst_qe_arith() {
+    test_nested_mod_bound();
     test_nested_array_store_elimination();
     test_issue_6946();
     test_issue_11882();
