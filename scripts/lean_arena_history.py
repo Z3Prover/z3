@@ -10,7 +10,7 @@ from pathlib import Path
 import re
 import subprocess
 
-from lean_arena_page import acceptance
+from lean_arena_page import is_accepted
 
 RESULTS = "lean/arena/results.json"
 
@@ -27,7 +27,7 @@ def changes(versions):
         number = re.search(r"\s*\(#(\d+)\)$", subject)
         if not number:  # not a pull request; its changes count for the next one
             continue
-        tests = {f'{rule["key"]}: {test["name"]}': acceptance(test) == "all"
+        tests = {f'{rule["key"]}: {test["name"]}': is_accepted(test)
                  for rule in data["rows"] for test in rule["tests"]}
         rules = {rule["key"] for rule in data["rows"] if rule["verified"] == "ACCEPT"}
         entry = dict(pr=int(number[1]), title=subject[:number.start()], date=date,
