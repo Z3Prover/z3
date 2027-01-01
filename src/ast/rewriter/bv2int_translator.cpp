@@ -472,14 +472,21 @@ void bv2int_translator::translate_bv(app* e) {
         r = m.mk_ite(signbit, a.mk_sub(r, a.mk_int(M)), r);
         break;
     }
-    case OP_INT2BV:
+    case OP_INT2BV: {
         m_int2bv.push_back(e);
         ctx.push(push_back_vector(m_int2bv));
         // Normalize the integer argument to [0, 2^N) so that bitwise operations
         // on int_to_bv produce correct results when the argument is negative or
         // otherwise outside the valid range.
-        r = umod(e, 0);
+        // Unlike bit-vector division and remainder, an arbitrary integer div or
+        // mod need not be guarded against a zero divisor.
+        rational N = bv_size(e);
+        if (a.is_numeral(arg(0)) || is_bounded(arg(0), N) || is_mod_numeral(arg(0), N))
+            r = umod(e, 0);
+        else
+            r = a.mk_mod(arg(0), a.mk_int(N));
         break;
+    }
     case OP_UBV2INT:
         m_bv2int.push_back(e);
         ctx.push(push_back_vector(m_bv2int));
@@ -709,6 +716,12 @@ bool bv2int_translator::is_bounded(expr* x, rational const& N) {
         });
 }
 
+bool bv2int_translator::is_mod_numeral(expr* x, rational const& N) {
+    rational v;
+    expr* t = nullptr, * e = nullptr;
+    return a.is_mod(x, t, e) && a.is_numeral(e, v) && 0 < v && v <= N;
+}
+
 bool bv2int_translator::is_non_negative(expr* bv_expr, expr* e) {
     auto N = rational::power_of_two(bv.get_bv_size(bv_expr));
     rational r;
@@ -787,7 +800,7 @@ expr* bv2int_translator::amod(expr* bv_expr, expr* x, rational const& N) {
         r = x;
     else if (a.is_mod(x, t, e) && a.is_numeral(t, v) && 0 <= v && v < N)
         r = x;
-    else if (a.is_mod(x, t, e) && a.is_numeral(e, v) && 0 < v && v <= N)
+    else if (is_mod_numeral(x, N))
         // mod(t, v) is already in [0, v), a subset of [0, N); no need to wrap it again.
         r = x;
     else if (a.is_numeral(x, v))
