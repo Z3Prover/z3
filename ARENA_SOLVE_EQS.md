@@ -560,6 +560,49 @@ using the same options as runs 1587 and 1588: `-T:5 -st model_validate=true
 tactic.arena_solve_eqs=true`, Ramon `--limit-time 10`, 128 workers on
 `rise-runner-2`.
 
+## Round 10: Per-node ids in use counting
+
+A section profile of `count_uses` on the round 9 binary (20 workers, `-T:4`,
+all 1,000 cohort files, 8,524 calls) measured 40.0 s in total:
+
+| Section | Seconds |
+| --- | ---: |
+| Edge arrays (CSR, atom and term ids) | 13.1 |
+| Census DFS | 7.7 |
+| Reachability matrix | 6.1 |
+| Structural hashing | 5.4 |
+| Candidate id lookup and buckets | 4.6 |
+| Grouping and `max_occs` filter | 1.5 |
+| Active-edge selection | 1.0 |
+| Own-assertion uses | 0.5 |
+
+The edge pass derived the child's atom id (`is_variable` plus a `u_map`
+insert) and term id (`find` plus a `node_vector` lookup) once per incoming
+edge, and stored both in two further per-edge arrays. Every child and root is
+a numbered census node. Round 10 computes both ids once per node and reads
+them through the edge's child position. This changes only the order of the
+internal dense ids, which affects neither the totals, the buckets nor any
+result. In the probe, the edge pass fell from 13.1 s to 10.0 s and
+`count_uses` as a whole from 40.0 s to 34.2 s. A cheap `args_view` left no
+worthwhile saving from caching children between the census and edge passes.
+
+The candidate `arena_solve_eqs.cpp` blob is
+`b91a0ebc7cc96e7705cd3826de784356a03b2ebf` and candidate binary SHA-256 is
+`a7efdd78f3574d79c186f9d7e1d3efde04daf018fc34dbcb51e42b05ba1832c1`.
+The incremental build took 12.8 s, and the five arena suites passed in 6.7 s.
+
+| Metric | Round 9 | Round 10 |
+| --- | ---: | ---: |
+| Solved | 862 | 865 |
+| Capped seconds | 2,978.50 | 2,974.88 |
+
+The 10-worker paired run took 601.32 s wall. Round 10 gained 26 solves and
+lost 23, with no SAT/UNSAT disagreements and a common-solved time ratio of
+0.993. Every recorded counter matched on all 839 common solves. Retained as
+an exact work reduction.
+
+![Round 10 paired wall times on the fixed cohort](arena_solve_eqs_r10.png)
+
 [1569]: https://github.com/Z3Prover/coz3/blob/main/run-1569-arena-qfbv-simplify-6c9e7201-stats.md
 [1578]: https://github.com/Z3Prover/coz3/blob/main/run-1578-arena-qfbv-arena-simplify-a09f1133-stats.md
 [1583]: https://github.com/Z3Prover/coz3/blob/main/run-1583-arena-qfbv-arena-simplify-solve-eqs-stats.md

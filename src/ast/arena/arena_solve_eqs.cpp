@@ -323,29 +323,32 @@ void solve_eqs_arena::count_uses(vector<proposal>& ps, unsigned max_occs) {
         unsigned next = atom_id.size();
         return atom_id.insert_if_not_there(m_arena.get_decl(child)->get_id(), next);
     };
-    // Edges in node order (child position, term id, atom id) and (dense id, parent) pairs.
-    unsigned_vector edge_begin, edge_child, edge_term, edge_atom;
+    // Every child and root is a census node: its atom and term ids are computed once per
+    // node, not once per incoming edge, and edges read them through the child position.
+    unsigned_vector node_atom(count, UINT_MAX), node_term(has_terms ? count : 0, UINT_MAX);
+    for (unsigned k = 0; k < count; ++k) {
+        node_atom[k] = atom_of(nodes[k]);
+        if (has_terms) node_term[k] = term_of(nodes[k]);
+    }
+    // Edges in node order (child position) and (dense id, parent) pairs.
+    unsigned_vector edge_begin, edge_child;
     svector<std::pair<unsigned, unsigned>> term_pairs, atom_pairs;
     for (unsigned k = 0; k < count; ++k) {
         edge_begin.push_back(edge_child.size());
         for (auto child : b.args_view(nodes[k])) {
-            unsigned a = atom_of(child);
-            edge_child.push_back(number[child]);
-            edge_atom.push_back(a);
-            if (has_terms) {
-                unsigned t = term_of(child);
-                edge_term.push_back(t);
-                term_pairs.push_back({t, k});
-            }
+            unsigned c = number[child];
+            unsigned a = node_atom[c];
+            edge_child.push_back(c);
+            if (has_terms) term_pairs.push_back({node_term[c], k});
             if (a != UINT_MAX) atom_pairs.push_back({a, k});
         }
     }
     edge_begin.push_back(edge_child.size());
     unsigned_vector root_term, root_atom;
     for (unsigned s = 0; s < slots.size(); ++s) {
-        root_atom.push_back(atom_of(roots[s]));
+        root_atom.push_back(node_atom[number[roots[s]]]);
         if (has_terms) {
-            root_term.push_back(term_of(roots[s]));
+            root_term.push_back(node_term[number[roots[s]]]);
             term_pairs.push_back({root_term.back(), count + slots[s]});
         }
         if (root_atom.back() != UINT_MAX) atom_pairs.push_back({root_atom.back(), count + slots[s]});
@@ -432,10 +435,11 @@ void solve_eqs_arena::count_uses(vector<proposal>& ps, unsigned max_occs) {
         for (unsigned id : ids[q]) wanted[id] = true;
     }
     auto counts_atom = [&](unsigned e) {
-        return edge_atom[e] != UINT_MAX && wanted_atoms[edge_atom[e]];
+        unsigned a = node_atom[edge_child[e]];
+        return a != UINT_MAX && wanted_atoms[a];
     };
     auto counts_term = [&](unsigned e) {
-        return has_terms && wanted_terms[edge_term[e]];
+        return has_terms && wanted_terms[node_term[edge_child[e]]];
     };
     // An edge needs assertion reachability only if it counts a candidate use or
     // leads to another such edge. Number the needed parents children-first.
@@ -482,9 +486,9 @@ void solve_eqs_arena::count_uses(vector<proposal>& ps, unsigned max_occs) {
                     uint64_t* target = reach.data() + uint64_t(row) * w;
                     for (unsigned j = 0; j < w; ++j) target[j] |= bits[j];
                 }
-                if (counts_term(e)) term_total[edge_term[e]] += weight;
+                if (counts_term(e)) term_total[node_term[edge_child[e]]] += weight;
                 if (counts_atom(e)) {
-                    auto& total = atom_total[edge_atom[e]];
+                    auto& total = atom_total[node_atom[edge_child[e]]];
                     if (total > UINT64_MAX - weight) throw std::overflow_error("arena atom use count overflow");
                     total += weight;
                 }
