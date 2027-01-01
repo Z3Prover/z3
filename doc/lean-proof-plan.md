@@ -8547,6 +8547,13 @@ closures do not reach `z3check`; the verified route can still report an
 exporter's refusal as `UNSUPPORTED`. Closures with more than two units
 remain unrouted.
 
+## 2026-12-31: trace shared level-zero reasons once per native trim analysis
+
+The native trimmer expands each level-zero assignment's justification once
+per conflict analysis, keeping first-visit dependency order. The visited
+set resets for each analysis because backward replay can change the
+justifications. The certificate checker and trust boundary are unchanged.
+
 ## Completed first-milestone evidence
 
 - CMake/Ninja Release build with local Python bindings; full native build
