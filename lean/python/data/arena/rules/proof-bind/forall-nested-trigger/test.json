@@ -1,0 +1,5 @@
+{
+ "rule": "proof-bind",
+ "description": "Bind a pull-quant body proof and the reflexive two-variable proof when pattern inference retries after pulling a nested universal.",
+ "expect": {}
+}

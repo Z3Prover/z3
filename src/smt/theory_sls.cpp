@@ -98,6 +98,8 @@ namespace smt {
             expr_ref_vector fmls(m);
             for (unsigned i = 0; i < ctx.get_num_asserted_formulas(); ++i)
                 fmls.push_back(ctx.get_asserted_formula(i));
+            for (literal lit : ctx.get_assumptions())
+                fmls.push_back(ctx.literal2expr(lit));
             m_checking = true;
             vector<sat::literal_vector> clauses;
             m_smt_plugin->check(fmls, clauses);

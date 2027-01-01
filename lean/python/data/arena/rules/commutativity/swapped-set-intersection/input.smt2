@@ -1,0 +1,6 @@
+(declare-const a (Set Int))
+(declare-const b (Set Int))
+(declare-fun p ((Set Int)) Bool)
+(assert (p (intersection a b)))
+(assert (not (p (intersection b a))))
+(check-sat)

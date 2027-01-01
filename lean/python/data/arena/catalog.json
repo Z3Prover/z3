@@ -287,7 +287,7 @@
     "key": "quant-inst",
     "kind": "Z3_OP_PR_QUANT_INST",
     "hint": null,
-    "description": "instantiates a universal formula"
+    "description": "if a formula holds for every x, it holds for one chosen value of x"
    },
    {
     "key": "pull-quant",

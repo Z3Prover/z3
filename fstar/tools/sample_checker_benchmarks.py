@@ -4,11 +4,14 @@ import argparse
 import hashlib
 import heapq
 import json
+import os
 from pathlib import Path, PurePosixPath
 import re
+import shutil
 import subprocess
 import tarfile
 import tempfile
+import time
 from urllib.parse import urlsplit
 
 import zstandard
@@ -53,13 +56,27 @@ def verify_archive(path, entry):
         raise ValueError(f"Archive size/SHA-256 mismatch: {entry['logic']}")
 
 
-def download_archive(path, entry, timeout):
-    subprocess.run([
-        "curl", "--fail", "--location", "--retry", "3",
-        "--retry-max-time", str(timeout), "--connect-timeout", "30",
-        "--max-time", str(timeout), "--silent", "--show-error",
-        "--output", str(path), entry["url"],
-    ], check=True, timeout=timeout + 10)
+DOWNLOAD_ATTEMPTS = 6
+
+
+def download_archive(path, entry, timeout, sleep=time.sleep):
+    # Zenodo answers bursts of archive downloads with HTTP 429; curl's own retries are too
+    # short-lived, so failed transfers back off for minutes before trying again.
+    for attempt in range(DOWNLOAD_ATTEMPTS):
+        try:
+            subprocess.run([
+                "curl", "--fail", "--location", "--retry", "3",
+                "--retry-max-time", str(timeout), "--connect-timeout", "30",
+                "--max-time", str(timeout), "--silent", "--show-error",
+                "--output", str(path), entry["url"],
+            ], check=True, timeout=timeout + 10)
+            return
+        except subprocess.CalledProcessError:
+            if attempt + 1 == DOWNLOAD_ATTEMPTS:
+                raise
+            delay = min(30 * 2 ** attempt, 300)
+            print(f"{entry['logic']}: download failed, retrying in {delay}s", flush=True)
+            sleep(delay)
 
 
 def sample_members(archive, logic, count, seed):
@@ -111,7 +128,32 @@ def sample_archive(path, entry, count, seed):
                 return sample_members(archive, entry["logic"], count, seed)
 
 
-def prepare_sample(manifest, output, seed, download_timeout, skip_logics=()):
+def cached_archive(cache, entry, directory, timeout):
+    """A verified archive: reused from the content-addressed cache or downloaded once into it."""
+    if cache is None:
+        path = Path(directory) / f"{entry['logic']}.tar.zst"
+        download_archive(path, entry, timeout)
+        verify_archive(path, entry)
+        return path
+    cache.mkdir(parents=True, exist_ok=True)
+    path = cache / f"{entry['sha256']}.tar.zst"
+    if path.is_file():
+        try:
+            verify_archive(path, entry)
+            return path
+        except ValueError:
+            path.unlink()
+    partial = Path(directory) / f"{entry['logic']}.tar.zst"
+    download_archive(partial, entry, timeout)
+    verify_archive(partial, entry)
+    staged = cache / f".{entry['sha256']}.{os.getpid()}.partial"
+    shutil.copyfile(partial, staged)
+    os.replace(staged, path)
+    return path
+
+
+def prepare_sample(manifest, output, seed, download_timeout, skip_logics=(), archive_cache=None,
+                   skip_unavailable=False):
     if not seed or "\0" in seed:
         raise ValueError("Sample seed must be nonempty and contain no NUL")
     document = json.loads(manifest.read_text(encoding="utf-8"))
@@ -124,15 +166,28 @@ def prepare_sample(manifest, output, seed, download_timeout, skip_logics=()):
     if not specs:
         raise ValueError("Must sample at least one logic")
     output.mkdir(parents=True, exist_ok=False)
-    cases, archives = [], []
+    cases, archives, sampled, unavailable = [], [], {}, []
     for entry, count in specs:
         logic = entry["logic"]
         print(f"Sampling {count} {logic} inputs (seed {seed})", flush=True)
         with tempfile.TemporaryDirectory(prefix="checker-smtlib-") as directory:
-            path = Path(directory) / f"{logic}.tar.zst"
-            download_archive(path, entry, download_timeout)
+            try:
+                path = cached_archive(archive_cache, entry, directory, download_timeout)
+            except (subprocess.CalledProcessError, subprocess.TimeoutExpired, ValueError) as error:
+                if not skip_unavailable:
+                    raise
+                # An archive that cannot be fetched and verified contributes no inputs; the
+                # manifest records it so reports show the logic was not evaluated.
+                reason = (f"download failed (exit {error.returncode})"
+                          if isinstance(error, subprocess.CalledProcessError) else
+                          "download timed out" if isinstance(error, subprocess.TimeoutExpired) else
+                          str(error))
+                print(f"{logic}: archive unavailable, not evaluated: {reason}", flush=True)
+                unavailable.append({"logic": logic, "url": entry["url"], "reason": reason})
+                continue
             selected, eligible = sample_archive(path, entry, count, seed)
         archives.append({**entry, "eligible_unsat": eligible})
+        sampled[logic] = count
         for relative, member, content in selected:
             destination = output.joinpath(*PurePosixPath(relative).parts)
             destination.parent.mkdir(parents=True, exist_ok=True)
@@ -145,15 +200,18 @@ def prepare_sample(manifest, output, seed, download_timeout, skip_logics=()):
     result = {
         "schema_version": 1, "source": document["source"], "seed": seed,
         "source_manifest_sha256": file_sha256(manifest),
-        "per_logic": {entry["logic"]: count for entry, count in specs},
+        "per_logic": sampled,
         "selection": "Lowest SHA-256(seed NUL logic NUL relative POSIX path) priorities "
                      "among regular UNSAT-annotated .smt2 files, independently per logic",
         "max_input_bytes": MAX_INPUT_BYTES,
         "archives": archives, "cases": sorted(cases, key=lambda case: case["path"]),
     }
+    if unavailable:
+        result["unavailable"] = unavailable
     if "license" in document:
         result["license"] = document["license"]
     (output / "manifest.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+    return result
 
 
 def main():
@@ -165,9 +223,14 @@ def main():
     parser.add_argument("--skip-logic", action="append", default=[],
                         help="Logic archive to omit before downloading (repeatable)")
     parser.add_argument("--download-timeout-seconds", type=positive_float, default=600)
+    parser.add_argument("--archive-cache", type=Path,
+                        help="Directory reusing verified archives by SHA-256 across runs")
+    parser.add_argument("--skip-unavailable", action="store_true",
+                        help="Record archives that cannot be downloaded as unavailable and sample "
+                             "the remaining logics instead of failing")
     args = parser.parse_args()
     prepare_sample(args.manifest, args.output, args.seed, args.download_timeout_seconds,
-                   args.skip_logic)
+                   args.skip_logic, args.archive_cache, args.skip_unavailable)
 
 
 if __name__ == "__main__":

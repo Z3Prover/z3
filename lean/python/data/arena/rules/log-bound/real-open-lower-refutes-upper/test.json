@@ -1,0 +1,12 @@
+{
+ "rule": "log bound",
+ "description": "An open bound on a row summand yields a strict real lower bound that refutes a closed upper bound at its endpoint.",
+ "expect": {
+  "scripts": {
+   "Real, unit": "ACCEPT"
+  },
+  "verified": {
+   "Real, unit": "ACCEPT"
+  }
+ }
+}

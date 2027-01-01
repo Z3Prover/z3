@@ -1,0 +1,5 @@
+{
+ "rule": "log bit2eq",
+ "description": "Negated literals from bvnot match the opposite underlying bit assignments on the other vector.",
+ "expect": {}
+}

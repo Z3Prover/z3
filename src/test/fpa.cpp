@@ -5,9 +5,12 @@ Copyright (c) 2026 Microsoft Corporation
 --*/
 
 #include "api/z3.h"
+#include "ast/fpa_decl_plugin.h"
+#include "ast/reg_decl_plugins.h"
 #include "util/debug.h"
 #include <iostream>
 #include <string>
+#include <vector>
 
 static void test_rem_subnormal_divisor() {
     Z3_config cfg = Z3_mk_config();
@@ -380,6 +383,32 @@ static void check_fp_commands(char const* input, char const* expected) {
     Z3_del_context(ctx);
 }
 
+static void test_incremental_rounding_mode_ite() {
+    for (char const* sort : {"Float16", "Float32", "Float64"}) {
+        for (char const* mode : {"RNE", "RNA", "RTP", "RTN", "RTZ"}) {
+            std::string eq = std::string("(= r ") + mode + ")";
+            std::string input =
+                std::string("(set-logic QF_FP)\n(declare-const r RoundingMode)\n") +
+                "(declare-const x " + sort + ")\n(declare-const y " + sort + ")\n" +
+                "(assert (fp.isZero x))\n(assert (not (fp.isZero (ite " + eq + " x y))))\n" +
+                "(push)\n(assert " + eq + ")\n(check-sat)\n(pop)\n"
+                "(check-sat)\n(check-sat-assuming (" + eq + "))\n"
+                "(check-sat-assuming ((not " + eq + ")))\n";
+            check_fp_commands(input.c_str(), "unsat\nsat\nunsat\nsat\n");
+        }
+    }
+}
+
+static void test_to_sbv_uf_argument() {
+    check_fp_commands(
+        "(set-logic ALL)\n"
+        "(declare-const r RoundingMode)\n"
+        "(declare-const x Float16)\n"
+        "(declare-fun f ((_ BitVec 8)) Float16)\n"
+        "(assert (fp.isZero (f ((_ fp.to_sbv 8) r x))))\n"
+        "(check-sat)\n", "sat\n");
+}
+
 static void test_to_fp_real_after_pop() {
     // A pop resets the cache of the conversions, so an atom that is asserted later gets its own copy of the
     // converted term. The copy has to be the rounded value of x also when the atom is false.
@@ -701,12 +730,219 @@ static void test_null_fp_arguments() {
     Z3_del_context(ctx);
 }
 
+static void test_rounding_mode_uf_terminates() {
+    // The arguments of d used to be converted again and again, each time to a new term.
+    std::string decls =
+        "(set-option :rlimit 1000000)\n"
+        "(declare-fun d (RoundingMode) RoundingMode)\n"
+        "(declare-const i RoundingMode)\n(declare-const j RoundingMode)\n";
+    check_fp_commands((decls + "(assert (= (d i) (d j)))\n(assert (not (= i j)))\n(check-sat)\n").c_str(), "sat\n");
+    check_fp_commands((decls + "(assert (not (= (d i) (d j))))\n(assert (= i j))\n(check-sat)\n").c_str(), "unsat\n");
+}
+
+static void test_sort_sizes() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    fpa_util fu(m);
+    auto size = [&](unsigned ebits, unsigned sbits) { return fu.mk_float_sort(ebits, sbits)->get_num_elements(); };
+    ENSURE(size(2, 2).is_finite() && size(2, 2).size() == 15);
+    ENSURE(size(3, 2).is_finite() && size(3, 2).size() == 31);
+    ENSURE(size(8, 24).is_finite() && size(8, 24).size() == 4278190083ull);
+    ENSURE(size(11, 53).is_very_big());
+    sort_size rm = fu.mk_rm_sort()->get_num_elements();
+    ENSURE(rm.is_finite() && rm.size() == 5);
+}
+
+// Overwrite an array that is constant 1 with 2 at the given indices, and compare it with the constant 2.
+static std::string eval_stores(std::string const& index, std::vector<std::string> const& values) {
+    std::string sort = "(Array " + index + " Int)";
+    std::string array = "((as const " + sort + ") 1)";
+    for (auto const& v : values)
+        array = "(store " + array + " " + v + " 2)";
+    std::string input = "(set-option :rlimit 100000)\n(declare-const a " + sort + ")\n(assert (= a " + array + "))\n"
+        "(assert (= a ((as const " + sort + ") 2)))\n(check-sat)\n";
+    Z3_config cfg = Z3_mk_config();
+    Z3_context ctx = Z3_mk_context(cfg);
+    Z3_del_config(cfg);
+    std::string response = Z3_eval_smtlib2_string(ctx, input.c_str());
+    Z3_del_context(ctx);
+    return response;
+}
+
+// All 15 values of (_ FloatingPoint 2 2)
+static std::vector<std::string> small_float_values() {
+    std::vector<std::string> values = {"(_ NaN 2 2)", "(_ +oo 2 2)", "(_ -oo 2 2)"};
+    for (char const* sgn : {"#b0", "#b1"})
+        for (char const* exp : {"#b00", "#b01", "#b10"})
+            for (char const* sig : {"#b0", "#b1"})
+                values.push_back(std::string("(fp ") + sgn + " " + exp + " " + sig + ")");
+    return values;
+}
+
+static void test_small_index_sorts() {
+    std::vector<std::string> values = {"RNE", "RNA", "RTP", "RTN", "RTZ"};
+    ENSURE(eval_stores("RoundingMode", values) == "sat\n");
+    values.pop_back();
+    ENSURE(eval_stores("RoundingMode", values) == "unsat\n");
+
+    values = small_float_values();
+    // satisfiable, but it can take longer than the limit
+    ENSURE(eval_stores("(_ FloatingPoint 2 2)", values) != "unsat\n");
+    values.pop_back();
+    ENSURE(eval_stores("(_ FloatingPoint 2 2)", values) == "unsat\n");
+
+    check_fp_commands(
+        "(declare-const a RoundingMode)\n(declare-const b RoundingMode)\n(declare-const c RoundingMode)\n"
+        "(declare-const d RoundingMode)\n(declare-const e RoundingMode)\n"
+        "(assert (forall ((x RoundingMode)) (or (= x a) (= x b) (= x c) (= x d) (= x e))))\n"
+        "(check-sat)\n", "sat\n");
+}
+
+static void test_small_index_sorts_terminate() {
+    // The array solver used to create new skolem symbols for an index sort whenever the search backtracked,
+    // and did not find an answer.
+    std::string options = "(set-option :rlimit 1000000)\n(set-option :model_validate true)\n";
+    check_fp_commands((options + R"(
+(declare-const a RoundingMode)
+(declare-const b RoundingMode)
+(declare-const m (Array RoundingMode Int))
+(assert (= m (store (store (store (store (store ((as const (Array RoundingMode Int)) 1) RTP 0) RNA 0) b 0) a 2) RNA 1)))
+(assert (or (not (forall ((q RoundingMode)) (or (= q RNA) (= q RTP)))) (= (select m a) 2)))
+(assert (or (forall ((q RoundingMode)) (or (= q a) (= q RTP) (= q RTN) (= q b) (= q RTZ))) (= b RNA)))
+(assert (or (not (= (select m RTP) 2))))
+(assert (or (= (select m b) 0) (= (select m b) 1)))
+(assert (or (not (forall ((q RoundingMode)) (or (= q RNA) (= q a) (= q b) (= q RTZ) (= q RTN))))))
+(assert (or (forall ((q RoundingMode)) (or (= q b) (= q RTP) (= q RNE) (= q RNA))) (not (= (select m a) 0))))
+(check-sat)
+)").c_str(), "sat\n");
+
+    check_fp_commands((options + R"(
+(define-sort F () (_ FloatingPoint 2 2))
+(declare-const a F)
+(declare-const b F)
+(declare-const m (Array F Bool))
+(assert (= m (store (store (store ((as const (Array F Bool)) true) b false) b false) a false)))
+(assert (forall ((q F)) (= (select m q) false)))
+(check-sat)
+)").c_str(), "unsat\n");
+
+    // Other finite sorts are affected, too.
+    check_fp_commands((options + R"(
+(declare-datatypes ((E 0)) (((e0) (e1) (e2) (e3) (e4))))
+(declare-const a E)
+(declare-const m (Array E Int))
+(assert (= m (store (store (store ((as const (Array E Int)) 0) e3 1) a 1) a 2)))
+(assert (forall ((q E)) (= (select m q) 2)))
+(check-sat)
+)").c_str(), "unsat\n");
+}
+
+static void test_eval_small_index_sorts() {
+    // Declare one array for each store and evaluate if the last one is the constant 2.
+    auto eval = [](std::vector<std::string> const& values, std::string const& range, bool assert_eq) {
+        std::string sort = "(Array (_ FloatingPoint 2 2) " + range + ")";
+        std::string v1 = range == "Int" ? "1" : "false", v2 = range == "Int" ? "2" : "true";
+        std::string input = "(set-option :rlimit 10000000)\n(declare-const a0 " + sort + ")\n(assert (= a0 ((as const " + sort + ") " + v1 + ")))\n";
+        std::string last = "a0";
+        for (auto const& v : values) {
+            std::string next = "a" + std::to_string(std::stoul(last.substr(1)) + 1);
+            input += "(declare-const " + next + " " + sort + ")\n"
+                "(assert (= " + next + " (store " + last + " " + v + " " + v2 + ")))\n";
+            last = next;
+        }
+        std::string eq = "(= " + last + " ((as const " + sort + ") " + v2 + "))";
+        if (assert_eq)
+            input += "(assert " + eq + ")\n";
+        return input + "(check-sat)\n(eval " + eq + ")\n";
+    };
+    std::vector<std::string> values = small_float_values();
+    check_fp_commands(eval(values, "Int", true).c_str(), "sat\ntrue\n");
+    check_fp_commands(eval(values, "Int", false).c_str(), "sat\ntrue\n");
+    check_fp_commands(eval(values, "Bool", false).c_str(), "sat\ntrue\n");
+
+    // The new core validates the model with the same evaluator.
+    Z3_global_param_set("sat.euf", "true");
+    check_fp_commands(eval(values, "Int", true).c_str(), "sat\ntrue\n");
+    Z3_global_param_set("sat.euf", "false");
+
+    // 15 stores, but only 14 different indices
+    values.back() = values.front();
+    check_fp_commands(eval(values, "Int", false).c_str(), "sat\nfalse\n");
+    check_fp_commands(eval(values, "Bool", false).c_str(), "sat\nfalse\n");
+}
+
+static void test_float_values_are_distinct() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    fpa_util fu(m);
+    bv_util bv(m);
+    sort_ref s(fu.mk_float_sort(2, 2), m);
+    scoped_mpf one(fu.fm());
+    fu.fm().set(one, 2, 2, 1);
+    expr_ref_vector values(m);
+    values.push_back(fu.mk_nan(s));
+    values.push_back(fu.mk_pinf(s));
+    values.push_back(fu.mk_ninf(s));
+    values.push_back(fu.mk_pzero(s));
+    values.push_back(fu.mk_nzero(s));
+    values.push_back(fu.mk_value(one));
+    for (expr* a : values)
+        for (expr* b : values)
+            ENSURE(m.are_distinct(a, b) == (a != b));
+    // other terms for NaN and 1
+    expr_ref sgn0(bv.mk_numeral(0, 1), m);
+    expr_ref exp3(bv.mk_numeral(3, 2), m);
+    expr_ref sig1(bv.mk_numeral(1, 1), m);
+    expr_ref nan(fu.mk_fp(sgn0, exp3, sig1), m);
+    expr_ref exp1(bv.mk_numeral(1, 2), m);
+    expr_ref sig0(bv.mk_numeral(0, 1), m);
+    expr_ref fp_one(fu.mk_fp(sgn0, exp1, sig0), m);
+    ENSURE(!m.are_distinct(nan, values.get(0)));
+    ENSURE(!m.are_distinct(fp_one, values.back()));
+}
+
+static void test_fixedpoint_engine() {
+    // These sorts are finite, but the Datalog engine cannot represent their values.
+    auto rules = [](std::string const& sort, std::string const& value) {
+        return "(declare-rel p (" + sort + " " + sort + " (_ BitVec 2)))\n(declare-rel q ())\n"
+            "(declare-var x " + sort + ")\n(declare-var b (_ BitVec 2))\n"
+            "(rule (p x x #b00))\n"
+            "(rule (=> (and (p x x b) (not (= b #b11))) (p x x (bvadd b #b01))))\n"
+            "(rule (=> (p " + value + " " + value + " #b10) q))\n"
+            "(query q)\n";
+    };
+    std::pair<char const*, char const*> tests[] = {
+        {"RoundingMode", "RNE"},
+        {"(_ FloatingPoint 2 2)", "(_ +zero 2 2)"},
+        {"(FiniteSet RoundingMode)", "(as set.empty (FiniteSet RoundingMode))"},
+        {"(FiniteSet (_ FloatingPoint 2 2))", "(as set.empty (FiniteSet (_ FloatingPoint 2 2)))"},
+    };
+    for (auto const& [sort, value] : tests)
+        check_fp_commands(rules(sort, value).c_str(), "sat\n");
+
+    Z3_global_param_set("fp.engine", "datalog");
+    for (auto const& [sort, value] : tests) {
+        Z3_config cfg = Z3_mk_config();
+        Z3_context ctx = Z3_mk_context(cfg);
+        Z3_del_config(cfg);
+        Z3_set_error_handler(ctx, ignore_error);
+        std::string response = Z3_eval_smtlib2_string(ctx, rules(sort, value).c_str());
+        ENSURE(response.find("Rule contains infinite sorts") != std::string::npos);
+        Z3_del_context(ctx);
+    }
+    check_fp_commands(rules("(_ BitVec 3)", "#b101").c_str(), "sat\n");
+    check_fp_commands(rules("Bool", "true").c_str(), "sat\n");
+    Z3_global_param_set("fp.engine", "auto-config");
+}
+
 void tst_fpa() {
     test_qffp_enumeration_probe();
     test_default_fp_enumeration_modes();
     test_default_fp_with_finite_enumeration();
     test_fma_small_significand();
     test_incremental_symbolic_to_fp_real();
+    test_incremental_rounding_mode_ite();
+    test_to_sbv_uf_argument();
     test_to_fp_real_after_pop();
     test_to_fp_real_one_copy();
     test_raw_nan_congruence();
@@ -722,4 +958,11 @@ void tst_fpa() {
     test_nan_datatype_congruence();
     test_to_fp_real_without_rounding_mode();
     test_null_fp_arguments();
+    test_rounding_mode_uf_terminates();
+    test_sort_sizes();
+    test_small_index_sorts();
+    test_small_index_sorts_terminate();
+    test_eval_small_index_sorts();
+    test_float_values_are_distinct();
+    test_fixedpoint_engine();
 }

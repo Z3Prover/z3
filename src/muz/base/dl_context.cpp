@@ -773,7 +773,7 @@ namespace datalog {
         arith_util    a;        
         datatype_util dt;
         bv_util       bv;
-        array_util    ar;
+        dl_decl_util  dl;
         DL_ENGINE     m_engine_type = DATALOG_ENGINE;
 
         bool is_large_bv(expr *e) {
@@ -797,7 +797,7 @@ namespace datalog {
 
 
     public:
-        engine_type_proc(ast_manager& m): m(m), a(m), dt(m), bv(m), ar(m), m_engine_type(DATALOG_ENGINE) {}
+        engine_type_proc(ast_manager& m): m(m), a(m), dt(m), bv(m), dl(m), m_engine_type(DATALOG_ENGINE) {}
 
         DL_ENGINE get_engine() const { return m_engine_type; }
 
@@ -814,10 +814,7 @@ namespace datalog {
             else if (is_large_bv(e)) {
                 m_engine_type = SPACER_ENGINE;
             }
-            else if (!e->get_sort()->get_num_elements().is_finite()) {
-                m_engine_type = SPACER_ENGINE;
-            }
-            else if (ar.is_array(e)) {
+            else if (!dl.is_numeral_sort(e->get_sort())) {
                 m_engine_type = SPACER_ENGINE;
             }
         }

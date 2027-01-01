@@ -185,7 +185,7 @@ let boolean_equiv (depth width:nat) (s t:expr) : bool =
     let boundaries = B.unique (B.intersect (boolean_nodes depth s) (boolean_nodes depth t)) in
     let cs = boolean_cut boundaries depth s in
     let ct = boolean_cut boundaries depth t in
-    let atoms = B.unique (B.support cs @ B.support ct) in
+    let atoms = B.atoms_pair cs ct in
     N.equivalent cs ct ||
     (length atoms <= width && B.check_rows atoms (fun _ -> false) cs ct)
 

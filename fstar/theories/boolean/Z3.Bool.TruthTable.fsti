@@ -243,6 +243,40 @@ let rec unique (#a:eqtype) (xs:list a)
     let rest = unique tl in
     if mem x rest then rest else x :: rest
 
+(* The distinct atoms of a formula, collected in one pass: `unique` fused with
+   `support`. Unseen atoms are consed onto the accumulator, so argument lists
+   are walked by tail calls, no list of atom occurrences is built, and the
+   stack depth is bounded by the nesting depth of the formula. Only
+   membership matters to truth-table checking, which atoms_into preserves. *)
+let rec atoms_into (#a:eqtype) (e:formula a) (acc:list a)
+  : Tot (list a) (decreases e)
+= match e with
+  | Atom x -> if mem x acc then acc else x :: acc
+  | Bool _ -> acc
+  | Nary _ args -> atoms_args_into args acc
+  | Not x -> atoms_into x acc
+  | Implies x y -> atoms_into y (atoms_into x acc)
+  | Eq x y -> atoms_into y (atoms_into x acc)
+
+and atoms_args_into (#a:eqtype) (args:list (formula a)) (acc:list a)
+  : Tot (list a) (decreases args)
+= match args with
+  | [] -> acc
+  | x :: xs -> atoms_args_into xs (atoms_into x acc)
+
+let atoms (#a:eqtype) (e:formula a) : list a = atoms_into e []
+
+let atoms_pair (#a:eqtype) (s t:formula a) : list a = atoms_into t (atoms_into s [])
+
+val lemma_atoms_into_mem (#a:eqtype) (e:formula a) (acc:list a)
+  : Lemma (forall x. mem x (atoms_into e acc) <==> mem x (support e) \/ mem x acc)
+
+val lemma_atoms_mem (#a:eqtype) (e:formula a)
+  : Lemma (forall x. mem x (atoms e) <==> mem x (support e))
+
+val lemma_atoms_pair_mem (#a:eqtype) (s t:formula a)
+  : Lemma (forall x. mem x (atoms_pair s t) <==> mem x (support s) \/ mem x (support t))
+
 let rec intersect (#a:eqtype) (xs ys:list a)
   : Tot (list a) (decreases xs)
 = match xs with
@@ -273,7 +307,7 @@ let bounded_bool_equiv (depth:nat) (width:nat) (s t:expr) : bool =
     let boundaries = common_boundaries depth s t in
     let cs = cut_with_boundaries boundaries depth s in
     let ct = cut_with_boundaries boundaries depth t in
-    let atoms = unique (append (support cs) (support ct)) in
+    let atoms = atoms_pair cs ct in
     if length atoms > width then false
     else check_rows atoms (fun _ -> false) cs ct
 
@@ -282,9 +316,8 @@ val lemma_bounded_width (depth:nat) (width:nat) (s t:expr)
       (requires bounded_bool_equiv depth width s t /\ s <> t)
       (ensures
         (let boundaries = common_boundaries depth s t in
-        length (unique
-          (append (support (cut_with_boundaries boundaries depth s))
-                  (support (cut_with_boundaries boundaries depth t)))) <= width))
+        length (atoms_pair (cut_with_boundaries boundaries depth s)
+                           (cut_with_boundaries boundaries depth t)) <= width))
 
 val lemma_mem_append (#a:eqtype) (xs ys:list a)
   : Lemma

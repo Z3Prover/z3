@@ -60,8 +60,7 @@ namespace smt {
 
     void model_generator::init_model() {
         SASSERT(!m_model);
-        // PARAM-TODO smt_params ---> params_ref
-        m_model = alloc(proto_model, m); // , m_context->get_fparams());
+        m_model = alloc(proto_model, m, m_context->get_params());
         for (theory* th : m_context->theories()) {
             TRACE(model_generator_bug, tout << "init_model for theory: " << th->get_name() << "\n";);
             th->init_model(*this);
@@ -471,8 +470,8 @@ namespace smt {
                     }
                     val = proc->mk_value(*this, dependency_values);
                 }
-                register_value(val);
                 m_asts.push_back(val);
+                register_value(val);
                 m_root2value.insert(n, val);
             }
         }        

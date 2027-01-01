@@ -20,6 +20,7 @@ Abstract:
 */
 class finite_set_factory : public struct_factory {
     finite_set_util u;
+    std::unordered_map<sort*, expr_ref_vector> m_created;
 public:
     finite_set_factory(ast_manager & m, family_id fid, model_core & md);
     

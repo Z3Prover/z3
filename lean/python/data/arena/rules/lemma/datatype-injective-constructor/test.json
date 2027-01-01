@@ -1,0 +1,5 @@
+{
+ "rule": "lemma",
+ "description": "Discharge a guard after constructor injectivity propagates the equality of recursive fields.",
+ "expect": {}
+}

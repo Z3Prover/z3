@@ -1,0 +1,5 @@
+{
+ "rule": "commutativity",
+ "description": "Swapping the arrays preserves their indexed extensionality witness, a non-Boolean result.",
+ "expect": {}
+}

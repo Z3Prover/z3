@@ -1,0 +1,17 @@
+{
+ "rule": "asserted",
+ "description": "a conjunction refuted by the negation of one conjunct",
+ "expect": {
+  "scripts": {
+   "and": "ACCEPT",
+   "atom over Bool": "ACCEPT"
+  },
+  "verified": {
+   "and": "ACCEPT",
+   "atom over Bool": "ACCEPT"
+  }
+ },
+ "verified_instances": [
+  "(and p q)"
+ ]
+}

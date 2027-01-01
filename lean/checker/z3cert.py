@@ -301,9 +301,9 @@ class Graph:
           compares no sorts: 1 and 1.0 are one node): read-over-write, which the checker has at
           every index, makes it another element than A that reads as A does at every integer,
           and the instance for the two is false. (Z3 does parse (store A 0.5 5) in an input, as
-          (store A (to_int 0.5) 5). `from_z3` refuses `to_int`, and this rests on its never
-          reading a coercion as its argument: that would make the store at 1/2 a term of the
-          input);
+          (store A (to_int 0.5) 5). `from_z3` refuses `to_int`: treating it as its argument
+          would make the store at 1/2 a term of the input. Erasing `to_real` is safe here
+          because it preserves the numeric value and cannot be used as an Int index);
         - only instances, never an axiom for all arrays of a sort: that two elements with the
           same reads at every index tuple are one contradicts read-over-write in the same way,
           at index lists of another length."""
@@ -448,6 +448,9 @@ def from_z3(graph, expr, memo):
             if len(args) != 1 or not isinstance(args[0], tuple) or not 0 <= index < len(args[0]):
                 raise ValueError("unsupported bit2bool projection")
             memo[key] = args[0][index]
+        elif op == z3.Z3_OP_TO_REAL:
+            # The certificate already reads integer values in rational arithmetic.
+            memo[key] = args[0]
         elif op == z3.Z3_OP_MUL:
             memo[key] = mul_node(graph, args, sort_of(a))
         elif op == z3.Z3_OP_DIV:
@@ -616,8 +619,8 @@ class _QuotedSymbol(str):
     pass
 
 
-def sexpressions(text):
-    stack = [[]]
+def iter_sexpressions(text):
+    stack = []
     i, n = 0, len(text)
     while i < n:
         c = text[i]
@@ -629,18 +632,36 @@ def sexpressions(text):
         elif c == "(":
             stack.append([]); i += 1
         elif c == ")":
-            done = stack.pop(); stack[-1].append(done); i += 1
-        elif c == "|":
-            j = text.index("|", i + 1)
-            stack[-1].append(_QuotedSymbol(text[i + 1:j])); i = j + 1
+            if not stack:
+                raise ValueError("unexpected ')' in the log at character %d" % i)
+            done = stack.pop(); i += 1
+            if stack:
+                stack[-1].append(done)
+            else:
+                yield done
         else:
-            token = _BARE_LOG_TOKEN.match(text, i)
-            stack[-1].append(token[0]); i = token.end()
-    return stack[0]
+            if c == "|":
+                j = text.find("|", i + 1)
+                if j < 0:
+                    raise ValueError("unterminated quoted symbol in the log at character %d" % i)
+                atom = _QuotedSymbol(text[i + 1:j]); i = j + 1
+            else:
+                token = _BARE_LOG_TOKEN.match(text, i)
+                atom = token[0]; i = token.end()
+            if stack:
+                stack[-1].append(atom)
+            else:
+                yield atom
+    if stack:
+        raise ValueError("unterminated expression in the log")
+
+
+def sexpressions(text):
+    return list(iter_sexpressions(text))
 
 
 _LOG_KINDS = {"not": "!", "and": "&", "or": "|", "=>": "=>", "xor": "xor", "ite": "ite", "<=": "<=", "<": "<",
-              ">=": ">=", ">": ">", "distinct": "distinct", "+": "+"}
+              ">=": ">=", ">": ">", "distinct": "distinct"}
 
 
 class Log:
@@ -651,7 +672,7 @@ class Log:
         self.argument = lambda node, divisor: node
         # the node to take for an application that the log spells (Normalizer.representative)
         self.spelled = lambda node: node
-        self.commands = sexpressions(text)
+        self.commands = iter_sexpressions(text)
 
     def bits(self, s):
         node = self.names.get(s) if isinstance(s, str) else None
@@ -660,19 +681,23 @@ class Log:
     def term(self, s, declared=None):
         """Node of the log term s; declared is the sort the log gives it, when it is the body of a
         define-const."""
+        return self._typed_term(s, declared)[0]
+
+    def _typed_term(self, s, declared=None):
+        """Read a node and its log sort together: the graph shares numerals and erases casts."""
         g = self.graph
         if isinstance(s, str):
             if s in self.names:
                 node = self.names[s]
                 if isinstance(node, tuple):
                     raise ValueError("expected a non-bit-vector term in the log: %s" % s)
-                return node
+                return node, self.sorts[s]
             if s.lstrip("-").isdigit():
-                return g.node("k", [Fraction(s)], "Int")
+                return g.node("k", [Fraction(s)], "Int"), "Int"
             if s.lstrip("-").replace(".", "", 1).isdigit():
-                return g.node("k", [Fraction(s)], "Real")
+                return g.node("k", [Fraction(s)], "Real"), "Real"
             if s in ("true", "false"):
-                return g.node("T" if s == "true" else "F", [], "Bool")
+                return g.node("T" if s == "true" else "F", [], "Bool"), "Bool"
             raise ValueError("unknown symbol in the log: %s" % s)
         head, terms = s[0], s[1:]
         if head == "as" and not isinstance(head, _QuotedSymbol):
@@ -680,7 +705,7 @@ class Log:
                 raise ValueError("invalid qualified constant in the log: %s" % s)
             name, sort = terms[0], self.sort_of(terms[1])
             if g.known(sort) and (name, sort) in self.constants:
-                return self.constants[name, sort]
+                return self.constants[name, sort], sort
             raise ValueError("undeclared qualified constant in the log: %s" % s)
         if isinstance(head, list) and head[:2] == ["_", "bit2bool"]:
             if len(head) != 3 or head[2] not in ("0", "1"):
@@ -691,57 +716,76 @@ class Log:
             index = int(head[2])
             if index >= len(bits):
                 raise ValueError("unsupported bit2bool index in the log")
-            return bits[index]
+            return bits[index], "Bool"
         if head == "=":
             vectors = [self.bits(t) for t in terms]
             if any(vectors):
                 if len(vectors) != 2 or not all(vectors) or len(vectors[0]) != len(vectors[1]):
                     raise ValueError("bit-vector equality in the log requires two operands of the same width")
-                return g.bit_vector_equality(*vectors)
-        args = [self.term(a) for a in terms]
+                return g.bit_vector_equality(*vectors), "Bool"
+        args, sorts = [], []
+        for t in terms:
+            node, sort = self._typed_term(t)
+            args.append(node)
+            sorts.append(sort)
         if not isinstance(head, str):  # an indexed operator, ((_ array-ext 0) A B) of an array lemma
             # (a function that an input names `(_ array-ext 0)` is a head between bars, a string)
             if len(head) == 3 and head[:2] == ["_", "array-ext"] and isinstance(head[2], str) \
                     and head[2].isascii() and head[2].isdigit():
-                return self.spelled(g.ext(int(head[2]), args))
+                node = self.spelled(g.ext(int(head[2]), args))
+                return node, g.sorts[node]
             raise ValueError("unsupported log operator: %s" % " ".join(map(str, head)))
-        if head == "select" and self.selects(s[1:], args):
-            return self.spelled(g.select(args))
-        if head == "store" and self.stores(s[1:], args):
-            return self.spelled(g.store(args))
-        signature = self.signature(head, s[1:], args, declared)
+        if head == "select" and self.selects(args, sorts):
+            node = self.spelled(g.select(args))
+            return node, g.sorts[node]
+        if head == "store" and self.stores(args, sorts):
+            node = self.spelled(g.store(args))
+            return node, g.sorts[node]
+        cast = head == "to_real" and not isinstance(head, _QuotedSymbol)
+        if cast and sorts == ["Int"]:
+            return args[0], "Real"
+        signature = self.signature(head, sorts, declared)
         if signature is not None:
-            return self.spelled(g.application(head, *signature, args))
-        sort = "Real" if any(g.sorts[a] == "Real" for a in args) else "Int"
-        if head == "-" and len(args) == 1:
-            value = numeral_of(g, args[0])
-            return g.node("k", [-value], sort) if value is not None else g.node("~", args, sort)
-        if head == "-":
-            return g.node("-", args, sort)
-        if head == "*":
-            # Whether it is a product of Int terms: by the sort the log declares for it (Z3
-            # defines every product as a constant of its sort), or else by its factors as the
-            # log writes them (`sort`: a name by its declaration, a numeral by its spelling).
-            # `sort` above is from the nodes of the factors, and a node an Int and a Real term
-            # share has the sort of whichever came first
-            return mul_node(g, args, sort, declared if declared in ("Int", "Real") else self.sort(s, None))
+            node = self.spelled(g.application(head, *signature, args))
+            return node, signature[1]
+        if cast:
+            raise ValueError("unsupported to_real in the log: expected one Int argument")
+        spelling = None
         if head == "/":
-            return div_node(g, args)
+            spelling = "Real"
+        elif head in ("-", "+", "*"):
+            spelling = "Real" if "Real" in sorts else "Int"
+        if head == "/":
+            return div_node(g, args), spelling
+        if spelling is not None:
+            # Keep the original graph sort even when a node is shared across spellings.
+            sort = "Real" if any(g.sorts[a] == "Real" for a in args) else "Int"
+            if head == "-" and len(args) == 1:
+                value = numeral_of(g, args[0])
+                node = g.node("k", [-value], sort) if value is not None else g.node("~", args, sort)
+            elif head == "*":
+                of = declared if declared in ("Int", "Real") else spelling
+                node = mul_node(g, args, sort, of)
+            else:
+                node = g.node(head, args, sort)
+            return node, spelling
         if head in refcheck.DIVISIONS:
             if len(args) == 2:
                 args = [self.argument(args[0], args[1]), args[1]]
-            return division_node(g, head, args)
+            return division_node(g, head, args), "Int"
         if head == "=":
             if len(args) != 2:
                 raise ValueError("n-ary equality in the log")
-            return g.node("<=>" if g.sorts[args[0]] == "Bool" else "=", args, "Bool")
+            return g.node("<=>" if g.sorts[args[0]] == "Bool" else "=", args, "Bool"), "Bool"
         if head in _LOG_KINDS:
             kind = _LOG_KINDS[head]
-            return g.node(kind, args, sort if kind == "+" else ("Bool" if kind != "ite" else g.sorts[args[1]]))
+            if kind == "ite":
+                return g.node(kind, args, g.sorts[args[1]]), sorts[1]
+            return g.node(kind, args, "Bool"), "Bool"
         raise ValueError("unsupported log operator: %s" % head)
 
-    def selects(self, terms, args):
-        """Whether (select TERMS) of the log (nodes args) is the select of an array sort, which
+    def selects(self, args, sorts):
+        """Whether (select ARGS) of the log is the select of an array sort, which
         the log does not declare: the first argument is of an array sort with that many
         indices, and the others are of its index sorts. Z3 lets no input declare a function
         `select` with those argument sorts, and lets one declare it with others (over (Array
@@ -750,53 +794,34 @@ class Log:
         array = self.graph.sorts[args[0]] if args else None
         if not isinstance(array, tuple) or len(array) != len(args) + 1:
             return False
-        if tuple(self.sort(t, a) for t, a in zip(terms[1:], args[1:])) == array[1:-1]:
+        if tuple(sorts[1:]) == array[1:-1]:
             return True
         return not any(len(f[0]) == len(args) for f in self.functions.get("select", ()))
 
-    def stores(self, terms, args):
-        """Whether (store TERMS) of the log (nodes args) is the store of an array sort, which
+    def stores(self, args, sorts):
+        """Whether (store ARGS) of the log is the store of an array sort, which
         the log does not declare: the first argument is of an array sort with that many indices,
         and the others are of its index sorts and its value sort. As for `select` (`selects`),
         Z3 lets an input declare a function `store` with other argument sorts only."""
         array = self.graph.sorts[args[0]] if args else None
         if not isinstance(array, tuple) or len(array) != len(args):
             return False
-        if tuple(self.sort(t, a) for t, a in zip(terms[1:], args[1:])) == array[1:]:
+        if tuple(sorts[1:]) == array[1:]:
             return True
         return not any(len(f[0]) == len(args) for f in self.functions.get("store", ()))
 
-    def signature(self, name, terms, args, sort):
+    def signature(self, name, sorts, sort):
         """The declared (parameter sorts, sort) of the function `name` applied to the log terms
-        `terms` (nodes args), or None when no function of that name takes that many arguments.
+        of `sorts`, or None when no function of that name takes that many arguments.
         Overloads of one name with one arity are told apart by the sorts of the arguments, then
         by the sort the log declares for the application (None: not known)."""
-        found = [f for f in self.functions.get(name, ()) if len(f[0]) == len(args)]
+        found = [f for f in self.functions.get(name, ()) if len(f[0]) == len(sorts)]
         if len(found) > 1:
-            sorts = tuple(self.sort(t, a) for t, a in zip(terms, args))
+            sorts = tuple(sorts)
             found = [f for f in found if f[0] == sorts and sort in (None, f[1])]
             if len(found) != 1:
                 raise ValueError("ambiguous application of the overloaded function %s in the log" % name)
         return found[0] if found else None
-
-    def sort(self, s, node):
-        """The sort of the log term s, whose node is `node`. A name has the sort the log declared
-        it with and a numeral the sort of its spelling: the graph has one node for 1 and 1.0, with
-        the sort of whichever came first."""
-        if isinstance(s, str):
-            if s in self.sorts:
-                return self.sorts[s]
-            if s.lstrip("-").isdigit():
-                return "Int"
-            if s.lstrip("-").replace(".", "", 1).isdigit():
-                return "Real"
-        elif s[0] == "/":
-            return "Real"
-        elif s[0] == "as" and not isinstance(s[0], _QuotedSymbol):
-            return self.sort_of(s[2])
-        elif s[0] in ("-", "+", "*"):
-            return "Real" if any(self.sort(a, self.term(a)) == "Real" for a in s[1:]) else "Int"
-        return self.graph.sorts[node]
 
     def sort_of(self, s):
         """The graph's sort for a sort of the log: (Array I.. V) is the array sort of its parts,
@@ -815,7 +840,7 @@ class Log:
         return self.term(s) + 1  # signed node id + 1, so node 0 has a sign
 
     def steps(self):
-        """Yield (command, literals, hint, dependencies) for assume and infer."""
+        """Consume this log's single-pass reader, yielding assume and infer steps."""
         for c in self.commands:
             head = c[0]
             if head == "declare-sort":
@@ -3278,6 +3303,9 @@ def normalized(source, log_text, unit_resolution, reading=True):
     norm = Normalizer(graph, assertions, log)
     norm.unit_resolution, norm.reading = unit_resolution, reading
     done = norm.run()
+    # Replay stops at the empty clause; still parse the suffix for syntax errors.
+    for _ in log.commands:
+        pass
     lines = certificate_header(graph, assertions)
     lines.extend(norm.out)
     stats = {}
@@ -3307,7 +3335,7 @@ def certificate_header(graph, assertions):
 
 
 def legacy_certificate(source, proof):
-    """Lower a propositional asserted cut-out and its closing unit-resolution to a/r steps.
+    """Lower propositional assertions and a chain of unit resolutions to a/r steps.
 
     Only the source contributes assertions. Intern the proof's term DAG alongside
     an independently encoded source so that an asserted leaf must name the exact
@@ -3368,6 +3396,26 @@ def legacy_certificate(source, proof):
         atom, positive = strip(graph, node + 1)
         return atom + 1 if positive else -(atom + 1)
 
+    disjunction = builder.declaration(z3.Z3_OP_OR, "or", ["Bool", "Bool"], "Bool")
+
+    def clause(term):
+        if term is None:
+            raise ValueError("unsupported legacy clause conclusion")
+        if term == false:
+            return set()
+        pending, seen, result = [term], set(), set()
+        while pending:
+            i = pending.pop()
+            if i in seen:
+                continue
+            seen.add(i)
+            node = builder.nodes[i]
+            if node["declaration"] == disjunction and len(node["arguments"]) >= 2:
+                pending.extend(node["arguments"])
+            else:
+                result.add(i)
+        return result
+
     root = proof["proof"]
     decl, args = read(root)
     steps = []
@@ -3376,39 +3424,59 @@ def legacy_certificate(source, proof):
         if terms.get(args[0]) != false:
             raise ValueError("legacy asserted root does not conclude false")
         steps.append("a 0 %d" % a)
+        stats = {"a": 1}
     else:
-        if len(args) < 3:
-            raise ValueError("unsupported legacy refutation root: %s" % decl["name"])
-        first, *units, conclusion = step(root, z3.Z3_OP_PR_UNIT_RESOLUTION, "unit-resolution", len(args) - 1)
-        if terms.get(conclusion) != false:
+        chain, first = [], root
+        while decl["kind"] != z3.Z3_OP_PR_ASSERTED:
+            if len(args) < 3:
+                raise ValueError("unsupported legacy proof step: %s" % decl["name"])
+            first, *units, conclusion = step(first, z3.Z3_OP_PR_UNIT_RESOLUTION, "unit-resolution", len(args) - 1)
+            chain.append((units, terms.get(conclusion)))
+            decl, args = read(first)
+        if chain[0][1] != false:
             raise ValueError("legacy unit-resolution root does not conclude false")
         a = assumed(first)
         # Flatten only positive disjunctions of the main premise. A disjunction
         # supplied as a unit (e.g. to refute its negation) is one signed formula.
-        pending, lits, expected = [parsed[a]], {}, set()
+        pending, seen, residual = [parsed[a]], set(), {}
         while pending:
             formula = pending.pop()
+            i = formula.get_id()
+            if i in seen:
+                continue
+            seen.add(i)
             if z3.is_or(formula):
                 pending.extend(reversed(formula.children()))
             else:
-                lits[literal(memo[formula.get_id()])] = None
-                expected.add(formula.arg(0) if z3.is_not(formula) else z3.Not(formula))
+                complement = formula.arg(0) if z3.is_not(formula) else z3.Not(formula)
+                residual[builder.expression(formula)] = (literal(memo[i]),
+                                                         builder.expression(complement))
+        lits = dict.fromkeys(lit for lit, _ in residual.values())
         steps.append("a 0 %d %s" % (a, " ".join(map(str, lits))))
-        seen, matched = set(), set()
-        for unit in units:
-            a = assumed(unit)
-            if parsed[a] not in expected:
-                raise ValueError("legacy unit-resolution unit does not complement a main-clause literal")
-            matched.add(parsed[a])
-            lit = literal(assertions[a])
-            if lit not in seen:
-                steps.append("a %d %d %d" % (len(steps), a, lit))
-                seen.add(lit)
-        if matched != expected:
-            raise ValueError("legacy unit-resolution leaves a nonempty residual clause")
-        hints = list(range(1, len(steps))) + [0]
-        steps.append("r %d ; %s" % (len(steps), " ".join(map(str, hints))))
-    stats = {"a": len(steps) - 1, "r": 1} if len(steps) > 1 else {"a": 1}
+        main = 0
+        for units, conclusion in reversed(chain):
+            expected = {complement for _, complement in residual.values()}
+            hints, matched = {}, set()
+            for unit in units:
+                a = assumed(unit)
+                term = source_terms[a]
+                if term not in expected:
+                    raise ValueError("legacy unit-resolution unit does not complement a main-clause literal")
+                matched.add(term)
+                lit = literal(assertions[a])
+                if lit not in hints:
+                    hints[lit] = len(steps)
+                    steps.append("a %d %d %d" % (len(steps), a, lit))
+            residual = {term: pair for term, pair in residual.items() if pair[1] not in matched}
+            if clause(conclusion) != residual.keys():
+                if conclusion == false:
+                    raise ValueError("legacy unit-resolution leaves a nonempty residual clause")
+                raise ValueError("legacy unit-resolution conclusion does not match the residual clause")
+            lits = dict.fromkeys(lit for lit, _ in residual.values())
+            hint_ids = [*hints.values(), main]
+            main = len(steps)
+            steps.append("r %d %s ; %s" % (main, " ".join(map(str, lits)), " ".join(map(str, hint_ids))))
+        stats = {"a": len(steps) - len(chain), "r": len(chain)}
     return "\n".join(certificate_header(graph, assertions) + steps) + "\n", stats, True
 
 

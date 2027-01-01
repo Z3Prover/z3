@@ -1,0 +1,5 @@
+{
+ "rule": "th-lemma arith lp-linear",
+ "description": "A linear contradiction combines the asserted product lower bound with a derived monomial interval upper bound.",
+ "expect": {}
+}

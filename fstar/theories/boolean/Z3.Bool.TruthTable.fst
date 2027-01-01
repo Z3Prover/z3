@@ -30,14 +30,48 @@ let lemma_boolean_ite_geval (#a:Type) (rho:a -> GTot bool) (c t e:formula a)
       assert (geval rho (Nary Or [Nary And [c; t]; Nary And [Not c; e]]) ==
               (geval rho (Nary And [c; t]) || geval_args rho Or [Nary And [Not c; e]]))
 
+let rec lemma_atoms_into_mem_aux (#a:eqtype) (e:formula a) (acc:list a)
+  : Lemma (ensures forall x. mem x (atoms_into e acc) <==> mem x (support e) \/ mem x acc)
+          (decreases e)
+= match e with
+  | Atom _ -> ()
+  | Bool _ -> ()
+  | Nary _ args -> lemma_atoms_args_into_mem args acc
+  | Not x -> lemma_atoms_into_mem_aux x acc
+  | Implies x y ->
+    lemma_atoms_into_mem_aux x acc;
+    lemma_atoms_into_mem_aux y (atoms_into x acc);
+    FStar.List.Tot.Properties.append_mem_forall (support x) (support y)
+  | Eq x y ->
+    lemma_atoms_into_mem_aux x acc;
+    lemma_atoms_into_mem_aux y (atoms_into x acc);
+    FStar.List.Tot.Properties.append_mem_forall (support x) (support y)
+
+and lemma_atoms_args_into_mem (#a:eqtype) (args:list (formula a)) (acc:list a)
+  : Lemma (ensures forall x. mem x (atoms_args_into args acc) <==> mem x (support_args args) \/ mem x acc)
+          (decreases args)
+= match args with
+  | [] -> ()
+  | x :: xs ->
+    lemma_atoms_into_mem_aux x acc;
+    lemma_atoms_args_into_mem xs (atoms_into x acc);
+    FStar.List.Tot.Properties.append_mem_forall (support x) (support_args xs)
+
+let lemma_atoms_into_mem e acc = lemma_atoms_into_mem_aux e acc
+
+let lemma_atoms_mem e = lemma_atoms_into_mem_aux e []
+
+let lemma_atoms_pair_mem s t =
+  lemma_atoms_into_mem_aux s [];
+  lemma_atoms_into_mem_aux t (atoms_into s [])
+
 let lemma_bounded_width (depth:nat) (width:nat) (s t:expr)
   : Lemma
       (requires bounded_bool_equiv depth width s t /\ s <> t)
       (ensures
         (let boundaries = common_boundaries depth s t in
-        length (unique
-          (append (support (cut_with_boundaries boundaries depth s))
-                  (support (cut_with_boundaries boundaries depth t)))) <= width))
+        length (atoms_pair (cut_with_boundaries boundaries depth s)
+                           (cut_with_boundaries boundaries depth t)) <= width))
 = ()
 
 let rec lemma_mem_append (#a:eqtype) (xs ys:list a)
@@ -243,10 +277,9 @@ let lemma_bounded_bool_equiv_sound (#value:Type) (depth:nat) (width:nat)
     let boundaries = common_boundaries depth s t in
     let cs = cut_with_boundaries boundaries depth s in
     let ct = cut_with_boundaries boundaries depth t in
-    let atoms = unique (append (support cs) (support ct)) in
+    let atoms = atoms_pair cs ct in
     let sigma = ast_valuation i decode rho in
-    lemma_mem_append (support cs) (support ct);
-    lemma_unique_mem (append (support cs) (support ct));
+    lemma_atoms_pair_mem cs ct;
     assert (agree_outside atoms (fun _ -> false) sigma cs ct);
     lemma_check_rows_sound_ghost atoms (fun _ -> false) sigma cs ct;
     lemma_cut_with_boundaries_sound boundaries depth i encode decode rho s;

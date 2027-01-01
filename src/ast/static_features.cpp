@@ -83,6 +83,7 @@ void static_features::reset() {
     m_has_seq_non_str                      = false;
     m_has_arrays                           = false;
     m_has_ext_arrays                       = false;
+    m_has_labels                           = false;
     m_arith_k_sum                          .reset();
     m_num_arith_terms                      = 0;
     m_num_arith_eqs                        = 0;
@@ -295,6 +296,8 @@ void static_features::update_core(expr * e) {
         m_has_ff = true;
     if (is_app(e) && to_app(e)->get_family_id() == m_srfid) 
         m_has_sr = true;
+    if (is_app(e) && to_app(e)->get_family_id() == m_lfid)
+        m_has_labels = true;
     if (!m_has_arrays && m_arrayutil.is_array(e)) 
         check_array(e->get_sort());
     if (!m_has_ext_arrays && m_arrayutil.is_array(e) && 
@@ -620,6 +623,7 @@ void static_features::display_primitive(std::ostream & out) const {
     out << "HAS_RATIONAL " << m_has_rational << "\n";
     out << "HAS_INT " << m_has_int << "\n";
     out << "HAS_REAL " << m_has_real << "\n";
+    out << "HAS_LABELS " << m_has_labels << "\n";
     out << "ARITH_K_SUM " << m_arith_k_sum << "\n";
     out << "NUM_ARITH_TERMS " << m_num_arith_terms << "\n";
     out << "NUM_ARITH_EQS " << m_num_arith_eqs << "\n";

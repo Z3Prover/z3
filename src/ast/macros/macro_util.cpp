@@ -326,7 +326,7 @@ bool macro_util::is_pseudo_head(expr * n, unsigned num_decls, app_ref & head, ap
     if (!is_ground(lhs) && !is_ground(rhs))
         return false;
     sort * s = lhs->get_sort();
-    if (m.is_uninterp(s))
+    if (!m.is_fully_interp(s))
         return false;
     sort_size sz = s->get_num_elements();
     if (sz.is_finite() && sz.size() == 1)

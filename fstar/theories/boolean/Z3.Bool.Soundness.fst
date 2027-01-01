@@ -154,7 +154,7 @@ let lemma_equivalent (#base:sort -> Type0) (s:S.checked_schema)
   let boundaries = B.unique (B.intersect (X.boolean_nodes depth a) (X.boolean_nodes depth b)) in
   let ca = X.boolean_cut boundaries depth a in
   let cb = X.boolean_cut boundaries depth b in
-  let atoms = B.unique (B.support ca @ B.support cb) in
+  let atoms = B.atoms_pair ca cb in
   if X.structural_boolean_equiv a b then (
     let sa = X.boolean_cut [] (X.boolean_height a) a in
     let sb = X.boolean_cut [] (X.boolean_height b) b in
@@ -167,8 +167,7 @@ let lemma_equivalent (#base:sort -> Type0) (s:S.checked_schema)
       B.lemma_freeze_pair v ca cb;
       N.lemma_equivalent_sound (B.freeze v (B.support ca @ B.support cb)) ca cb)
     else (
-      B.lemma_mem_append (B.support ca) (B.support cb);
-      B.lemma_unique_mem (B.support ca @ B.support cb);
+      B.lemma_atoms_pair_mem ca cb;
       assert (B.agree_outside atoms (fun _ -> false) v ca cb);
       B.lemma_check_rows_sound_ghost atoms (fun _ -> false) v ca cb);
     lemma_cut s bc model other scope rho boundaries depth a;

@@ -1,0 +1,7 @@
+(declare-const x (_ BitVec 2)) (declare-const y (_ BitVec 2))
+(declare-const g Bool)
+(assert (or g (bvult x y)))
+(assert (or g (bvult y x)))
+(assert (or (not g) (bvule x y)))
+(assert (or (not g) (bvugt x y)))
+(check-sat)

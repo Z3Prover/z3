@@ -1,0 +1,5 @@
+{
+ "rule": "th-lemma arith lp-linear",
+ "description": "A three-column sum and three individual lower bounds produce a four-premise conflict.",
+ "expect": {"scripts": {"Bool, empty": "ACCEPT"}}
+}

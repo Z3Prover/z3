@@ -21,6 +21,12 @@ import proof_clause_log
 
 FORMATS = (("smt-clause-log-nopp", "Newer proof format (clause log)"),
            ("legacy-proof-object", "Older proof format (proof object)"))
+# Rules whose name in the log misleads: the name and the explanation that the page shows.
+LABELS = {"log nla-unsupported": [
+    "nla (no evidence from Z3)",
+    "A lemma of Z3's nonlinear arithmetic solver that Z3 logs as nla-unsupported, because it has no evidence for it "
+    "in a form it can write down. The Lean exporter looks for its own evidence, and rejects a proof that relies on "
+    "a lemma without any."]}
 OUTPUT = Path(__file__).resolve().parents[1] / "arena" / "benchmarks.json"
 
 
@@ -59,8 +65,9 @@ def verified_rules(record, archive):
 
 
 def benchmarks(path):
-    """[(format, family, [name, status, rules or None, note])] of one archive."""
-    rows, cells = [], dict(FORMATS)
+    """([(format, family, [name, status, rules or None, note])], {limit in seconds of a Lean check
+    that timed out}) of one archive."""
+    rows, limits, cells = [], set(), dict(FORMATS)
     with zipfile.ZipFile(path) as archive:
         name = next(name for name in archive.namelist() if name.endswith("lean-probe.jsonl"))
         for line in archive.read(name).decode().splitlines():
@@ -68,12 +75,14 @@ def benchmarks(path):
             if record["cell"] not in cells:
                 continue
             verified = record["status"] == "lean-verified"
+            if record.get("error") == "Lean checking timed out":
+                limits.add(round(record["check_time"]))
             family = "F*" if record["logic"] == "logic_unknown" else record["logic"]
             rules, note = verified_rules(record, archive) if verified else (
                 None, " ".join((record.get("error") or "").split())[:160])
             rows.append((record["cell"], family, [
                 PurePosixPath(record["benchmark"]).name, record["status"], rules, note]))
-    return rows
+    return rows, limits
 
 
 def collect(rows):
@@ -97,8 +106,11 @@ def main():
     parser.add_argument("--timestamp", required=True)
     args = parser.parse_args()
     with ProcessPoolExecutor(4) as pool:
-        rows = [row for part in pool.map(benchmarks, args.archives) for row in part]
-    data = dict(timestamp=args.timestamp, revision=args.revision, formats=collect(rows))
+        parts = list(pool.map(benchmarks, args.archives))
+    rows = [row for part, _ in parts for row in part]
+    limits = set().union(*(limits for _, limits in parts))
+    data = dict(timestamp=args.timestamp, revision=args.revision, lean_limit=max(limits, default=None),
+                labels=LABELS, formats=collect(rows))
     OUTPUT.write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
 
 

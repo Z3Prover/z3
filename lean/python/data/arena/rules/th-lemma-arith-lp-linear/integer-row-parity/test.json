@@ -1,0 +1,5 @@
+{
+ "rule": "th-lemma arith lp-linear",
+ "description": "Two Int equations give a row identity, opposite derived bounds, and a conflict between their integer tightenings.",
+ "expect": {"scripts": {"Bool, empty": "ACCEPT", "Int, unit": "ACCEPT"}}
+}

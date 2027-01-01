@@ -1838,6 +1838,8 @@ namespace smt {
 
         unsigned get_num_asserted_formulas() const { return m_asserted_formulas.get_num_formulas(); }
 
+        literal_vector const& get_assumptions() const { return m_assumptions; }
+
         unsigned get_asserted_formulas_last_level() const { return m_asserted_formulas.get_formulas_last_level(); }
 
         expr * get_asserted_formula(unsigned idx) const { return m_asserted_formulas.get_formula(idx); }

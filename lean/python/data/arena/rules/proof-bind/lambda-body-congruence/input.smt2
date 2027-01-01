@@ -1,0 +1,5 @@
+(declare-fun P (Int) Bool)
+(declare-fun F ((Array Int Bool)) Bool)
+(assert (F (lambda ((x Int)) (P (+ x 0)))))
+(assert (not (F (lambda ((x Int)) (P x)))))
+(check-sat)

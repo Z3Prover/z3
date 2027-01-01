@@ -48,6 +48,8 @@ extern "C" {
             install_smt2_extra_cmds(*ctx.get());            
             ctx->register_plist();
             ctx->set_ignore_check(true);
+            // options set by the parsed text keep applying after parsing
+            ctx->set_restore_global_params(false);
         }
     };
 
@@ -187,6 +189,7 @@ extern "C" {
         install_smt2_extra_cmds(*ctx.get());
         ctx->register_plist();
         ctx->set_ignore_check(true);
+        ctx->set_restore_global_params(false);
                     
         for (unsigned i = 0; i < num_decls; ++i) 
             ctx->insert(to_symbol(decl_names[i]), to_func_decl(decls[i]));

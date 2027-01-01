@@ -16,7 +16,7 @@ Abstract:
 #include "util/gparams.h"
 
 #define MODEL_PARAMS_LIST(UINT_, BOOL_, DOUBLE_, STRING_, SYMBOL_) \
-  BOOL_(partial,         "partial",         false,  "enable/disable partial function interpretations") \
+  BOOL_(partial,         "partial",         false,  "allow partial function interpretations and preserve unresolved operations during evaluation without completion") \
   BOOL_(v1,              "v1",              false,  "use Z3 version 1.x pretty printer") \
   BOOL_(v2,              "v2",              false,  "use Z3 version 2.x (x <= 16) pretty printer") \
   BOOL_(compact,         "compact",         true,   "try to compact function graph (i.e., function interpretations that are lookup tables)") \

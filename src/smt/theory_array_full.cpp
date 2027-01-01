@@ -633,6 +633,11 @@ namespace smt {
             SASSERT(is_map(map));
             instantiate_select_map_axiom(s, map);
         }
+        // A select can be created after the as-array term was registered,
+        // for example by the read-over-write axiom.
+        for (enode * arr : d_full->m_as_arrays) {
+            instantiate_select_as_array_axiom(s, arr);
+        }
         if (!m_params.m_array_delay_exp_axiom && d->m_prop_upward) {
             for (enode * map : d_full->m_parent_maps) {
                 SASSERT(is_map(map));
@@ -1011,15 +1016,17 @@ namespace smt {
     }
 
     std::pair<app *, func_decl *> theory_array_full::mk_epsilon(sort *s) {
+        // Keep the symbols when the search backtracks. With fresh symbols for each scope, the lemmas about
+        // the old ones do not constrain the new ones, and the search can create new terms forever.
         app *eps = nullptr;
         func_decl *diag = nullptr;
         if (!m_sort2epsilon.find(s, eps)) {
             eps = m.mk_fresh_const("epsilon", s);
-            m_trail_stack.push(ast2ast_trail<sort, app>(m_sort2epsilon, s, eps));
+            m_sort2epsilon.insert(s, eps);
         }
         if (!m_sort2diag.find(s, diag)) {
             diag = m.mk_fresh_func_decl("diag", 1, &s, s);
-            m_trail_stack.push(ast2ast_trail<sort, func_decl>(m_sort2diag, s, diag));
+            m_sort2diag.insert(s, diag);
         }
         return {eps, diag};
     }

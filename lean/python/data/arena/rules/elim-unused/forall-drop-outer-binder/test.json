@@ -1,0 +1,5 @@
+{
+ "rule": "elim-unused",
+ "description": "A universal drops its outer binder while the remaining variable keeps de Bruijn index zero.",
+ "expect": {}
+}

@@ -2,7 +2,7 @@
 // is lean/arena/benchmarks.json, with the test directory of each rule that has unit tests.
 const graphData = JSON.parse(document.getElementById('graph-data').textContent);
 const text = (t) => String(t).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
-const shortName = (rule) => rule.replace(/^log /, '');  // the heading names the format
+const shortName = (rule) => (graphData.labels[rule] || [rule.replace(/^log /, '')])[0];  // the heading names the format
 graphData.formats.forEach(({key, families, layout}) => {
   const svg = document.getElementById(`graph-${key}`), details = document.getElementById(`details-${key}`);
   const isolated = Object.keys(families).filter((f) => !layout.nodes[f]);
@@ -59,7 +59,8 @@ graphData.formats.forEach(({key, families, layout}) => {
     const tests = graphData.tests[name];
     const users = Object.entries(families).filter(([, family]) => family.rules[name])
       .map(([family, {rules, verified}]) => `<li>${text(family)}: ${rules[name]} of ${verified} verified proofs</li>`);
-    return `<h4>${text(shortName(name))}</h4>` + (tests ? `<p><a href="${text(tests)}">Unit tests of this rule</a></p>` : '')
+    const note = graphData.labels[name];
+    return `<h4>${text(shortName(name))}</h4>` + (note ? `<p>${text(note[1])}</p>` : '') + (tests ? `<p><a href="${text(tests)}">Unit tests of this rule</a></p>` : '')
       + `<ul>${users.join('')}</ul>`;
   }
 

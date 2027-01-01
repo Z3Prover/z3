@@ -499,6 +499,35 @@ static void check_recfun_rlimit(char const* input, unsigned rlimit) {
     VERIFY(out.str() == "unknown\n");
 }
 
+// Labels are eliminated by NNF preprocessing; the QF_UF/QF_LIA configurations
+// disable it, so labelled formulas must select the configuration for ALL.
+static void check_quantifier_free_labels() {
+    auto check = [](char const* input, cmd_context::check_sat_state expected) {
+        ast_manager m;
+        reg_decl_plugins(m);
+        cmd_context cmd(false, &m);
+        cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+        std::ostringstream out;
+        cmd.set_regular_stream(out);
+        std::istringstream is(input);
+        VERIFY(parse_smt2_commands(cmd, is));
+        cmd.check_sat(0, nullptr);
+        VERIFY(cmd.cs_state() == expected);
+    };
+    check("(declare-const p Bool)(declare-const q Bool)"
+          "(assert (! (or p q) :lblneg L))(assert (not p))(assert (not q))",
+          cmd_context::css_unsat);
+    check("(declare-const p Bool)(declare-const x Int)"
+          "(assert (! (and p (> x 0)) :lblpos L))(assert (<= x 0))",
+          cmd_context::css_unsat);
+    check("(declare-const p Bool)(declare-const q Bool)"
+          "(assert (! (or p q) :lblneg L))(assert (not p))",
+          cmd_context::css_sat);
+    check("(declare-fun P (Int) Bool)"
+          "(assert (! (forall ((x Int)) (P x)) :lblpos L))(assert (not (P 3)))",
+          cmd_context::css_unsat);
+}
+
 // The helpers below have internal linkage: all tests are linked into one binary, and a helper
 // of the same name with a different layout in another test file (api.cpp has a similar
 // scoped_global_param) would violate the one definition rule.
@@ -535,6 +564,31 @@ static void check_const_array_store_chain(bool sat_smt) {
         (check-sat)
     )";
     std::istringstream is(input);
+    ENSURE(parse_smt2_commands(cmd, is));
+    ENSURE(out.str() == "unsat\n");
+}
+
+static void check_as_array_late_select() {
+    // The read-over-write axiom creates (select (_ as-array f) i) after the
+    // as-array term was registered. It is equal to (f i), so the formula is unsat.
+    ast_manager m;
+    reg_decl_plugins(m);
+    cmd_context cmd(false, &m);
+    cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+    std::ostringstream out;
+    cmd.set_regular_stream(out);
+    std::istringstream is(R"(
+        (set-option :model_validate true)
+        (declare-const i (_ BitVec 1))
+        (declare-const a (Array (_ BitVec 1) Int))
+        (declare-fun f ((_ BitVec 1)) Int)
+        (assert (distinct
+          (select (_ as-array f) i)
+          (select (store a i
+            (select (store (_ as-array f) (_ bv1 1) (select (_ as-array f) (_ bv1 1))) i)) i)))
+        (assert (= 0 (select (_ as-array f) (_ bv1 1))))
+        (check-sat)
+    )");
     ENSURE(parse_smt2_commands(cmd, is));
     ENSURE(out.str() == "unsat\n");
 }
@@ -4190,6 +4244,39 @@ static void check_pb2bv_regressions() {
         "(assert (<= 0 x 1))\n"
         "(assert (> 1 x))\n"
         "(check-sat-using (then pb2bv smt))\n") == "sat\n");
+
+    // The bound can be at least the sum of the coefficients.
+    ENSURE(run_pb2bv_commands(
+        "(set-option :sat.pb.solver totalizer)\n"
+        "(declare-const a Bool)\n"
+        "(declare-const b Bool)\n"
+        "(assert (<= (+ (ite a 1 0) (ite b 2 0)) 3))\n"
+        "(assert a)\n"
+        "(assert b)\n"
+        "(check-sat-using (then card2bv smt))\n") == "sat\n");
+    ENSURE(run_pb2bv_commands(
+        "(set-option :sat.pb.solver totalizer)\n"
+        "(declare-const a Bool)\n"
+        "(declare-const b Bool)\n"
+        "(assert (>= (+ (ite a 1 0) (ite b 2 0)) 4))\n"
+        "(assert a)\n"
+        "(assert b)\n"
+        "(check-sat-using (then card2bv smt))\n") == "unsat\n");
+}
+
+static void check_pb_resolve_rounding() {
+    // Resolving on a pseudo-Boolean constraint with sat.pb.resolve=rounding
+    // must keep the sign of the rounded coefficient.
+    ENSURE(run_pb2bv_commands(
+        "(set-option :sat.pb.resolve rounding)\n"
+        "(declare-const b0 Bool)\n"
+        "(declare-const b1 Bool)\n"
+        "(declare-const b2 Bool)\n"
+        "(declare-const b3 Bool)\n"
+        "(assert ((_ pbge 1 1 1) b0 b3))\n"
+        "(assert ((_ pble 2 2 3 2 1) (not b2) b1 b3 b0))\n"
+        "(assert (or b3 b0))\n"
+        "(check-sat-using sat)\n") == "sat\n");
 }
 
 static void check_bv1_blast_scopes() {
@@ -4292,6 +4379,30 @@ static void check_bv1_blast_undecomposed_terms() {
         "(assert (exists ((z (_ BitVec 2))) (= ((_ extract 1 1) z) ((_ extract 0 0) x))))\n"
         "(assert (forall ((z (_ BitVec 2))) (not (= ((_ extract 1 1) z) (bvnot ((_ extract 1 1) z))))))\n"
         "(check-sat-using (then bv1-blast smt))\n") == "sat\n");
+}
+
+// Regression for #12347: pure-literal elimination must not assign theory atoms
+// when the SAT EUF extension is responsible for constraining them.
+static void check_pb_euf_pure_literal() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    cmd_context cmd(false, &m);
+    cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+    std::ostringstream out;
+    cmd.set_regular_stream(out);
+    std::istringstream is(R"(
+(set-option :tactic.default_tactic smt)
+(set-option :sat.euf true)
+(set-option :sat.enable_pre_simplify true)
+(declare-const y Int)
+(declare-const a Bool)
+(declare-const b Bool)
+(assert ((_ at-least 2) a b (= y 2)))
+(assert ((_ at-least 2) a b (= y 3)))
+(check-sat)
+)");
+    ENSURE(parse_smt2_commands(cmd, is));
+    ENSURE(out.str() == "sat\n");
 }
 
 void tst_smt_context_long() {
@@ -4445,7 +4556,9 @@ static void check_bounded_string_preprocessing() {
 
 void tst_smt_context()
 {
+    check_pb_euf_pure_literal();
     check_pb2bv_regressions();
+    check_pb_resolve_rounding();
     check_bv_roundtrip_propagation();
     check_regex_precheck_with_word_constraints();
     check_bounded_string_preprocessing();
@@ -4455,6 +4568,7 @@ void tst_smt_context()
     check_nseq_bounded_replace_search();
     check_const_array_store_chain(false);
     check_const_array_store_chain(true);
+    check_as_array_late_select();
     check_elim_predicates_named_assertions();
     check_nseq_incremental_length_model();
     check_nseq_fresh_value_model();
@@ -4475,6 +4589,7 @@ void tst_smt_context()
     check_euf_completion_user_scopes();
     check_polymorphic_instance_chain();
     check_polymorphic_sorts();
+    check_quantifier_free_labels();
     VERIFY(check_sat_smt_result(
         "(declare-const x Int)\n"
         "(assert (<= x 4))\n"
