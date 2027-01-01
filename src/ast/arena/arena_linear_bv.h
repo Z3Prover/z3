@@ -16,7 +16,10 @@ public:
         unsigned roots_kept = 0, roots_gated = 0;
     };
     static void get_param_descrs(param_descrs& r);
+    // order: leaf keys by node index (UINT_MAX or out of range: the index), used with
+    // arena_linear_legacy_shape for terms translated from another manager.
     static result run(rewrite_builder& b, params_ref const& p,
-                      std::function<void()> const& step, unsigned_vector const& frozen = {});
+                      std::function<void()> const& step, unsigned_vector const& frozen = {},
+                      unsigned_vector const* order = nullptr);
 };
 }

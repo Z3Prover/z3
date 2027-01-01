@@ -72,7 +72,8 @@ Z3_DEFINE_MODULE_PARAMS(arena_solve_eqs_params, "rewriter", ARENA_SOLVE_EQS_PARA
   UINT_(max_query_nodes, "arena_linear_max_query_nodes", 16384, "maximum live/retained node entries for arena linear planning") \
   UINT_(max_form_entries, "arena_linear_max_form_entries", 65536, "maximum cumulative linear-form entries before abandoning the plan") \
   UINT_(size_guard_max_bits, "arena_linear_size_guard_max_bits", 1000000, "maximum combined word-bit cost of the before/after linear circuit guard") \
-BOOL_(exact_guard, "arena_linear_exact_guard", false, "vet linear plans by bit-blasting the whole query (default: analytic AND-gate estimate over effective widths)")
+BOOL_(exact_guard, "arena_linear_exact_guard", false, "vet linear plans by bit-blasting the whole query (default: analytic AND-gate estimate over effective widths)") \
+  BOOL_(legacy_shape, "arena_linear_legacy_shape", false, "build linear forms as bv-canonical-sums does: leaves ordered by node index (or a caller's order of original AST ids) in flat n-ary sums, and one guard decision for the whole goal (default: query traversal order, binary chains, per-root guard switches)")
 
 Z3_DEFINE_MODULE_PARAMS(arena_linear_params, "rewriter", ARENA_LINEAR_PARAMS_LIST, nullptr);
 

@@ -104,9 +104,13 @@ tactic * mk_qfbv_preamble(ast_manager& m, params_ref const& p) {
             // balanced equalities give equal linear forms one adder; max-bv-sharing then
             // associates the n-ary sums, and nothing rewrites them before bit-blasting.
             // The size guard keeps the rewrite only if the blasted linear part shrinks.
-            scope_tactic("qfbv.preamble.canonical_sums",
-                         using_params(mk_bv_canonical_sums_tactic(m), canonical_sums_p),
-                         d::preamble_canonical_sums_enabled),
+            // Off by default (qfbv.preamble.arena_linear.enabled): the arena counterpart of
+            // canonical sums, with the same leaf order, sum shape and whole-goal guard.
+            and_then(scope_tactic("qfbv.preamble.arena_linear", mk_arena_linear_tactic(m),
+                                  d::preamble_arena_linear_enabled),
+                     scope_tactic("qfbv.preamble.canonical_sums",
+                                  using_params(mk_bv_canonical_sums_tactic(m), canonical_sums_p),
+                                  d::preamble_canonical_sums_enabled)),
             mk_max_bv_sharing_tactic(m),
             if_no_proofs(if_no_unsat_cores(mk_ackermannize_bv_tactic(m,p)))
             ));

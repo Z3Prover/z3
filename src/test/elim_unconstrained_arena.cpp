@@ -420,6 +420,49 @@ void even_multiplier_models() {
     ENSURE(eliminated.count("a"));
 }
 
+void arena_linear_step() {
+    // The standalone arena-linear tactic rewrites ground linear equalities to equivalent
+    // forms and leaves formulas with quantifiers, and proof-producing goals, unchanged.
+    ast_manager m;
+    reg_decl_plugins(m);
+    cmd_context ctx(false, &m);
+    std::istringstream in(R"(
+        (declare-const x (_ BitVec 8)) (declare-const y (_ BitVec 8)) (declare-const z (_ BitVec 8))
+        (assert (= (bvadd x y) (bvadd y z)))
+        (assert (forall ((a (_ BitVec 8))) (= (bvadd a y) (bvadd y a x)))))");
+    ENSURE(parse_smt2_commands(ctx, in));
+    ENSURE(ctx.assertions().size() == 2);
+    goal_ref g = alloc(goal, m, false, true, false);
+    for (expr* f : ctx.assertions()) g->assert_expr(f);
+    tactic_ref t = mk_arena_linear_tactic(m);
+    goal_ref_buffer result;
+    (*t)(g, result);
+    ENSURE(result.size() == 1 && result[0]->size() == 2);
+    expr* before = ctx.assertions().get(0);
+    expr* after = result[0]->form(0);
+    ENSURE(after != before);
+    ENSURE(result[0]->form(1) == ctx.assertions().get(1));
+    solver_ref s = mk_smt_solver(m, params_ref(), symbol::null);
+    s->assert_expr(m.mk_not(m.mk_eq(before, after)));
+    ENSURE(s->check_sat() == l_false);
+
+    ast_manager pm(ast_config{PGM_ENABLED});
+    reg_decl_plugins(pm);
+    bv_util bv(pm);
+    expr_ref px(pm.mk_const("lin_x", bv.mk_sort(8)), pm), py(pm.mk_const("lin_y", bv.mk_sort(8)), pm);
+    expr_ref pz(pm.mk_const("lin_z", bv.mk_sort(8)), pm);
+    expr_ref lhs(bv.mk_bv_add(px, py), pm);
+    expr_ref rhs(bv.mk_bv_add(py, pz), pm);
+    expr_ref f(pm.mk_eq(lhs, rhs), pm);
+    proof_ref pr(pm.mk_asserted(f), pm);
+    goal_ref pg = alloc(goal, pm, true, false, false);
+    pg->assert_expr(f, pr, nullptr);
+    tactic_ref pt = mk_arena_linear_tactic(pm);
+    goal_ref_buffer presult;
+    (*pt)(pg, presult);
+    ENSURE(presult.size() == 1 && presult[0]->size() == 1 && presult[0]->form(0) == f);
+}
+
 void query_order() {
     // Fresh constants are created in assertion order, as by the legacy pass: their creation
     // order decides the bit-blaster's variable order.
@@ -464,4 +507,5 @@ void tst_elim_unconstrained_arena() {
     proof_mode_pass_through();
     even_multiplier_models();
     query_order();
+    arena_linear_step();
 }

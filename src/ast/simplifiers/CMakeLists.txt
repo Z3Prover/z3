@@ -38,6 +38,7 @@ z3_add_component(simplifiers
     solve_context_eqs_arena.cpp
     solve_eqs.cpp
   REGISTRATION_HEADERS
+    arena_linear_simplifier.h
     elim_unconstrained_arena.h
     propagate_values_arena.h
     bit2int.h

@@ -29,6 +29,8 @@ struct planner {
     query_view const& view;
     linear_bv::result& stats;
     uint64_t max_entries;
+    bool legacy = false;
+    unsigned_vector const* order = nullptr;
     vector<form> forms;
     node_index_map<unsigned> form_of;
     node_index_map<node_id> replacement;
@@ -37,7 +39,11 @@ struct planner {
         b(b), view(v), stats(s), max_entries(max_entries) {}
     void tick() { if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG); }
     unsigned width(node_id n) const { return b.bv.get_bv_size(b.a.get_sort(n)); }
-    unsigned key(node_id n) const { return view.sites[view.positions.find(n.index)].canonical; }
+    unsigned key(node_id n) const {
+        if (!legacy) return view.sites[view.positions.find(n.index)].canonical;
+        if (order && n.index < order->size() && (*order)[n.index] != UINT_MAX) return (*order)[n.index];
+        return n.index;
+    }
     bool less(leaf const& x, leaf const& y) const {
         return key(x.base) != key(y.base) ? key(x.base) < key(y.base) : x.eff < y.eff;
     }
@@ -157,6 +163,15 @@ struct planner {
         return n;
     }
     node_id chain(vector<item> const& items, unsigned w) {
+        if (legacy && items.size() > 1) {
+            // One n-ary sum, as bv-canonical-sums: max-bv-sharing chooses its association.
+            vector<node_id> leaves;
+            for (auto const& it : items) {
+                tick();
+                leaves.push_back(mk_leaf(it.l, it.k, w));
+            }
+            return b.mk(b.bv.get_fid(), OP_BADD, leaves);
+        }
         node_id n;
         for (auto const& it : items) {
             tick();
@@ -455,7 +470,7 @@ void linear_bv::get_param_descrs(param_descrs& r) {
 }
 
 linear_bv::result linear_bv::run(rewrite_builder& b, params_ref const& p,
-        std::function<void()> const& step, unsigned_vector const& frozen) {
+        std::function<void()> const& step, unsigned_vector const& frozen, unsigned_vector const* order) {
     result out;
     arena_linear_params params(p);
     if (!params.enabled()) return out;
@@ -466,6 +481,8 @@ linear_bv::result linear_bv::run(rewrite_builder& b, params_ref const& p,
         ast_ref_vector pins(b.m);
         query_view view(b, params.max_query_nodes(), pins, frozen);
         planner plan(b, view, out, params.max_form_entries());
+        plan.legacy = params.legacy_shape();
+        plan.order = order;
         plan.build();
         if (!out.sums && !out.equalities) return out;
         // Roots whose canonical version is published; the exact guard decides for all at once.
@@ -557,20 +574,24 @@ linear_bv::result linear_bv::run(rewrite_builder& b, params_ref const& p,
             };
             // Best response from all-on, then greedy from none; the cheaper choice wins.
             for (unsigned i = 0; i < switches.size(); ++i) set(i, true);
-            for (unsigned pass = 0; pass < 8; ++pass) {
-                auto start = total;
+            // The legacy shape decides for the goal as a whole, as bv-canonical-sums' guard.
+            if (!plan.legacy) {
+                for (unsigned pass = 0; pass < 8; ++pass) {
+                    auto start = total;
+                    for (unsigned i = 0; i < switches.size(); ++i) flip(i);
+                    if (total == start) break;
+                }
+                // Even all-on can be a poor local optimum (sage_app1): compare greedy from none.
+                auto global_total = total;
+                svector<bool> global_choice;
+                for (auto const& s : switches) global_choice.push_back(s.on);
+                for (unsigned i = 0; i < switches.size(); ++i) set(i, false);
                 for (unsigned i = 0; i < switches.size(); ++i) flip(i);
-                if (total == start) break;
+                if (global_total < total)
+                    for (unsigned i = 0; i < switches.size(); ++i) set(i, global_choice[i]);
             }
-            // Even all-on can be a poor local optimum (sage_app1): compare greedy from none.
-            auto global_total = total;
-            svector<bool> global_choice;
-            for (auto const& s : switches) global_choice.push_back(s.on);
-            for (unsigned i = 0; i < switches.size(); ++i) set(i, false);
-            for (unsigned i = 0; i < switches.size(); ++i) flip(i);
-            if (global_total < total)
-                for (unsigned i = 0; i < switches.size(); ++i) set(i, global_choice[i]);
             out.gates_after = uint64_t(total);
+            if (plan.legacy && out.gates_after >= out.gates_before) { out.completion = status::rejected; return out; }
             for (auto const& s : switches) {
                 if (s.on) { publish.insert(s.from); ++out.roots_kept; }
                 else ++out.roots_gated;
