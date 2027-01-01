@@ -718,8 +718,10 @@ void fpa2bv_converter::mk_add(sort * s, expr_ref & rm, expr_ref & x, expr_ref & 
 
 void fpa2bv_converter::mk_sub(func_decl * f, unsigned num, expr * const * args, expr_ref & result) {
     SASSERT(num == 3);
+    SASSERT(m_util.is_bv2rm(args[0]));
+    // Like mk_add, the rounding mode is passed on as its bit-vector encoding, not bv2rm(...).
     expr_ref rm(m), x(m), y(m);
-    rm = args[0];
+    rm = to_app(args[0])->get_arg(0);
     x = args[1];
     y = args[2];
     mk_sub(f->get_range(), rm, x, y, result);

@@ -23696,3 +23696,17 @@ solve_context_eqs_arena, arena_bv_sharing, arena_seq_rewriter, arena_theory_plug
 test-z3 qfbv_default_params, tactic_unused_params PASS.
 Also dispatched: QF_LIA/QF_BVFP/QF_IDL paired simplify vs arena-simplify at e7c8b3d4
 (-T:5, limit-time 10, 128 workers) to replace the 39274616 runs (limit-time 5).
+## 2027-01-01 — fpa2bv fp.sub rounding mode (QF_BVFP arena-simplify unknowns)
+
+Source: parent a2d7bd21c; `src/ast/fpa/fpa2bv_converter.cpp`, `src/test/fpa.cpp`.
+CoZ3 run-1597 (QF_BVFP arena-simplify, e7c8b3d4) vs run-1596 (legacy): 16604 vs 17009,
+with 502 `unknown` in 0.03-0.17s, all Liew-KLEE (legacy: 279 unsat, 208 sat, 15 timeout).
+reason-unknown: "Sorts RoundingMode and (_ BitVec 3) are incompatible". Cause:
+`fpa2bv_converter::mk_sub(func_decl...)` passed the rounding mode as `bv2rm(bv3)` to
+`mk_add(sort...)`, which expects the bv3 encoding (as `mk_add(func_decl...)` unwraps it).
+Legacy simplify always rewrites fp.sub to fp.add/fp.neg, so the path was dead there;
+arena simplify keeps fp.sub. Same code on master (upstream bug).
+Validation: 20 sampled unknowns now agree with legacy (12 unsat, 8 sat, model_validate);
+new test-z3 fpa case (`fpa2bv bit-blast sat` on fp.sub vs fp.add/fp.neg): old binary
+unknown, new unsat. test-z3 fpa; test-arena arena_fpa_rewriter, arena_theory_plugins,
+arena_rewriter PASS. QF_BVFP archive downloaded (1.0 MB) to C:\smtlib-benchmarks\archives.

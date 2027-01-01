@@ -628,6 +628,16 @@ static void test_null_fp_arguments() {
     Z3_del_context(ctx);
 }
 
+// fpa2bv converts fp.sub directly (simplify normally rewrites it to fp.add and fp.neg first);
+// its rounding mode must be unwrapped from bv2rm, as for fp.add.
+static void test_fpa2bv_sub_rounding_mode() {
+    check_fp_commands(
+        "(declare-const rm RoundingMode)(declare-const a (_ FloatingPoint 5 11))(declare-const b (_ FloatingPoint 5 11))"
+        "(assert (not (= (fp.sub rm a b) (fp.add rm a (fp.neg b)))))"
+        "(check-sat-using (then fpa2bv bit-blast sat))",
+        "unsat\n");
+}
+
 void tst_fpa() {
     test_qffp_enumeration_probe();
     test_default_fp_enumeration_modes();
@@ -646,4 +656,5 @@ void tst_fpa() {
     test_nan_datatype_congruence();
     test_to_fp_real_without_rounding_mode();
     test_null_fp_arguments();
+    test_fpa2bv_sub_rounding_mode();
 }
