@@ -705,10 +705,10 @@ namespace {
         };
         for (auto const& [script, expected] : tests) {
             Z3_config cfg = Z3_mk_config();
-            Z3_set_param_value(cfg, "model_validate", "true");
             Z3_context ctx = Z3_mk_context(cfg);
             Z3_del_config(cfg);
-            std::string input = std::string("(declare-const n Int)(declare-const p Bool)(declare-const x String)") + script;
+            std::string input = std::string("(set-option :model_validate true)"
+                                            "(declare-const n Int)(declare-const p Bool)(declare-const x String)") + script;
             std::string result = Z3_eval_smtlib2_string(ctx, input.c_str());
             if (result != expected)
                 std::cerr << script << "\nexpected: " << expected << "got: " << result << "\n";
