@@ -33,7 +33,7 @@ module Z3.Semantics.Model
    not SMT-LIB sorts and are likewise rejected by the support checks.
 
    Interpreted operators (canonical metadata only, see `classify`): true, false,
-   not, =>, n-ary and/or/xor, = and binary distinct at every sort, ite at every
+   not, =>, n-ary and/or/xor, = and distinct (pairwise, every arity) at every sort, ite at every
    sort, Int and Real
    numerals (op_num_rational), + * - over Int or Real (n-ary, including the
    native binary Int op_plus/op_mul records; nullary + and * are the empty
@@ -51,7 +51,7 @@ module Z3.Semantics.Model
    datatype-free array sort (any arity, nested), lambda at every
    datatype-free array sort, forall/exists over every sort. Everything else
    is a free choice in `symbols` (uninterpreted symbols, Int div
-   and mod by ZERO, n-ary distinct, const-array, array-ext, BV/FF/FP
+   and mod by ZERO, const-array, array-ext, BV/FF/FP
    operators and Seq operators other than canonical length,
    real division by zero, ill-matched datatype selectors, and
    select/store/lambda at array sorts mentioning a datatype). Int div/mod
@@ -270,7 +270,7 @@ type targuments (u:uninterpreted) (sch:S.checked_schema) (ts:list sort) =
 
 (* Every remaining choice of a model, with NO constraint: uninterpreted
    symbols, every operator outside the interpreted set below (including
-   integer div/mod at zero, n-ary distinct, BV/FF/Seq/FP operators), real division by
+   integer div/mod at zero, BV/FF/Seq/FP operators), real division by
    zero, ill-matched datatype selectors, and select/store/lambda (and every
    other non-connective operator) at an array sort mentioning a datatype.
    `=` and `ite` at such a placeholder sort are NOT free: they are
@@ -341,7 +341,8 @@ let op_typed (sigma:V.signature) (f:func_decl) (op:theory_op) : bool =
   | Nary _ -> boolean_sorts f.domain && f.range = bool_sort
   | Equality s -> f.domain = [s; s] && f.range = bool_sort
   | Distinct s ->
-    Z3.Proof.Distinct.distinct_declaration f && f.domain = [s; s] && f.range = bool_sort
+    Z3.Proof.Distinct.distinct_declaration f && f.range = bool_sort &&
+    (match f.domain with [] -> s = bool_sort | t :: _ -> t = s)
   | Choice s -> f.domain = [bool_sort; s; s] && f.range = s
   | Numeral s _ d ->
     f.domain = [] && f.range = s && (s = int_s || s = real_s) && not (V.datatype_sort sigma s) &&
@@ -399,9 +400,8 @@ let connective (f:func_decl) : theory_op =
            f.decl_name = "xor" && f.interp = Some op_xor) then
     Nary (if f.interp = Some op_and then B.And
           else if f.interp = Some op_or then B.Or else B.Xor)
-  else if Z3.Proof.Distinct.distinct_declaration f &&
-          (match f.domain with [_; _] -> true | _ -> false) then
-    (match f.domain with [s; _] -> Distinct s | _ -> Other)
+  else if Z3.Proof.Distinct.distinct_declaration f then
+    (match f.domain with [] -> Distinct bool_sort | s :: _ -> Distinct s)
   else match f.domain with
   | [s; _] -> if f = R.eq_decl s then Equality s else Other
   | [_; s; _] -> if f = ite_decl s then Choice s else Other
@@ -586,6 +586,18 @@ let read (#a #b:Type0) (fn:func_space a b) (i:a) : GTot b = Z3.Array.Semantics.s
 let write (#a #b:Type0) (fn:func_space a b) (i:a) (v:b) : func_space a b =
   Z3.Array.Semantics.semantic_store fn i v
 
+(* SMT-LIB `distinct` at every arity: its arguments are pairwise different
+   (true for fewer than two arguments). *)
+let rec differs_from (#a:Type) (x:a) (ys:list a) : GTot bool (decreases ys) =
+  match ys with
+  | [] -> true
+  | y :: rest -> not (decide (x == y)) && differs_from x rest
+
+let rec pairwise_distinct (#a:Type) (xs:list a) : GTot bool (decreases xs) =
+  match xs with
+  | [] -> true
+  | x :: rest -> differs_from x rest && pairwise_distinct rest
+
 (* The standard meaning of every interpreted operator, independent of the
    free choices. None exactly when SMT-LIB leaves the value unconstrained
    (an operator outside the interpreted set, or a real division by zero). *)
@@ -604,10 +616,7 @@ let interpreted (u:uninterpreted) (sch:S.checked_schema)
   | Nary op -> Some (boolean sch (combine op (truths sch f.domain xs)))
   | Equality _ ->
     (match xs with [x; y] -> Some (boolean sch (decide (x == y))) | _ -> FStar.Pervasives.false_elim ())
-  | Distinct _ ->
-    (match xs with
-     | [x; y] -> Some (boolean sch (not (decide (x == y))))
-     | _ -> FStar.Pervasives.false_elim ())
+  | Distinct _ -> Some (boolean sch (pairwise_distinct #(V.tree (carrier u)) xs))
   | Choice _ ->
     (match xs with [c; x; y] -> Some (if truth sch c then x else y) | _ -> FStar.Pervasives.false_elim ())
   | Numeral s n d ->
@@ -1164,8 +1173,14 @@ val law_equality (#u:uninterpreted) (#sch:S.checked_schema) (i:interp u sch) (f:
 
 val law_distinct (#u:uninterpreted) (#sch:S.checked_schema) (i:interp u sch) (f:func_decl) (s:sort)
                  (x y:tvalue u sch s)
-  : Lemma (requires root_model u sch i /\ classify (S.signature sch) f == Distinct s)
+  : Lemma (requires root_model u sch i /\ classify (S.signature sch) f == Distinct s /\
+                    f.domain == [s; s])
           (ensures truth sch (i.application f [x; y]) == true <==> not (x == y))
+
+val law_distinct_values (#u:uninterpreted) (#sch:S.checked_schema) (i:interp u sch) (f:func_decl)
+                        (s:sort) (xs:targuments u sch f.domain)
+  : Lemma (requires root_model u sch i /\ classify (S.signature sch) f == Distinct s)
+          (ensures truth sch (i.application f xs) == pairwise_distinct #(V.tree (carrier u)) xs)
 
 val law_ite (#u:uninterpreted) (#sch:S.checked_schema) (i:interp u sch) (f:func_decl) (s:sort)
             (c:tvalue u sch bool_sort) (x y:tvalue u sch s)

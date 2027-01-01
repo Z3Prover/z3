@@ -70,3 +70,11 @@ val lemma_duplicate_rewrite (#base:sort -> Type0) (s:S.checked_schema)
                     A.duplicate_rewrite a b)
           (ensures T.truth_at s bc core other scope rho a ==
                    T.truth_at s bc core other scope rho b)
+
+(* The Sorted core interprets `distinct` at every arity as pairwise
+   distinctness (Z3.Semantics.Core.distinct_values), so every Sorted
+   interpretation is a distinct model. *)
+val lemma_model (#base:sort -> Type0) (s:S.checked_schema)
+  (bc:S.boolean_carrier base) (core:T.scalar_model base)
+  (other:V.interpretation base (S.signature s))
+  : Lemma (model s bc core other)

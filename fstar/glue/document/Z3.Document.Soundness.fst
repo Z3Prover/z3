@@ -327,6 +327,7 @@ let lemma_node_shape (s:S.checked_schema) (assertions:list expr) (node:U.proof_n
     assert (not (SP.product_rewrite node) /\ not (SP.product_rewrite node'));
     assert (not (SP.unused_elimination node) /\ not (SP.unused_elimination node'));
     assert (not (SP.der_rewrite node) /\ not (SP.der_rewrite node'));
+    assert (not (SP.distinct_rewrite node) /\ not (SP.distinct_rewrite node'));
     assert (not (SP.lemma_step node) /\ not (SP.lemma_step node'));
     assert (not (SP.quantifier_instantiation node) /\ not (SP.quantifier_instantiation node'));
     assert (not (SP.quantifier_flattening node) /\ not (SP.quantifier_flattening node'));

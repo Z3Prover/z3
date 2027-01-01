@@ -62,6 +62,8 @@ module DX = Z3.Arith.Integer.DivisionExtension
 module Reach = Z3.Util.RelationalReachability
 module H = Z3.Proof.Hypotheses
 module CS = Z3.Proof.ClausalSemantics
+module DRW = Z3.Proof.DistinctRewrite
+module DSO = Z3.Proof.DistinctSoundness
 
 let rec array_sorts_supported (sigma:V.signature) (e:expr) : Tot bool (decreases e) =
   (match get_sort e with
@@ -1407,6 +1409,26 @@ let der_rewrite (node:U.proof_node) : bool =
      D.scoped [] a && D.scoped [] b && (NR.der_step a b || ED.check a b)
    | U.Holds _ -> false)
 
+(* The def-axiom clause of a distinct rewrite a = b, literals in this order:
+   (not a) \/ b or a \/ (not b). *)
+let distinct_literals (l r:expr) : bool =
+  (match negated l with Some a -> DRW.check a r | None -> false) ||
+  (match negated r with Some b -> DRW.check l b | None -> false)
+
+(* A premise-free closed distinct rewrite (Z3.Proof.DistinctRewrite: the
+   pairwise expansion, a duplicate argument, Int literals) or its def-axiom
+   clause. No schema gate: every Sorted model interprets distinct pairwise at
+   every arity (Z3.Proof.DistinctSoundness.lemma_model). *)
+let distinct_rewrite (node:U.proof_node) : bool =
+  Nil? node.premises &&
+  (match node.conclusion with
+   | U.Equal a b -> node.kind = U.RewriteRule && DRW.check a b
+   | U.Holds c ->
+     (node.kind = U.DefAxiom || node.kind = U.DefinitionIntroduction) &&
+     D.scoped [] c && get_sort c = bool_sort && NR.shallow c &&
+     (match DT.literals c with [l; r] -> distinct_literals l r | _ -> false)
+   | U.Observational _ _ -> false)
+
 (* The rules whose checks read the universal and existential laws: a binder
    certificate (the NNF and quant-intro replay), an ElimUnused step and a
    der step. *)
@@ -2234,7 +2256,8 @@ let check_node_cached (s:S.checked_schema) (assertions:list expr) (node:U.proof_
       integer_product node ||
       (node.kind <> U.LemmaRule && integer_product_clause (propositions node.premises) conclusion) ||
       real_product_clause s node ||
-      ite_rewrite node || product_rewrite node || unused_elimination node || der_rewrite node in
+      ite_rewrite node || product_rewrite node || unused_elimination node || der_rewrite node ||
+      distinct_rewrite node in
     Some (fact, (if checked then 0 else 1))
 
 let array_lemma_node (s:S.checked_schema) (node:U.proof_node) : bool =
@@ -2351,6 +2374,12 @@ val lemma_der_rewrite (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_c
                       (node:U.proof_node)
   : Lemma (requires Q.forall_model s bc other /\ E.exists_model s bc other /\
                     boolean_expression s (proposition node.conclusion) /\ der_rewrite node)
+          (ensures T.truth s bc eq other (proposition node.conclusion))
+
+val lemma_distinct_rewrite (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
+                           (eq:T.scalar_model base) (other:V.interpretation base (S.signature s))
+                           (node:U.proof_node)
+  : Lemma (requires boolean_expression s (proposition node.conclusion) /\ distinct_rewrite node)
           (ensures T.truth s bc eq other (proposition node.conclusion))
 
 val lemma_check_node_cached (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)

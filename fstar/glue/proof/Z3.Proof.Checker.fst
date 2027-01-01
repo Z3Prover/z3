@@ -62,6 +62,8 @@ module DX = Z3.Arith.Integer.DivisionExtension
 module Reach = Z3.Util.RelationalReachability
 module H = Z3.Proof.Hypotheses
 module CS = Z3.Proof.ClausalSemantics
+module DRW = Z3.Proof.DistinctRewrite
+module DSO = Z3.Proof.DistinctSoundness
 
 let rec lemma_equations (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
                         (eq:T.scalar_model base) (other:V.interpretation base (S.signature s))
@@ -2558,6 +2560,55 @@ let lemma_der_rewrite (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_c
     T.lemma_equality s bc eq other a b
   | U.Holds _ -> ()
 
+let lemma_distinct_equation (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
+                            (eq:T.scalar_model base) (other:V.interpretation base (S.signature s))
+                            (a b:expr)
+  : Lemma (requires DRW.check a b)
+          (ensures D.scoped [] a /\ D.scoped [] b /\ get_sort a == bool_sort /\ get_sort b == bool_sort /\
+                   T.truth s bc eq other a == T.truth s bc eq other b) =
+  DSO.lemma_model s bc eq other;
+  DRW.lemma_check s bc eq other a b;
+  V.lemma_sort_eq (get_sort a) bool_sort;
+  V.lemma_sort_eq (get_sort b) bool_sort
+
+(* An accepted distinct rewrite or its def-axiom clause is true in every
+   Sorted model: distinct is pairwise at every arity. *)
+let lemma_distinct_rewrite (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
+                           (eq:T.scalar_model base) (other:V.interpretation base (S.signature s))
+                           (node:U.proof_node)
+  : Lemma (requires boolean_expression s (proposition node.conclusion) /\ distinct_rewrite node)
+          (ensures T.truth s bc eq other (proposition node.conclusion)) =
+  match node.conclusion with
+  | U.Equal a b ->
+    DSO.lemma_model s bc eq other;
+    DRW.lemma_check s bc eq other a b;
+    V.lemma_sort_eq (get_sort b) (get_sort a);
+    T.lemma_equality s bc eq other a b
+  | U.Holds c ->
+    lemma_literals_of c;
+    (match DT.literals c with
+     | [l; r] ->
+       lemma_literals_scoped (DT.literals c) l;
+       lemma_literals_scoped (DT.literals c) r;
+       (match negated l with
+        | Some a ->
+          if DRW.check a r then (
+            lemma_negated s bc eq other l a;
+            lemma_distinct_equation s bc eq other a r;
+            if T.truth s bc eq other l then lemma_clause_member s bc eq other c l
+            else lemma_clause_member s bc eq other c r)
+        | None -> ());
+       (match negated r with
+        | Some b ->
+          if DRW.check l b then (
+            lemma_negated s bc eq other r b;
+            lemma_distinct_equation s bc eq other l b;
+            if T.truth s bc eq other r then lemma_clause_member s bc eq other c r
+            else lemma_clause_member s bc eq other c l)
+        | None -> ())
+     | _ -> ())
+  | U.Observational _ _ -> ()
+
 let cached_node_shape (s:S.checked_schema) (assertions:list expr)
                       (node:U.proof_node) (fact:U.checked_fact) : prop =
             fact.conclusion == node.conclusion /\
@@ -2581,7 +2632,7 @@ let cached_node_shape (s:S.checked_schema) (assertions:list expr)
                integer_product node ||
                (node.kind <> U.LemmaRule && integer_product_clause (propositions node.premises) conclusion) ||
                real_product_clause s node || ite_rewrite node || product_rewrite node ||
-               unused_elimination node || der_rewrite node))
+               unused_elimination node || der_rewrite node || distinct_rewrite node))
 
 let lemma_check_node_shape (s:S.checked_schema) (assertions:list expr)
                           (node:U.proof_node) (fact:U.checked_fact)
@@ -2730,6 +2781,7 @@ let lemma_check_node_cached (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boo
     else if ite_rewrite node then lemma_ite_rewrite s bc eq other node
     else if product_rewrite node then lemma_product_rewrite s bc eq other node
     else if unused_elimination node then lemma_unused_elimination s bc eq other node
+    else if distinct_rewrite node then lemma_distinct_rewrite s bc eq other node
     else (
       assert (der_rewrite node) by (FStar.Tactics.V2.smt_sync' 1 0);
       assert (node.kind == U.DestructiveEquality);

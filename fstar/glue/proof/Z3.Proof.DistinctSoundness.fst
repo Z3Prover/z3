@@ -114,3 +114,55 @@ let lemma_duplicate_rewrite (#base:sort -> Type0) (s:S.checked_schema)
     T.lemma_evaluate_core_at s bc core other scope rho
       (match R.false_expr with App g _ -> g | _ -> f) []
   | _ -> ()
+
+let rec lemma_from_arguments (#base:sort -> Type0) (s:S.checked_schema)
+                             (bc:S.boolean_carrier base) (core:T.scalar_model base)
+                             (other:V.interpretation base (S.signature s))
+                             (scope:list sort) (rho:V.environment base (S.signature s) scope)
+                             (a:expr{D.scoped scope a})
+                             (args:list expr{D.scoped_args scope args})
+                             (ss:list sort{sorts_match args ss})
+  : Lemma (ensures distinct_from_at s bc core other scope rho a args ==
+                   T.distinct_from core.T.reflection (T.evaluate_at s bc core other scope rho a)
+                     (T.evaluate_arguments_at s bc core other scope rho args ss))
+          (decreases args) =
+  match args, ss with
+  | _ :: rest, _ :: tail -> lemma_from_arguments s bc core other scope rho a rest tail
+  | _, _ -> ()
+
+let rec lemma_values_arguments (#base:sort -> Type0) (s:S.checked_schema)
+                               (bc:S.boolean_carrier base) (core:T.scalar_model base)
+                               (other:V.interpretation base (S.signature s))
+                               (scope:list sort) (rho:V.environment base (S.signature s) scope)
+                               (args:list expr{D.scoped_args scope args})
+                               (ss:list sort{sorts_match args ss})
+  : Lemma (ensures distinct_values_at s bc core other scope rho args ==
+                   T.distinct_values core.T.reflection
+                     (T.evaluate_arguments_at s bc core other scope rho args ss))
+          (decreases args) =
+  match args, ss with
+  | a :: rest, _ :: tail ->
+    lemma_from_arguments s bc core other scope rho a rest tail;
+    lemma_values_arguments s bc core other scope rho rest tail
+  | _, _ -> ()
+
+let lemma_model_case (#base:sort -> Type0) (s:S.checked_schema)
+                     (bc:S.boolean_carrier base) (core:T.scalar_model base)
+                     (other:V.interpretation base (S.signature s))
+                     (scope:list sort) (rho:V.environment base (S.signature s) scope)
+                     (f:func_decl) (args:list expr)
+  : Lemma (D.scoped scope (App f args) /\ A.distinct_app f args ==>
+           T.truth_at s bc core other scope rho (App f args) ==
+           distinct_values_at s bc core other scope rho args) =
+  if D.scoped scope (App f args) && A.distinct_app f args then (
+    assert (T.Distinct? (T.classify f));
+    T.lemma_evaluate_core_at s bc core other scope rho f args;
+    lemma_values_arguments s bc core other scope rho args f.domain;
+    T.lemma_truth_boolean s bc
+      (T.distinct_values core.T.reflection (T.evaluate_arguments_at s bc core other scope rho args f.domain)))
+
+let lemma_model (#base:sort -> Type0) (s:S.checked_schema)
+  (bc:S.boolean_carrier base) (core:T.scalar_model base)
+  (other:V.interpretation base (S.signature s))
+  : Lemma (model s bc core other) =
+  FStar.Classical.forall_intro_4 (lemma_model_case s bc core other)

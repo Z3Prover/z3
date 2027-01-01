@@ -165,6 +165,11 @@ let lemma_equality_at (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_c
   lemma_equal_tree equality.reflection (evaluate_at s bc equality other scope rho a)
                             (evaluate_at s bc equality other scope rho b)
 
+#push-options "--fuel 3"
+let lemma_distinct_pair (#base:sort -> Type0) (equality:scalar_equality base) (x y:V.tree base)
+  : Lemma (distinct_values equality [x; y] == not (equal_tree equality x y)) = ()
+#pop-options
+
 let lemma_distinct_binary_at (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
                              (equality:scalar_model base) (other:V.interpretation base (S.signature s))
                              (scope:list sort) (rho:V.environment base (S.signature s) scope)
@@ -194,6 +199,8 @@ let lemma_distinct_binary_at (#base:sort -> Type0) (s:S.checked_schema) (bc:S.bo
   let va = evaluate_at s bc equality other scope rho a in
   let vb = evaluate_at s bc equality other scope rho b in
   let distinct_truth = not (equal_tree equality.reflection va vb) in
+  assert_norm (evaluate_arguments_at s bc equality other scope rho [a; b] [get_sort a; get_sort a] == [va; vb]);
+  lemma_distinct_pair equality.reflection va vb;
   lemma_evaluate_core_at s bc equality other scope rho f [a; b];
   assert (evaluate_at s bc equality other scope rho distinct_expr ==
           boolean s bc distinct_truth);

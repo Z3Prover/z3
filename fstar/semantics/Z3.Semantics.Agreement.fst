@@ -370,18 +370,29 @@ let lemma_equality_layer (u:TR.uninterpreted) (sch:S.checked_schema) (i:TR.inter
     lemma_bool_ext sch (i.V.application f [x; y]) (T.equal_tree (root_equality u) x y)
   | _ -> ()
 
+let rec lemma_distinct_from (u:TR.uninterpreted) (x:V.tree (TR.carrier u))
+                            (ys:list (V.tree (TR.carrier u)))
+  : Lemma (ensures T.distinct_from (root_equality u) x ys == TR.differs_from x ys)
+          (decreases ys) =
+  match ys with
+  | [] -> ()
+  | y :: rest -> T.lemma_equal_tree (root_equality u) x y; lemma_distinct_from u x rest
+
+let rec lemma_distinct_values (u:TR.uninterpreted) (xs:list (V.tree (TR.carrier u)))
+  : Lemma (ensures T.distinct_values (root_equality u) xs == TR.pairwise_distinct xs)
+          (decreases xs) =
+  match xs with
+  | [] -> ()
+  | x :: rest -> lemma_distinct_from u x rest; lemma_distinct_values u rest
+
 let lemma_distinct_layer (u:TR.uninterpreted) (sch:S.checked_schema) (i:TR.interp u sch)
                          (s:sort) (f:func_decl) (xs:TR.targuments u sch f.domain)
   : Lemma (requires TR.root_model u sch i /\ T.classify f == T.Distinct s)
           (ensures tapp u sch i f xs == i.V.application f xs) =
   lemma_core_classify sch f;
-  match xs with
-  | [x; y] ->
-    TR.law_distinct i f s x y;
-    T.lemma_equal_tree (root_equality u) x y;
-    lemma_bool_ext sch (i.V.application f [x; y])
-      (not (T.equal_tree (root_equality u) x y))
-  | _ -> ()
+  TR.law_distinct_values i f s xs;
+  lemma_distinct_values u xs;
+  lemma_bool_ext sch (i.V.application f xs) (T.distinct_values (root_equality u) xs)
 
 let lemma_choice_layer (u:TR.uninterpreted) (sch:S.checked_schema) (i:TR.interp u sch) (s:sort)
                        (f:func_decl) (xs:TR.targuments u sch f.domain)
