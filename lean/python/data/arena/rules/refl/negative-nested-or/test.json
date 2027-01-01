@@ -1,0 +1,5 @@
+{
+ "rule": "refl",
+ "description": "A disjunction in a negated ite branch uses reflexivity on the complemented ground disjunct.",
+ "expect": {}
+}

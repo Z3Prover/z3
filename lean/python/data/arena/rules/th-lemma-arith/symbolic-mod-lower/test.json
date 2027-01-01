@@ -1,0 +1,5 @@
+{
+ "rule": "th-lemma arith",
+ "description": "The remainder has a nonnegative lower bound guarded by a symbolic divisor's nonzeroness.",
+ "expect": {}
+}

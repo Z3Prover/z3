@@ -1,0 +1,5 @@
+{
+ "rule": "refl",
+ "description": "Negative ite NNF uses reflexivity on both complemented branches of a quantified guard.",
+ "expect": {}
+}

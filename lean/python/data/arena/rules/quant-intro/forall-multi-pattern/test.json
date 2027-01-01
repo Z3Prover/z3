@@ -1,0 +1,5 @@
+{
+ "rule": "quant-intro",
+ "description": "Pattern inference adds a two-term trigger covering two independent universally bound variables.",
+ "expect": {}
+}

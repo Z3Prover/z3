@@ -1,0 +1,6 @@
+(declare-fun P (Int) Bool)
+(declare-fun F (Int) Int)
+(assert (forall ((x Int)) (! (or (P (F x)) (P x)) :no-pattern (P x))))
+(assert (not (P (F 0))))
+(assert (not (P 0)))
+(check-sat)

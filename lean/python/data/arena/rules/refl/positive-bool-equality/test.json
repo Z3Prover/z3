@@ -1,0 +1,5 @@
+{
+ "rule": "refl",
+ "description": "Positive Boolean equality with an existential uses reflexivity on both polarities of its ground operand.",
+ "expect": {}
+}

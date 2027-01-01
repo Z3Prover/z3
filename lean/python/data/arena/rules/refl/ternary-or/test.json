@@ -1,0 +1,5 @@
+{
+ "rule": "refl",
+ "description": "Ternary disjunction congruence keeps two disjuncts by reflexivity while skolemizing the third.",
+ "expect": {}
+}

@@ -12,8 +12,8 @@
 <rect width="100%" height="100%" fill="#111827"/>
 <g font-family="sans-serif">
 <text x="24" y="34" font-size="24" fill="#e5e7eb">Lean Proof Checker: Z3 inference rules checked in Lean</text>
-<text x="24" y="62" font-size="15" fill="#e5e7eb">Round 221: 78 inference rules, 57 with a unit test; 431 unit tests, 395 aimed at their rule, 36 with an input shared by several rules.</text>
-<text x="24" y="84" font-size="15" fill="#e5e7eb">Rules on the scripts route: 25 accept, 14 partial, 2 fail, 16 unsupported, 21 no case.</text>
+<text x="24" y="62" font-size="15" fill="#e5e7eb">Round 222: 78 inference rules, 57 with a unit test; 459 unit tests, 423 aimed at their rule, 36 with an input shared by several rules.</text>
+<text x="24" y="84" font-size="15" fill="#e5e7eb">Rules on the scripts route: 24 accept, 15 partial, 2 fail, 16 unsupported, 21 no case.</text>
 <text x="24" y="106" font-size="15" fill="#e5e7eb">Rules on the verified checker: 19 accept, 3 partial, 4 unsupported, 10 no case.</text>
 <g data-rule="rule"><title>rule: 
 Group: 
@@ -1083,21 +1083,117 @@ No unit test makes Z3 use this rule yet: add one to lean/python/data/proof_check
 <text x="570.0" y="487.0" font-size="10" text-anchor="middle" fill="#e5e7eb">hyper-res</text>
 </g>
 <text x="864" y="278" font-size="17" fill="#e5e7eb">Equality</text>
-<text x="864" y="298" font-size="12" fill="#94a3b8">5 rules (5 tested), 22 tests (20 aimed); accept: scripts 2, verified n/a</text>
+<text x="864" y="298" font-size="12" fill="#94a3b8">5 rules (5 tested), 32 tests (30 aimed); accept: scripts 2, verified n/a</text>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/refl" target="_blank" aria-label="refl: scripts UNSUPPORTED, verified checker N/A"><g data-rule="refl"><title>refl: t = t
 Group: Equality
 Scripts: UNSUPPORTED; verified checker: N/A
 Classes of its steps (scripts / verified, steps):
-  equivalence: UNSUPPORTED / N/A, 1
+  equivalence: UNSUPPORTED / N/A, 19
 Unit tests (scripts / verified):
-  refl/or-exists: UNSUPPORTED / -</title><rect x="864.0" y="311.0" width="84" height="62" fill="#111827" fill-opacity="0"/><path d="M906.0 319.0a11 11 0 0 0 0 22 Z" fill="#c084fc"/><path d="M906.0 319.0a11 11 0 0 1 0 22 Z" fill="#374151"/><circle cx="906.0" cy="330.0" r="11" fill="none" stroke="#94a3b8" stroke-width="0.6"/><line x1="906.0" y1="319.0" x2="906.0" y2="341.0" stroke="#111827" stroke-width="0.8"/><text x="906.0" y="355.0" font-size="10" text-anchor="middle" fill="#e5e7eb">refl</text></g></a>
+  refl/negative-and: UNSUPPORTED / -
+  refl/negative-ite-branches: UNSUPPORTED / -
+  refl/negative-nested-or: UNSUPPORTED / -
+  refl/or-exists: UNSUPPORTED / -
+  refl/or-with-term-ite-equality: UNSUPPORTED / -
+  refl/positive-bool-equality: UNSUPPORTED / -
+  refl/positive-ite-ground-guard: UNSUPPORTED / -
+  refl/positive-ite-quantified-guard: UNSUPPORTED / -
+  refl/positive-nested-and: UNSUPPORTED / -
+  refl/ternary-or: UNSUPPORTED / -
+  refl/xor-via-negative-equality: UNSUPPORTED / -</title><rect x="864.0" y="311.0" width="84" height="62" fill="#111827" fill-opacity="0"/><path d="M906.0 319.0a11 11 0 0 0 0 22 Z" fill="#c084fc"/><path d="M906.0 319.0a11 11 0 0 1 0 22 Z" fill="#374151"/><circle cx="906.0" cy="330.0" r="11" fill="none" stroke="#94a3b8" stroke-width="0.6"/><line x1="906.0" y1="319.0" x2="906.0" y2="341.0" stroke="#111827" stroke-width="0.8"/><text x="906.0" y="355.0" font-size="10" text-anchor="middle" fill="#e5e7eb">refl</text></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/refl/negative-and" target="_blank" aria-label="refl/negative-and, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="refl/negative-and scripts"><title>Unit test refl/negative-and (rule refl)
+Input: lean/python/data/proof_checker/rules/refl/negative-and/input.smt2
+Exercises: Negative NNF of a conjunction uses reflexivity on the complemented ground conjunct.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  equivalence: UNSUPPORTED
+    step ~(Not(p), Not(p)): unsupported, mutant unsupported
+      equisatisfiability (~): the Lean checker states equivalences only</title><circle cx="903.8" cy="314.7" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="903.8" cy="314.7" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/refl/negative-ite-branches" target="_blank" aria-label="refl/negative-ite-branches, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="refl/negative-ite-branches scripts"><title>Unit test refl/negative-ite-branches (rule refl)
+Input: lean/python/data/proof_checker/rules/refl/negative-ite-branches/input.smt2
+Exercises: Negative ite NNF uses reflexivity on both complemented branches of a quantified guard.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  equivalence: UNSUPPORTED
+    step ~(Not(q), Not(q)): unsupported, mutant unsupported
+      equisatisfiability (~): the Lean checker states equivalences only
+    step ~(Not(p), Not(p)): unsupported, mutant unsupported
+      equisatisfiability (~): the Lean checker states equivalences only</title><circle cx="899.6" cy="315.9" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="899.6" cy="315.9" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/refl/negative-nested-or" target="_blank" aria-label="refl/negative-nested-or, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="refl/negative-nested-or scripts"><title>Unit test refl/negative-nested-or (rule refl)
+Input: lean/python/data/proof_checker/rules/refl/negative-nested-or/input.smt2
+Exercises: A disjunction in a negated ite branch uses reflexivity on the complemented ground disjunct.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  equivalence: UNSUPPORTED
+    step ~(Not(q), Not(q)): unsupported, mutant unsupported
+      equisatisfiability (~): the Lean checker states equivalences only
+    step ~(Not(p), Not(p)): unsupported, mutant unsupported
+      equisatisfiability (~): the Lean checker states equivalences only</title><circle cx="895.8" cy="318.3" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="895.8" cy="318.3" r="1.9" fill="#c084fc"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/refl/or-exists" target="_blank" aria-label="refl/or-exists, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="refl/or-exists scripts"><title>Unit test refl/or-exists (rule refl)
 Input: lean/python/data/proof_checker/rules/refl/or-exists/input.smt2
 Exercises: A disjunction with an existential whose untouched disjunct is kept by refl during NNF.
 Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
   equivalence: UNSUPPORTED
     step ~(p, p): unsupported, mutant unsupported
-      equisatisfiability (~): the Lean checker states equivalences only</title><circle cx="890.5" cy="330.0" r="3.50" fill="#111827" fill-opacity="0"/><circle cx="890.5" cy="330.0" r="1.9" fill="#c084fc"/></g></a>
+      equisatisfiability (~): the Lean checker states equivalences only</title><circle cx="893.0" cy="321.6" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="893.0" cy="321.6" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/refl/or-with-term-ite-equality" target="_blank" aria-label="refl/or-with-term-ite-equality, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="refl/or-with-term-ite-equality scripts"><title>Unit test refl/or-with-term-ite-equality (rule refl)
+Input: lean/python/data/proof_checker/rules/refl/or-with-term-ite-equality/input.smt2
+Exercises: NNF skips an entire ground Int equality containing a term ite while skolemizing its sibling.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  equivalence: UNSUPPORTED
+    step ~(If(p, k, 1 + k) == 0, If(p, k, 1 + k) == 0): unsupported, mutant unsupported
+      equisatisfiability (~): the Lean checker states equivalences only</title><circle cx="891.1" cy="325.6" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="891.1" cy="325.6" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/refl/positive-bool-equality" target="_blank" aria-label="refl/positive-bool-equality, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="refl/positive-bool-equality scripts"><title>Unit test refl/positive-bool-equality (rule refl)
+Input: lean/python/data/proof_checker/rules/refl/positive-bool-equality/input.smt2
+Exercises: Positive Boolean equality with an existential uses reflexivity on both polarities of its ground operand.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  equivalence: UNSUPPORTED
+    step ~(p, p): unsupported, mutant unsupported
+      equisatisfiability (~): the Lean checker states equivalences only
+    step ~(Not(p), Not(p)): unsupported, mutant unsupported
+      equisatisfiability (~): the Lean checker states equivalences only</title><circle cx="890.5" cy="330.0" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="890.5" cy="330.0" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/refl/positive-ite-ground-guard" target="_blank" aria-label="refl/positive-ite-ground-guard, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="refl/positive-ite-ground-guard scripts"><title>Unit test refl/positive-ite-ground-guard (rule refl)
+Input: lean/python/data/proof_checker/rules/refl/positive-ite-ground-guard/input.smt2
+Exercises: NNF skips the ground guard in both polarities and the ground else branch while skolemizing the then branch.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  equivalence: UNSUPPORTED
+    step ~(q, q): unsupported, mutant unsupported
+      equisatisfiability (~): the Lean checker states equivalences only
+    step ~(p, p): unsupported, mutant unsupported
+      equisatisfiability (~): the Lean checker states equivalences only</title><circle cx="891.1" cy="334.4" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="891.1" cy="334.4" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/refl/positive-ite-quantified-guard" target="_blank" aria-label="refl/positive-ite-quantified-guard, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="refl/positive-ite-quantified-guard scripts"><title>Unit test refl/positive-ite-quantified-guard (rule refl)
+Input: lean/python/data/proof_checker/rules/refl/positive-ite-quantified-guard/input.smt2
+Exercises: Positive ite NNF expands a quantified guard in both polarities and keeps both branches by reflexivity.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  equivalence: UNSUPPORTED
+    step ~(q, q): unsupported, mutant unsupported
+      equisatisfiability (~): the Lean checker states equivalences only
+    step ~(p, p): unsupported, mutant unsupported
+      equisatisfiability (~): the Lean checker states equivalences only</title><circle cx="893.0" cy="338.4" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="893.0" cy="338.4" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/refl/positive-nested-and" target="_blank" aria-label="refl/positive-nested-and, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="refl/positive-nested-and scripts"><title>Unit test refl/positive-nested-and (rule refl)
+Input: lean/python/data/proof_checker/rules/refl/positive-nested-and/input.smt2
+Exercises: A conjunction nested under a disjunction keeps its positive ground conjunct during Skolemization.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  equivalence: UNSUPPORTED
+    step ~(q, q): unsupported, mutant unsupported
+      equisatisfiability (~): the Lean checker states equivalences only
+    step ~(p, p): unsupported, mutant unsupported
+      equisatisfiability (~): the Lean checker states equivalences only</title><circle cx="895.8" cy="341.7" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="895.8" cy="341.7" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/refl/ternary-or" target="_blank" aria-label="refl/ternary-or, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="refl/ternary-or scripts"><title>Unit test refl/ternary-or (rule refl)
+Input: lean/python/data/proof_checker/rules/refl/ternary-or/input.smt2
+Exercises: Ternary disjunction congruence keeps two disjuncts by reflexivity while skolemizing the third.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  equivalence: UNSUPPORTED
+    step ~(q, q): unsupported, mutant unsupported
+      equisatisfiability (~): the Lean checker states equivalences only
+    step ~(p, p): unsupported, mutant unsupported
+      equisatisfiability (~): the Lean checker states equivalences only</title><circle cx="899.6" cy="344.1" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="899.6" cy="344.1" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/refl/xor-via-negative-equality" target="_blank" aria-label="refl/xor-via-negative-equality, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="refl/xor-via-negative-equality scripts"><title>Unit test refl/xor-via-negative-equality (rule refl)
+Input: lean/python/data/proof_checker/rules/refl/xor-via-negative-equality/input.smt2
+Exercises: XOR normalizes to negative Boolean equality, whose NNF uses reflexivity in both polarities.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  equivalence: UNSUPPORTED
+    step ~(p, p): unsupported, mutant unsupported
+      equisatisfiability (~): the Lean checker states equivalences only
+    step ~(Not(p), Not(p)): unsupported, mutant unsupported
+      equisatisfiability (~): the Lean checker states equivalences only</title><circle cx="903.8" cy="345.3" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="903.8" cy="345.3" r="1.9" fill="#c084fc"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/symm" target="_blank" aria-label="symm: scripts ACCEPT, verified checker N/A"><g data-rule="symm"><title>symm: from s = t, t = s
 Group: Equality
 Scripts: ACCEPT; verified checker: N/A
@@ -1506,7 +1602,7 @@ No unit test makes Z3 use this rule yet: add one to lean/python/data/proof_check
 <text x="150.0" y="619.0" font-size="10" text-anchor="middle" fill="#e5e7eb">rewrite*</text>
 </g>
 <text x="444" y="542" font-size="17" fill="#e5e7eb">Theory lemmas</text>
-<text x="444" y="562" font-size="12" fill="#94a3b8">8 rules (8 tested), 26 tests (23 aimed); accept: scripts 6, verified n/a</text>
+<text x="444" y="562" font-size="12" fill="#94a3b8">8 rules (8 tested), 35 tests (32 aimed); accept: scripts 5, verified n/a</text>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/th-lemma-arith-farkas" target="_blank" aria-label="th-lemma arith farkas: scripts ACCEPT, verified checker N/A"><g data-rule="th-lemma arith farkas"><title>th-lemma arith farkas: linear arithmetic conflict with Farkas coefficients
 Group: Theory lemmas
 Scripts: ACCEPT; verified checker: N/A
@@ -1602,20 +1698,91 @@ Exercises: Opposite Int bounds imply an equality that congruence needs.
 Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
   Int, unit: ACCEPT (expects ACCEPT)
     step x == y: accepted, mutant rejected</title><circle cx="722.5" cy="594.0" r="3.50" fill="#111827" fill-opacity="0"/><circle cx="722.5" cy="594.0" r="1.9" fill="#34d399"/></g></a>
-<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/th-lemma-arith" target="_blank" aria-label="th-lemma arith: scripts ACCEPT, verified checker N/A"><g data-rule="th-lemma arith"><title>th-lemma arith: an arithmetic lemma without a hint
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/th-lemma-arith" target="_blank" aria-label="th-lemma arith: scripts PARTIAL, verified checker N/A"><g data-rule="th-lemma arith"><title>th-lemma arith: an arithmetic lemma without a hint
 Group: Theory lemmas
-Scripts: ACCEPT; verified checker: N/A
+Scripts: PARTIAL; verified checker: N/A
 Classes of its steps (scripts / verified, steps):
-  Int, binary: ACCEPT / N/A, 2
+  Int, binary: PARTIAL / N/A, 8
+  Real, binary: PARTIAL / N/A, 3
 Unit tests (scripts / verified):
-  th-lemma-arith/int-div-bound: ACCEPT / -</title><rect x="780.0" y="575.0" width="84" height="62" fill="#111827" fill-opacity="0"/><path d="M822.0 583.0a11 11 0 0 0 0 22 Z" fill="#34d399"/><path d="M822.0 583.0a11 11 0 0 1 0 22 Z" fill="#374151"/><circle cx="822.0" cy="594.0" r="11" fill="none" stroke="#94a3b8" stroke-width="0.6"/><line x1="822.0" y1="583.0" x2="822.0" y2="605.0" stroke="#111827" stroke-width="0.8"/><text x="822.0" y="619.0" font-size="10" text-anchor="middle" fill="#e5e7eb">no hint</text></g></a>
+  th-lemma-arith/floor-lower: ACCEPT / -
+  th-lemma-arith/floor-upper: ACCEPT / -
+  th-lemma-arith/int-div-bound: ACCEPT / -
+  th-lemma-arith/real-div-nonzero: UNSUPPORTED / -
+  th-lemma-arith/rem-negative-divisor: UNSUPPORTED / -
+  th-lemma-arith/rem-nonnegative-divisor: UNSUPPORTED / -
+  th-lemma-arith/symbolic-div-product-bound: UNSUPPORTED / -
+  th-lemma-arith/symbolic-mod-lower: UNSUPPORTED / -
+  th-lemma-arith/symbolic-mod-negative-upper: UNSUPPORTED / -
+  th-lemma-arith/symbolic-mod-positive-upper: UNSUPPORTED / -</title><rect x="780.0" y="575.0" width="84" height="62" fill="#111827" fill-opacity="0"/><path d="M822.0 583.0a11 11 0 0 0 0 22 Z" fill="#fb923c"/><path d="M822.0 583.0a11 11 0 0 1 0 22 Z" fill="#374151"/><circle cx="822.0" cy="594.0" r="11" fill="none" stroke="#94a3b8" stroke-width="0.6"/><line x1="822.0" y1="583.0" x2="822.0" y2="605.0" stroke="#111827" stroke-width="0.8"/><text x="822.0" y="619.0" font-size="10" text-anchor="middle" fill="#e5e7eb">no hint</text></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/th-lemma-arith/floor-lower" target="_blank" aria-label="th-lemma-arith/floor-lower, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="th-lemma-arith/floor-lower scripts"><title>Unit test th-lemma-arith/floor-lower (rule th-lemma arith)
+Input: lean/python/data/proof_checker/rules/th-lemma-arith/floor-lower/input.smt2
+Exercises: The floor&#x27;s real coercion cannot exceed the original real.
+Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
+  Real, binary: ACCEPT (expects ACCEPT)
+    step Or(False, ToReal(ToInt(r)) - r &lt;= 0): accepted, mutant rejected</title><circle cx="819.6" cy="578.7" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="819.6" cy="578.7" r="1.9" fill="#34d399"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/th-lemma-arith/floor-upper" target="_blank" aria-label="th-lemma-arith/floor-upper, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="th-lemma-arith/floor-upper scripts"><title>Unit test th-lemma-arith/floor-upper (rule th-lemma arith)
+Input: lean/python/data/proof_checker/rules/th-lemma-arith/floor-upper/input.smt2
+Exercises: The gap from the floor&#x27;s real coercion to the original real is strictly below one.
+Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
+  Real, binary: ACCEPT (expects ACCEPT)
+    step Or(False, Not(r - ToReal(ToInt(r)) &gt;= 1)): accepted, mutant rejected</title><circle cx="815.0" cy="580.2" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="815.0" cy="580.2" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/th-lemma-arith/int-div-bound" target="_blank" aria-label="th-lemma-arith/int-div-bound, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="th-lemma-arith/int-div-bound scripts"><title>Unit test th-lemma-arith/int-div-bound (rule th-lemma arith)
 Input: lean/python/data/proof_checker/rules/th-lemma-arith/int-div-bound/input.smt2
 Exercises: An Int division by 2 is at least 1 while its dividend is at most 1.
 Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
   Int, binary: ACCEPT (expects ACCEPT)
     step Or(False, x%2 &gt;= 0): accepted, mutant rejected
-    step Or(False, x == 2*(x/2) + x%2): accepted, mutant rejected</title><circle cx="806.5" cy="594.0" r="3.50" fill="#111827" fill-opacity="0"/><circle cx="806.5" cy="594.0" r="1.9" fill="#34d399"/></g></a>
+    step Or(False, x == 2*(x/2) + x%2): accepted, mutant rejected</title><circle cx="811.0" cy="583.0" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="811.0" cy="583.0" r="1.9" fill="#34d399"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/th-lemma-arith/real-div-nonzero" target="_blank" aria-label="th-lemma-arith/real-div-nonzero, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="th-lemma-arith/real-div-nonzero scripts"><title>Unit test th-lemma-arith/real-div-nonzero (rule th-lemma arith)
+Input: lean/python/data/proof_checker/rules/th-lemma-arith/real-div-nonzero/input.smt2
+Exercises: Multiplying real division by its nonzero symbolic divisor recovers the dividend.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  Real, binary: UNSUPPORTED
+    step Or(s == 0, r == s*(r/s)): unsupported, mutant unsupported
+      nonlinear multiplication is supported over Int only: a product of Real terms is not certified</title><circle cx="808.2" cy="587.0" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="808.2" cy="587.0" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/th-lemma-arith/rem-negative-divisor" target="_blank" aria-label="th-lemma-arith/rem-negative-divisor, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="th-lemma-arith/rem-negative-divisor scripts"><title>Unit test th-lemma-arith/rem-negative-divisor (rule th-lemma arith)
+Input: lean/python/data/proof_checker/rules/th-lemma-arith/rem-negative-divisor/input.smt2
+Exercises: The negative-divisor branch of the rem axiom equates rem with negated mod.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  Int, binary: UNSUPPORTED
+    step Or(y &gt;= 0, rem(x, y) == -(x%y)): unsupported, mutant unsupported
+      integer mod is supported only by a nonzero constant</title><circle cx="806.7" cy="591.6" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="806.7" cy="591.6" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/th-lemma-arith/rem-nonnegative-divisor" target="_blank" aria-label="th-lemma-arith/rem-nonnegative-divisor, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="th-lemma-arith/rem-nonnegative-divisor scripts"><title>Unit test th-lemma-arith/rem-nonnegative-divisor (rule th-lemma arith)
+Input: lean/python/data/proof_checker/rules/th-lemma-arith/rem-nonnegative-divisor/input.smt2
+Exercises: The nonnegative-divisor branch of the rem axiom equates rem with mod.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  Int, binary: UNSUPPORTED
+    step Or(Not(y &gt;= 0), rem(x, y) == x%y): unsupported, mutant unsupported
+      integer mod is supported only by a nonzero constant</title><circle cx="806.7" cy="596.4" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="806.7" cy="596.4" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/th-lemma-arith/symbolic-div-product-bound" target="_blank" aria-label="th-lemma-arith/symbolic-div-product-bound, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="th-lemma-arith/symbolic-div-product-bound scripts"><title>Unit test th-lemma-arith/symbolic-div-product-bound (rule th-lemma arith)
+Input: lean/python/data/proof_checker/rules/th-lemma-arith/symbolic-div-product-bound/input.smt2
+Exercises: The quotient times a nonzero symbolic divisor cannot exceed the dividend.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  Int, binary: UNSUPPORTED
+    step Or(y == 0, x + -1*y*(x/y) &gt;= 0): unsupported, mutant unsupported
+      integer div is supported only by a nonzero constant</title><circle cx="808.2" cy="601.0" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="808.2" cy="601.0" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/th-lemma-arith/symbolic-mod-lower" target="_blank" aria-label="th-lemma-arith/symbolic-mod-lower, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="th-lemma-arith/symbolic-mod-lower scripts"><title>Unit test th-lemma-arith/symbolic-mod-lower (rule th-lemma arith)
+Input: lean/python/data/proof_checker/rules/th-lemma-arith/symbolic-mod-lower/input.smt2
+Exercises: The remainder has a nonnegative lower bound guarded by a symbolic divisor&#x27;s nonzeroness.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  Int, binary: UNSUPPORTED
+    step Or(y == 0, x%y &gt;= 0): unsupported, mutant unsupported
+      integer mod is supported only by a nonzero constant</title><circle cx="811.0" cy="605.0" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="811.0" cy="605.0" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/th-lemma-arith/symbolic-mod-negative-upper" target="_blank" aria-label="th-lemma-arith/symbolic-mod-negative-upper, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="th-lemma-arith/symbolic-mod-negative-upper scripts"><title>Unit test th-lemma-arith/symbolic-mod-negative-upper (rule th-lemma arith)
+Input: lean/python/data/proof_checker/rules/th-lemma-arith/symbolic-mod-negative-upper/input.smt2
+Exercises: For a negative symbolic divisor, the remainder is strictly below the negated divisor.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  Int, binary: UNSUPPORTED
+    step Or(y &gt;= 0, x%y + y &lt;= -1): unsupported, mutant unsupported
+      integer mod is supported only by a nonzero constant</title><circle cx="815.0" cy="607.8" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="815.0" cy="607.8" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/th-lemma-arith/symbolic-mod-positive-upper" target="_blank" aria-label="th-lemma-arith/symbolic-mod-positive-upper, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="th-lemma-arith/symbolic-mod-positive-upper scripts"><title>Unit test th-lemma-arith/symbolic-mod-positive-upper (rule th-lemma arith)
+Input: lean/python/data/proof_checker/rules/th-lemma-arith/symbolic-mod-positive-upper/input.smt2
+Exercises: For a positive symbolic divisor, the remainder is strictly below the divisor.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  Int, binary: UNSUPPORTED
+    step Or(y &lt;= 0, x%y + -1*y &lt;= -1): unsupported, mutant unsupported
+      integer mod is supported only by a nonzero constant</title><circle cx="819.6" cy="609.3" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="819.6" cy="609.3" r="1.9" fill="#c084fc"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/th-lemma-arith-lp-input" target="_blank" aria-label="th-lemma arith lp-input: scripts ACCEPT, verified checker N/A"><g data-rule="th-lemma arith lp-input"><title>th-lemma arith lp-input: an input bound of the LP solver&#x27;s explanation
 Group: Theory lemmas
 Scripts: ACCEPT; verified checker: N/A
@@ -1762,7 +1929,7 @@ Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
     step 1 == Store(A, i, 1)[i]: unsupported, mutant rejected
       th-lemma without a replayable theory hint: array</title><circle cx="638.5" cy="660.0" r="3.50" fill="#111827" fill-opacity="0"/><circle cx="638.5" cy="660.0" r="1.9" fill="#c084fc"/></g></a>
 <text x="864" y="542" font-size="17" fill="#e5e7eb">Quantifiers</text>
-<text x="864" y="562" font-size="12" fill="#94a3b8">12 rules (9 tested), 87 tests (79 aimed); accept: scripts 0, verified n/a</text>
+<text x="864" y="562" font-size="12" fill="#94a3b8">12 rules (9 tested), 96 tests (88 aimed); accept: scripts 0, verified n/a</text>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/nnf-pos" target="_blank" aria-label="nnf-pos: scripts UNSUPPORTED, verified checker N/A"><g data-rule="nnf-pos"><title>nnf-pos: negation normal form of a formula
 Group: Quantifiers
 Scripts: UNSUPPORTED; verified checker: N/A
@@ -2182,11 +2349,20 @@ No unit test makes Z3 use this rule yet: add one to lean/python/data/proof_check
 Group: Quantifiers
 Scripts: UNSUPPORTED; verified checker: N/A
 Classes of its steps (scripts / verified, steps):
-  exists: UNSUPPORTED / N/A, 1
-  forall: UNSUPPORTED / N/A, 2
+  exists: UNSUPPORTED / N/A, 2
+  forall: UNSUPPORTED / N/A, 15
 Unit tests (scripts / verified):
   quant-intro/exists-double-negation: UNSUPPORTED / -
-  quant-intro/forall-instance: UNSUPPORTED / -; input shared with 4 other rules</title><rect x="864.0" y="641.0" width="84" height="62" fill="#111827" fill-opacity="0"/><path d="M906.0 649.0a11 11 0 0 0 0 22 Z" fill="#c084fc"/><path d="M906.0 649.0a11 11 0 0 1 0 22 Z" fill="#374151"/><circle cx="906.0" cy="660.0" r="11" fill="none" stroke="#94a3b8" stroke-width="0.6"/><line x1="906.0" y1="649.0" x2="906.0" y2="671.0" stroke="#111827" stroke-width="0.8"/><text x="906.0" y="685.0" font-size="10" text-anchor="middle" fill="#e5e7eb">quant-intro</text></g></a>
+  quant-intro/exists-real-inequalities: UNSUPPORTED / -
+  quant-intro/forall-array-read-over-write: UNSUPPORTED / -
+  quant-intro/forall-bv-mask: UNSUPPORTED / -
+  quant-intro/forall-explicit-pattern-rewrite: UNSUPPORTED / -
+  quant-intro/forall-instance: UNSUPPORTED / -; input shared with 4 other rules
+  quant-intro/forall-mixed-sort-ite: UNSUPPORTED / -
+  quant-intro/forall-multi-pattern: UNSUPPORTED / -
+  quant-intro/forall-nested-exists: UNSUPPORTED / -
+  quant-intro/forall-no-pattern-removal: UNSUPPORTED / -
+  quant-intro/negated-forall-constant-body: UNSUPPORTED / -</title><rect x="864.0" y="641.0" width="84" height="62" fill="#111827" fill-opacity="0"/><path d="M906.0 649.0a11 11 0 0 0 0 22 Z" fill="#c084fc"/><path d="M906.0 649.0a11 11 0 0 1 0 22 Z" fill="#374151"/><circle cx="906.0" cy="660.0" r="11" fill="none" stroke="#94a3b8" stroke-width="0.6"/><line x1="906.0" y1="649.0" x2="906.0" y2="671.0" stroke="#111827" stroke-width="0.8"/><text x="906.0" y="685.0" font-size="10" text-anchor="middle" fill="#e5e7eb">quant-intro</text></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/quant-intro/exists-double-negation" target="_blank" aria-label="quant-intro/exists-double-negation, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="quant-intro/exists-double-negation scripts"><title>Unit test quant-intro/exists-double-negation (rule quant-intro)
 Input: lean/python/data/proof_checker/rules/quant-intro/exists-double-negation/input.smt2
 Exercises: An existential with a doubly negated body contradicted by a universal.
@@ -2196,7 +2372,39 @@ Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
       quantified formulas: the Lean checker states quantifier-free formulas only
   forall: UNSUPPORTED
     step (ForAll(x, Not(P(x)))) == (ForAll(x, Not(P(x)))): unsupported, mutant unsupported
-      quantified formulas: the Lean checker states quantifier-free formulas only</title><circle cx="895.0" cy="649.0" r="3.50" fill="#111827" fill-opacity="0"/><circle cx="895.0" cy="649.0" r="1.9" fill="#c084fc"/></g></a>
+      quantified formulas: the Lean checker states quantifier-free formulas only</title><circle cx="903.8" cy="644.7" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="903.8" cy="644.7" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/quant-intro/exists-real-inequalities" target="_blank" aria-label="quant-intro/exists-real-inequalities, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="quant-intro/exists-real-inequalities scripts"><title>Unit test quant-intro/exists-real-inequalities (rule quant-intro)
+Input: lean/python/data/proof_checker/rules/quant-intro/exists-real-inequalities/input.smt2
+Exercises: An existential over Real lifts conjunct congruence after its two strict inequalities normalize.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  exists: UNSUPPORTED
+    step (Exists(x, And(x &gt; 0, 2*x &lt; 0))) == (Exists(x, And(Not(x &lt;= 0), Not(x &gt;= 0)))): unsupported, mutant unsupported
+      quantified formulas: the Lean checker states quantifier-free formulas only</title><circle cx="899.6" cy="645.9" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="899.6" cy="645.9" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/quant-intro/forall-array-read-over-write" target="_blank" aria-label="quant-intro/forall-array-read-over-write, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="quant-intro/forall-array-read-over-write scripts"><title>Unit test quant-intro/forall-array-read-over-write (rule quant-intro)
+Input: lean/python/data/proof_checker/rules/quant-intro/forall-array-read-over-write/input.smt2
+Exercises: An array binder lifts the read-over-write rewrite at the same symbolic index.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  forall: UNSUPPORTED
+    step (ForAll(a, U(a[0]))) == (ForAll(a, U(a[0]))): unsupported, mutant unsupported
+      quantified formulas: the Lean checker states quantifier-free formulas only
+    step (ForAll(a, U(Store(a, i, a[0])[i]))) == (ForAll(a, U(a[0]))): unsupported, mutant unsupported
+      quantified formulas: the Lean checker states quantifier-free formulas only</title><circle cx="895.8" cy="648.3" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="895.8" cy="648.3" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/quant-intro/forall-bv-mask" target="_blank" aria-label="quant-intro/forall-bv-mask, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="quant-intro/forall-bv-mask scripts"><title>Unit test quant-intro/forall-bv-mask (rule quant-intro)
+Input: lean/python/data/proof_checker/rules/quant-intro/forall-bv-mask/input.smt2
+Exercises: Under a bit-vector binder, an all-ones mask simplifies inside a predicate argument.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  forall: UNSUPPORTED
+    step (ForAll(x, V(x &amp; 15))) == (ForAll(x, V(x))): unsupported, mutant unsupported
+      quantified formulas: the Lean checker states quantifier-free formulas only
+    step (ForAll(x, V(x))) == (ForAll(x, V(x))): unsupported, mutant unsupported
+      quantified formulas: the Lean checker states quantifier-free formulas only</title><circle cx="893.0" cy="651.6" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="893.0" cy="651.6" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/quant-intro/forall-explicit-pattern-rewrite" target="_blank" aria-label="quant-intro/forall-explicit-pattern-rewrite, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="quant-intro/forall-explicit-pattern-rewrite scripts"><title>Unit test quant-intro/forall-explicit-pattern-rewrite (rule quant-intro)
+Input: lean/python/data/proof_checker/rules/quant-intro/forall-explicit-pattern-rewrite/input.smt2
+Exercises: Rewriting addition by zero changes both the universal body and its explicit trigger.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  forall: UNSUPPORTED
+    step (ForAll(x, P(x + 0))) == (ForAll(x, P(x))): unsupported, mutant unsupported
+      quantified formulas: the Lean checker states quantifier-free formulas only</title><circle cx="891.1" cy="655.6" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="891.1" cy="655.6" r="1.9" fill="#c084fc"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/quant-intro/forall-instance" target="_blank" aria-label="quant-intro/forall-instance, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="quant-intro/forall-instance scripts"><title>Unit test quant-intro/forall-instance (rule quant-intro)
 Input: lean/python/data/proof_checker/rules/quant-intro/forall-instance/input.smt2
 Exercises: A universal predicate contradicted by one ground instance.
@@ -2204,7 +2412,48 @@ Shared input, not aimed at this rule: also mp-oeq/forall-instance, nnf-pos/foral
 Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
   forall: UNSUPPORTED
     step (ForAll(x, P(x))) == (ForAll(x, P(x))): unsupported, mutant unsupported
-      quantified formulas: the Lean checker states quantifier-free formulas only</title><circle cx="895.0" cy="671.0" r="3.50" fill="#111827" fill-opacity="0"/><circle cx="895.0" cy="671.0" r="1.9" fill="#c084fc"/></g></a>
+      quantified formulas: the Lean checker states quantifier-free formulas only</title><circle cx="890.5" cy="660.0" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="890.5" cy="660.0" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/quant-intro/forall-mixed-sort-ite" target="_blank" aria-label="quant-intro/forall-mixed-sort-ite, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="quant-intro/forall-mixed-sort-ite scripts"><title>Unit test quant-intro/forall-mixed-sort-ite (rule quant-intro)
+Input: lean/python/data/proof_checker/rules/quant-intro/forall-mixed-sort-ite/input.smt2
+Exercises: An equal-branch ite rewrite is lifted under mixed Int and Bool binders before the Bool binder is dropped.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  forall: UNSUPPORTED
+    step (ForAll(x, R(x, x))) == (ForAll(x, R(x, x))): unsupported, mutant unsupported
+      quantified formulas: the Lean checker states quantifier-free formulas only
+    step (ForAll([x, b], R(x, If(b, x, x)))) == (ForAll([x, b], R(x, x))): unsupported, mutant unsupported
+      quantified formulas: the Lean checker states quantifier-free formulas only</title><circle cx="891.1" cy="664.4" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="891.1" cy="664.4" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/quant-intro/forall-multi-pattern" target="_blank" aria-label="quant-intro/forall-multi-pattern, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="quant-intro/forall-multi-pattern scripts"><title>Unit test quant-intro/forall-multi-pattern (rule quant-intro)
+Input: lean/python/data/proof_checker/rules/quant-intro/forall-multi-pattern/input.smt2
+Exercises: Pattern inference adds a two-term trigger covering two independent universally bound variables.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  forall: UNSUPPORTED
+    step (ForAll([x, y], Or(P(x), Q(y)))) == (ForAll([x, y], Or(P(x), Q(y)))): unsupported, mutant unsupported
+      quantified formulas: the Lean checker states quantifier-free formulas only</title><circle cx="893.0" cy="668.4" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="893.0" cy="668.4" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/quant-intro/forall-nested-exists" target="_blank" aria-label="quant-intro/forall-nested-exists, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="quant-intro/forall-nested-exists scripts"><title>Unit test quant-intro/forall-nested-exists (rule quant-intro)
+Input: lean/python/data/proof_checker/rules/quant-intro/forall-nested-exists/input.smt2
+Exercises: An outer universal lifts the inner existential&#x27;s quant-intro proof of double-negation elimination.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  forall: UNSUPPORTED
+    step (ForAll(y, Not(R(0, y)))) == (ForAll(y, Not(R(0, y)))): unsupported, mutant unsupported
+      quantified formulas: the Lean checker states quantifier-free formulas only
+    step (ForAll(x, Exists(y, Not(Not(R(x, y)))))) == (ForAll(x, Exists(y, R(x, y)))): unsupported, mutant unsupported
+      quantified formulas: the Lean checker states quantifier-free formulas only</title><circle cx="895.8" cy="671.7" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="895.8" cy="671.7" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/quant-intro/forall-no-pattern-removal" target="_blank" aria-label="quant-intro/forall-no-pattern-removal, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="quant-intro/forall-no-pattern-removal scripts"><title>Unit test quant-intro/forall-no-pattern-removal (rule quant-intro)
+Input: lean/python/data/proof_checker/rules/quant-intro/forall-no-pattern-removal/input.smt2
+Exercises: Removing a no-pattern annotation leaves the universal body unchanged and binds an identity rewrite.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  forall: UNSUPPORTED
+    step (ForAll(x, Or(P(F(x)), P(x)))) == (ForAll(x, Or(P(F(x)), P(x)))): unsupported, mutant unsupported
+      quantified formulas: the Lean checker states quantifier-free formulas only
+    step (ForAll(x, Or(P(F(x)), P(x)))) == (ForAll(x, Or(P(F(x)), P(x)))): unsupported, mutant unsupported
+      quantified formulas: the Lean checker states quantifier-free formulas only</title><circle cx="899.6" cy="674.1" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="899.6" cy="674.1" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/quant-intro/negated-forall-constant-body" target="_blank" aria-label="quant-intro/negated-forall-constant-body, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="quant-intro/negated-forall-constant-body scripts"><title>Unit test quant-intro/negated-forall-constant-body (rule quant-intro)
+Input: lean/python/data/proof_checker/rules/quant-intro/negated-forall-constant-body/input.smt2
+Exercises: A universal in negative position gets a constant true body before its binder is eliminated.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  forall: UNSUPPORTED
+    step (ForAll(x, Implies(P(x), True))) == (ForAll(x, True)): unsupported, mutant unsupported
+      quantified formulas: the Lean checker states quantifier-free formulas only</title><circle cx="903.8" cy="675.3" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="903.8" cy="675.3" r="1.9" fill="#c084fc"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/proof-bind" target="_blank" aria-label="proof-bind: scripts UNSUPPORTED, verified checker N/A"><g data-rule="proof-bind"><title>proof-bind: a proof abstracted over bound variables
 Group: Quantifiers
 Scripts: UNSUPPORTED; verified checker: N/A
@@ -6306,7 +6555,7 @@ No unit test makes Z3 use this rule yet: add one to lean/python/data/proof_check
 <tr><td><code>intro-def</code></td><td>Propositional reasoning</td><td>introduces a name for a term</td><td><span class="s" style="border:1px dashed #64748b;box-sizing:border-box"></span>NO CASE</td><td><span class="s" style="background:#374151"></span>N/A</td><td>-</td><td>none yet (<code>lean/python/data/proof_checker/rules/intro-def/TEST/</code>)</td></tr>
 <tr><td><code>apply-def</code></td><td>Propositional reasoning</td><td>replaces a term by its introduced name</td><td><span class="s" style="border:1px dashed #64748b;box-sizing:border-box"></span>NO CASE</td><td><span class="s" style="background:#374151"></span>N/A</td><td>-</td><td>none yet (<code>lean/python/data/proof_checker/rules/apply-def/TEST/</code>)</td></tr>
 <tr><td><code>hyper-res</code></td><td>Propositional reasoning</td><td>hyper-resolution (Horn clause solving)</td><td><span class="s" style="border:1px dashed #64748b;box-sizing:border-box"></span>NO CASE</td><td><span class="s" style="background:#374151"></span>N/A</td><td>-</td><td>none yet (<code>lean/python/data/proof_checker/rules/hyper-res/TEST/</code>)</td></tr>
-<tr><td><code>refl</code></td><td>Equality</td><td>t = t</td><td><span class="s" style="background:#c084fc"></span>UNSUPPORTED</td><td><span class="s" style="background:#374151"></span>N/A</td><td>0/1</td><td>1: <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/refl/or-exists" target="_blank"><code>or-exists</code></a></td></tr>
+<tr><td><code>refl</code></td><td>Equality</td><td>t = t</td><td><span class="s" style="background:#c084fc"></span>UNSUPPORTED</td><td><span class="s" style="background:#374151"></span>N/A</td><td>0/1</td><td>11: <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/refl/negative-and" target="_blank"><code>negative-and</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/refl/negative-ite-branches" target="_blank"><code>negative-ite-branches</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/refl/negative-nested-or" target="_blank"><code>negative-nested-or</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/refl/or-exists" target="_blank"><code>or-exists</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/refl/or-with-term-ite-equality" target="_blank"><code>or-with-term-ite-equality</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/refl/positive-bool-equality" target="_blank"><code>positive-bool-equality</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/refl/positive-ite-ground-guard" target="_blank"><code>positive-ite-ground-guard</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/refl/positive-ite-quantified-guard" target="_blank"><code>positive-ite-quantified-guard</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/refl/positive-nested-and" target="_blank"><code>positive-nested-and</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/refl/ternary-or" target="_blank"><code>ternary-or</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/refl/xor-via-negative-equality" target="_blank"><code>xor-via-negative-equality</code></a></td></tr>
 <tr><td><code>symm</code></td><td>Equality</td><td>from s = t, t = s</td><td><span class="s" style="background:#34d399"></span>ACCEPT</td><td><span class="s" style="background:#374151"></span>N/A</td><td>2/2</td><td>2: <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/symm/int-function-congruence" target="_blank"><code>int-function-congruence</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/symm/predicate-congruence" target="_blank"><code>predicate-congruence</code></a></td></tr>
 <tr><td><code>trans</code></td><td>Equality</td><td>from s = t and t = u, s = u</td><td><span class="s" style="background:#fb923c"></span>PARTIAL</td><td><span class="s" style="background:#374151"></span>N/A</td><td>1/2</td><td>3: <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/trans/iff-double-negation" target="_blank"><code class="shared" title="input shared with monotonicity/iff-double-negation">iff-double-negation</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/trans/nested-plus-zero" target="_blank"><code>nested-plus-zero</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/trans/unit-times-sum" target="_blank"><code>unit-times-sum</code></a></td></tr>
 <tr><td><code>trans*</code></td><td>Equality</td><td>transitivity along a chain of equalities</td><td><span class="s" style="background:#34d399"></span>ACCEPT</td><td><span class="s" style="background:#374151"></span>N/A</td><td>1/1</td><td>1: <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/trans-star/int-chain" target="_blank"><code>int-chain</code></a></td></tr>
@@ -6317,7 +6566,7 @@ No unit test makes Z3 use this rule yet: add one to lean/python/data/proof_check
 <tr><td><code>th-lemma arith bound</code></td><td>Theory lemmas</td><td>a bound implied by other bounds</td><td><span class="s" style="background:#34d399"></span>ACCEPT</td><td><span class="s" style="background:#374151"></span>N/A</td><td>1/1</td><td>1: <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/th-lemma-arith-bound/int-fixed-distinct" target="_blank"><code>int-fixed-distinct</code></a></td></tr>
 <tr><td><code>th-lemma arith triangle-eq</code></td><td>Theory lemmas</td><td>x = y from x &lt;= y and x &gt;= y</td><td><span class="s" style="background:#34d399"></span>ACCEPT</td><td><span class="s" style="background:#374151"></span>N/A</td><td>3/3</td><td>3: <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/th-lemma-arith-triangle-eq/int-bounds-disequal" target="_blank"><code>int-bounds-disequal</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/th-lemma-arith-triangle-eq/int-uf-equal" target="_blank"><code>int-uf-equal</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/th-lemma-arith-triangle-eq/real-uf-equal" target="_blank"><code>real-uf-equal</code></a></td></tr>
 <tr><td><code>th-lemma arith implied-eq</code></td><td>Theory lemmas</td><td>an equality implied by arithmetic, for congruence</td><td><span class="s" style="background:#34d399"></span>ACCEPT</td><td><span class="s" style="background:#374151"></span>N/A</td><td>1/1</td><td>1: <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/th-lemma-arith-implied-eq/int-bounds-congruence" target="_blank"><code>int-bounds-congruence</code></a></td></tr>
-<tr><td><code>th-lemma arith</code></td><td>Theory lemmas</td><td>an arithmetic lemma without a hint</td><td><span class="s" style="background:#34d399"></span>ACCEPT</td><td><span class="s" style="background:#374151"></span>N/A</td><td>1/1</td><td>1: <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/th-lemma-arith/int-div-bound" target="_blank"><code>int-div-bound</code></a></td></tr>
+<tr><td><code>th-lemma arith</code></td><td>Theory lemmas</td><td>an arithmetic lemma without a hint</td><td><span class="s" style="background:#fb923c"></span>PARTIAL</td><td><span class="s" style="background:#374151"></span>N/A</td><td>0/2</td><td>10: <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/th-lemma-arith/floor-lower" target="_blank"><code>floor-lower</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/th-lemma-arith/floor-upper" target="_blank"><code>floor-upper</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/th-lemma-arith/int-div-bound" target="_blank"><code>int-div-bound</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/th-lemma-arith/real-div-nonzero" target="_blank"><code>real-div-nonzero</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/th-lemma-arith/rem-negative-divisor" target="_blank"><code>rem-negative-divisor</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/th-lemma-arith/rem-nonnegative-divisor" target="_blank"><code>rem-nonnegative-divisor</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/th-lemma-arith/symbolic-div-product-bound" target="_blank"><code>symbolic-div-product-bound</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/th-lemma-arith/symbolic-mod-lower" target="_blank"><code>symbolic-mod-lower</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/th-lemma-arith/symbolic-mod-negative-upper" target="_blank"><code>symbolic-mod-negative-upper</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/th-lemma-arith/symbolic-mod-positive-upper" target="_blank"><code>symbolic-mod-positive-upper</code></a></td></tr>
 <tr><td><code>th-lemma arith lp-input</code></td><td>Theory lemmas</td><td>an input bound of the LP solver&#x27;s explanation</td><td><span class="s" style="background:#34d399"></span>ACCEPT</td><td><span class="s" style="background:#374151"></span>N/A</td><td>2/2</td><td>2: <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/th-lemma-arith-lp-input/int-sum-bounds" target="_blank"><code class="shared" title="input shared with th-lemma-arith-farkas/int-sum-bounds, th-lemma-arith-lp-linear/int-sum-bounds">int-sum-bounds</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/th-lemma-arith-lp-input/real-sum-bounds" target="_blank"><code>real-sum-bounds</code></a></td></tr>
 <tr><td><code>th-lemma arith lp-linear</code></td><td>Theory lemmas</td><td>a linear combination of the LP solver&#x27;s explanation</td><td><span class="s" style="background:#fb923c"></span>PARTIAL</td><td><span class="s" style="background:#374151"></span>N/A</td><td>2/3</td><td>13: <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/th-lemma-arith-lp-linear/affine-monomial-bound" target="_blank"><code>affine-monomial-bound</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/th-lemma-arith-lp-linear/euf-equality-in-row" target="_blank"><code>euf-equality-in-row</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/th-lemma-arith-lp-linear/four-bound-row" target="_blank"><code>four-bound-row</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/th-lemma-arith-lp-linear/fractional-row-weight" target="_blank"><code>fractional-row-weight</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/th-lemma-arith-lp-linear/int-sum-bounds" target="_blank"><code class="shared" title="input shared with th-lemma-arith-farkas/int-sum-bounds, th-lemma-arith-lp-input/int-sum-bounds">int-sum-bounds</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/th-lemma-arith-lp-linear/integer-row-parity" target="_blank"><code>integer-row-parity</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/th-lemma-arith-lp-linear/mixed-int-real-row" target="_blank"><code>mixed-int-real-row</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/th-lemma-arith-lp-linear/monomial-interval-premise" target="_blank"><code>monomial-interval-premise</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/th-lemma-arith-lp-linear/opposite-row-coefficients" target="_blank"><code>opposite-row-coefficients</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/th-lemma-arith-lp-linear/proportional-row-bounds" target="_blank"><code>proportional-row-bounds</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/th-lemma-arith-lp-linear/row-with-integer-tightening" target="_blank"><code>row-with-integer-tightening</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/th-lemma-arith-lp-linear/row-with-monomial-upper-bound" target="_blank"><code>row-with-monomial-upper-bound</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/th-lemma-arith-lp-linear/strict-weighted-real" target="_blank"><code>strict-weighted-real</code></a></td></tr>
 <tr><td><code>th-lemma array</code></td><td>Theory lemmas</td><td>an array axiom: read over write, extensionality</td><td><span class="s" style="background:#c084fc"></span>UNSUPPORTED</td><td><span class="s" style="background:#374151"></span>N/A</td><td>0/1</td><td>1: <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/th-lemma-array/store-read" target="_blank"><code>store-read</code></a></td></tr>
@@ -6326,7 +6575,7 @@ No unit test makes Z3 use this rule yet: add one to lean/python/data/proof_check
 <tr><td><code>sk</code></td><td>Quantifiers</td><td>Skolemization: an existential becomes a fresh function</td><td><span class="s" style="background:#c084fc"></span>UNSUPPORTED</td><td><span class="s" style="background:#374151"></span>N/A</td><td>0/4</td><td>11: <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/sk/exists-bool-witness" target="_blank"><code>exists-bool-witness</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/sk/exists-conjunct" target="_blank"><code class="shared" title="input shared with mp-oeq/exists-conjunct">exists-conjunct</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/sk/exists-in-boolean-equality" target="_blank"><code>exists-in-boolean-equality</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/sk/exists-in-ite-condition" target="_blank"><code>exists-in-ite-condition</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/sk/exists-mixed-witnesses" target="_blank"><code>exists-mixed-witnesses</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/sk/exists-patterned" target="_blank"><code>exists-patterned</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/sk/forall-leaves-negative-exists" target="_blank"><code>forall-leaves-negative-exists</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/sk/forall-two-counterexamples" target="_blank"><code>forall-two-counterexamples</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/sk/negated-forall" target="_blank"><code>negated-forall</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/sk/successive-negative-witnesses" target="_blank"><code>successive-negative-witnesses</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/sk/successive-positive-witnesses" target="_blank"><code>successive-positive-witnesses</code></a></td></tr>
 <tr><td><code>mp~</code></td><td>Quantifiers</td><td>modus ponens over equisatisfiability (~)</td><td><span class="s" style="background:#c084fc"></span>UNSUPPORTED</td><td><span class="s" style="background:#374151"></span>N/A</td><td>0/4</td><td>4: <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/mp-oeq/exists-conjunct" target="_blank"><code class="shared" title="input shared with sk/exists-conjunct">exists-conjunct</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/mp-oeq/exists-nested-forall" target="_blank"><code>exists-nested-forall</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/mp-oeq/forall-instance" target="_blank"><code class="shared" title="input shared with nnf-pos/forall-instance, proof-bind/forall-instance, quant-inst/forall-instance, quant-intro/forall-instance">forall-instance</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/mp-oeq/quantified-disjunct" target="_blank"><code>quantified-disjunct</code></a></td></tr>
 <tr><td><code>iff~</code></td><td>Quantifiers</td><td>an equivalence is an equisatisfiability</td><td><span class="s" style="border:1px dashed #64748b;box-sizing:border-box"></span>NO CASE</td><td><span class="s" style="background:#374151"></span>N/A</td><td>-</td><td>none yet (<code>lean/python/data/proof_checker/rules/iff-oeq/TEST/</code>)</td></tr>
-<tr><td><code>quant-intro</code></td><td>Quantifiers</td><td>rewrites under a binder</td><td><span class="s" style="background:#c084fc"></span>UNSUPPORTED</td><td><span class="s" style="background:#374151"></span>N/A</td><td>0/2</td><td>2: <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/quant-intro/exists-double-negation" target="_blank"><code>exists-double-negation</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/quant-intro/forall-instance" target="_blank"><code class="shared" title="input shared with mp-oeq/forall-instance, nnf-pos/forall-instance, proof-bind/forall-instance, quant-inst/forall-instance">forall-instance</code></a></td></tr>
+<tr><td><code>quant-intro</code></td><td>Quantifiers</td><td>rewrites under a binder</td><td><span class="s" style="background:#c084fc"></span>UNSUPPORTED</td><td><span class="s" style="background:#374151"></span>N/A</td><td>0/2</td><td>11: <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/quant-intro/exists-double-negation" target="_blank"><code>exists-double-negation</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/quant-intro/exists-real-inequalities" target="_blank"><code>exists-real-inequalities</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/quant-intro/forall-array-read-over-write" target="_blank"><code>forall-array-read-over-write</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/quant-intro/forall-bv-mask" target="_blank"><code>forall-bv-mask</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/quant-intro/forall-explicit-pattern-rewrite" target="_blank"><code>forall-explicit-pattern-rewrite</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/quant-intro/forall-instance" target="_blank"><code class="shared" title="input shared with mp-oeq/forall-instance, nnf-pos/forall-instance, proof-bind/forall-instance, quant-inst/forall-instance">forall-instance</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/quant-intro/forall-mixed-sort-ite" target="_blank"><code>forall-mixed-sort-ite</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/quant-intro/forall-multi-pattern" target="_blank"><code>forall-multi-pattern</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/quant-intro/forall-nested-exists" target="_blank"><code>forall-nested-exists</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/quant-intro/forall-no-pattern-removal" target="_blank"><code>forall-no-pattern-removal</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/quant-intro/negated-forall-constant-body" target="_blank"><code>negated-forall-constant-body</code></a></td></tr>
 <tr><td><code>proof-bind</code></td><td>Quantifiers</td><td>a proof abstracted over bound variables</td><td><span class="s" style="background:#c084fc"></span>UNSUPPORTED</td><td><span class="s" style="background:#374151"></span>N/A</td><td>0/1</td><td>11: <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/proof-bind/exists-transitive-rewrite" target="_blank"><code>exists-transitive-rewrite</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/proof-bind/forall-arithmetic-congruence" target="_blank"><code>forall-arithmetic-congruence</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/proof-bind/forall-array-binder" target="_blank"><code>forall-array-binder</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/proof-bind/forall-boolean-ite-rewrite" target="_blank"><code>forall-boolean-ite-rewrite</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/proof-bind/forall-dependent-skolem-disjunct" target="_blank"><code>forall-dependent-skolem-disjunct</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/proof-bind/forall-implication-rewrite" target="_blank"><code>forall-implication-rewrite</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/proof-bind/forall-instance" target="_blank"><code class="shared" title="input shared with mp-oeq/forall-instance, nnf-pos/forall-instance, quant-inst/forall-instance, quant-intro/forall-instance">forall-instance</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/proof-bind/forall-mixed-sort-pattern" target="_blank"><code>forall-mixed-sort-pattern</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/proof-bind/forall-nested-trigger" target="_blank"><code>forall-nested-trigger</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/proof-bind/lambda-body-congruence" target="_blank"><code>lambda-body-congruence</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/proof-bind/negative-exists-disjunction" target="_blank"><code>negative-exists-disjunction</code></a></td></tr>
 <tr><td><code>quant-inst</code></td><td>Quantifiers</td><td>if a formula holds for every x, it holds for one chosen value of x</td><td><span class="s" style="background:#c084fc"></span>UNSUPPORTED</td><td><span class="s" style="background:#374151"></span>N/A</td><td>0/3</td><td>11: <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/quant-inst/boolean-binder" target="_blank"><code>boolean-binder</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/quant-inst/drop-false-disjunct" target="_blank"><code>drop-false-disjunct</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/quant-inst/existential-array-witness" target="_blank"><code>existential-array-witness</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/quant-inst/flatten-instance" target="_blank"><code>flatten-instance</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/quant-inst/forall-instance" target="_blank"><code class="shared" title="input shared with mp-oeq/forall-instance, nnf-pos/forall-instance, proof-bind/forall-instance, quant-intro/forall-instance">forall-instance</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/quant-inst/forall-two-variables" target="_blank"><code>forall-two-variables</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/quant-inst/multi-pattern" target="_blank"><code>multi-pattern</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/quant-inst/negative-existential" target="_blank"><code>negative-existential</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/quant-inst/nested-function-equality" target="_blank"><code>nested-function-equality</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/quant-inst/rewrite-ground-product" target="_blank"><code>rewrite-ground-product</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/quant-inst/three-mixed-binders" target="_blank"><code>three-mixed-binders</code></a></td></tr>
 <tr><td><code>pull-quant</code></td><td>Quantifiers</td><td>pulls a quantifier out of a connective</td><td><span class="s" style="border:1px dashed #64748b;box-sizing:border-box"></span>NO CASE</td><td><span class="s" style="background:#374151"></span>N/A</td><td>-</td><td>none yet (<code>lean/python/data/proof_checker/rules/pull-quant/TEST/</code>)</td></tr>

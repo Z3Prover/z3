@@ -1,0 +1,5 @@
+{
+ "rule": "refl",
+ "description": "A conjunction nested under a disjunction keeps its positive ground conjunct during Skolemization.",
+ "expect": {}
+}

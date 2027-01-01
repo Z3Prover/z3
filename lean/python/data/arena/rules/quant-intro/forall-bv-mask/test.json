@@ -1,0 +1,5 @@
+{
+ "rule": "quant-intro",
+ "description": "Under a bit-vector binder, an all-ones mask simplifies inside a predicate argument.",
+ "expect": {}
+}

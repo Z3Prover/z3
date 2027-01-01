@@ -1,0 +1,5 @@
+{
+ "rule": "quant-intro",
+ "description": "An outer universal lifts the inner existential's quant-intro proof of double-negation elimination.",
+ "expect": {}
+}

@@ -1,0 +1,5 @@
+{
+ "rule": "refl",
+ "description": "XOR normalizes to negative Boolean equality, whose NNF uses reflexivity in both polarities.",
+ "expect": {}
+}

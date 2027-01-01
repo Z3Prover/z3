@@ -1,0 +1,5 @@
+{
+ "rule": "refl",
+ "description": "Positive ite NNF expands a quantified guard in both polarities and keeps both branches by reflexivity.",
+ "expect": {}
+}

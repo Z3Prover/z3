@@ -1,0 +1,5 @@
+{
+ "rule": "th-lemma arith",
+ "description": "For a negative symbolic divisor, the remainder is strictly below the negated divisor.",
+ "expect": {}
+}

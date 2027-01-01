@@ -1,0 +1,6 @@
+(declare-fun P (Int) Bool)
+(declare-fun Q (Int) Bool)
+(assert (forall ((x Int) (y Int)) (or (P x) (Q y))))
+(assert (not (P 0)))
+(assert (not (Q 1)))
+(check-sat)

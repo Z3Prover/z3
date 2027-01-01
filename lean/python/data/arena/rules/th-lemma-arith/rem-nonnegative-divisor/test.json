@@ -1,0 +1,5 @@
+{
+ "rule": "th-lemma arith",
+ "description": "The nonnegative-divisor branch of the rem axiom equates rem with mod.",
+ "expect": {}
+}

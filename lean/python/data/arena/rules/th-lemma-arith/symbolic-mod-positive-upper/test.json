@@ -1,0 +1,5 @@
+{
+ "rule": "th-lemma arith",
+ "description": "For a positive symbolic divisor, the remainder is strictly below the divisor.",
+ "expect": {}
+}

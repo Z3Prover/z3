@@ -1,0 +1,5 @@
+{
+ "rule": "refl",
+ "description": "Negative NNF of a conjunction uses reflexivity on the complemented ground conjunct.",
+ "expect": {}
+}

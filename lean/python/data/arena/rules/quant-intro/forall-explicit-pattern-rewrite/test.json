@@ -1,0 +1,5 @@
+{
+ "rule": "quant-intro",
+ "description": "Rewriting addition by zero changes both the universal body and its explicit trigger.",
+ "expect": {}
+}
