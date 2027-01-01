@@ -32,17 +32,22 @@ let check (schema:S.schema) (doc:P.document) : Root.root_verdict =
     then Root.RootCertified else base
   | _ -> base
 
+let lemma_selected_certified (u:TR.uninterpreted) (schema:S.checked_schema)
+                             (doc:P.document) (symbols:TR.symbols u schema)
+  : Lemma (requires Some? (selected schema doc))
+          (ensures not (Root.root_truths u schema (TR.standard u schema symbols) doc.P.assertions)) =
+  let array_doc = Array.augment schema doc in
+  let extended = TR.standard u schema (AI.symbols u schema symbols) in
+  AI.lemma_root_inhabited u schema symbols;
+  Array.lemma_augment_truths u schema doc symbols;
+  Definition.lemma_certified u schema array_doc extended
+
 let lemma_certified (u:TR.uninterpreted) (schema:S.checked_schema)
                     (doc:P.document) (symbols:TR.symbols u schema)
   : Lemma (requires check schema doc == Root.RootCertified)
           (ensures not (Root.root_truths u schema (TR.standard u schema symbols) doc.P.assertions)) =
   match Array.check schema doc with
   | Root.RootPending _ ->
-    if Some? (selected schema doc) then
-      let array_doc = Array.augment schema doc in
-      let extended = TR.standard u schema (AI.symbols u schema symbols) in
-      AI.lemma_root_inhabited u schema symbols;
-      Array.lemma_augment_truths u schema doc symbols;
-      Definition.lemma_certified u schema array_doc extended
+    if Some? (selected schema doc) then lemma_selected_certified u schema doc symbols
     else ArrayGround.lemma_certified u schema doc symbols
   | _ -> Array.lemma_certified u schema doc symbols

@@ -21,7 +21,9 @@ let marshal ([@@@FStar.Attributes.cherry_borrowed] assertions:list Z3.Native.Api
   { document = doc; schema = schema }
 
 (* A pending sorted verdict is certified when finite-field replay
-   (Z3.Checker.FieldFallback) root-certifies the document, or, when some
+   (Z3.Checker.FieldFallback) root-certifies the document, when some pending
+   obligation mentions arrays and array replay (Z3.Checker.ArrayFallback)
+   selects an array route, or, when some
    pending obligation is an NNF/quantifier, Skolem or definition step,
    when definition, NNF and Skolem replay (Z3.Checker.DefinitionFallback)
    does. The gate keeps the costly replay off proofs it cannot help. *)
@@ -30,8 +32,13 @@ let replayable (o:P.unmet_obligation) : bool =
   | Skolemization | QuantifierIntroduction _ | DefinitionIntroduction | ApplyDefinition -> true
   | _ -> false
 
+let array_pending (o:P.unmet_obligation) : bool =
+  Z3.Checker.ArrayFallback.mentions_array o.P.obligation_source
+
 let pending_certified (m:marshaled) (obligations:list P.unmet_obligation) : bool =
   Z3.Checker.FieldFallback.certified m.schema m.document ||
+  (FStar.List.Tot.existsb array_pending obligations &&
+   Z3.Checker.ArrayFallback.certified m.schema m.document) ||
   (FStar.List.Tot.existsb replayable obligations &&
    Z3.Checker.DefinitionFallback.certified m.schema m.document)
 
