@@ -1,0 +1,5 @@
+{
+ "rule": "log bv",
+ "description": "a parity contradiction triggers the integer-to-vector bridge; the sampled units give its weighted sum and modular reduction, not its per-bit definitions",
+ "expect": {}
+}

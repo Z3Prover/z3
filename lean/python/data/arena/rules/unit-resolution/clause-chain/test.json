@@ -7,7 +7,8 @@
    "2 units, to false": "ACCEPT"
   },
   "verified": {
-   "2 units, to a clause": "ACCEPT"
+   "2 units, to a clause": "ACCEPT",
+   "2 units, to false": "ACCEPT"
   }
  }
 }

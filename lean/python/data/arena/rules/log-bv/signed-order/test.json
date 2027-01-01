@@ -1,0 +1,5 @@
+{
+ "rule": "log bv",
+ "description": "signed comparator definitions relate the sign bits to a reversed strict bound",
+ "expect": {}
+}

@@ -1,0 +1,5 @@
+(declare-fun f (Real) Real)
+(declare-const r Real)
+(assert (forall ((x Real)) (! (> (f x) x) :pattern ((f x)))))
+(assert (<= (f r) r))
+(check-sat)

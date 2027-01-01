@@ -33,6 +33,7 @@ namespace sat {
         literal_vector m_clause, m_clause2, m_conflict, m_watched;
         bool           m_has_conflict = false;
         uint_set       m_in_deps;
+        uint_set       m_traced_level_zero;
         uint_set       m_needed;
         uint_set       m_in_clause;
         uint_set       m_in_coi;

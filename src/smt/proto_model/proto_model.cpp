@@ -317,15 +317,13 @@ expr * proto_model::get_fresh_value(sort * s) {
 }
 
 void proto_model::register_value(expr * n) {
-    sort * s = n->get_sort();
-    if (m.is_uninterp(s)) {
-        m_user_sort_factory->register_value(n);
-    }
-    else {
-        family_id fid = s->get_family_id();
-        value_factory * f = get_factory(fid);
-        if (f)
-            f->register_value(n);
+    // Register the components, too: a value that is built from a fresh component is then fresh.
+    for (expr * t : subterms::all(expr_ref(n, m))) {
+        sort * s = t->get_sort();
+        if (m.is_uninterp(s))
+            m_user_sort_factory->register_value(t);
+        else if (value_factory * f = get_factory(s->get_family_id()))
+            f->register_value(t);
     }
 }
 

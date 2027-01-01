@@ -1,0 +1,5 @@
+(declare-const x (_ BitVec 3))
+(declare-const y (_ BitVec 3))
+(assert (not (= y #b000)))
+(assert (bvuge (bvurem x y) y))
+(check-sat)

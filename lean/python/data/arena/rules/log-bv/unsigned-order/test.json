@@ -1,0 +1,5 @@
+{
+ "rule": "log bv",
+ "description": "unsigned comparator definitions for a non-strict bound and a reversed strict bound",
+ "expect": {}
+}

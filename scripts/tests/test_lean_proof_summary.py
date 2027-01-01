@@ -15,6 +15,7 @@ import unittest
 _ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(_ROOT / "scripts"))
 import lean_proof_summary  # noqa: E402
+from lean_arena_history import changes  # noqa: E402
 from lean_arena_page import gaps, page, rule_graphic, ONE_ROUTE, REJECTED, UNTESTED  # noqa: E402
 
 _UNITTEST_LOG = """\
@@ -177,7 +178,7 @@ class TestLeanProofSummary(unittest.TestCase):
         self.assertLess(html.index("</figure>"), html.index("<table>"))
         self.assertIn('data-rule="rewrite &lt;x&gt;"', html)
         self.assertIn("Lean scripts PARTIAL, verified checker N/A", html)
-        self.assertIn("Case 1 (case-name), Lean scripts: PARTIAL; expectations not met", html)
+        self.assertIn("Case 1 (case-name), Lean scripts: FAIL; expectations not met", html)
         figure, table = html.split("</figure>", 1)
         results = table[table.index("Results by rule"):]
         for key in ("log rup", "th-lemma arith farkas"):  # without a unit test: only named, as a gap
@@ -187,8 +188,8 @@ class TestLeanProofSummary(unittest.TestCase):
         for group in ("Legacy", "Clause log (sat.smt)", "Theory lemmas"):  # the page has no topics
             self.assertNotIn(group, html)
         rule = "https://github.com/Z3Prover/z3/tree/abc123/lean/python/data/arena/rules/rewrite-x"
-        case = "Case 1 (case-name), Lean scripts: PARTIAL; expectations not met"
-        self.assertIn(f'<a href="{rule}/case-name" aria-label="{case}"><g><title>{case}</title>', figure)
+        case = "Case 1 (case-name), Lean scripts: FAIL; expectations not met"
+        self.assertIn(f'<a href="{rule}/case-name" aria-label="{case}"><g data-case="rewrite-x/case-name" data-route="scripts" data-status="FAIL"><title>{case}</title>', figure)
         self.assertIn(f'<a href="{rule}" aria-label="Tests of rewrite &lt;x&gt;"><path', figure)
         self.assertIn(f'<a href="{rule}"><code>', figure)  # the disk's label
         self.assertNotIn('role="img"', figure)  # it would hide the links from screen readers
@@ -205,7 +206,7 @@ class TestLeanProofSummary(unittest.TestCase):
         rule = dict(key="mp", slug="mp", group="Legacy", status="PARTIAL", verified="PARTIAL",
                     tests=[dict(name=f"t{i}", problems=[], observed=o) for i, o in enumerate(observed)])
         html = page({"timestamp": "2026-12-17T02:00:00+00:00", "rows": [rule]}, "abc123")
-        self.assertIn("<strong>2 of 6 cases fully accepted by Lean</strong>, 2 in part,\n2 not at all.", html)
+        self.assertIn("<strong>2 of 6 cases accepted by Lean</strong>", html)
         self.assertIn("6/6 cases as expected", html)
         table = html[html.index("<table>"):]
         self.assertLess(table.index("Accepted by Lean</th>"), table.index("as expected"))
@@ -229,6 +230,48 @@ class TestLeanProofSummary(unittest.TestCase):
         self.assertIn("A red ring marks", missed)
         self.assertEqual(missed.count('stroke="#ef4444"'), 1)
         self.assertLess(missed.index('class="missed"'), missed.index('class="coverage"'))
+
+    def test_public_page_details_what_stopped_a_test(self):
+        steps = [dict(test="t", conclusion="c", outcome="ACCEPTED", verified=dict(outcome="ACCEPTED")),
+                 dict(test="t", conclusion="c", outcome="UNSUPPORTED", detail="quantified formulas: only",
+                      explanation=dict(claim="Or(p, q)", given=["</script>"]), verified=dict(outcome="ACCEPTED")),
+                 dict(test="t", conclusion="later", outcome="REJECTED", detail="other reason"),
+                 dict(test="another", conclusion="x", outcome="REJECTED")]
+        rule = dict(key="quant-inst", slug="quant-inst", description="instantiates", group="Quantifiers", status="PARTIAL",
+                    verified="ACCEPT", instances=steps, tests=[dict(
+                        name="t", description="d", problems=[],
+                        observed=dict(scripts={"a": "PARTIAL"}, verified={"a": "ACCEPT"}))])
+        html = page({"timestamp": "2026-12-17T02:00:00+00:00", "rows": [rule]}, "abc123")
+        self.assertIn('data-case="quant-inst/t" data-route="verified" data-status="ACCEPT"', html)
+        self.assertIn("Lean scripts: UNSUPPORTED", html)
+        data = json.loads(html.split('id="case-data">', 1)[1].split("</script>", 1)[0])
+        stuck = data["quant-inst/t"]["stuck"]
+        self.assertIsNone(stuck["verified"])
+        self.assertEqual((stuck["scripts"]["outcome"], stuck["scripts"]["claim"], stuck["scripts"]["given"]),
+                         ("UNSUPPORTED", "Or(p, q)", ["</script>"]))
+        self.assertIn("Quantified formulas", stuck["scripts"]["reason"])
+
+    def test_public_page_shows_the_progress_by_pull_request(self):
+        def results(verified, **tests):
+            return {"timestamp": "2026-12-17T02:00:00+00:00", "rows": [
+                dict(key="mp", slug="mp", group="Legacy", status="PARTIAL", verified=verified, tests=[
+                    dict(name=name, problems=[], observed=dict(scripts={"a": status})) for name, status in tests.items()])]}
+
+        versions = [("Start (#1)", "2026-12-18", results("PARTIAL", a="ACCEPT", b="FAIL")),
+                    ("direct push", "2026-12-19", results("PARTIAL", a="ACCEPT", b="FAIL", c="ACCEPT")),
+                    ("Improve <b> (#2)", "2026-12-20", results("ACCEPT", a="FAIL", b="ACCEPT", c="ACCEPT", d="FAIL"))]
+        history = changes(versions)
+        self.assertEqual([(entry["pr"], entry["accepted"], entry["total"]) for entry in history], [(1, 1, 2), (2, 2, 4)])
+        self.assertEqual(history[1]["change"], dict(newly_accepted=1, lost=["mp: a"], added=2, added_accepted=1,
+                                                    removed=0, rules_gained=["mp"], rules_lost=[]))
+        html = page(versions[-1][2], "abc123", history=history)
+        self.assertLess(html.index("/pull/2"), html.index("/pull/1"))
+        self.assertIn("Improve &lt;b&gt;", html)
+        self.assertIn("no longer accepted: mp: a", html)
+        self.assertIn('aria-label="2 accepted, 2 not accepted"', html)
+        self.assertNotIn("<details>", html)
+        self.assertIn("2 older pull requests</summary>", page(versions[-1][2], "abc123", history=history * 6))
+        self.assertNotIn('id="progress"', page(versions[-1][2], "abc123"))
 
     def test_public_page_draws_the_verified_benchmarks(self):
         family = dict(total=2, verified=1, rules={"log rup": 1}, benchmarks=[

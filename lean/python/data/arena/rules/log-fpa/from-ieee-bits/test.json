@@ -1,0 +1,5 @@
+{
+ "rule": "log fpa",
+ "description": "the raw bit-vector to_fp conversion builds a sign, exponent and significand with a non-normal exponent",
+ "expect": {}
+}

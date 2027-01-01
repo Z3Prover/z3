@@ -8528,6 +8528,32 @@ operand, retaining the Real sort when reading log terms. This lets the
 existing checked linear rules verify the mixed-row Real bound cut-outs
 without a new certificate rule or a fresh variable for the cast.
 
+## 2026-12-31: watched propagation in the compiled normalizer's case search
+
+CDCL watches two literals per clause and resumes replacement scans from
+the previous position, wrapping to reconsider literals freed by
+backjumping. Clauses retain their original order for RUP reasons. On the
+15-node startup benchmark, normalization took 3.62 → 3.15 s with zero
+checker failures and the same one existing obligation. The checker and
+certificate format are unchanged.
+
+## 2026-12-31: verified closing Boolean unit resolutions
+
+The Lean Arena now also sends propositional legacy `unit-resolution`
+cut-outs with one or two units and conclusion `false` to `z3check`.
+The existing normalizer matches each premise to the isolated source
+and emits a checked RUP step for the empty clause. Nonpropositional
+closures do not reach `z3check`; the verified route can still report an
+exporter's refusal as `UNSUPPORTED`. Closures with more than two units
+remain unrouted.
+
+## 2026-12-31: trace shared level-zero reasons once per native trim analysis
+
+The native trimmer expands each level-zero assignment's justification once
+per conflict analysis, keeping first-visit dependency order. The visited
+set resets for each analysis because backward replay can change the
+justifications. The certificate checker and trust boundary are unchanged.
+
 ## Completed first-milestone evidence
 
 - CMake/Ninja Release build with local Python bindings; full native build

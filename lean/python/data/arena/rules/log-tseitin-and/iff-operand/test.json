@@ -1,0 +1,14 @@
+{
+ "rule": "log tseitin and",
+ "description": "a top-level Boolean equality internalizes its conjunction operand as a gate",
+ "expect": {
+  "scripts": {
+   "negative, binary": "ACCEPT",
+   "positive, ternary": "ACCEPT"
+  },
+  "verified": {
+   "negative, binary": "ACCEPT",
+   "positive, ternary": "ACCEPT"
+  }
+ }
+}

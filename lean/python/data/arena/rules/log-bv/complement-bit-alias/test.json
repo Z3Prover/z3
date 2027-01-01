@@ -1,0 +1,5 @@
+{
+ "rule": "log bv",
+ "description": "bit2bool of a complemented vector aliases the negated bit already installed by bit blasting",
+ "expect": {}
+}

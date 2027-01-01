@@ -106,7 +106,7 @@ def build(args):
     ]
     for module in ("Z3.Native.Checker", "Z3.Native.Proof", "Z3.Checker.Main",
                    "Z3.FiniteField.Witness", "Z3.FiniteField.Replay",
-                   "Z3.FiniteField.Document",
+                   "Z3.FiniteField.Document", "Z3.Checker.FieldFallback",
                    "Z3.Array.Document", "Z3.Definition.Ground",
                    "Z3.Definition.Document", "Z3.Definition.NnfDocument",
                    "Z3.Definition.SkolemReplay", "Z3.Definition.SkolemDocument",

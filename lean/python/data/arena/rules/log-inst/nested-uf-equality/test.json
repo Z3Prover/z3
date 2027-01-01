@@ -1,0 +1,5 @@
+{
+ "rule": "log inst",
+ "description": "a nested function trigger instantiates an equality over an uninterpreted sort",
+ "expect": {}
+}

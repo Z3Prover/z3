@@ -1,0 +1,5 @@
+{
+ "rule": "log fpa",
+ "description": "the IEEE bit-vector conversion emits its result equation and NaN encoding side conditions",
+ "expect": {}
+}

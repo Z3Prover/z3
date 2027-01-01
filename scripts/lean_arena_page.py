@@ -2,7 +2,6 @@
 """Render the public Lean Arena page, lean-arena.html, from the recorded lean/arena/results.json."""
 
 import argparse
-from collections import Counter
 from datetime import datetime, timezone
 from html import escape
 import json
@@ -39,20 +38,14 @@ def case_status(test, route):
         return "UNSOUND"
     if states == {"ACCEPT"}:
         return "ACCEPT"
-    if states & {"ACCEPT", "PARTIAL"}:
-        return "PARTIAL"
-    if states:
-        return "UNSUPPORTED" if states == {"UNSUPPORTED"} else "FAIL"
+    if states:  # one step that is not accepted stops the test
+        return "FAIL" if "FAIL" in states else "UNSUPPORTED"
     return None
 
 
-def acceptance(test):
-    """How much of a case Lean accepts: "all" of its checked steps on every route that applies,
-    "some", or "none". Independent of what its test.json expects."""
-    states = {case_status(test, route) for route in ("scripts", "verified")} - {None}
-    if states == {"ACCEPT"}:
-        return "all"
-    return "some" if states & {"ACCEPT", "PARTIAL"} else "none"
+def is_accepted(test):
+    """Whether every route that applies accepts the whole case. Independent of what its test.json expects."""
+    return {case_status(test, route) for route in ("scripts", "verified")} - {None} == {"ACCEPT"}
 
 
 # What the messages of the refused steps mean. A message without an entry is shown as it is.
@@ -65,6 +58,8 @@ GAPS = [
     (r"^th-lemma without a replayable theory hint: array", "Array lemmas of the older proof format have no hint to replay"),
     (r"^unsupported term congruence", "Congruence over this kind of term, such as an array read, is not supported"),
     (r"^the cut-out step is not valid SMT-LIB:", "The step uses symbols internal to Z3, so it cannot be tested by itself"),
+    (r"uses a lemma of the nonlinear solver, which is not certified",
+     "The Lean scripts have no proof of this lemma of Z3's nonlinear arithmetic solver"),
 ]
 REJECTED = "A step of Z3 was rejected, not just unsupported: possibly a defect of the exporter or the checker"
 ONE_ROUTE = "Checked by the Lean scripts only: the verified checker does not read these steps of the older proof format yet"
@@ -165,6 +160,9 @@ def rule_graphic(rule, revision):
         # A transparent target reaches at most halfway to the next dot.
         target = min(4, 22 * sin(pi / (2 * len(dots)))) if dots else 0
         for n, (i, status, test) in enumerate(dots):
+            stuck = stuck_step(rule, test, route)
+            if status == "UNSUPPORTED" and stuck and stuck["outcome"] == "REJECTED":
+                status = "FAIL"  # a PARTIAL observation does not say which
             angle = pi * ((n + .5) / len(dots) - .5)
             x, y = 32 + side * 22 * cos(angle), 31 + 22 * sin(angle)
             radius, ring = 2, ""
@@ -173,7 +171,7 @@ def rule_graphic(rule, revision):
                 ring = f'<circle cx="{x:.2f}" cy="{y:.2f}" r="5" fill="none" stroke="#ef4444" stroke-width="1.5"/>'
             note = "; expectations not met" if test["problems"] else ""
             case = f'Case {i} ({test["name"]}), {name}: {status}{note}'
-            parts.append(link(f'<g><title>{escape(case)}</title><circle cx="{x:.2f}" cy="{y:.2f}" r="{target:.2f}" fill-opacity="0"/>'
+            parts.append(link(f'<g data-case="{escape(rule["slug"])}/{escape(test["name"])}" data-route="{route}" data-status="{status}"><title>{escape(case)}</title><circle cx="{x:.2f}" cy="{y:.2f}" r="{target:.2f}" fill-opacity="0"/>'
                               f'<circle cx="{x:.2f}" cy="{y:.2f}" r="{radius}" fill="{COLORS[status]}"/>{ring}</g>',
                               revision, rule, test, case))
     label = f"<code>{key}</code>"
@@ -184,6 +182,107 @@ def rule_graphic(rule, revision):
 def coverage_graphic(records, revision):
     return ('<figure class="coverage" aria-label="Unit tests by inference rule"><ul>\n'
             + "\n".join(rule_graphic(rule, revision) for rule in records) + "\n</ul></figure>")
+
+
+def stuck_step(rule, test, route):
+    """The first step of a unit test that a route does not accept, with the obstacle, or None."""
+    for step in rule.get("instances", ()):
+        result = step if route == "scripts" else step.get("verified")
+        if step.get("test") != test["name"] or not result or result.get("outcome") in (None, "ACCEPTED"):
+            continue
+        detail = result.get("detail") or "none was recorded"
+        explanation = step.get("explanation") or {}
+        return dict(outcome=result["outcome"], claim=explanation.get("claim") or step["conclusion"],
+                    given=explanation.get("given") or [],
+                    reason=next((text for pattern, text in GAPS if re.search(pattern, detail)), detail[:400]))
+    return None
+
+
+def test_details(records):
+    """{"SLUG/TEST": what the panel of a unit test shows}: its problem and, for each route, the step
+    that stopped it, or None if the route accepts the test."""
+    data = Path(__file__).resolve().parents[1] / "lean/python/data/arena"
+    meanings = {rule["key"]: rule["description"]  # newer than the one in the results
+                for group in json.loads((data / "catalog.json").read_text(encoding="utf-8")) for rule in group["rules"]}
+    details = {}
+    for rule in records:
+        for test in rule["tests"]:
+            source = data / "rules" / rule["slug"] / test["name"] / "input.smt2"
+            text = source.read_text(encoding="utf-8").strip() if source.is_file() else ""
+            routes = [route for route in ("scripts", "verified") if case_status(test, route)]
+            details[f'{rule["slug"]}/{test["name"]}'] = dict(
+                rule=rule["key"], name=test["name"], description=test.get("description", ""),
+                meaning=meanings.get(rule["key"]) or rule.get("description", ""), routes=len(routes),
+                stuck={route: stuck_step(rule, test, route) for route in routes},
+                input=text if len(text) <= 1500 else text[:1500] + "\n... (cut; the whole problem is on GitHub)")
+    return details
+
+
+def details_panel(records):
+    data = json.dumps(test_details(records), ensure_ascii=False).replace("<", "\\u003c")
+    script = (Path(__file__).parent / "lean_arena_details.js").read_text(encoding="utf-8")
+    return f"""<dialog id="case-details" aria-labelledby="case-title"></dialog>
+<script type="application/json" id="case-data">{data}</script>
+<script>
+{script}</script>
+"""
+
+
+RECENT = 10  # pull requests shown at once; the older ones are folded
+
+
+def progress_section(history):
+    """A strip of the accepted and other unit tests after each pull request, newest first."""
+    if not history:
+        return ""
+    longest = max(entry["total"] for entry in history)
+
+    def count(number, noun):
+        return f"{number} {noun}" + ("" if number == 1 else "s")
+
+    def rules(keys):
+        return ", ".join(f"<code>{escape(key)}</code>" for key in keys)
+
+    def change(entry):
+        if "change" not in entry:
+            return "Start of the record"
+        made, parts = entry["change"], []
+        if made["lost"]:
+            parts.append(f'<strong class="lost">no longer accepted: {escape(", ".join(made["lost"]))}</strong>')
+        if made["newly_accepted"]:
+            parts.append(f'{count(made["newly_accepted"], "older test")} now accepted')
+        if made["added"]:
+            parts.append(f'{count(made["added"], "test")} added, {made["added_accepted"]} accepted')
+        if made["removed"]:
+            parts.append(f'{count(made["removed"], "test")} removed')
+        if made["rules_gained"]:
+            parts.append(f'verified checker now accepts {rules(made["rules_gained"])}')
+        return "; ".join(parts) or "No change in the unit tests"
+
+    def item(entry):
+        number, accepted = entry["pr"], entry["accepted"]
+        other = entry["total"] - accepted
+        segments = "".join(
+            f'<span class="{kind}" style="flex-grow:{tests}" title="#{number}: {tests} {label}">{tests}</span>'
+            for tests, kind, label in ((accepted, "accepted", "accepted"), (other, "other", "not accepted")) if tests)
+        date = datetime.fromisoformat(entry["date"]).strftime("%b %d, %Y").replace(" 0", " ")
+        return f"""<li><a href="https://github.com/Z3Prover/z3/pull/{number}">#{number}</a> <span class="note">{date}</span> {escape(entry["title"])}
+<div class="strip" style="width:{45 * entry["total"] / longest:.1f}%" role="img" aria-label="{accepted} accepted, {other} not accepted">{segments}</div>
+<div class="note">{change(entry)}</div></li>"""
+
+    items = [item(entry) for entry in reversed(history)]
+    older = "\n".join(items[RECENT:])
+    older = f"<details><summary>{count(len(items) - RECENT, 'older pull request')}</summary><ul>\n{older}\n</ul></details>" if older else ""
+    return f"""<h2 id="progress">Progress by upstream PR</h2>
+<p>Unit tests after each merged pull request, newest first; a longer strip means more tests. New tests often record what
+Lean cannot check yet, so the purple part can grow without anything getting worse.</p>
+<div class="progress">
+<p class="legend"><span><i class="swatch accepted"></i>accepted</span> <span><i class="swatch other"></i>not accepted</span></p>
+<ul>
+{chr(10).join(items[:RECENT])}
+</ul>{older}
+</div>
+"""
 
 
 def benchmark_section(benchmarks, records, revision):
@@ -218,9 +317,9 @@ of the families with a dashed border. Click a family for its benchmarks, a rule 
 """
 
 
-def page(data, revision, benchmarks=None):
+def page(data, revision, benchmarks=None, history=None):
     """The page of data, the contents of results.json at the Z3 commit revision, and of benchmarks,
-    those of benchmarks.json."""
+    those of benchmarks.json. history is the output of lean_arena_history.py."""
     records = data["rows"]
     if not records:
         raise ValueError("the Lean Arena results have no rules")
@@ -230,14 +329,14 @@ def page(data, revision, benchmarks=None):
     graphic = coverage_graphic(tested, revision)
     cases = sum(row[3] for row in results)
     passed = sum(row[2] for row in results)
-    accepted = Counter(acceptance(test) for rule in tested for test in rule["tests"])
+    accepted = sum(is_accepted(test) for rule in tested for test in rule["tests"])
     columns = [column for column in ARENA_COLUMNS if column != "Group"]
     columns.insert(1, "Accepted by Lean")
     headings = "".join(f'<th scope="col">{escape(column)}</th>' for column in columns)
     rows = []
     for rule, (key, _, ok, total, scripts, verified) in zip(tested, results):
         ratio = f"{ok}/{total}"
-        full = sum(acceptance(test) == "all" for test in rule["tests"])
+        full = sum(is_accepted(test) for test in rule["tests"])
         cells = "".join(f"<td>{text}</td>" for text in (
             f"{full}/{total}", link(ratio, revision, rule), escape(scripts), escape(verified)))
         rows.append(f'<tr><th scope="row"><code>{escape(key)}</code></th>{cells}</tr>')
@@ -267,6 +366,33 @@ def page(data, revision, benchmarks=None):
   .missed {{ background: #b91c1c; color: white; padding: 1rem; margin: 0 0 1rem; border-radius: .5rem; }}
   .missed a {{ color: inherit; }}
   .missed ul {{ margin: .5rem 0 0; }}
+  .coverage a:has([data-case]) {{ cursor: pointer; }}
+  #case-details {{ max-width: 44rem; width: calc(100% - 2rem); max-height: 85vh; box-sizing: border-box; overflow: auto;
+    background: #1f2937; color: #e5e7eb; border: 1px solid #6b7280; border-radius: .5rem; padding: 1rem 1.25rem; }}
+  #case-details::backdrop {{ background: rgb(0 0 0 / .6); }}
+  #case-details button {{ float: right; font: inherit; }}
+  #case-details h2 {{ margin: 0 0 .5rem; font-size: 1.2rem; }}
+  #case-details h3 {{ margin: 1rem 0 .25rem; font-size: 1rem; }}
+  #case-details p {{ margin: .35rem 0; }}
+  #case-details pre {{ background: #111827; padding: .5rem; margin: .35rem 0; border-radius: .25rem; white-space: pre-wrap;
+    overflow-wrap: anywhere; }}
+  #case-details a {{ color: #93c5fd; }}
+  #case-details .good {{ color: #34d399; }}
+  #case-details .bad {{ color: #d8b4fe; }}
+  #case-details .obstacle {{ border-left: 3px solid #c084fc; padding-left: .5rem; }}
+  .progress {{ background: #111827; color: #e5e7eb; padding: 1rem; border-radius: .5rem; }}
+  .progress a {{ color: inherit; }}
+  .progress ul {{ list-style: none; margin: 0; padding: 0; }}
+  .progress li {{ padding: .7rem 0; border-top: 1px solid #374151; }}
+  .progress .legend {{ margin: 0 0 .75rem; }}
+  .progress .note {{ color: #9ca3af; font-size: .875rem; }}
+  .progress .lost {{ color: #fca5a5; }}
+  .progress .accepted {{ background: #047857; }}
+  .progress .other {{ background: #9333ea; }}
+  .strip {{ display: flex; gap: 2px; margin: .35rem 0; border-radius: 4px; overflow: hidden; }}
+  .strip span {{ flex-basis: 0; min-width: 2rem; box-sizing: border-box; padding: 0 .5rem; color: white;
+    font-size: .8rem; font-weight: 600; line-height: 1.15rem; }}
+  .strip .other {{ text-align: right; }}
   .graph {{ width: 100%; height: auto; background: #111827; border-radius: .5rem; }}
   .graph text {{ font: 13px ui-monospace, monospace; fill: #e5e7eb; text-anchor: middle; pointer-events: none; }}
   .graph .family text {{ font-weight: 700; fill: #111827; }}
@@ -284,15 +410,15 @@ def page(data, revision, benchmarks=None):
 <h1>Lean Arena: Z3 inference rules</h1>
 <p>Measured {date}; <a href="{escape(recorded)}">results</a> recorded in Z3 revision
 <code>{escape(revision[:12])}</code>.</p>
-<p><strong>{accepted["all"]} of {cases} cases fully accepted by Lean</strong>, {accepted["some"]} in part,
-{accepted["none"]} not at all. The cases are unit tests of {len(tested)} of the {len(records)} inference rules.</p>
+<p><strong>{accepted} of {cases} cases accepted by Lean</strong>: every step got through each checker
+that reads its rule. The cases are unit tests of {len(tested)} of the {len(records)} inference rules.</p>
 <p>{passed}/{cases} cases as expected: a case may record that Lean does not support its rule yet.</p>
 {'<p>See also the <a href="#benchmarks">whole benchmarks</a> that Lean verifies.</p>' if benchmarks else ""}
-{gap_table(records, revision)}
+{progress_section(history)}{gap_table(records, revision)}
 <p>Each disk is one inference rule with unit tests: Lean scripts on the left, verified checker on the right.
 Dots show observed case results.{" A red ring marks a case that missed its expectations." if passed < cases else ""}
 {"A dashed disk means no rule step was observed. " if "stroke-dasharray" in graphic else ""}Hover over a disk or dot for its status; click a disk for
-the rule's unit tests on GitHub, a dot for one test: its formula and what it expects.</p>
+the rule's unit tests on GitHub, a dot for one test: whether it got through, and if not, what stopped it.</p>
 <p class="legend">{legend}</p>
 <p>The case count measures pinned expectations, not support: a case that expects nothing yet records a
 gap, so a rule can have all its cases as expected and still be UNSUPPORTED. The route columns show what the checkers accepted:
@@ -306,7 +432,7 @@ NO CASE (no observed step), and N/A (verified checker not applicable).</p>
 </tbody>
 </table>
 </div>
-{benchmark_section(benchmarks, records, revision)}</main>
+{benchmark_section(benchmarks, records, revision)}{details_panel(tested)}</main>
 </html>
 """
 
@@ -315,10 +441,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("results", type=Path, help="lean/arena/results.json")
     parser.add_argument("--revision", required=True, help="the Z3 commit that has these results")
+    parser.add_argument("--history", type=Path, help="output of lean_arena_history.py")
     parser.add_argument("--benchmarks", type=Path, help="lean/arena/benchmarks.json")
     args = parser.parse_args()
     benchmarks = json.loads(args.benchmarks.read_text(encoding="utf-8")) if args.benchmarks else None
-    print(page(json.loads(args.results.read_text(encoding="utf-8")), args.revision, benchmarks), end="")
+    history = json.loads(args.history.read_text(encoding="utf-8")) if args.history else None
+    print(page(json.loads(args.results.read_text(encoding="utf-8")), args.revision, benchmarks, history), end="")
 
 
 if __name__ == "__main__":

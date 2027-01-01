@@ -216,7 +216,8 @@ PENDING_RULE_EXTENSION_CASES = (
 )
 
 # Rewrite steps of the Pulse QF_FF certificates (z3test generator, seed 40244844124).
-# Their finite-field rewrites remain pending in the contextual frontend.
+# The contextual frontend leaves their finite-field rewrites pending; the root-gated field
+# fallback (Z3.Checker.FieldFallback) certifies them.
 def finite_field(prime, assertion):
     return (f"(set-logic QF_FF)(define-sort F () (_ FiniteField {prime}))"
             f"(declare-const x F)(declare-const y F)(assert {assertion})")
@@ -265,9 +266,8 @@ FINITE_FIELD_CASES = (
      "(and (= (ff.bitsum (as ff2 F) (ff.neg y)) (ff.neg (ff.bitsum y y)))"
      " (= (ite (= x y) (ff.neg (as ff9 F)) (as ff-13 F)) (as ff-4 F)))")),
 )
-PENDING_RULE_EXTENSION_CASES += FINITE_FIELD_CASES
 
-# The remaining Pulse QF_FF certificates, whose theory lemmas also remain pending.
+# The remaining Pulse QF_FF certificates, whose theory lemmas the field fallback also replays.
 FINITE_FIELD_THEORY_LEMMA_CASES = (
     ("ff-17-case-02", finite_field(17,
      "(and (= (ff.add (ff.bitsum x (as ff19 F)) (as ff-26 F)) (ff.add (ff.mul (as ff-11 F) x) y))"
@@ -305,7 +305,6 @@ FINITE_FIELD_THEORY_LEMMA_CASES = (
      "(and (= (ff.add (ff.add (as ff-8 F) (as ff-9 F)) (ff.neg x)) (ite (= x y) (ff.neg (as ff-8 F)) x))"
      " (= (ff.add (ff.neg (as ff-7 F)) (ff.bitsum y y)) (ff.bitsum (ff.mul x x) (as ff-6 F))))")),
 )
-PENDING_RULE_EXTENSION_CASES += FINITE_FIELD_THEORY_LEMMA_CASES
 
 
 # x*y = 1 and x*(y+1) = x+2 have no common root; Z3 refutes them with a `th-lemma`.
@@ -965,20 +964,20 @@ class DirectCheckerTests(unittest.TestCase):
                 self.assertIn("semantics=sorted-datatype", interactive.stdout)
 
     def test_default_checker_uses_sorted_core_without_a_fallback(self):
+        # The only pending step is an `intro-def`; definition replay
+        # (Z3.Checker.DefinitionFallback) certifies it on both routes.
         source = ("(declare-const a (Array Int Int))(declare-const x Int)"
                   "(assert (> (select a x) 0))(assert (< (select a x) 0))")
         default = self.run_checker(source, "--diagnostics", "--stats")
         result = self.run_checker(source, "--sorted-core", "--diagnostics", "--stats")
-        self.assertEqual(result.returncode, 3, result.stdout + result.stderr)
-        self.assertRegex(result.stdout.strip(), r"^PARTIAL [1-9][0-9]*$")
+        self.assertEqual((result.returncode, result.stdout.strip()), (0, "ACCEPT"),
+                         result.stdout + result.stderr)
         self.assertIn("semantics=sorted-core", result.stderr)
-        self.assertIn("obligation\tintro-def\t", result.stderr)
         self.assertEqual((default.returncode, default.stdout), (result.returncode, result.stdout))
         self.assertIn("semantics=sorted-core", default.stderr)
-        self.assertIn("obligation\tintro-def\t", default.stderr)
         interactive = self.run_checker(source + "(check-sat)", "--interactive", "--sorted-core")
-        self.assertEqual(interactive.returncode, 3, interactive.stdout + interactive.stderr)
-        self.assertIn("; proof-check PARTIAL ", interactive.stdout)
+        self.assertEqual(interactive.returncode, 0, interactive.stdout + interactive.stderr)
+        self.assertIn("; proof-check ACCEPT", interactive.stdout)
         self.assertIn("semantics=sorted-core", interactive.stdout)
 
     def test_sorted_real_certificates_in_both_modes(self):
@@ -1091,8 +1090,10 @@ class DirectCheckerTests(unittest.TestCase):
             "(declare-datatype T ((C (field Int)) (D)))(declare-const x T)"
             "(assert (> (field x) 0))(assert (< (field x) 0))",
             "--diagnostics", "--stats")
-        self.assertEqual(result.returncode, 3, result.stdout + result.stderr)
-        self.assertRegex(result.stdout.strip(), r"^PARTIAL [1-9][0-9]*$")
+        # Pending only for its `intro-def`, which the verified definition replay
+        # certifies; the semantics stay sorted-datatype.
+        self.assertEqual((result.returncode, result.stdout.strip()), (0, "ACCEPT"),
+                         result.stdout + result.stderr)
         self.assertIn("semantics=sorted-datatype", result.stderr)
 
     def test_sorted_integer_equality_order_steps_in_both_modes(self):
@@ -1348,15 +1349,35 @@ class DirectCheckerTests(unittest.TestCase):
                     self.assert_partial(result, interactive)
                     self.assertIn("obligation\t", result.stderr)
 
-    def test_finite_field_ideal_certificates_remain_pending(self):
-        for prime in (17, 2147483647, 2305843009213693951, 170141183460469231731687303715884105727):
-            with self.subTest(prime=prime):
-                source = unit_ideal(prime)
+    def test_nnf_skolem_chain_is_certified(self):
+        # Reduced from fstar-build FStar.Bijection query 9 (see fstar/NNF_RULES.md): one
+        # nnf-neg certificate over twelve nested closed sk steps, certified only by the
+        # definition/Skolem replay fallback.
+        source = (Path(__file__).resolve().parent / "nnf" /
+                  "bijection-skolem-chain.smt2").read_text(encoding="utf-8")
+        # Cherry applies the fallback by default; the OCaml checker on --definition-replay.
+        options = self.run_checker("", "--help")
+        replay = (("--definition-replay",)
+                  if "--definition-replay" in options.stdout + options.stderr else ())
+        result = self.run_checker(source, "--interactive", "--diagnostics", *replay)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("unsat\n; proof-check ACCEPT\n", result.stdout)
+
+    def test_finite_field_proofs_are_certified_in_both_modes(self):
+        cases = (*FINITE_FIELD_CASES, *FINITE_FIELD_THEORY_LEMMA_CASES,
+                 *((f"unit-ideal-{prime}", unit_ideal(prime)) for prime in
+                   (17, 2147483647, 2305843009213693951,
+                    170141183460469231731687303715884105727)))
+        for name, source in cases:
+            with self.subTest(case=name):
                 result = self.run_checker(source, "--diagnostics")
-                self.assert_partial(result)
-                self.assertRegex(result.stderr, r"obligation\tth-lemma\t")
+                self.assertEqual((result.returncode, result.stdout.strip()), (0, "ACCEPT"),
+                                 result.stderr)
+                self.assertIn("diagnostic\tchecked\tpending=0\tfamilies=0", result.stderr)
                 interactive = self.run_checker(source + "(check-sat)", "--interactive")
-                self.assert_partial(interactive, True)
+                self.assertEqual(interactive.returncode, 0,
+                                 interactive.stdout + interactive.stderr)
+                self.assertIn("unsat\n; proof-check ACCEPT\n", interactive.stdout)
 
     def test_finite_field_inverse_witnesses_remain_unchecked(self):
         # Inverse-witness and ideal steps both stay explicit obligations in this frontend.

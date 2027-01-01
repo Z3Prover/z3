@@ -1,0 +1,14 @@
+{
+ "rule": "log tseitin and",
+ "description": "a false Real comparison forces a wide conjunction false alongside an Int comparison and a propositional atom",
+ "expect": {
+  "scripts": {
+   "negative, binary": "ACCEPT",
+   "positive, wide": "ACCEPT"
+  },
+  "verified": {
+   "negative, binary": "ACCEPT",
+   "positive, wide": "ACCEPT"
+  }
+ }
+}
