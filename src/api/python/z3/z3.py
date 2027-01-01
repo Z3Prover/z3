@@ -1284,7 +1284,7 @@ def _to_expr_ref(a, ctx):
     return ExprRef(a, ctx)
 
 
-def _coerce_expr_merge(s, a):
+def _coerce_expr_merge(s, a, ctx=None):
     if is_expr(a):
         s1 = a.sort()
         if s is None:
@@ -1295,12 +1295,15 @@ def _coerce_expr_merge(s, a):
             return s1
         elif s1.subsort(s):
             return s
+        elif isinstance(s1, FPSortRef) and isinstance(s, ArithSortRef) and s.is_real():
+            # Python floats merged before a floating-point expression are cast to it.
+            return s1
         else:
             if z3_debug():
                 _z3_assert(s1.ctx == s.ctx, "context mismatch")
                 _z3_assert(False, "sort mismatch")        
-    elif isinstance(a, float) and isinstance(s, ArithSortRef) and s.is_int():
-        return RealSort(s.ctx)
+    elif isinstance(a, float) and (s is None or isinstance(s, ArithSortRef)):
+        return RealSort(s.ctx if s is not None else ctx)
     else:
         return s
 
@@ -1367,9 +1370,7 @@ def _coerce_expr_list(alist, ctx=None):
     else:
         ctx = ctx if ctx is not None else _ctx_from_ast_arg_list(alist)
         alist = [ComplexVal(a, ctx=ctx) if isinstance(a, complex) else a for a in alist]
-    # Merge expression sorts before Python values, so a float can promote an Int sort.
-    merge_order = [a for a in alist if is_expr(a)] + [a for a in alist if not is_expr(a)]
-    s = _reduce(_coerce_expr_merge, merge_order, None)
+    s = _reduce(lambda s, a: _coerce_expr_merge(s, a, ctx), alist, None)
     return [s.cast(a) for a in alist]
 
 
@@ -1551,6 +1552,8 @@ def Distinct(*args):
     And(Not(x == y), Not(x == z), Not(y == z))
     >>> Distinct(x, 0.5)
     ToReal(x) != 1/2
+    >>> Distinct(0.5, FP('f', Float32()))
+    1*(2**-1) != f
     """
     args = _get_args(args)
     ctx = _ctx_from_ast_arg_list(args)
