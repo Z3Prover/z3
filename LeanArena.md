@@ -26,8 +26,8 @@ repository. This report has one row per proof rule and checks it on two routes:
   logs and selected legacy proof cut-outs into its certificate. On the legacy
   route it checks propositional `asserted` steps in the `atom over Bool` and
   `or` classes, and propositional `unit-resolution` steps with one or two
-  units and a nonempty conclusion. The resolution steps, including the
-  closing refutation, are checked by RUP.
+  units, whether they conclude a nonempty clause or `false`. The resolution
+  steps, including the closing refutation, are checked by RUP.
 
 ## How a rule is tested
 
@@ -133,7 +133,7 @@ parallel campaign, run by id it checks only that test's input.
 
 <!-- lean-rules:start -->
 
-Measured 2026-12-31 15:14 UTC on revision `de3738232` with Z3 5.5.0 and Lean 4.34.0.
+Measured 2027-01-01 03:21 UTC on revision `74ee3fb17` with Z3 5.5.0 and Lean 4.34.0.
 
 [![Z3 proof rules checked in Lean](doc/lean-arena/progress.svg)](https://z3prover.github.io/coz3/lean-arena.html)
 
@@ -143,17 +143,17 @@ Each rule's unit tests are directories of their own, `lean/python/data/arena/rul
 
 | Status | Scripts | Verified checker |
 |---|---:|---:|
-| ACCEPT | 27 | 21 |
-| PARTIAL | 12 | 1 |
-| FAIL | 1 | 0 |
-| UNSUPPORTED | 17 | 4 |
+| ACCEPT | 27 | 19 |
+| PARTIAL | 12 | 3 |
+| FAIL | 2 | 0 |
+| UNSUPPORTED | 16 | 4 |
 | NO CASE | 21 | 10 |
 | UNSOUND | 0 | 0 |
 | not applicable | 0 | 42 |
 
 Status: **ACCEPT**: every unit test of the rule checks and every mutant is rejected. **PARTIAL**: some unit tests check. **FAIL**: the route rejects them. **UNSUPPORTED**: the route does not handle the formulas or the rule yet (for example quantifiers, or bit-vectors and constant arrays in the verified checker). **NO CASE**: no test makes Z3 use the rule yet, a gap of the catalog. **UNSOUND**: a mutant was accepted. The verified checker reads clause logs and selected legacy proof steps. Verified statuses count only the instances sent to that route.
 
-Coverage of the catalog: 57 of 78 inference rules have a unit test (317 tests: 281 aimed at their rule, 36 with an input shared by several rules); the scripts accept 27 of the rules, the verified checker 21 of the 36 applicable rules.
+Coverage of the catalog: 57 of 78 inference rules have a unit test (372 tests: 336 aimed at their rule, 36 with an input shared by several rules); the scripts accept 27 of the rules, the verified checker 19 of the 36 applicable rules.
 
 Rules without a unit test (add one to `lean/python/data/arena/rules/SLUG/TEST/`): `goal` (`goal`), `iff-true` (`iff-true`), `iff-false` (`iff-false`), `distributivity` (`distributivity`), `intro-def` (`intro-def`), `apply-def` (`apply-def`), `hyper-res` (`hyper-res`), `rewrite*` (`rewrite-star`), `iff~` (`iff-oeq`), `pull-quant` (`pull-quant`), `push-quant` (`push-quant`), `log tseitin =>` (`log-tseitin-implies`), `log tseitin xor` (`log-tseitin-xor`), `log alldiff` (`log-alldiff`), `log bit2ne` (`log-bit2ne`), `log ne2bit` (`log-ne2bit`), `log bv2int` (`log-bv2int`), `log ff-pac` (`log-ff-pac`), `log smt` (`log-smt`), `log res` (`log-res`), `log cnf` (`log-cnf`).
 
@@ -201,7 +201,7 @@ Unit tests that do not meet their `test.json`: none.
 | Rule | What it proves | Classes accepted | Scripts | Verified checker | Unit tests, scripts | Unit tests, verified | Tests |
 |---|---|---:|---|---|---|---|---|
 | `mp` | from p and p = q (or p => q), q | 4/6 | PARTIAL | N/A | 5/8 (mutants rejected 5/5) | - | bool-implication, elim-unused-forall, predicate-product, quantified-conjunction, scaled-equality, shifted-equality |
-| `unit-resolution` | resolves a clause with unit literals | 4/5 | PARTIAL | ACCEPT | 9/10 (mutants rejected 9/9) | 4/4 (mutants rejected 4/4) | bool-iff, clause-chain, int-equality, mixed-polarity-propagation, quantified-instances, ternary-clause |
+| `unit-resolution` | resolves a clause with unit literals | 4/5 | PARTIAL | ACCEPT | 10/11 (mutants rejected 10/10) | 8/8 (mutants rejected 8/8) | bool-iff, clause-chain, implication-to-unit, int-equality, mixed-polarity-propagation, quantified-instances, ternary-clause |
 | `and-elim` | a conjunct of a proved conjunction | 0/2 | PARTIAL | N/A | 2/4 (mutants rejected 0/0) | - | forall-conjunct, int-conjunct |
 | `not-or-elim` | a negated disjunct of a denied disjunction | 1/1 | ACCEPT | N/A | 1/1 (mutants rejected 1/1) | - | bool-disjunct |
 | `def-axiom` | a Tseitin clause of a Boolean connective | 7/7 | ACCEPT | N/A | 8/8 (mutants rejected 8/8) | - | bool-iff, bool-ite, bool-xor, distinct-triple, ite-term-argument, or-of-and |
@@ -225,9 +225,9 @@ Unit tests that do not meet their `test.json`: none.
 | `mp` | via symm | ACCEPT | N/A | 1 | scaled-equality |
 | `mp` | via trans | ACCEPT | N/A | 1 | shifted-equality |
 | `unit-resolution` | 1 unit, to a clause | ACCEPT | ACCEPT | 2 | bool-iff, mixed-polarity-propagation |
-| `unit-resolution` | 1 unit, to false | ACCEPT | N/A | 1 | int-equality |
+| `unit-resolution` | 1 unit, to false | ACCEPT | ACCEPT | 2 | implication-to-unit, int-equality |
 | `unit-resolution` | 2 units, to a clause | ACCEPT | ACCEPT | 2 | clause-chain, mixed-polarity-propagation |
-| `unit-resolution` | 2 units, to false | ACCEPT | N/A | 3 | bool-iff, clause-chain, mixed-polarity-propagation |
+| `unit-resolution` | 2 units, to false | ACCEPT | ACCEPT | 3 | bool-iff, clause-chain, mixed-polarity-propagation |
 | `unit-resolution` | 3 units, to false | PARTIAL | N/A | 2 | quantified-instances, ternary-clause |
 | `and-elim` | atom over Int | PARTIAL | N/A | 3 | forall-conjunct, int-conjunct |
 | `and-elim` | forall | UNSUPPORTED | N/A | 1 | forall-conjunct |
@@ -367,7 +367,7 @@ Unit tests that do not meet their `test.json`: none.
 | `iff~` | an equivalence is an equisatisfiability | - | NO CASE | N/A | - | - | - |
 | `quant-intro` | rewrites under a binder | 0/2 | UNSUPPORTED | N/A | 0/3 (mutants rejected 0/0) | - | exists-double-negation, forall-instance |
 | `proof-bind` | a proof abstracted over bound variables | 0/1 | UNSUPPORTED | N/A | 0/20 (mutants rejected 0/0) | - | exists-transitive-rewrite, forall-arithmetic-congruence, forall-array-binder, forall-boolean-ite-rewrite, forall-dependent-skolem-disjunct, forall-implication-rewrite, forall-instance, forall-mixed-sort-pattern, forall-nested-trigger, lambda-body-congruence, negative-exists-disjunction |
-| `quant-inst` | instantiates a universal formula | 0/2 | UNSUPPORTED | N/A | 0/2 (mutants rejected 0/0) | - | forall-instance, forall-two-variables |
+| `quant-inst` | if a formula holds for every x, it holds for one chosen value of x | 0/2 | UNSUPPORTED | N/A | 0/2 (mutants rejected 0/0) | - | forall-instance, forall-two-variables |
 | `pull-quant` | pulls a quantifier out of a connective | - | NO CASE | N/A | - | - | - |
 | `push-quant` | pushes a quantifier into a conjunction | - | NO CASE | N/A | - | - | - |
 | `elim-unused` | drops unused bound variables | 0/5 | UNSUPPORTED | N/A | 0/11 (mutants rejected 0/0) | - | bool-body, bool-body-two-variables, der-drops-all-binders, der-retains-live-binder, exists-body-rewrites-to-false, exists-der-boolean-guard, exists-under-bool-argument, exists-vacuous-bool, forall-drop-outer-binder, forall-pull-then-drop-middle, negated-exists-drop-inner-binder |
@@ -420,12 +420,12 @@ Unit tests that do not meet their `test.json`: none.
 |---|---|---:|---|---|---|---|---|
 | `log assume` | an input clause, implied by an assertion | 11/11 | ACCEPT | ACCEPT | 36/36 (mutants rejected 36/36) | 36/36 (mutants rejected 36/36) | application-unit-resolved-disjunct, argument-spelled-two-ways, bool-or, double-negated-ite-branch, int-application, int-or, negated-ite-argument, or-of-and, read-at-unwritten-index, read-at-written-index, real-application, real-or, respelled-argument, respelled-real-argument, unit-resolved-disjunct |
 | `log rup` | a clause that follows by unit propagation from earlier clauses | 5/5 | ACCEPT | ACCEPT | 12/12 (mutants rejected 12/12) | 12/12 (mutants rejected 12/12) | application-cases, bool-cases, int-cases, int-cube, real-cases |
-| `log tseitin and` | a Tseitin clause of a conjunction | 2/2 | ACCEPT | ACCEPT | 3/3 (mutants rejected 0/0) | 3/3 (mutants rejected 0/0) | under-predicate |
+| `log tseitin and` | a Tseitin clause of a conjunction | 3/3 | ACCEPT | ACCEPT | 31/31 (mutants rejected 0/0) | 31/31 (mutants rejected 0/0) | boolean-ite-branch, disjunctive-child, iff-operand, mixed-sort-operands, negated-gate, negative-child, paired-congruence, term-ite-condition, three-way-reverse, under-predicate |
 | `log tseitin or` | a Tseitin clause of a disjunction | 2/2 | ACCEPT | ACCEPT | 3/3 (mutants rejected 0/0) | 3/3 (mutants rejected 0/0) | under-predicate |
 | `log tseitin not` | a Tseitin clause of a negation used as a term | 2/2 | ACCEPT | ACCEPT | 2/2 (mutants rejected 2/2) | 2/2 (mutants rejected 2/2) | under-predicate |
 | `log tseitin =>` | a Tseitin clause of an implication | - | NO CASE | NO CASE | - | - | - |
 | `log tseitin xor` | a Tseitin clause of an exclusive or | - | NO CASE | NO CASE | - | - | - |
-| `log tseitin iff` | a Tseitin clause of an equivalence (= over Bool) | 2/2 | ACCEPT | ACCEPT | 4/4 (mutants rejected 0/0) | 4/4 (mutants rejected 0/0) | under-disjunction |
+| `log tseitin iff` | a Tseitin clause of an equivalence (= over Bool) | 2/2 | ACCEPT | PARTIAL | 40/40 (mutants rejected 0/0) | 36/40 (mutants rejected 0/0) | boolean-ite-else, chained-equality, conjunct, implication-antecedent, negated-equivalence, nested-equivalence, predicate-operand, term-ite-condition, under-disjunction, unequal-predicate-argument |
 | `log tseitin ite` | a Tseitin clause of a Boolean if-then-else | 2/2 | ACCEPT | ACCEPT | 4/4 (mutants rejected 0/0) | 4/4 (mutants rejected 0/0) | under-predicate |
 | `log tseitin ite-term` | a Tseitin clause of a term if-then-else: (= (ite c a b) t) | 1/1 | ACCEPT | ACCEPT | 2/2 (mutants rejected 0/0) | 2/2 (mutants rejected 0/0) | ite-equals-constant |
 | `log farkas` | a linear arithmetic lemma with Farkas coefficients | 9/9 | ACCEPT | ACCEPT | 16/16 (mutants rejected 16/16) | 16/16 (mutants rejected 16/16) | int-bound-split, int-division, int-equal-opposite-bounds, int-excluded-bound, int-pairwise-sum, int-uf-bound-split, real-bound-split, real-equal-opposite-bounds, real-excluded-bound, real-uf-bound-split |
@@ -440,21 +440,21 @@ Unit tests that do not meet their `test.json`: none.
 | `log alldiff` | a lemma of distinct: two of its arguments are equal | - | NO CASE | NO CASE | - | - | - |
 | `log array` | an array axiom: read over write, extensionality | 1/4 | PARTIAL | ACCEPT | 5/9 (mutants rejected 9/9) | 9/9 (mutants rejected 9/9) | extensionality-after-write, extensionality-over-a-sort, select-at-either-index, select-of-stored-array |
 | `log datatype` | a datatype axiom: constructors, accessors, acyclicity | 0/2 | UNSUPPORTED | UNSUPPORTED | 0/5 (mutants rejected 0/0) | 0/5 (mutants rejected 0/0) | cyclic-list, tester-and-constructor |
-| `log inst` | an instance of a universal formula | 0/1 | UNSUPPORTED | UNSUPPORTED | 0/1 (mutants rejected 0/0) | 0/1 (mutants rejected 0/0) | one-instance |
-| `log bv` | a bit-vector lemma without a named hint | 0/1 | UNSUPPORTED | ACCEPT | 0/2 (mutants rejected 2/2) | 2/2 (mutants rejected 2/2) | one-bit-slices |
+| `log inst` | an instance of a universal formula | 0/2 | FAIL | UNSUPPORTED | 0/11 (mutants rejected 2/2) | 0/11 (mutants rejected 2/2) | array-binding, boolean-witness, equality-trigger, mbqi-false-instance, mbqi-then-ematch, mixed-binders, negative-exists, nested-uf-equality, one-instance, real-bound |
+| `log bv` | a bit-vector lemma without a named hint | 0/4 | UNSUPPORTED | PARTIAL | 0/21 (mutants rejected 20/20) | 2/21 (mutants rejected 20/20) | addition-carry-output, complement-bit-alias, int-to-bv-parity, one-bit-slices, signed-order, three-summand-parity, unsigned-multiply-overflow, unsigned-order, unsigned-remainder-bound, unsigned-vector-to-int |
 | `log bit2eq` | equal bits give equal bit-vectors | 0/1 | UNSUPPORTED | PARTIAL | 0/22 (mutants rejected 0/0) | 4/22 (mutants rejected 0/0) | addition-carry-bit, bitwise-equal-pair, complement-polarity, concat-shared-literals, direct-disequality, disjunctive-output-bits, fixed-and-slice-premises, multi-bit-slice-premises, sign-extension-repeated-literals, symbolic-shift-output-bits, xor-output-bits |
 | `log bit2ne` | a differing bit gives different bit-vectors | - | NO CASE | NO CASE | - | - | - |
-| `log eq2bit` | equal bit-vectors have equal bits | 0/1 | UNSUPPORTED | UNSUPPORTED | 0/2 (mutants rejected 0/0) | 0/2 (mutants rejected 0/0) | overlapping-slices |
+| `log eq2bit` | equal bit-vectors have equal bits | 0/2 | UNSUPPORTED | UNSUPPORTED | 0/16 (mutants rejected 0/0) | 0/16 (mutants rejected 0/0) | and-output-bit, complemented-operand, increment-carry, negated-summand, or-output-bit, overlapping-slices, read-over-write, repeated-sign-bit, shifted-bit-index, xor-output-bit |
 | `log ne2bit` | different bit-vectors differ in a bit | - | NO CASE | NO CASE | - | - | - |
 | `log bv2int` | the integer value of a bit-vector | - | NO CASE | NO CASE | - | - | - |
-| `log fpa` | a floating-point lemma | 0/1 | UNSUPPORTED | UNSUPPORTED | 0/2 (mutants rejected 0/0) | 0/2 (mutants rejected 0/0) | symmetric-eq |
+| `log fpa` | a floating-point lemma | 0/3 | UNSUPPORTED | UNSUPPORTED | 0/27 (mutants rejected 1/1) | 0/27 (mutants rejected 1/1) | core-equality-non-nan, from-ieee-bits, infinity-numeral, predicate-under-application, rounding-mode-range, symmetric-eq, to-ieee-bits, to-real-zero, to-signed-bv-negative, to-unsigned-bv-zero |
 | `log ff-pac` | a finite-field lemma | - | NO CASE | NO CASE | - | - | - |
 | `log smt` | a lemma justified by Z3's smt core | - | NO CASE | NO CASE | - | - | - |
 | `log res` | a resolution step | - | NO CASE | NO CASE | - | - | - |
 | `log cnf` | a clause of the input's CNF conversion | - | NO CASE | NO CASE | - | - | - |
 
 <details>
-<summary>65 classes of steps in Clause log (sat.smt)</summary>
+<summary>73 classes of steps in Clause log (sat.smt)</summary>
 
 | Rule | Class | Scripts | Verified checker | Steps | Tests |
 |---|---|---|---|---:|---|
@@ -474,14 +474,15 @@ Unit tests that do not meet their `test.json`: none.
 | `log rup` | Int, unit | ACCEPT | ACCEPT | 4 | int-cases, int-cube |
 | `log rup` | Int, unit, with applications | ACCEPT | ACCEPT | 2 | application-cases |
 | `log rup` | Real, unit | ACCEPT | ACCEPT | 2 | real-cases |
-| `log tseitin and` | negative, binary | ACCEPT | ACCEPT | 2 | under-predicate |
-| `log tseitin and` | positive, ternary | ACCEPT | ACCEPT | 1 | under-predicate |
+| `log tseitin and` | negative, binary | ACCEPT | ACCEPT | 20 | boolean-ite-branch, disjunctive-child, iff-operand, mixed-sort-operands, negated-gate, negative-child, paired-congruence, term-ite-condition, three-way-reverse, under-predicate |
+| `log tseitin and` | positive, ternary | ACCEPT | ACCEPT | 9 | boolean-ite-branch, disjunctive-child, iff-operand, negated-gate, negative-child, paired-congruence, term-ite-condition, under-predicate |
+| `log tseitin and` | positive, wide | ACCEPT | ACCEPT | 2 | mixed-sort-operands, three-way-reverse |
 | `log tseitin or` | negative, ternary | ACCEPT | ACCEPT | 1 | under-predicate |
 | `log tseitin or` | positive, binary | ACCEPT | ACCEPT | 2 | under-predicate |
 | `log tseitin not` | negative, binary | ACCEPT | ACCEPT | 1 | under-predicate |
 | `log tseitin not` | positive, binary | ACCEPT | ACCEPT | 1 | under-predicate |
-| `log tseitin iff` | negative, ternary | ACCEPT | ACCEPT | 2 | under-disjunction |
-| `log tseitin iff` | positive, ternary | ACCEPT | ACCEPT | 2 | under-disjunction |
+| `log tseitin iff` | negative, ternary | ACCEPT | PARTIAL | 20 | boolean-ite-else, chained-equality, conjunct, implication-antecedent, negated-equivalence, nested-equivalence, predicate-operand, term-ite-condition, under-disjunction, unequal-predicate-argument |
+| `log tseitin iff` | positive, ternary | ACCEPT | PARTIAL | 20 | boolean-ite-else, chained-equality, conjunct, implication-antecedent, negated-equivalence, nested-equivalence, predicate-operand, term-ite-condition, under-disjunction, unequal-predicate-argument |
 | `log tseitin ite` | negative, ternary | ACCEPT | ACCEPT | 2 | under-predicate |
 | `log tseitin ite` | positive, ternary | ACCEPT | ACCEPT | 2 | under-predicate |
 | `log tseitin ite-term` | positive, binary | ACCEPT | ACCEPT | 2 | ite-equals-constant |
@@ -518,16 +519,23 @@ Unit tests that do not meet their `test.json`: none.
 | `log array` | Int, unit | ACCEPT | ACCEPT | 3 | extensionality-after-write, select-at-either-index, select-of-stored-array |
 | `log datatype` | Bool, binary | UNSUPPORTED | UNSUPPORTED | 1 | tester-and-constructor |
 | `log datatype` | Bool, unit | UNSUPPORTED | UNSUPPORTED | 4 | cyclic-list, tester-and-constructor |
-| `log inst` | Bool, wide | UNSUPPORTED | UNSUPPORTED | 1 | one-instance |
-| `log bv` | Bool, ternary | UNSUPPORTED | ACCEPT | 2 | one-bit-slices |
+| `log inst` | Bool, unit, with applications | FAIL | UNSUPPORTED | 2 | equality-trigger, mbqi-then-ematch |
+| `log inst` | Bool, wide | UNSUPPORTED | UNSUPPORTED | 9 | array-binding, boolean-witness, mbqi-false-instance, mbqi-then-ematch, mixed-binders, negative-exists, nested-uf-equality, one-instance, real-bound |
+| `log bv` | Bool, binary | UNSUPPORTED | UNSUPPORTED | 12 | addition-carry-output, complement-bit-alias, signed-order, unsigned-multiply-overflow, unsigned-order, unsigned-remainder-bound |
+| `log bv` | Bool, ternary | UNSUPPORTED | PARTIAL | 4 | addition-carry-output, one-bit-slices |
+| `log bv` | Bool, unit | UNSUPPORTED | UNSUPPORTED | 3 | three-summand-parity, unsigned-remainder-bound, unsigned-vector-to-int |
+| `log bv` | Int, unit | UNSUPPORTED | UNSUPPORTED | 2 | int-to-bv-parity |
 | `log bit2eq` | Bool, wide | UNSUPPORTED | PARTIAL | 22 | addition-carry-bit, bitwise-equal-pair, complement-polarity, concat-shared-literals, direct-disequality, disjunctive-output-bits, fixed-and-slice-premises, multi-bit-slice-premises, sign-extension-repeated-literals, symbolic-shift-output-bits, xor-output-bits |
-| `log eq2bit` | Bool, ternary | UNSUPPORTED | UNSUPPORTED | 2 | overlapping-slices |
-| `log fpa` | Bool, unit | UNSUPPORTED | UNSUPPORTED | 2 | symmetric-eq |
+| `log eq2bit` | Bool, ternary | UNSUPPORTED | UNSUPPORTED | 15 | and-output-bit, complemented-operand, increment-carry, negated-summand, or-output-bit, overlapping-slices, repeated-sign-bit, shifted-bit-index, xor-output-bit |
+| `log eq2bit` | Int, ternary | UNSUPPORTED | UNSUPPORTED | 1 | read-over-write |
+| `log fpa` | Bool, binary | UNSUPPORTED | UNSUPPORTED | 2 | predicate-under-application |
+| `log fpa` | Bool, unit | UNSUPPORTED | UNSUPPORTED | 20 | core-equality-non-nan, from-ieee-bits, infinity-numeral, predicate-under-application, rounding-mode-range, symmetric-eq, to-ieee-bits, to-real-zero, to-signed-bv-negative, to-unsigned-bv-zero |
+| `log fpa` | Bool, unit, with applications | UNSUPPORTED | UNSUPPORTED | 5 | to-ieee-bits, to-real-zero, to-signed-bv-negative, to-unsigned-bv-zero |
 
 </details>
 
 <details>
-<summary>317 unit tests</summary>
+<summary>372 unit tests</summary>
 
 One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of the rule's steps in the test's input that reach ACCEPT, of those observed. `test.json`: the classes it expects, and whether the test meets them.
 
@@ -579,10 +587,11 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 | `mp/quantified-conjunction` | `mp` | a quantified body (and (f x) true) is simplified under the binder | aimed | 0/1 | - | meets |
 | `mp/scaled-equality` | `mp` | the equality (= (* 2 x) (* 2 y)) is oriented by symmetry before use | aimed | 2/2 | - | 2 classes, meets |
 | `mp/shifted-equality` | `mp` | the equation (= (+ x 1) 2) is simplified through a transitivity chain | shared with 1 | 1/1 | - | 1 classes, meets |
-| `unit-resolution/bool-iff` | `unit-resolution` | a Boolean equivalence asserted with one side true and the other false | shared with 2 | 2/2 | 1/1 | 3 classes, meets |
-| `unit-resolution/clause-chain` | `unit-resolution` | a ternary clause and a binary clause resolved with unit literals | aimed | 2/2 | 1/1 | 3 classes, meets |
+| `unit-resolution/bool-iff` | `unit-resolution` | a Boolean equivalence asserted with one side true and the other false | shared with 2 | 2/2 | 2/2 | 4 classes, meets |
+| `unit-resolution/clause-chain` | `unit-resolution` | a ternary clause and a binary clause resolved with unit literals | aimed | 2/2 | 2/2 | 4 classes, meets |
+| `unit-resolution/implication-to-unit` | `unit-resolution` | an implication simplified to a positive unit refutes its asserted negation | aimed | 1/1 | 1/1 | 2 classes, meets |
 | `unit-resolution/int-equality` | `unit-resolution` | an equality and its negation over Int | shared with 1 | 1/1 | - | 1 classes, meets |
-| `unit-resolution/mixed-polarity-propagation` | `unit-resolution` | a shared negative unit yields not p from a binary clause and, with a positive unit, not q from a ternary clause | aimed | 3/3 | 2/2 | 5 classes, meets |
+| `unit-resolution/mixed-polarity-propagation` | `unit-resolution` | a shared negative unit yields not p from a binary clause and, with a positive unit, not q from a ternary clause | aimed | 3/3 | 3/3 | 6 classes, meets |
 | `unit-resolution/quantified-instances` | `unit-resolution` | unit resolution over instances of a two-variable universal formula | aimed | 0/1 | - | meets |
 | `unit-resolution/ternary-clause` | `unit-resolution` | a ternary clause with all three literals false | aimed | 1/1 | - | 1 classes, meets |
 | `and-elim/forall-conjunct` | `and-elim` | a conjunction of a universal and a negated instance of it | aimed | 0/2 | - | meets |
@@ -770,10 +779,28 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 | `log-rup/int-cases` | `log rup` | all four sign combinations of two Int equalities are excluded | aimed | 1/1 | 1/1 | 2 classes, meets |
 | `log-rup/int-cube` | `log rup` | all eight sign combinations of three Int equalities are excluded, so binary clauses are learned | aimed | 2/2 | 2/2 | 4 classes, meets |
 | `log-rup/real-cases` | `log rup` | all four sign combinations of two Real equalities are excluded | aimed | 1/1 | 1/1 | 2 classes, meets |
+| `log-tseitin-and/boolean-ite-branch` | `log tseitin and` | a false operand forces the gate false in a selected Boolean ite branch | aimed | 2/2 | 2/2 | 4 classes, meets |
+| `log-tseitin-and/disjunctive-child` | `log tseitin and` | the forward and reverse clauses refer to a nested disjunction gate as an operand | aimed | 2/2 | 2/2 | 4 classes, meets |
+| `log-tseitin-and/iff-operand` | `log tseitin and` | a top-level Boolean equality internalizes its conjunction operand as a gate | aimed | 2/2 | 2/2 | 4 classes, meets |
+| `log-tseitin-and/mixed-sort-operands` | `log tseitin and` | a false Real comparison forces a wide conjunction false alongside an Int comparison and a propositional atom | aimed | 2/2 | 2/2 | 4 classes, meets |
+| `log-tseitin-and/negated-gate` | `log tseitin and` | a Boolean argument uses the negative polarity of a conjunction gate | aimed | 2/2 | 2/2 | 4 classes, meets |
+| `log-tseitin-and/negative-child` | `log tseitin and` | the forward clause for the second operand retains a negative child literal | aimed | 2/2 | 2/2 | 4 classes, meets |
+| `log-tseitin-and/paired-congruence` | `log tseitin and` | two binary conjunction gates with a shared false operand make separate applications congruent | aimed | 2/2 | 2/2 | 4 classes, meets |
+| `log-tseitin-and/term-ite-condition` | `log tseitin and` | the conjunction gate controls the branch of an integer-valued ite | aimed | 2/2 | 2/2 | 4 classes, meets |
+| `log-tseitin-and/three-way-reverse` | `log tseitin and` | three true operands force the gate using the four-literal reverse clause | aimed | 2/2 | 2/2 | 4 classes, meets |
 | `log-tseitin-and/under-predicate` | `log tseitin and` | the conjunction is an argument of P, so it is a term with its own Tseitin clauses | aimed | 2/2 | 2/2 | 4 classes, meets |
 | `log-tseitin-or/under-predicate` | `log tseitin or` | the disjunction is an argument of P, so it is a term with its own Tseitin clauses | aimed | 2/2 | 2/2 | 4 classes, meets |
 | `log-tseitin-not/under-predicate` | `log tseitin not` | the negation is an argument of P, so it is a term with its own Tseitin clauses | aimed | 2/2 | 2/2 | 4 classes, meets |
+| `log-tseitin-iff/boolean-ite-else` | `log tseitin iff` | two true operands force the equivalence in the selected else branch of a Boolean ite | aimed | 2/2 | 2/2 | 4 classes, meets |
+| `log-tseitin-iff/chained-equality` | `log tseitin iff` | a root Boolean equality constrains a non-root equivalence gate | aimed | 2/2 | 2/2 | 4 classes, meets |
+| `log-tseitin-iff/conjunct` | `log tseitin iff` | an equivalence gate supplies a true operand of a nested conjunction | aimed | 2/2 | 2/2 | 4 classes, meets |
+| `log-tseitin-iff/implication-antecedent` | `log tseitin iff` | two false operands make the equivalence true, falsifying its negation in a root disjunction | aimed | 2/2 | 2/2 | 4 classes, meets |
+| `log-tseitin-iff/negated-equivalence` | `log tseitin iff` | a predicate argument takes the negated gate with false and true operands | aimed | 2/2 | 2/2 | 4 classes, meets |
+| `log-tseitin-iff/nested-equivalence` | `log tseitin iff` | one equivalence gate serves as an operand of another equivalence | aimed | 2/2 | 2/2 | 4 classes, meets |
+| `log-tseitin-iff/predicate-operand` | `log tseitin iff` | the gate compares a predicate application over Int with a propositional operand | aimed | 2/2 | 0/2 | 2 classes, meets |
+| `log-tseitin-iff/term-ite-condition` | `log tseitin iff` | the false equivalence gate controls a non-Boolean ite and rules out its then value | aimed | 2/2 | 2/2 | 4 classes, meets |
 | `log-tseitin-iff/under-disjunction` | `log tseitin iff` | an equivalence of two arithmetic atoms under a disjunction | aimed | 2/2 | 2/2 | 4 classes, meets |
+| `log-tseitin-iff/unequal-predicate-argument` | `log tseitin iff` | true and false operands force a first-class equivalence argument false | aimed | 2/2 | 2/2 | 4 classes, meets |
 | `log-tseitin-ite/under-predicate` | `log tseitin ite` | the Boolean if-then-else is an argument of P | aimed | 2/2 | 2/2 | 4 classes, meets |
 | `log-tseitin-ite-term/ite-equals-constant` | `log tseitin ite-term` | an Int if-then-else equals 5 while neither branch does | aimed | 1/1 | 1/1 | 2 classes, meets |
 | `log-farkas/int-bound-split` | `log farkas` | a case split on opposite Int bounds of x | aimed | 2/2 | 2/2 | 4 classes, meets |
@@ -835,8 +862,26 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 | `log-array/select-of-stored-array` | `log array` | reading back the index just written by a store gives another value | aimed | 1/1 | 1/1 | 2 classes, meets |
 | `log-datatype/cyclic-list` | `log datatype` | a list is not its own tail (acyclicity) | aimed | 0/1 | 0/1 | meets |
 | `log-datatype/tester-and-constructor` | `log datatype` | a cons is not nil | aimed | 0/2 | 0/2 | meets |
+| `log-inst/array-binding` | `log inst` | an array binding is substituted beneath store in the instantiated predicate argument | aimed | 0/1 | 0/1 | meets |
+| `log-inst/boolean-witness` | `log inst` | a two-term E-matching pattern supplies one binding from each trigger | aimed | 0/1 | 0/1 | meets |
+| `log-inst/equality-trigger` | `log inst` | the trigger occurs in a ground equality and the conflict uses an equivalent predicate argument | aimed | 0/1 | 0/1 | meets |
+| `log-inst/mbqi-false-instance` | `log inst` | MBQI binds the bound itself and the substituted arithmetic body simplifies to false | aimed | 0/1 | 0/1 | meets |
+| `log-inst/mbqi-then-ematch` | `log inst` | a positive-value MBQI instance creates a ground application reused by a generation-one E-match for the nonpositive bound | aimed | 0/2 | 0/2 | meets |
+| `log-inst/mixed-binders` | `log inst` | an inferred trigger supplies two bindings of different sorts in binder order | aimed | 0/1 | 0/1 | meets |
+| `log-inst/negative-exists` | `log inst` | a negated existential becomes a universal with a negative predicate body | aimed | 0/1 | 0/1 | meets |
+| `log-inst/nested-uf-equality` | `log inst` | a nested function trigger instantiates an equality over an uninterpreted sort | aimed | 0/1 | 0/1 | meets |
 | `log-inst/one-instance` | `log inst` | the instance P(3) of a universal formula | aimed | 0/1 | 0/1 | meets |
+| `log-inst/real-bound` | `log inst` | E-matching binds a Real term and instantiates a negated arithmetic bound | aimed | 0/1 | 0/1 | meets |
+| `log-bv/addition-carry-output` | `log bv` | the high sum-bit alias contains a carry forced by the low two bits | aimed | 0/2 | 0/2 | meets |
+| `log-bv/complement-bit-alias` | `log bv` | bit2bool of a complemented vector aliases the negated bit already installed by bit blasting | aimed | 0/1 | 0/1 | meets |
+| `log-bv/int-to-bv-parity` | `log bv` | a parity contradiction triggers the integer-to-vector bridge; the sampled units give its weighted sum and modular reduction, not its per-bit definitions | aimed | 0/1 | 0/1 | meets |
 | `log-bv/one-bit-slices` | `log bv` | equal 1-bit slices of two 1-bit vectors that an uninterpreted function separates | aimed | 0/1 | 1/1 | 1 classes, meets |
+| `log-bv/signed-order` | `log bv` | signed comparator definitions relate the sign bits to a reversed strict bound | aimed | 0/1 | 0/1 | meets |
+| `log-bv/three-summand-parity` | `log bv` | an explicit low bit of a three-summand addition is linked to the nested parity circuit | aimed | 0/1 | 0/1 | meets |
+| `log-bv/unsigned-multiply-overflow` | `log bv` | the primitive unsigned multiply no-overflow predicate is defined by its bit circuit | aimed | 0/1 | 0/1 | meets |
+| `log-bv/unsigned-order` | `log bv` | unsigned comparator definitions for a non-strict bound and a reversed strict bound | aimed | 0/1 | 0/1 | meets |
+| `log-bv/unsigned-remainder-bound` | `log bv` | the unsigned remainder magnitude axiom rules out reaching a nonzero symbolic divisor | aimed | 0/2 | 0/2 | meets |
+| `log-bv/unsigned-vector-to-int` | `log bv` | the unsigned vector-to-integer axiom sums the three weighted input bits | aimed | 0/1 | 0/1 | meets |
 | `log-bit2eq/addition-carry-bit` | `log bit2eq` | Fixed sum equality cites a high-bit gate that depends on a carry from the low bit. | aimed | 0/1 | 0/1 | meets |
 | `log-bit2eq/bitwise-equal-pair` | `log bit2eq` | two 2-bit vectors agree bit by bit but an uninterpreted function separates them | aimed | 0/1 | 1/1 | 1 classes, meets |
 | `log-bit2eq/complement-polarity` | `log bit2eq` | Negated literals from bvnot match the opposite underlying bit assignments on the other vector. | aimed | 0/1 | 0/1 | meets |
@@ -848,8 +893,26 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 | `log-bit2eq/sign-extension-repeated-literals` | `log bit2eq` | The sign-extension equality hint repeats the distinct sign-bit pair for two positions. | aimed | 0/1 | 0/1 | meets |
 | `log-bit2eq/symbolic-shift-output-bits` | `log bit2eq` | A shared symbolic shift amount yields nested AND and ITE gates in the output-bit equality explanation. | aimed | 0/1 | 0/1 | meets |
 | `log-bit2eq/xor-output-bits` | `log bit2eq` | The equality hint cites Boolean equivalence gates with the polarity of bvxor outputs. | aimed | 0/1 | 0/1 | meets |
+| `log-eq2bit/and-output-bit` | `log eq2bit` | a false conjunction output, lowered through De Morgan, conflicts with a true bit of the equal vector | aimed | 0/1 | 0/1 | meets |
+| `log-eq2bit/complemented-operand` | `log eq2bit` | a vector equality transfers a complemented bit literal to the other operand | aimed | 0/1 | 0/1 | meets |
+| `log-eq2bit/increment-carry` | `log eq2bit` | the bit transferred across an increment equality depends on the carry from the low bit | aimed | 0/1 | 0/1 | meets |
+| `log-eq2bit/negated-summand` | `log eq2bit` | zero sum induces equality to a negated summand, transferring fixed bits through a two-bit carry into the high bit | aimed | 0/1 | 0/1 | meets |
+| `log-eq2bit/or-output-bit` | `log eq2bit` | a true disjunction output transfers to a false bit of the equal vector | aimed | 0/1 | 0/1 | meets |
 | `log-eq2bit/overlapping-slices` | `log eq2bit` | an equality of 2-bit slices contradicts a disequality of one of their bits | aimed | 0/1 | 0/1 | meets |
+| `log-eq2bit/read-over-write` | `log eq2bit` | the array solver supplies an equality between the stored vector and the read, from which BV propagates a bit | aimed | 0/1 | 0/1 | meets |
+| `log-eq2bit/repeated-sign-bit` | `log eq2bit` | the same sign bit propagates into two different positions of the equal sign-extended vector | aimed | 0/1 | 0/1 | meets |
+| `log-eq2bit/shifted-bit-index` | `log eq2bit` | a zero-filled left-shift result relates input bit zero to output bit one | aimed | 0/1 | 0/1 | meets |
+| `log-eq2bit/xor-output-bit` | `log eq2bit` | the propagated agreement relates an XOR gate output to one of its input bits | aimed | 0/1 | 0/1 | meets |
+| `log-fpa/core-equality-non-nan` | `log fpa` | core equality of a symbolic float and a constructor is linked to their encoding and contradicts IEEE disequality outside NaN | aimed | 0/1 | 0/1 | meets |
+| `log-fpa/from-ieee-bits` | `log fpa` | the raw bit-vector to_fp conversion builds a sign, exponent and significand with a non-normal exponent | aimed | 0/1 | 0/1 | meets |
+| `log-fpa/infinity-numeral` | `log fpa` | activation ties a floating-point infinity numeral to its wrapper bits and reconstructed fp term | aimed | 0/1 | 0/1 | meets |
+| `log-fpa/predicate-under-application` | `log fpa` | a non-root classification predicate retains binary clauses linking it to its encoding | aimed | 0/2 | 0/2 | meets |
+| `log-fpa/rounding-mode-range` | `log fpa` | the rounding-mode sort constraint bounds the encoding of a symbolic mode excluded from all five constants | aimed | 0/1 | 0/1 | meets |
 | `log-fpa/symmetric-eq` | `log fpa` | fp.eq is symmetric on non-NaN values | aimed | 0/1 | 0/1 | meets |
+| `log-fpa/to-ieee-bits` | `log fpa` | the IEEE bit-vector conversion emits its result equation and NaN encoding side conditions | aimed | 0/2 | 0/2 | meets |
+| `log-fpa/to-real-zero` | `log fpa` | the floating-point to Real conversion links either signed zero to rational zero | aimed | 0/2 | 0/2 | meets |
+| `log-fpa/to-signed-bv-negative` | `log fpa` | the rounded signed conversion of negative one uses signed range checks and returns its two's-complement bits | aimed | 0/2 | 0/2 | meets |
+| `log-fpa/to-unsigned-bv-zero` | `log fpa` | the rounded unsigned conversion introduces a bounded bit-vector result and an underspecified exceptional branch | aimed | 0/2 | 0/2 | meets |
 
 </details>
 
@@ -880,19 +943,21 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 | `quant-inst` | scripts | unsupported (forall-instance): quantified formulas: the Lean checker states quantifier-free formulas only |
 | `elim-unused` | scripts | unsupported (bool-body): quantified formulas: the Lean checker states quantifier-free formulas only |
 | `der` | scripts | unsupported (cyclic-definitions): quantified formulas: the Lean checker states quantifier-free formulas only |
+| `log tseitin iff` | verified | unsupported (predicate-operand): unsupported sort of the function R: Bool |
 | `log nla` | scripts | rejected (application-factor): the refutation uses a lemma of the nonlinear solver, which is not certified: nla |
 | `log array` | scripts | unsupported (extensionality-after-write): unsupported arithmetic operator: array-ext |
 | `log datatype` | scripts | unsupported (cyclic-list): the cut-out step is not valid SMT-LIB: b'(error "line 1 column 19: Invalid function declaration: unknown sort \'L\'")\n(error "line 2 column 30: unknown constant l")\n' |
 | `log datatype` | verified | unsupported (cyclic-list): the cut-out step is not valid SMT-LIB: b'(error "line 1 column 19: Invalid function declaration: unknown sort \'L\'")\n(error "line 2 column 30: unknown constant l")\n' |
-| `log inst` | scripts | unsupported (one-instance): the entry lists no literals: Z3 writes the clause of log inst inside its hint |
-| `log inst` | verified | unsupported (one-instance): the entry lists no literals: Z3 writes the clause of log inst inside its hint |
-| `log bv` | scripts | unsupported (one-bit-slices): unsupported sort: BitVec(1) |
+| `log inst` | scripts | unsupported (array-binding): the entry lists no literals: Z3 writes the clause of log inst inside its hint |
+| `log inst` | verified | unsupported (array-binding): the entry lists no literals: Z3 writes the clause of log inst inside its hint |
+| `log bv` | scripts | unsupported (addition-carry-output): unsupported sort: BitVec(1) |
+| `log bv` | verified | unsupported (addition-carry-output): unsupported sort: BitVec(3) |
 | `log bit2eq` | scripts | unsupported (addition-carry-bit): unsupported sort: BitVec(2) |
 | `log bit2eq` | verified | unsupported (addition-carry-bit): unsupported operator: + |
-| `log eq2bit` | scripts | unsupported (overlapping-slices): unsupported sort: BitVec(2) |
-| `log eq2bit` | verified | unsupported (overlapping-slices): unsupported sort: BitVec(3) |
-| `log fpa` | scripts | unsupported (symmetric-eq): the cut-out step is not valid SMT-LIB: b'(error "line 2 column 47: unknown constant bv_wrap ((_ FloatingPoint 3 3)) ")\n' |
-| `log fpa` | verified | unsupported (symmetric-eq): the cut-out step is not valid SMT-LIB: b'(error "line 2 column 47: unknown constant bv_wrap ((_ FloatingPoint 3 3)) ")\n' |
+| `log eq2bit` | scripts | unsupported (and-output-bit): unsupported sort: BitVec(3) |
+| `log eq2bit` | verified | unsupported (and-output-bit): unsupported sort: BitVec(3) |
+| `log fpa` | scripts | unsupported (core-equality-non-nan): the cut-out step is not valid SMT-LIB: b'(error "line 2 column 47: unknown constant bv_wrap ((_ FloatingPoint 3 3)) ")\n' |
+| `log fpa` | verified | unsupported (core-equality-non-nan): the cut-out step is not valid SMT-LIB: b'(error "line 2 column 47: unknown constant bv_wrap ((_ FloatingPoint 3 3)) ")\n' |
 
 </details>
 
@@ -942,5 +1007,8 @@ Rules Z3 used that no row lists: `th-lemma arith lp-integer-lattice` (2), `th-le
 | 206 | 2026-12-31 | `a246e7862` | 27 | 12 | 1 | 17 | 21 | 22 | 0 | Verify both polarities of legacy Boolean equivalence and conditional assertions |
 | 207 | 2026-12-31 | `630be731b` | 27 | 12 | 1 | 17 | 21 | 20 | 0 | Expand binder elimination, bit equality, and arithmetic bound suites |
 | 209 | 2026-12-31 | `de3738232` | 27 | 12 | 1 | 17 | 21 | 21 | 0 | Verify mixed Int/Real bound propagation by lowering to_real to the same numeric value |
+| 210 | 2026-12-31 | `861f3907d` | 27 | 12 | 1 | 17 | 21 | 20 | 0 | Expand the log bv, log eq2bit, and log fpa emitter suites without checker changes |
+| 212 | 2027-01-01 | `7e034da04` | 27 | 12 | 1 | 17 | 21 | 20 | 0 | Verify propositional legacy unit resolution to false with one or two units. |
+| 213 | 2027-01-01 | `74ee3fb17` | 27 | 12 | 2 | 16 | 21 | 19 | 0 | Expand the log inst, log tseitin and, and log tseitin iff emitter suites without checker changes |
 
 <!-- lean-rules:end -->

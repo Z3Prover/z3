@@ -9,7 +9,8 @@
   },
   "verified": {
    "1 unit, to a clause": "ACCEPT",
-   "2 units, to a clause": "ACCEPT"
+   "2 units, to a clause": "ACCEPT",
+   "2 units, to false": "ACCEPT"
   }
  },
  "verified_instances": [

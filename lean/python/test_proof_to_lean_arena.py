@@ -108,15 +108,16 @@ class LegacyCutOutTests(unittest.TestCase):
         clause, not_p, not_q, r, not_r = [builder.node(asserted, [a]) for a in assertions]
         false = builder.expression(z3.BoolVal(False, ctx=context))
         cases = (
-            ("valid", [not_p, not_q], None),
-            ("contradictory unrelated units", [r, not_r], "does not complement"),
-            ("extra unrelated unit", [not_p, not_q, r], "does not complement"),
-            ("missing unit", [not_p], "nonempty residual"),
+            ("valid", clause, [not_p, not_q], None),
+            ("contradictory unrelated units", clause, [r, not_r], "does not complement"),
+            ("extra unrelated unit", clause, [not_p, not_q, r], "does not complement"),
+            ("missing unit", clause, [not_p], "nonempty residual"),
+            ("unrelated single unit", not_p, [not_q], "does not complement"),
         )
-        for name, units, error in cases:
+        for name, main, units, error in cases:
             with self.subTest(case=name):
                 resolve = builder.rule(z3.Z3_OP_PR_UNIT_RESOLUTION, "unit-resolution", len(units) + 1)
-                root = builder.node(resolve, [clause, *units, false])
+                root = builder.node(resolve, [main, *units, false])
                 proof = builder.certificate(source, "propositional", assertions, root, compact=True)
                 result = lean_arena.check(("proof-verified", source, proof, False))
                 if error:

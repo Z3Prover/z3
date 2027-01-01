@@ -1073,7 +1073,8 @@ def plan(row, candidates):
         verified = (
             row["kind"] == z3.Z3_OP_PR_ASSERTED and kind in ("atom over Bool", "or", "=>", "and", "iff", "ite")
         ) or (
-            row["kind"] == z3.Z3_OP_PR_UNIT_RESOLUTION and kind in ("1 unit, to a clause", "2 units, to a clause")
+            row["kind"] == z3.Z3_OP_PR_UNIT_RESOLUTION
+            and kind in ("1 unit, to a clause", "2 units, to a clause", "1 unit, to false", "2 units, to false")
         )
         explanation = _explain_step(step, keep)
         for mutant in (False, True):

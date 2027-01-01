@@ -1,0 +1,5 @@
+{
+ "rule": "log inst",
+ "description": "a negated existential becomes a universal with a negative predicate body",
+ "expect": {}
+}

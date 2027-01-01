@@ -1,0 +1,5 @@
+{
+ "rule": "log fpa",
+ "description": "a non-root classification predicate retains binary clauses linking it to its encoding",
+ "expect": {}
+}

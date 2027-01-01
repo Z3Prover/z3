@@ -1,0 +1,5 @@
+{
+ "rule": "log inst",
+ "description": "an array binding is substituted beneath store in the instantiated predicate argument",
+ "expect": {}
+}

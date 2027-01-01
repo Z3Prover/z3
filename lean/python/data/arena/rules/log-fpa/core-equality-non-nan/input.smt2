@@ -1,0 +1,8 @@
+(declare-const x (_ FloatingPoint 3 3))
+(declare-const a (_ BitVec 1))
+(declare-const b (_ BitVec 3))
+(declare-const c (_ BitVec 2))
+(assert (= x (fp a b c)))
+(assert (not (= b #b111)))
+(assert (not (fp.eq x (fp a b c))))
+(check-sat)

@@ -2374,10 +2374,7 @@ def cdcl(norm, target, local, conflict_limit, theory_limit=0):
     learned clause, with `target` added, is emitted as a RUP step whose hint is its resolution
     chain in trail order; the last step is `target` itself. Returns its id, or None."""
     clauses = {cid: norm.clauses[cid] for cid in local}
-    occ = {}
-    for cid, c in clauses.items():
-        for l in c:
-            occ.setdefault(l, []).append(cid)
+    watches = {}
     # the atoms of `target` too: one that no clause mentions is assigned all the same, and the
     # search is over when every variable is
     variables = sorted({abs(l) for c in clauses.values() for l in c} | {abs(l) for l in target})
@@ -2418,7 +2415,7 @@ def cdcl(norm, target, local, conflict_limit, theory_limit=0):
             heap[:] = [entry for entry in heap if queued.get(entry[1]) == -entry[0]]
             heapq.heapify(heap)
         del lims[to:]
-        qhead[0] = len(trail)
+        qhead[0] = min(qhead[0], len(trail))
 
     def decision():
         """The unassigned variable of the largest activity (there is one), off the heap."""
@@ -2429,26 +2426,57 @@ def cdcl(norm, target, local, conflict_limit, theory_limit=0):
                 if v not in value:
                     return v
 
+    def attach(cid, first=0, second=1):
+        # Reorder only the watch copy, not the clause used by conflict analysis and RUP.
+        c = list(clauses[cid])
+        c[0], c[first] = c[first], c[0]
+        if second == 0:
+            second = first
+        c[1], c[second] = c[second], c[1]
+        watch = [cid, c, 2]
+        watches.setdefault(c[0], []).append(watch)
+        watches.setdefault(c[1], []).append(watch)
+
     def propagate_local():
         while qhead[0] < len(trail):
-            l = trail[qhead[0]]
+            false_lit = -trail[qhead[0]]
             qhead[0] += 1
-            for cid in occ.get(-l, ()):
-                open_lit, n = None, 0
-                for x in clauses[cid]:
-                    v = val(x)
-                    if v is True:
-                        n = 2
-                        break
-                    if v is None:
-                        n += 1
-                        open_lit = x
-                        if n > 1:
+            bucket = watches.get(false_lit)
+            if bucket is None:
+                continue
+            kept = 0
+            for i, watch in enumerate(bucket):
+                cid, c, cursor = watch
+                other_pos = c[0] == false_lit
+                other = c[other_pos]
+                v = val(other)
+                if v is not True:
+                    # Resume where the last replacement stopped, wrapping to reconsider
+                    # literals that may have become unassigned on a backjump.
+                    end = len(c)
+                    j = cursor
+                    for _ in range(end - 2):
+                        if j == end:
+                            j = 2
+                        x = c[j]
+                        if val(x) is not False:
+                            c[not other_pos], c[j] = x, false_lit
+                            watch[2] = j + 1
+                            watches.setdefault(x, []).append(watch)
                             break
-                if n == 0:
-                    return cid
-                if n == 1:
-                    assign(open_lit, cid)
+                        j += 1
+                    else:
+                        if v is False:
+                            # Keep this watch and the entries not yet visited.
+                            del bucket[kept:i]
+                            return cid
+                        assign(other, cid)
+                        bucket[kept] = watch
+                        kept += 1
+                    continue
+                bucket[kept] = watch
+                kept += 1
+            del bucket[kept:]
         return None
 
     def level0_reasons(seed_clauses):
@@ -2465,17 +2493,18 @@ def cdcl(norm, target, local, conflict_limit, theory_limit=0):
         cid = norm.emit("r", lits, " ; " + " ".join(map(str, level0_reasons(chain) + chain)))
         norm.index(cid)
         clauses[cid] = lits
-        for l in lits:
-            occ.setdefault(l, []).append(cid)
         return cid
 
     for l in target:
         assign(-l, None)
-    for cid, c in list(clauses.items()):
-        if len(c) == 1 and val(c[0]) is None:
-            assign(c[0], cid)
-        elif all(val(x) is False for x in c):
+    for cid, c in clauses.items():
+        if len(c) >= 2:
+            attach(cid)
+        elif not c or val(c[0]) is False:
             return emit(target, [cid])
+        elif val(c[0]) is None:
+            assign(c[0], cid)
+
     def theory_conflict():
         """A Farkas lemma refuting the arithmetic literals of the current model, emitted and added
         to the clauses (all its literals false now); its id, or None if they are consistent."""
@@ -2509,8 +2538,11 @@ def cdcl(norm, target, local, conflict_limit, theory_limit=0):
             return None
         norm.index(cid)
         clauses[cid] = lemma
-        for l in lemma:
-            occ.setdefault(l, []).append(cid)
+        if len(lemma) >= 2:
+            # The lemma is already false. Watch its highest levels so it is not
+            # left with two false watches after the conflict's backjump.
+            first, second = heapq.nlargest(2, range(len(lemma)), key=lambda i: level[abs(lemma[i])])
+            attach(cid, first, second)
         return cid
 
     conflicts = 0
@@ -2560,7 +2592,10 @@ def cdcl(norm, target, local, conflict_limit, theory_limit=0):
             learnt = [-p] + learnt
             chain.reverse()
             cid = emit(learnt + target, chain)
-            backjump(max((level[abs(x)] for x in learnt[1:]), default=0))
+            second = max(range(1, len(learnt)), key=lambda i: level[abs(learnt[i])], default=0)
+            backjump(level[abs(learnt[second])] if second else 0)
+            if len(clauses[cid]) >= 2:
+                attach(cid, second=second or 1)
             assign(-p, cid)
             continue
         v = decision()

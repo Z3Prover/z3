@@ -1,0 +1,5 @@
+{
+ "rule": "log inst",
+ "description": "E-matching binds a Real term and instantiates a negated arithmetic bound",
+ "expect": {}
+}

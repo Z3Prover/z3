@@ -1,0 +1,5 @@
+{
+ "rule": "log inst",
+ "description": "an inferred trigger supplies two bindings of different sorts in binder order",
+ "expect": {}
+}

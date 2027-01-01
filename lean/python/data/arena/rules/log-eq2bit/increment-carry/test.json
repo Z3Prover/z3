@@ -1,0 +1,5 @@
+{
+ "rule": "log eq2bit",
+ "description": "the bit transferred across an increment equality depends on the carry from the low bit",
+ "expect": {}
+}

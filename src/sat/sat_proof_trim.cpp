@@ -217,6 +217,7 @@ namespace sat {
     */
     void proof_trim::conflict_analysis_core(literal_vector const& cl, clause* cp) {
         IF_VERBOSE(3, verbose_stream() << "core " << cl << "\n");
+        m_traced_level_zero.reset();
         
         unsigned trail_size0 = s.m_trail.size();
         bool probe = !cl.empty() && !s.inconsistent();
@@ -283,7 +284,10 @@ namespace sat {
                 s.mark(v);
         }
         else if (s.lvl(v) == 0) { // literal depends on level 0, it is not assumed by ~C
-            // inefficient for repeated insertions ? 
+            // Reasons are shared within a conflict, but can change between probes.
+            if (m_traced_level_zero.contains(v))
+                return;
+            m_traced_level_zero.insert(v);
             add_core(v);           
             add_dependency(s.get_justification(v));
         }

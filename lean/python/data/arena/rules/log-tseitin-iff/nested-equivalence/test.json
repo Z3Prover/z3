@@ -1,0 +1,14 @@
+{
+ "rule": "log tseitin iff",
+ "description": "one equivalence gate serves as an operand of another equivalence",
+ "expect": {
+  "scripts": {
+   "negative, ternary": "ACCEPT",
+   "positive, ternary": "ACCEPT"
+  },
+  "verified": {
+   "negative, ternary": "ACCEPT",
+   "positive, ternary": "ACCEPT"
+  }
+ }
+}
