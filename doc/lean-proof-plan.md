@@ -8590,7 +8590,7 @@ without changing the verdict.
 
 ## 2027-01-01: verified legacy Boolean XOR assertions
 
-The Lean Arena routes positive and negated propositional `asserted / xor`
+The Lean Proof Checker routes positive and negated propositional `asserted / xor`
 cut-outs to `z3check`. They use the existing exact source matching and
 checked closing RUP step. XOR rewrites in whole legacy proofs are unchanged.
 

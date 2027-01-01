@@ -4,7 +4,7 @@ import sys
 import unittest
 from fractions import Fraction
 
-import lean_arena
+import lean_proof_checker
 import z3
 from test_proof_to_lean_checker_farkas_cost import checker_modules, z3check
 
@@ -32,7 +32,7 @@ def sparse_farkas_fixture(width):
 class LPModelCostTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        lean_arena.build_z3check()
+        lean_proof_checker.build_z3check()
 
     def test_lp_values_preserve_exact_values_and_subset_order(self):
         z3cert, _ = checker_modules()
