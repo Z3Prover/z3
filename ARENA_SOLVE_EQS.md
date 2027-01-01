@@ -300,6 +300,54 @@ the next target.
 
 ![Round 4 paired wall times on the fixed cohort](arena_solve_eqs_r4.png)
 
+## Round 5: Legacy phase bound
+
+After round 4, per-phase logging on zipcpu explained the long phase tails.
+Phase 1 planned 3,353 of 3,662 choices, but phases 4-26 each saw the same
+35 choices and planned exactly three definitions of one unrolled step. The
+next step's definitions were offered by the plugin but removed by
+`solve_eqs.max_occs`, which the QF_BV preamble sets to 2. Eliminating step *k*
+lowers the DAG occurrence count of step *k-1*, so the chain is peeled one step
+per whole-query phase. Samba `vc344389` showed the same shape in phases 20-30
+(one to ten substitutions each), while catchconv 1619 finished in 14 phases.
+
+Legacy `solve_eqs::reduce` applies the same `max_occs` check but stops its
+substitution loop after 20 rounds (`count < 20`). Round 5 adds
+`rewriter.arena_solve_eqs_max_phases` (default 20, 0 unlimited) and stops phases
+at the bound while no symbol must still be eliminated; required eliminations
+and `check_must` are unaffected. A regression checks that a one-phase bound
+stops a two-phase chain and that a required symbol overrides it.
+
+Spot checks: zipcpu went from 29 to 20 phases (1.98 s to 1.36 s, 3,543 to
+3,493 substitutions), Samba `vc344389` from 30 to 20 (1.13 s to 0.97 s, 6,793
+to 6,757), and catchconv 1619 was unchanged.
+
+The candidate `arena_solve_eqs.cpp` blob is
+`82c9b280e278586e42ed5fd02e076388a9d24bc4` and candidate binary SHA-256 is
+`a9a7674fe5ff06ab89dd7522230f0948f4e46748162b528d2e754f17ae86a5bb`.
+The incremental build took 50.99 s, and the five suites passed in 7.34 s.
+
+| Metric | Round 4 | Round 5 |
+| --- | ---: | ---: |
+| Solved | 854 | 849 |
+| Solver timeouts | 146 | 151 |
+| Hard timeouts / errors | 0 / 0 | 0 / 0 |
+| Capped seconds | 3,000.08 | 3,002.80 |
+| Phases on the 825 common solves | 7,129 | 6,944 |
+| Substitutions on the 825 common solves | 1,320,644 | 1,320,242 |
+| Solved among the 84 files reaching the bound | 70 | 73 |
+
+The 10-worker paired run took 606.83 s wall. Round 5 gained 24 solves and
+lost 29 (Sage2 17/20, Samba 5/4), with no SAT/UNSAT disagreements and a
+common-solved time ratio of 0.9918. Use-index visits on the common solves fell
+3.3% and ground visits 3.9%. The round 4 arm solved 854 here against 825 in its
+own run with the same binary and worker count, confirming that differences of
+this size are host noise. Retained as neutral on the cohort: it removes
+pathological phase tails, matches legacy's bound, and the affected files
+gained three solves; no overall speedup is claimed.
+
+![Round 5 paired wall times on the fixed cohort](arena_solve_eqs_r5.png)
+
 [1569]: https://github.com/Z3Prover/coz3/blob/main/run-1569-arena-qfbv-simplify-6c9e7201-stats.md
 [1578]: https://github.com/Z3Prover/coz3/blob/main/run-1578-arena-qfbv-arena-simplify-a09f1133-stats.md
 [1583]: https://github.com/Z3Prover/coz3/blob/main/run-1583-arena-qfbv-arena-simplify-solve-eqs-stats.md

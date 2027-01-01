@@ -142,6 +142,8 @@ private:
                          obj_hashtable<func_decl>& present) const;
     void count_uses(vector<proposal>& ps, unsigned max_occs);
     bool inconsistent();
+    bool required_pending() const;
+    bool phase_limit() const;
     vector<proposal> candidates();
     bool order(vector<proposal> const& candidates, unsigned_vector const& plan,
                unsigned_vector& ordered, unsigned_vector& cycle) const;

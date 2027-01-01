@@ -1508,9 +1508,23 @@ void solve_eqs_arena::normalize(rewrite_arena::checkpoint const* since, bool spe
 // A query with a false assertion is unsatisfiable: further phases, costed trials and
 // pipeline passes only spend time on it (sage/app7: 4s after normalization found false).
 // Phases still run while some symbol must be eliminated.
-bool solve_eqs_arena::inconsistent() {
+bool solve_eqs_arena::required_pending() const {
     for (auto const& p : m_policies)
-        if (get_policy(p.symbol) == policy::must) return false;
+        if (get_policy(p.symbol) == policy::must) return true;
+    return false;
+}
+
+// Under solve_eqs.max_occs (2 in the QF_BV preamble), eliminating one step of an unrolled
+// chain lowers the next step's occurrence count, so late phases each release a few
+// definitions at the price of a whole-query census and renormalization (zipcpu: phases 4-29
+// planned 1-3 of 3,543 substitutions). Legacy solve-eqs stops after 20 such rounds.
+bool solve_eqs_arena::phase_limit() const {
+    unsigned max_phases = arena_solve_eqs_params(m_params).max_phases();
+    return max_phases && m_stats.phases >= max_phases && !required_pending();
+}
+
+bool solve_eqs_arena::inconsistent() {
+    if (required_pending()) return false;
     for (unsigned i = 0; i < num_assertions(); ++i) {
         auto const& v = m_assertions.at(m_assertions.current(i));
         if (!v.retained && b.is_false(m_arena.find(v.node))) return true;
@@ -1541,7 +1555,7 @@ void solve_eqs_arena::reduce() {
     normalize();
     if (preprocess()) normalize();
     while (true) {
-        while (!inconsistent() && phase())
+        while (!inconsistent() && !phase_limit() && phase())
             if (preprocess()) normalize();
         if (!m_incremental_commit || inconsistent()) break;
         // Incremental commits restore the fixpoint of their edits; one full pass confirms it.

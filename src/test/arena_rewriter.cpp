@@ -4341,6 +4341,17 @@ static void arena_equation_planning() {
                 ENSURE(incremental.arena().check_invariant());
                 check_models(incremental, input);
             }
+            // Phases stop at arena_solve_eqs_max_phases unless a symbol must still be eliminated.
+            params_ref capped_params(single_params);
+            capped_params.set_uint("arena_solve_eqs_max_phases", 1);
+            equations capped(m, capped_params), required(m, capped_params);
+            required.set_policy(z, policy::must);
+            add(capped, input); add(required, input);
+            capped.reduce(); required.reduce();
+            ENSURE(capped.stats().phases == 1);
+            ENSURE(required.stats().phases >= 2);
+            check_models(capped, input);
+            check_models(required, input);
         }
 
         {
