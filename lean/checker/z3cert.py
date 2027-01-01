@@ -2515,18 +2515,23 @@ def cdcl(norm, target, local, conflict_limit, theory_limit=0):
         elif val(c[0]) is None:
             assign(c[0], cid)
 
+    # A signed literal keeps its normalized premise across backjumps. Cache
+    # non-arithmetic literals too (as empty tuples), on demand for theory search.
+    theory_premises = {}
+
     def theory_conflict():
         """A Farkas lemma refuting the arithmetic literals of the current model, emitted and added
         to the clauses (all its literals false now); its id, or None if they are consistent."""
         kn = norm.k.kn
-        true_lits = []
+        plain, diseqs = [], []
         for v, b in value.items():
             l = v if b else -v
-            key = norm.k.lit_key(l)
-            if kn[key][0] in ("le", "lt", "eq"):
-                true_lits.append((l, kn[key]))
-        plain = [(l, p) for l, p in true_lits if not (p[0] == "eq" and not p[2])]
-        diseqs = [(l, p) for l, p in true_lits if p[0] == "eq" and not p[2]]
+            p = theory_premises.get(l)
+            if p is None:
+                p = kn[norm.k.lit_key(l)]
+                theory_premises[l] = p = p if p[0] in ("le", "lt", "eq") else ()
+            if p:
+                (diseqs if p[0] == "eq" and not p[2] else plain).append((l, p))
         core = None
         coeffs = farkas([p for _, p in plain]) if plain else None
         if coeffs is not None:

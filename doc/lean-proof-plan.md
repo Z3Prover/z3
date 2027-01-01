@@ -8594,6 +8594,15 @@ The Lean Arena routes positive and negated propositional `asserted / xor`
 cut-outs to `z3check`. They use the existing exact source matching and
 checked closing RUP step. XOR rewrites in whole legacy proofs are unchanged.
 
+## 2027-01-01: cache signed literal classifications during CDCL theory search
+
+The compiled normalizer classifies each signed literal once per CDCL
+search, including non-arithmetic literals, and collects premises in the
+current assignment order. On 15-node startup, theory classifications
+fell from 636,500 to 14,008; the certificate and checker are unchanged.
+The Boolean-unit cost pin checks a smaller theory refutation with
+`z3check` and bounds repeated classification of unrelated units.
+
 ## Completed first-milestone evidence
 
 - CMake/Ninja Release build with local Python bindings; full native build
