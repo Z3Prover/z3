@@ -150,8 +150,10 @@ def norm_eq(t, positive):
     return ("eq", lin_reduce(t), positive)
 
 
-# Applications of uninterpreted functions, Int- and Real-valued: a function number, then nodes.
+# Numeric applications (the kinds supported by congruence and array rules).
 APPLICATIONS = ("fi", "fr")
+# All applications: a function number, then argument nodes.
+APPLICATION_NODES = APPLICATIONS + ("fb",)
 # The integer quotient and remainder of a node by an integer numeral: `div A K`, and `mod A K D`
 # with D the node `div A K`.
 DIVISIONS = ("div", "mod")
@@ -170,7 +172,7 @@ def natural(word):
 # The formula nodes whose value is (0, truth value) whatever is below them: every formula kind
 # but ite, which has the value of a branch, and nothing says that a branch is a formula
 # (Lean: Z3Checker.Node.isProp).
-PROPOSITIONS = ("bv", "T", "F", "!", "&", "|", "=>", "<=>", "xor", "<=", "<", ">=", ">", "=", "distinct")
+PROPOSITIONS = ("bv", "fb", "T", "F", "!", "&", "|", "=>", "<=>", "xor", "<=", "<", ">=", ">", "=", "distinct")
 
 
 def ite_spelling(nodes, n):
@@ -356,7 +358,7 @@ def children(kind, args):
         return ()
     if kind in DIVISIONS:
         return (args[0],) + tuple(args[2:])
-    return args[1:] if kind == "*" or kind in APPLICATIONS else args
+    return args[1:] if kind == "*" or kind in APPLICATION_NODES else args
 
 
 # Nested and/or keys with at most this many members are spliced into their parent (Lean:
@@ -488,6 +490,8 @@ class Keys:
                     self.real_products += 1
             elif kind == "bv":
                 K = I(("b", n, True))
+            elif kind == "fb":
+                K = I(("atom", n, True))
             elif kind == "arr":
                 # the function numbers args are the select and the store of arrays: a formula
                 # about the interpretation, an atom of its own (Lean: Node.arr, ReadOverWrite)
@@ -678,7 +682,7 @@ class Keys:
                 continue
             seen.add(m)
             kind, args = self.nodes[m]
-            if kind in ("iv", "rv", "bv") or kind in APPLICATIONS:
+            if kind in ("iv", "rv", "bv") or kind in APPLICATION_NODES:
                 out.add(m)
             stack.extend(children(kind, args))
         return out
@@ -739,7 +743,7 @@ def check(text):
         if head == "n":
             parts = rest.split()
             i, kind = int(parts[0]), parts[1]
-            if kind in APPLICATIONS:  # the function's name follows ` ; `; a variable's name is free text
+            if kind in APPLICATION_NODES:  # the function's name follows ` ; `; a variable's name is free text
                 sections = rest.split(" ; ")
                 parts = sections[0].split()
                 # one function number, one name, all the text after the first ` ; ` (Lean: Z3Checker.parse)
@@ -768,7 +772,9 @@ def check(text):
                 if kind == "prod" and (len(words) < 2 or not all(NATURAL.fullmatch(w) for w in words)):
                     raise ValueError("prod: two or more factors")
                 args = tuple(natural(w) for w in words)
-            if kind in APPLICATIONS and args:
+            if kind in APPLICATION_NODES:
+                if not args:
+                    raise ValueError("%s: a function symbol" % kind)
                 f = args[0]
                 if (old_name := functions.setdefault(f, name)) != name:
                     raise ValueError("function %s has the names %s and %s" % (parts[2], old_name, name))

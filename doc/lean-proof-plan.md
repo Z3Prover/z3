@@ -8554,6 +8554,31 @@ per conflict analysis, keeping first-visit dependency order. The visited
 set resets for each analysis because backward replay can change the
 justifications. The certificate checker and trust boundary are unchanged.
 
+## 2026-12-31: verified Tseitin equivalence over predicates
+
+The compiled route preserves Boolean-valued uninterpreted applications as
+formula nodes (`fb`), with their function symbol and argument nodes. The
+existing Tseitin checks validate both ternary polarities over a predicate
+operand. Predicate-result congruence and Boolean-valued array operations
+remain outside this change.
+
+## 2027-01-01: order only the selected root reasons in CDCL hints
+
+The compiled normalizer records trail positions for level-zero
+implications and sorts only the reasons each RUP hint needs. Backjumps
+preserve those positions. The sparse-reason case-search pin checks both
+refutations with `z3check` and caps lookup growth at 16x. At 64 and 512
+gadgets, the counts dropped from 17,114 / 595,930 (34.82x growth) to
+8,666 / 69,594 (8.03x).
+
+## 2027-01-01: verified unit-reduced ITE Tseitin clauses
+
+The compiled route proves the full clause listed in a Tseitin hint, then
+checks the logged residual by reverse unit propagation. Arena cut-outs
+keep earlier units that refute omitted disjuncts and add the negated
+target only after the inference. The Boolean and integer ITE unit cases
+now pass `z3check`; the checker rules are unchanged.
+
 ## Completed first-milestone evidence
 
 - CMake/Ninja Release build with local Python bindings; full native build

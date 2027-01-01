@@ -46,9 +46,9 @@ private def node (kind : String) (args : List String) : Except String Node := do
     | _, _, _ => pure ()
     throw s!"{kind}: a node, a divisor that is not 0{if kind == "mod" then ", the node of the quotient" else ""}"
   let xs ← nats args
-  if kind == "fi" || kind == "fr" then
+  if kind == "fi" || kind == "fr" || kind == "fb" then
     match xs.toList with
-    | f :: ys => return .app f (kind == "fi") ys.toArray
+    | f :: ys => return if kind == "fb" then .pred f ys.toArray else .app f (kind == "fi") ys.toArray
     | [] => throw s!"{kind}: a function symbol"
   let one : Except String Nat := match xs.toList with | [a] => pure a | _ => throw s!"{kind}: one argument"
   let two : Except String (Nat × Nat) := match xs.toList with | [a, b] => pure (a, b) | _ => throw s!"{kind}: two arguments"
@@ -95,7 +95,10 @@ def parse (text : String) : Except String Cert := do
       | ("n" :: i :: kind :: args) :: more =>
         if i.toNat? != some cert.nodes.size then throw s!"node out of order: {line}"
         let nd ← node kind (if kind == "iv" || kind == "rv" || kind == "bv" then [] else args)
-        if let .app f _ _ := nd then
+        let symbol := match nd with
+          | .app f _ _ | .pred f _ => some f
+          | _ => none
+        if let some f := symbol then
           -- one function number, one name (all the text after the first ` ; `): a congruence
           -- step identifies applications by the number
           let name := " ; ".intercalate (more.map (" ".intercalate ·))

@@ -1,0 +1,5 @@
+(declare-const x Real)
+(declare-const spare Bool)
+(assert (not (or (< x 0.0) spare)))
+(assert (< x (- 1.0)))
+(check-sat)

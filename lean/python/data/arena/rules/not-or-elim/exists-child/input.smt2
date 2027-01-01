@@ -1,0 +1,5 @@
+(declare-fun p (Int Int) Bool)
+(declare-const spare Bool)
+(assert (not (or (exists ((x Int) (y Int)) (p x y)) spare)))
+(assert (p 1 2))
+(check-sat)

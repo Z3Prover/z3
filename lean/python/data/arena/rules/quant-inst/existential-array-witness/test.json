@@ -1,0 +1,5 @@
+{
+ "rule": "quant-inst",
+ "description": "An array Skolem witness supplies the binding for a universal implication over an array read.",
+ "expect": {}
+}

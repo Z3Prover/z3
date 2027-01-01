@@ -1,0 +1,7 @@
+(declare-const c Bool)
+(declare-const x (_ BitVec 4))
+(declare-const y (_ BitVec 4))
+(assert (= ((_ extract 2 1) (ite c x y)) #b01))
+(assert (not (= ((_ extract 2 1) x) #b01)))
+(assert (not (= ((_ extract 2 1) y) #b01)))
+(check-sat)

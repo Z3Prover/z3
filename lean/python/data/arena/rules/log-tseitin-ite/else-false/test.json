@@ -1,0 +1,14 @@
+{
+ "rule": "log tseitin ite",
+ "description": "an ite in a root disjunction is false because its selected else branch is false",
+ "expect": {
+  "scripts": {
+   "negative, ternary": "ACCEPT",
+   "positive, ternary": "ACCEPT"
+  },
+  "verified": {
+   "negative, ternary": "ACCEPT",
+   "positive, ternary": "ACCEPT"
+  }
+ }
+}

@@ -259,7 +259,6 @@ NOT_READ = [
      "unsupported sort of the function select: Bool"),
     ("a write of a formula", "(declare-const A (Array Int Bool))", "(= A (store A 1 true))",
      "unsupported sort of the elements of a store: Bool"),
-    ("a Bool-valued function", "(declare-fun q (Int) Bool)", "(q 1)", "unsupported sort of the function q: Bool"),
     ("a datatype", "(declare-datatypes ((D 0)) (((one) (two))))", "(= one two)", "unsupported sort: D"),
 ]
 

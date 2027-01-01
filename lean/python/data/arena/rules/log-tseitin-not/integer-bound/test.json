@@ -1,0 +1,14 @@
+{
+ "rule": "log tseitin not",
+ "description": "integer arithmetic falsifies the bound used by a first-class negation",
+ "expect": {
+  "scripts": {
+   "negative, binary": "ACCEPT",
+   "positive, binary": "ACCEPT"
+  },
+  "verified": {
+   "negative, binary": "ACCEPT",
+   "positive, binary": "ACCEPT"
+  }
+ }
+}

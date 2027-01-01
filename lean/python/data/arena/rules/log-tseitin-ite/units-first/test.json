@@ -1,0 +1,12 @@
+{
+ "rule": "log tseitin ite",
+ "description": "prior guard and then-branch units reduce the negative ite clause to a unit",
+ "expect": {
+  "scripts": {
+   "negative, unit": "ACCEPT"
+  },
+  "verified": {
+   "negative, unit": "ACCEPT"
+  }
+ }
+}

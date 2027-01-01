@@ -1,0 +1,5 @@
+{
+ "rule": "quant-inst",
+ "description": "The Boolean binding false is substituted into a function under an integer bound.",
+ "expect": {}
+}

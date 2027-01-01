@@ -1,0 +1,12 @@
+{
+ "rule": "log tseitin ite-term",
+ "description": "the term ite supplies the index of a read over a write",
+ "expect": {
+  "scripts": {
+   "positive, binary": "ACCEPT"
+  },
+  "verified": {
+   "positive, binary": "ACCEPT"
+  }
+ }
+}

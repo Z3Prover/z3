@@ -29,6 +29,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import z3
+
 import lean_arena
 import proof_certificate
 import proof_clause_log
@@ -116,6 +118,49 @@ class CheckerApplicationTests(unittest.TestCase):
     def setUpClass(cls):
         lean_arena.build_z3check()
 
+    def test_tseitin_equivalence_over_a_predicate(self):
+        declarations = "(declare-fun R (Int) Bool)\n(declare-fun x () Int)\n(declare-fun a () Bool)\n"
+        header = declarations + """\
+(define-const $1 Bool (R x))
+(define-const $2 Bool (= $1 a))
+(declare-fun tseitin (Bool Bool Bool) Proof)
+(define-const $3 Proof (tseitin (not $2) a (not $1)))
+"""
+        # Assume only the negation of the claimed clause, not the hint's literals.
+        for valid, gate, claim in ((False, "(not $2)", "$2"), (True, "$2", "(not $2)")):
+            with self.subTest(valid=valid):
+                equality = gate.replace("$2", "(= (R x) a)")
+                source = declarations + f"(assert (R x))\n(assert (not a))\n(assert {equality})\n(check-sat)\n"
+                log = header + f"(assume $1)\n(assume (not a))\n(assume {gate})\n" \
+                    f"(infer (not $1) a {claim} $3)\n(infer rup)\n"
+                if not valid:
+                    solver = z3.Solver(ctx=z3.Context())
+                    solver.from_string(source)
+                    self.assertEqual(solver.check(), z3.sat)
+                result = lean_arena.check(("log-verified", source, log, not valid))
+                if valid:
+                    self.assertEqual((result["outcome"], result["by"]), ("ACCEPTED", "z3check"), result)
+                else:
+                    self.assertEqual(result["outcome"], "REJECTED", result)
+
+    def test_predicate_applications_keep_their_arguments(self):
+        declarations = """\
+(declare-fun R (Int) Bool)
+(declare-fun x () Int)
+(declare-fun y () Int)
+"""
+        for same_argument in (True, False):
+            with self.subTest(same_argument=same_argument):
+                other = "x" if same_argument else "y"
+                assumptions = f"(R x)", f"(not (R {other}))"
+                source = declarations + "".join(f"(assert {t})\n" for t in assumptions) + "(check-sat)\n"
+                log = declarations + "".join(f"(assume {t})\n" for t in assumptions) + "(infer rup)\n"
+                result = verified(source, log)
+                self.assertEqual(result["accepted"], same_argument, result["detail"])
+                self.assertIsNotNone(result["certificate"], result["detail"])
+                self.assertEqual(len(re.findall(r"(?m)^n \d+ fb \d+ \d+ ; R$", result["certificate"])),
+                                 1 if same_argument else 2)
+
     def certifies(self, assertions):
         source = source_of(assertions)
         log = clause_log(source)
@@ -192,12 +237,9 @@ OVERLOADS = {
 # A variable whose name holds the ` ; ` that separates an application from its function's name.
 SEPARATOR_NAMES = ["; x", "a ; b"]
 
-# Refused, not checked: a Bool-valued function. (A refutation that needs congruence was refused
-# here until the checker had a step for it, test_proof_to_lean_checker_congruence, and an
-# argument of an uninterpreted sort until the normalizer read sorts,
-# test_proof_to_lean_checker_sorts.)
+# Boolean-valued uninterpreted functions are supported, but Boolean array reads still are not.
 REFUSED = {
-    "(declare-fun P (Int) Bool) (declare-const x Int) (assert (P x)) (assert (not (P x)))": "unsupported sort",
+    "(declare-const A (Array Int Bool)) (assert (select A 0)) (assert (not (select A 0)))": "unsupported sort",
 }
 
 # What the soundness theorem says about applications, checked by Lean against Z3Checker.Proof:

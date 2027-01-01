@@ -1,0 +1,5 @@
+{
+ "rule": "quant-inst",
+ "description": "A negative predicate has three ordered bindings of uninterpreted, Real, and Int sorts.",
+ "expect": {}
+}

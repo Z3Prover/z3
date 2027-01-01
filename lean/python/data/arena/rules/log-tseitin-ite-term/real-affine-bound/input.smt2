@@ -1,0 +1,7 @@
+(declare-const c Bool)
+(declare-const x Real)
+(declare-const y Real)
+(assert (<= (+ (ite c x y) x) 1.0))
+(assert (>= x 1.0))
+(assert (>= y 1.0))
+(check-sat)

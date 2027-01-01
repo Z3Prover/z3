@@ -1,0 +1,6 @@
+(declare-const a (Array Bool Int))
+(declare-const x Int)
+(declare-const y Int)
+(assert (distinct (select a (or (> x 0) (> y 0))) (select a true)))
+(assert (> (+ x y) 0))
+(check-sat)

@@ -1,0 +1,12 @@
+{
+ "rule": "log tseitin ite-term",
+ "description": "array-valued branches determine which array a select reads",
+ "expect": {
+  "scripts": {
+   "positive, binary": "ACCEPT"
+  },
+  "verified": {
+   "positive, binary": "ACCEPT"
+  }
+ }
+}

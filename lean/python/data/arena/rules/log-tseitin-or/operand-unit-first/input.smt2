@@ -1,0 +1,7 @@
+(declare-const p Bool)
+(declare-const q Bool)
+(declare-fun mark (Bool) Bool)
+(assert p)
+(assert (mark (or p q)))
+(assert (not (mark true)))
+(check-sat)
