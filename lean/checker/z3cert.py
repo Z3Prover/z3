@@ -55,14 +55,16 @@ and writes one line-based text certificate:
 
 A literal of node n is n + 1 (true) or -(n + 1) (false). Clause ids are those of earlier steps.
 
-NODE KINDS: iv NAME, iv NAME SORT, rv NAME, bv NAME, bv NAME (_ BitVec W) BIT, fi F A.. ; NAME, fr F A.. ; NAME, k Q,
+NODE KINDS: iv NAME, iv NAME SORT, rv NAME, bv NAME, bv NAME (_ BitVec W) BIT, fi F A.. ; NAME, fr F A.. ; NAME,
+fb F A.. ; NAME, k Q,
 + A.., - A.., ~ A, * Q A, prod A B.., div A K, mod A K D, T, F, ! A, & A.., | A.., => A B, <=> A B, xor A B,
 ite C A B, <= A B, < A B, >= A B, > A B, = A B, distinct A.., arr SEL STO
-(iv, rv: an integer or real variable; Q: a rational constant, written P or P/Q; fi, fr: the
-application of the uninterpreted function number F, Int- or Real-valued, to the nodes A.., with
+(iv, rv: an integer or real variable; Q: a rational constant, written P or P/Q; fi, fr, fb: the
+application of the uninterpreted function number F, Int-, Real- or Bool-valued, to the nodes A.., with
 the function's name after ` ; ` for the reader. The checker gives an application a value that
 depends on F and on the values of A.. only; one number F is one name and signature, and the
-checker refuses a certificate that gives one number two names. iv NAME SORT: the constant NAME
+checker refuses a certificate that gives one number two names. An fb node is a formula, true
+when the function returns 1, with no linear form. iv NAME SORT: the constant NAME
 of the uninterpreted sort SORT, a node for each name and sort. The checker has no sorts and
 reads no text after iv: an element of a sort is an integer variable to it, and a function to a
 sort is integer-valued (fi). Only =, distinct, ite and uninterpreted functions take an element,
@@ -334,14 +336,14 @@ class Graph:
         return self.function_index[signature]
 
     def application(self, name, params, sort, args, builtin=False):
-        """Node of an uninterpreted function applied to the nodes args: kind fi or fr, the number
+        """Node of an uninterpreted function applied to the nodes args: kind fi, fr or fb, the number
         of the function (one per name and signature), then args. It stays an application in the
         certificate, so that the checker's theorem is about the function. A parameter or the
         value may be of an uninterpreted sort, by its name in the signature: f from U to U and f
         from V to V are two functions. A value of such a sort is read as an integer (fi). The
         same holds of an array sort. builtin: the function is the `select` or the `store` of
         an array sort, which is no declared function, whatever an input declares."""
-        if not self.known(sort) or sort == "Bool":
+        if not self.known(sort) or (builtin and sort == "Bool"):
             raise ValueError("unsupported sort of the function %s: %s" % (name, sort_text(sort)))
         for param in params:
             if not self.known(param):
@@ -349,7 +351,8 @@ class Graph:
         if len(args) != len(params):
             raise ValueError("%s takes %d arguments, not %d" % (name, len(params), len(args)))
         number = self.function(name, params, sort, builtin)
-        return self.node("fr" if sort == "Real" else "fi", [number] + list(args), sort)
+        kind = "fb" if sort == "Bool" else "fr" if sort == "Real" else "fi"
+        return self.node(kind, [number] + list(args), sort)
 
 
 _Z3_KINDS = {
@@ -3358,7 +3361,7 @@ def certificate_header(graph, assertions):
         # a name is joined on whitespace: a quoted symbol with a line break is not to end the line
         words = " ".join(sort_text(a) if isinstance(a, tuple) else str(a) for a in args).split()
         line = "n %d %s %s" % (i, kind, " ".join(words)) if args else "n %d %s" % (i, kind)
-        if kind in refcheck.APPLICATIONS:
+        if kind in refcheck.APPLICATION_NODES:
             line += " ; " + " ".join(graph.functions[args[0]].split())
         lines.append(line)
     lines.extend("A %d" % a for a in assertions)

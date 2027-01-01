@@ -8554,6 +8554,14 @@ per conflict analysis, keeping first-visit dependency order. The visited
 set resets for each analysis because backward replay can change the
 justifications. The certificate checker and trust boundary are unchanged.
 
+## 2026-12-31: verified Tseitin equivalence over predicates
+
+The compiled route preserves Boolean-valued uninterpreted applications as
+formula nodes (`fb`), with their function symbol and argument nodes. The
+existing Tseitin checks validate both ternary polarities over a predicate
+operand. Predicate-result congruence and Boolean-valued array operations
+remain outside this change.
+
 ## Completed first-milestone evidence
 
 - CMake/Ninja Release build with local Python bindings; full native build

@@ -133,7 +133,7 @@ parallel campaign, run by id it checks only that test's input.
 
 <!-- lean-rules:start -->
 
-Measured 2027-01-01 03:21 UTC on revision `74ee3fb17` with Z3 5.5.0 and Lean 4.34.0.
+Measured 2027-01-01 08:05 UTC on revision `9add0d8d9` with Z3 5.5.0 and Lean 4.34.0.
 
 [![Z3 proof rules checked in Lean](doc/lean-arena/progress.svg)](https://z3prover.github.io/coz3/lean-arena.html)
 
@@ -143,8 +143,8 @@ Each rule's unit tests are directories of their own, `lean/python/data/arena/rul
 
 | Status | Scripts | Verified checker |
 |---|---:|---:|
-| ACCEPT | 27 | 19 |
-| PARTIAL | 12 | 3 |
+| ACCEPT | 27 | 20 |
+| PARTIAL | 12 | 2 |
 | FAIL | 2 | 0 |
 | UNSUPPORTED | 16 | 4 |
 | NO CASE | 21 | 10 |
@@ -153,7 +153,7 @@ Each rule's unit tests are directories of their own, `lean/python/data/arena/rul
 
 Status: **ACCEPT**: every unit test of the rule checks and every mutant is rejected. **PARTIAL**: some unit tests check. **FAIL**: the route rejects them. **UNSUPPORTED**: the route does not handle the formulas or the rule yet (for example quantifiers, or bit-vectors and constant arrays in the verified checker). **NO CASE**: no test makes Z3 use the rule yet, a gap of the catalog. **UNSOUND**: a mutant was accepted. The verified checker reads clause logs and selected legacy proof steps. Verified statuses count only the instances sent to that route.
 
-Coverage of the catalog: 57 of 78 inference rules have a unit test (372 tests: 336 aimed at their rule, 36 with an input shared by several rules); the scripts accept 27 of the rules, the verified checker 19 of the 36 applicable rules.
+Coverage of the catalog: 57 of 78 inference rules have a unit test (372 tests: 336 aimed at their rule, 36 with an input shared by several rules); the scripts accept 27 of the rules, the verified checker 20 of the 36 applicable rules.
 
 Rules without a unit test (add one to `lean/python/data/arena/rules/SLUG/TEST/`): `goal` (`goal`), `iff-true` (`iff-true`), `iff-false` (`iff-false`), `distributivity` (`distributivity`), `intro-def` (`intro-def`), `apply-def` (`apply-def`), `hyper-res` (`hyper-res`), `rewrite*` (`rewrite-star`), `iff~` (`iff-oeq`), `pull-quant` (`pull-quant`), `push-quant` (`push-quant`), `log tseitin =>` (`log-tseitin-implies`), `log tseitin xor` (`log-tseitin-xor`), `log alldiff` (`log-alldiff`), `log bit2ne` (`log-bit2ne`), `log ne2bit` (`log-ne2bit`), `log bv2int` (`log-bv2int`), `log ff-pac` (`log-ff-pac`), `log smt` (`log-smt`), `log res` (`log-res`), `log cnf` (`log-cnf`).
 
@@ -425,7 +425,7 @@ Unit tests that do not meet their `test.json`: none.
 | `log tseitin not` | a Tseitin clause of a negation used as a term | 2/2 | ACCEPT | ACCEPT | 2/2 (mutants rejected 2/2) | 2/2 (mutants rejected 2/2) | under-predicate |
 | `log tseitin =>` | a Tseitin clause of an implication | - | NO CASE | NO CASE | - | - | - |
 | `log tseitin xor` | a Tseitin clause of an exclusive or | - | NO CASE | NO CASE | - | - | - |
-| `log tseitin iff` | a Tseitin clause of an equivalence (= over Bool) | 2/2 | ACCEPT | PARTIAL | 40/40 (mutants rejected 0/0) | 36/40 (mutants rejected 0/0) | boolean-ite-else, chained-equality, conjunct, implication-antecedent, negated-equivalence, nested-equivalence, predicate-operand, term-ite-condition, under-disjunction, unequal-predicate-argument |
+| `log tseitin iff` | a Tseitin clause of an equivalence (= over Bool) | 2/2 | ACCEPT | ACCEPT | 40/40 (mutants rejected 0/0) | 40/40 (mutants rejected 0/0) | boolean-ite-else, chained-equality, conjunct, implication-antecedent, negated-equivalence, nested-equivalence, predicate-operand, term-ite-condition, under-disjunction, unequal-predicate-argument |
 | `log tseitin ite` | a Tseitin clause of a Boolean if-then-else | 2/2 | ACCEPT | ACCEPT | 4/4 (mutants rejected 0/0) | 4/4 (mutants rejected 0/0) | under-predicate |
 | `log tseitin ite-term` | a Tseitin clause of a term if-then-else: (= (ite c a b) t) | 1/1 | ACCEPT | ACCEPT | 2/2 (mutants rejected 0/0) | 2/2 (mutants rejected 0/0) | ite-equals-constant |
 | `log farkas` | a linear arithmetic lemma with Farkas coefficients | 9/9 | ACCEPT | ACCEPT | 16/16 (mutants rejected 16/16) | 16/16 (mutants rejected 16/16) | int-bound-split, int-division, int-equal-opposite-bounds, int-excluded-bound, int-pairwise-sum, int-uf-bound-split, real-bound-split, real-equal-opposite-bounds, real-excluded-bound, real-uf-bound-split |
@@ -481,8 +481,8 @@ Unit tests that do not meet their `test.json`: none.
 | `log tseitin or` | positive, binary | ACCEPT | ACCEPT | 2 | under-predicate |
 | `log tseitin not` | negative, binary | ACCEPT | ACCEPT | 1 | under-predicate |
 | `log tseitin not` | positive, binary | ACCEPT | ACCEPT | 1 | under-predicate |
-| `log tseitin iff` | negative, ternary | ACCEPT | PARTIAL | 20 | boolean-ite-else, chained-equality, conjunct, implication-antecedent, negated-equivalence, nested-equivalence, predicate-operand, term-ite-condition, under-disjunction, unequal-predicate-argument |
-| `log tseitin iff` | positive, ternary | ACCEPT | PARTIAL | 20 | boolean-ite-else, chained-equality, conjunct, implication-antecedent, negated-equivalence, nested-equivalence, predicate-operand, term-ite-condition, under-disjunction, unequal-predicate-argument |
+| `log tseitin iff` | negative, ternary | ACCEPT | ACCEPT | 20 | boolean-ite-else, chained-equality, conjunct, implication-antecedent, negated-equivalence, nested-equivalence, predicate-operand, term-ite-condition, under-disjunction, unequal-predicate-argument |
+| `log tseitin iff` | positive, ternary | ACCEPT | ACCEPT | 20 | boolean-ite-else, chained-equality, conjunct, implication-antecedent, negated-equivalence, nested-equivalence, predicate-operand, term-ite-condition, under-disjunction, unequal-predicate-argument |
 | `log tseitin ite` | negative, ternary | ACCEPT | ACCEPT | 2 | under-predicate |
 | `log tseitin ite` | positive, ternary | ACCEPT | ACCEPT | 2 | under-predicate |
 | `log tseitin ite-term` | positive, binary | ACCEPT | ACCEPT | 2 | ite-equals-constant |
@@ -797,7 +797,7 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 | `log-tseitin-iff/implication-antecedent` | `log tseitin iff` | two false operands make the equivalence true, falsifying its negation in a root disjunction | aimed | 2/2 | 2/2 | 4 classes, meets |
 | `log-tseitin-iff/negated-equivalence` | `log tseitin iff` | a predicate argument takes the negated gate with false and true operands | aimed | 2/2 | 2/2 | 4 classes, meets |
 | `log-tseitin-iff/nested-equivalence` | `log tseitin iff` | one equivalence gate serves as an operand of another equivalence | aimed | 2/2 | 2/2 | 4 classes, meets |
-| `log-tseitin-iff/predicate-operand` | `log tseitin iff` | the gate compares a predicate application over Int with a propositional operand | aimed | 2/2 | 0/2 | 2 classes, meets |
+| `log-tseitin-iff/predicate-operand` | `log tseitin iff` | the gate compares a predicate application over Int with a propositional operand | aimed | 2/2 | 2/2 | 4 classes, meets |
 | `log-tseitin-iff/term-ite-condition` | `log tseitin iff` | the false equivalence gate controls a non-Boolean ite and rules out its then value | aimed | 2/2 | 2/2 | 4 classes, meets |
 | `log-tseitin-iff/under-disjunction` | `log tseitin iff` | an equivalence of two arithmetic atoms under a disjunction | aimed | 2/2 | 2/2 | 4 classes, meets |
 | `log-tseitin-iff/unequal-predicate-argument` | `log tseitin iff` | true and false operands force a first-class equivalence argument false | aimed | 2/2 | 2/2 | 4 classes, meets |
@@ -943,7 +943,6 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 | `quant-inst` | scripts | unsupported (forall-instance): quantified formulas: the Lean checker states quantifier-free formulas only |
 | `elim-unused` | scripts | unsupported (bool-body): quantified formulas: the Lean checker states quantifier-free formulas only |
 | `der` | scripts | unsupported (cyclic-definitions): quantified formulas: the Lean checker states quantifier-free formulas only |
-| `log tseitin iff` | verified | unsupported (predicate-operand): unsupported sort of the function R: Bool |
 | `log nla` | scripts | rejected (application-factor): the refutation uses a lemma of the nonlinear solver, which is not certified: nla |
 | `log array` | scripts | unsupported (extensionality-after-write): unsupported arithmetic operator: array-ext |
 | `log datatype` | scripts | unsupported (cyclic-list): the cut-out step is not valid SMT-LIB: b'(error "line 1 column 19: Invalid function declaration: unknown sort \'L\'")\n(error "line 2 column 30: unknown constant l")\n' |
@@ -1010,5 +1009,6 @@ Rules Z3 used that no row lists: `th-lemma arith lp-integer-lattice` (2), `th-le
 | 210 | 2026-12-31 | `861f3907d` | 27 | 12 | 1 | 17 | 21 | 20 | 0 | Expand the log bv, log eq2bit, and log fpa emitter suites without checker changes |
 | 212 | 2027-01-01 | `7e034da04` | 27 | 12 | 1 | 17 | 21 | 20 | 0 | Verify propositional legacy unit resolution to false with one or two units. |
 | 213 | 2027-01-01 | `74ee3fb17` | 27 | 12 | 2 | 16 | 21 | 19 | 0 | Expand the log inst, log tseitin and, and log tseitin iff emitter suites without checker changes |
+| 215 | 2027-01-01 | `9add0d8d9` | 27 | 12 | 2 | 16 | 21 | 20 | 0 | Verify ternary Tseitin equivalence over Boolean-valued predicates |
 
 <!-- lean-rules:end -->

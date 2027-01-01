@@ -43,8 +43,8 @@ Before the fix every test fails at its first input ("unsupported sort"). The ref
 before the fix for the wrong reason (nothing over a sort is read); they are here for what the
 fix adds.
 
-Out of this module's reach, and not asserted: Bool-valued functions over a sort (`P (U) Bool`,
-"unsupported sort of the function P: Bool"); the array axioms (`log array`; array variables
+Out of this module's reach, and not asserted: Bool-valued functions over a sort (`P (U) Bool`);
+the array axioms (`log array`; array variables
 under `select` are read since iteration 179, test_proof_to_lean_checker_arrays.py); inputs Z3
 decides before the log
 ((distinct a b c) against (or (= a b) (= b c) (= a c)): an obligation for the input clause);
