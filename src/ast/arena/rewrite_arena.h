@@ -224,6 +224,8 @@ public:
     unsigned depth(node_id id) const;
     bool is_ground(node_id id) const;
     bool has_binders(node_id id) const;
+    // False while no bound-variable node was ever allocated: every node is then closed.
+    bool has_vars() const;
     // The replacement-class representative of the representative's raw argument.
     node_id arg(node_id id, unsigned index) const;
     vector<node_id> parents(node_id id) const;

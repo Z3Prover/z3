@@ -3799,12 +3799,30 @@ static void arena_equation_shared_use_scans() {
     // Each phase must census the shared chain but need not propagate
     // assertion reachability down it: it contains no candidate uses.
     ENSURE(visits <= 2 * (depth + 4 * count) * (solver.stats().phases + 1));
-    // The free-variable check also walks the shared chain once per phase, not once per
-    // assertion.
-    auto ground = solver.stats().ground_visits;
-    std::cout << "arena ground visits: " << ground << "\n";
-    ENSURE(ground > 0 && ground <= 4 * (depth + 4 * count) * (solver.stats().phases + 1));
+    // Without bound variables in the arena, the free-variable check is skipped entirely.
+    ENSURE(!solver.arena().has_vars());
+    ENSURE(solver.stats().ground_visits == 0);
     ENSURE(solver.arena().check_invariant());
+
+    // With a quantified assertion over the chain, the check walks the shared chain once per
+    // phase, not once per assertion.
+    arena::solve_eqs_arena bound(m, params);
+    for (unsigned i = 0; i < count; ++i) {
+        expr_ref x(m.mk_fresh_const("shared-scan-x", bv_sort), m);
+        expr_ref rhs(m.mk_app(f, chain.get(), bv.mk_numeral(rational(i), 8)), m);
+        bound.assert_expr(m.mk_eq(x, rhs));
+        bound.assert_expr(m.mk_app(p, x.get()));
+    }
+    expr_ref v(m.mk_var(0, bv_sort), m);
+    sort* vs = bv_sort.get();
+    symbol vn("v");
+    bound.assert_expr(m.mk_forall(1, &vs, &vn, m.mk_app(p, m.mk_app(f, chain.get(), v.get()))));
+    bound.reduce();
+    ENSURE(bound.arena().has_vars());
+    auto ground = bound.stats().ground_visits;
+    std::cout << "arena ground visits: " << ground << "\n";
+    ENSURE(ground > 0 && ground <= 4 * (depth + 4 * count) * (bound.stats().phases + 1));
+    ENSURE(bound.arena().check_invariant());
 }
 
 static void arena_equation_wide_use_scans() {

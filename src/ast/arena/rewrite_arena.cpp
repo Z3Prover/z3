@@ -109,6 +109,8 @@ struct rewrite_arena::imp {
     unsigned_vector proof_children;
     svector<update_record> journal;
     bool journal_suspended = false;
+    // Set when a bound-variable node is allocated; rollbacks keep it (conservative).
+    bool ever_var = false;
     svector<scope> scopes;
     uint64_t base_serial = 0;
     uint64_t next_token = 1;
@@ -507,6 +509,7 @@ struct rewrite_arena::imp {
             s.rep = s.class_next = id.index;
             s.ground = is_app(e);
             s.binders = is_quantifier(e);
+            ever_var |= is_var(e);
             unsigned n = num_children(e);
             bool stale = false;
             unsigned begin = proof_children.size();
@@ -989,6 +992,7 @@ unsigned rewrite_arena::num_args(node_id id) const { return m_imp->arity(find(id
 unsigned rewrite_arena::depth(node_id id) const { return m_imp->st[find(id).index].depth; }
 bool rewrite_arena::is_ground(node_id id) const { return m_imp->st[find(id).index].ground; }
 bool rewrite_arena::has_binders(node_id id) const { return m_imp->st[find(id).index].binders; }
+bool rewrite_arena::has_vars() const { return m_imp->ever_var; }
 
 rewrite_arena::node_id rewrite_arena::arg(node_id id, unsigned index) const {
     id = find(id);

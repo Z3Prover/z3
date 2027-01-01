@@ -517,13 +517,15 @@ void solve_eqs_arena::count_uses(vector<proposal>& ps, unsigned max_occs) {
 
 vector<solve_eqs_arena::proposal> solve_eqs_arena::candidates() {
     vector<proposal> result;
-    // Assertions share subterms; each one is checked for free variables once.
+    // Assertions share subterms; each one is checked for free variables once. Without any
+    // bound-variable node in the arena (QF queries), every assertion is closed.
     node_set closed;
+    bool vars = m_arena.has_vars();
     for (unsigned i = 0; i < num_assertions(); ++i) {
         auto const& v = m_assertions.at(m_assertions.current(i));
         if (v.retained) continue;
         auto n = m_arena.find(v.node);
-        if (!ground(n, true, &closed) || b.is_true(n) || b.is_false(n)) continue;
+        if ((vars && !ground(n, true, &closed)) || b.is_true(n) || b.is_false(n)) continue;
         for (unsigned j = 0; j < m_plugins.size(); ++j) {
             vector<solve_eqs_plugin::candidate> choices;
             m_plugins[j]->get_candidates(b, n, choices);

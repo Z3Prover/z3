@@ -447,6 +447,44 @@ the solve-count gain is host noise. Retained as an exact work reduction.
 
 ![Round 7 paired wall times on the fixed cohort](arena_solve_eqs_r7.png)
 
+## Round 8: Skip the free-variable walk for binder-free arenas
+
+`candidates()` checks every assertion for free bound variables before
+extracting equations from it. The round 7 profile measured 11.2 s for this
+check across the cohort, and the paired round 7 arm recorded 33.8 M
+`ground-visits` on its common solves. QF_BV queries contain no bound
+variables, so this walk can never reject anything for them.
+
+`rewrite_arena` now records when a bound-variable node is allocated, and
+`has_vars()` exposes that flag. `allocate()` is the only place the arena
+inserts nodes. The flag is never cleared on rollback, which keeps it
+conservative. When no such node exists, every term is closed, so
+`candidates()` skips the walk. Quantified queries still run the walk with the
+round 3 per-phase sharing bound. A new regression checks both cases: the QF
+chain has zero visits, and the same chain with one quantified assertion has
+2,600 bounded visits.
+
+The candidate `arena_solve_eqs.cpp` blob is
+`e41ec9f8f7a1173dccc2d6a7f027c2c5f5c5b734` and candidate binary SHA-256 is
+`d08bfeb91d0459a0c1b1ccb33c4d524b6cae906cea7134cfd8a072500154c023`.
+The five arena suites passed (`arena_rewriter` 6.31 s). The build wall time
+was not separately timed this round.
+
+| Metric | Round 7 | Round 8 |
+| --- | ---: | ---: |
+| Solved | 860 | 853 |
+| Capped seconds | 2,989.97 | 3,010.40 |
+
+The 10-worker paired run took 606.21 s wall. Round 8 gained 18 solves and
+lost 25, with no SAT/UNSAT disagreements and a common-solved time ratio of
+1.0039. On all 835 common solves, every counter except the removed
+`ground-visits` matched exactly. The round 7 arm's own count moved from 868
+to 860 between runs, so the 7-solve difference is within host noise. The
+saving (about 0.4% of capped time) is too small to resolve at this noise
+level. Retained as an exact work reduction.
+
+![Round 8 paired wall times on the fixed cohort](arena_solve_eqs_r8.png)
+
 [1569]: https://github.com/Z3Prover/coz3/blob/main/run-1569-arena-qfbv-simplify-6c9e7201-stats.md
 [1578]: https://github.com/Z3Prover/coz3/blob/main/run-1578-arena-qfbv-arena-simplify-a09f1133-stats.md
 [1583]: https://github.com/Z3Prover/coz3/blob/main/run-1583-arena-qfbv-arena-simplify-solve-eqs-stats.md
