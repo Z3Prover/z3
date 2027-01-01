@@ -276,6 +276,87 @@ namespace {
         }
     }
 
+    void test_int2bv_normalization() {
+        ast_manager m;
+        reg_decl_plugins(m);
+        bv_util bv(m);
+        arith_util a(m);
+        no_trail trail;
+        bv2int_translator t(m, trail);
+        expr_ref_vector terms(m);
+        expr_ref x(m.mk_const(symbol("x"), a.mk_int()), m);
+        expr_ref b(m.mk_const(symbol("b"), bv.mk_sort(8)), m);
+        expr_ref one(a.mk_int(1), m), zero(a.mk_int(0), m), n(a.mk_int(256), m);
+        expr_ref rem(a.mk_mod(one, x), m);
+        expr_ref div(a.mk_idiv(one, bv.mk_ubv2int(b)), m);
+        expr_ref choice(m.mk_ite(m.mk_const(symbol("p"), m.mk_bool_sort()), rem, one), m);
+        expr_ref mod_small(a.mk_mod(x, a.mk_int(7)), m);
+        expr_ref mod_full(a.mk_mod(x, n), m);
+        expr_ref mod_zero(a.mk_mod(x, zero), m);
+        expr_ref mod_large(a.mk_mod(x, a.mk_int(257)), m);
+        expr_ref mod_negative(a.mk_mod(x, a.mk_int(-7)), m);
+        for (expr* e : { rem.get(), div.get(), choice.get(), mod_zero.get(), mod_large.get(), mod_negative.get() }) {
+            expr_ref term(bv.mk_int2bv(8, e), m);
+            terms.push_back(term);
+            t.ensure_translated(term);
+            ENSURE(t.translated(term) == a.mk_mod(t.translated(e), n));
+        }
+        for (expr* e : { mod_small.get(), mod_full.get() }) {
+            expr_ref term(bv.mk_int2bv(8, e), m);
+            terms.push_back(term);
+            t.ensure_translated(term);
+            ENSURE(t.translated(term) == t.translated(e));
+        }
+        expr_ref negative(a.mk_int(-6), m);
+        expr_ref term(bv.mk_int2bv(8, negative), m);
+        terms.push_back(term);
+        t.ensure_translated(term);
+        ENSURE(t.translated(term) == a.mk_int(250));
+        expr_ref bounded(bv.mk_ubv2int(b), m);
+        term = bv.mk_int2bv(8, bounded);
+        t.ensure_translated(term);
+        ENSURE(t.translated(term) == t.translated(bounded));
+    }
+
+    void test_int2bv_zero_divisor() {
+        check_both(R"(
+            (declare-const y Int)
+            (assert (= y 0))
+            (assert (= (mod 1 y) (- 6)))
+            (assert (= ((_ int_to_bv 8) (mod 1 y)) #xfa))
+            (check-sat)
+        )", "sat\n");
+        check_both(R"(
+            (declare-const y Int)
+            (assert (= y 0))
+            (assert (= (bv2nat ((_ int2bv 4) (mod 15 y))) 2))
+            (assert (bvult ((_ int2bv 4) (mod 15 y)) #x8))
+            (assert (> (mod 15 y) 7))
+            (check-sat)
+        )", "sat\n");
+        check_both(R"(
+            (declare-const y Int)
+            (assert (= y 0))
+            (assert (= (div 1 y) 258))
+            (assert (= ((_ int_to_bv 8) (div 1 y)) #x02))
+            (check-sat)
+        )", "sat\n");
+        check_both(R"(
+            (declare-const y Int)
+            (assert (= y 0))
+            (assert (= (mod 1 y) (- 6)))
+            (assert (= ((_ int_to_bv 8) (mod 1 y)) #x06))
+            (check-sat)
+        )", "unsat\n");
+        check_both(R"(
+            (declare-const y Int)
+            (assert (= y (- 3)))
+            (assert (= ((_ int_to_bv 8) (mod 1 y)) #x01))
+            (assert (= ((_ int_to_bv 8) (div 1 y)) #x00))
+            (check-sat)
+        )", "sat\n");
+    }
+
     // Translates every operator over operands of every shape and compares the
     // value of the translation with the value of the bit-vector term. The
     // terms are not simplified first, so numerals that are out of range, such
@@ -547,10 +628,12 @@ void tst_intblast() {
     test_intblast_rewriter_defaults();
     test_dispatch();
     test_if_eq_folds_int_numerals();
+    test_int2bv_normalization();
     test_all_operators();
     for (bool sat_core : { false, true }) {
         g_sat_core = sat_core;
         test_lshr_dividend();
+        test_int2bv_zero_divisor();
         test_binding_stays_int();
         test_mul_by_even_constant_model();
         test_band_and_shifts();

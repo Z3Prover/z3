@@ -43,6 +43,7 @@ class bv2int_translator {
     expr* umod(expr* bv_expr, unsigned i);
     expr* smod(expr* bv_expr, unsigned i);
     bool is_bounded(expr* v, rational const& N);
+    bool is_mod_numeral(expr* x, rational const& N);
     bool is_non_negative(expr* bv_expr, expr* e);
     expr_ref mul(expr* x, expr* y);
     expr_ref add(expr* x, expr* y);
