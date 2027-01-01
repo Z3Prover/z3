@@ -8588,6 +8588,12 @@ checker verdict. The checker and certificate format are unchanged.
 Other inputs can produce different certificate bytes or step counts
 without changing the verdict.
 
+## 2027-01-01: verified legacy Boolean XOR assertions
+
+The Lean Arena routes positive and negated propositional `asserted / xor`
+cut-outs to `z3check`. They use the existing exact source matching and
+checked closing RUP step. XOR rewrites in whole legacy proofs are unchanged.
+
 ## Completed first-milestone evidence
 
 - CMake/Ninja Release build with local Python bindings; full native build

@@ -1,0 +1,14 @@
+{
+ "rule": "asserted",
+ "description": "a negated exclusive or refuted by opposite truth values",
+ "expect": {
+  "scripts": {
+   "atom over Bool": "ACCEPT",
+   "xor": "ACCEPT"
+  },
+  "verified": {
+   "atom over Bool": "ACCEPT",
+   "xor": "ACCEPT"
+  }
+ }
+}

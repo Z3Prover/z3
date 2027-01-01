@@ -12,7 +12,7 @@
 <rect width="100%" height="100%" fill="#111827"/>
 <g font-family="sans-serif">
 <text x="24" y="34" font-size="24" fill="#e5e7eb">Lean Proof Checker: Z3 inference rules checked in Lean</text>
-<text x="24" y="62" font-size="15" fill="#e5e7eb">Round 219: 78 inference rules, 57 with a unit test; 430 unit tests, 394 aimed at their rule, 36 with an input shared by several rules.</text>
+<text x="24" y="62" font-size="15" fill="#e5e7eb">Round 221: 78 inference rules, 57 with a unit test; 431 unit tests, 395 aimed at their rule, 36 with an input shared by several rules.</text>
 <text x="24" y="84" font-size="15" fill="#e5e7eb">Rules on the scripts route: 25 accept, 14 partial, 2 fail, 16 unsupported, 21 no case.</text>
 <text x="24" y="106" font-size="15" fill="#e5e7eb">Rules on the verified checker: 19 accept, 3 partial, 4 unsupported, 10 no case.</text>
 <g data-rule="rule"><title>rule: 
@@ -53,14 +53,14 @@ Route: verified checker (z3check): FAIL
 <circle cx="872" cy="209" r="6" fill="none" stroke="#64748b" stroke-dasharray="2 2"/>
 <text x="883" y="214" font-size="14" fill="#e5e7eb">no unit test yet</text>
 <text x="24" y="278" font-size="17" fill="#e5e7eb">Assertions and lemmas</text>
-<text x="24" y="298" font-size="12" fill="#94a3b8">5 rules (4 tested), 40 tests (30 aimed); accept: scripts 1, verified 1/1</text>
+<text x="24" y="298" font-size="12" fill="#94a3b8">5 rules (4 tested), 41 tests (31 aimed); accept: scripts 1, verified 1/1</text>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/asserted" target="_blank" aria-label="asserted: scripts PARTIAL, verified checker ACCEPT"><g data-rule="asserted"><title>asserted: an assertion of the input
 Group: Assertions and lemmas
 Scripts: PARTIAL; verified checker: ACCEPT
 Classes of its steps (scripts / verified, steps):
   =&gt;: ACCEPT / ACCEPT, 2
   and: ACCEPT / ACCEPT, 2
-  atom over Bool: ACCEPT / ACCEPT, 18
+  atom over Bool: ACCEPT / ACCEPT, 20
   atom over Int: ACCEPT / N/A, 3
   atom over Real: ACCEPT / N/A, 2
   distinct: ACCEPT / N/A, 1
@@ -69,7 +69,7 @@ Classes of its steps (scripts / verified, steps):
   iff: ACCEPT / ACCEPT, 2
   ite: ACCEPT / ACCEPT, 2
   or: ACCEPT / ACCEPT, 4
-  xor: ACCEPT / N/A, 1
+  xor: ACCEPT / ACCEPT, 2
 Unit tests (scripts / verified):
   asserted/bool-iff: ACCEPT / ACCEPT; input shared with 2 other rules
   asserted/bool-ite: ACCEPT / ACCEPT; input shared with 1 other rules
@@ -83,6 +83,7 @@ Unit tests (scripts / verified):
   asserted/negated-iff: ACCEPT / ACCEPT
   asserted/negated-implication: ACCEPT / ACCEPT
   asserted/negated-ite: ACCEPT / ACCEPT
+  asserted/negated-xor: ACCEPT / ACCEPT
   asserted/or-against-negated-prefix: ACCEPT / ACCEPT
   asserted/positive-and: ACCEPT / ACCEPT
   asserted/real-equality: ACCEPT / -</title><rect x="24.0" y="311.0" width="84" height="62" fill="#111827" fill-opacity="0"/><path d="M66.0 319.0a11 11 0 0 0 0 22 Z" fill="#fb923c"/><path d="M66.0 319.0a11 11 0 0 1 0 22 Z" fill="#34d399"/><circle cx="66.0" cy="330.0" r="11" fill="none" stroke="#94a3b8" stroke-width="0.6"/><line x1="66.0" y1="319.0" x2="66.0" y2="341.0" stroke="#111827" stroke-width="0.8"/><text x="66.0" y="355.0" font-size="10" text-anchor="middle" fill="#e5e7eb">asserted</text></g></a>
@@ -95,7 +96,7 @@ Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
     step p: accepted, mutant rejected
     step Not(q): accepted, mutant rejected
   iff: ACCEPT (expects ACCEPT)
-    step p == q: accepted, mutant rejected</title><circle cx="64.4" cy="314.6" r="1.62" fill="#111827" fill-opacity="0"/><circle cx="64.4" cy="314.6" r="1.9" fill="#34d399"/></g></a>
+    step p == q: accepted, mutant rejected</title><circle cx="64.5" cy="314.6" r="1.52" fill="#111827" fill-opacity="0"/><circle cx="64.5" cy="314.6" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/asserted/bool-ite" target="_blank" aria-label="asserted/bool-ite, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="asserted/bool-ite scripts"><title>Unit test asserted/bool-ite (rule asserted)
 Input: lean/python/data/proof_checker/rules/asserted/bool-ite/input.smt2
 Exercises: a Boolean ite asserted with both branches false
@@ -105,7 +106,7 @@ Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
     step Not(r): accepted, mutant rejected
     step Not(q): accepted, mutant rejected
   ite: ACCEPT (expects ACCEPT)
-    step If(p, q, r): accepted, mutant rejected</title><circle cx="61.2" cy="315.3" r="1.62" fill="#111827" fill-opacity="0"/><circle cx="61.2" cy="315.3" r="1.9" fill="#34d399"/></g></a>
+    step If(p, q, r): accepted, mutant rejected</title><circle cx="61.5" cy="315.2" r="1.52" fill="#111827" fill-opacity="0"/><circle cx="61.5" cy="315.2" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/asserted/bool-or" target="_blank" aria-label="asserted/bool-or, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="asserted/bool-or scripts"><title>Unit test asserted/bool-or (rule asserted)
 Input: lean/python/data/proof_checker/rules/asserted/bool-or/input.smt2
 Exercises: a binary disjunction asserted with both disjuncts false
@@ -115,7 +116,7 @@ Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
     step Not(p): accepted, mutant rejected
     step Not(q): accepted, mutant rejected
   or: ACCEPT (expects ACCEPT)
-    step Or(p, q): accepted, mutant rejected</title><circle cx="58.2" cy="316.6" r="1.62" fill="#111827" fill-opacity="0"/><circle cx="58.2" cy="316.6" r="1.9" fill="#34d399"/></g></a>
+    step Or(p, q): accepted, mutant rejected</title><circle cx="58.7" cy="316.3" r="1.52" fill="#111827" fill-opacity="0"/><circle cx="58.7" cy="316.3" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/asserted/bool-xor" target="_blank" aria-label="asserted/bool-xor, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="asserted/bool-xor scripts"><title>Unit test asserted/bool-xor (rule asserted)
 Input: lean/python/data/proof_checker/rules/asserted/bool-xor/input.smt2
 Exercises: an exclusive or asserted with both sides true
@@ -125,7 +126,7 @@ Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
     step p: accepted, mutant rejected
     step q: accepted, mutant rejected
   xor: ACCEPT (expects ACCEPT)
-    step Xor(p, q): accepted, mutant rejected</title><circle cx="55.6" cy="318.5" r="1.62" fill="#111827" fill-opacity="0"/><circle cx="55.6" cy="318.5" r="1.9" fill="#34d399"/></g></a>
+    step Xor(p, q): accepted, mutant rejected</title><circle cx="56.2" cy="318.0" r="1.52" fill="#111827" fill-opacity="0"/><circle cx="56.2" cy="318.0" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/asserted/distinct-pair" target="_blank" aria-label="asserted/distinct-pair, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="asserted/distinct-pair scripts"><title>Unit test asserted/distinct-pair (rule asserted)
 Input: lean/python/data/proof_checker/rules/asserted/distinct-pair/input.smt2
 Exercises: a distinct of two Int constants asserted with their equality
@@ -133,7 +134,7 @@ Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
   atom over Int: ACCEPT (expects ACCEPT)
     step x == y: accepted, mutant rejected
   distinct: ACCEPT (expects ACCEPT)
-    step x != y: accepted, mutant rejected</title><circle cx="53.5" cy="320.9" r="1.62" fill="#111827" fill-opacity="0"/><circle cx="53.5" cy="320.9" r="1.9" fill="#34d399"/></g></a>
+    step x != y: accepted, mutant rejected</title><circle cx="54.0" cy="320.2" r="1.52" fill="#111827" fill-opacity="0"/><circle cx="54.0" cy="320.2" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/asserted/exists-forall" target="_blank" aria-label="asserted/exists-forall, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="asserted/exists-forall scripts"><title>Unit test asserted/exists-forall (rule asserted)
 Input: lean/python/data/proof_checker/rules/asserted/exists-forall/input.smt2
 Exercises: an existential witness contradicting a universal negation
@@ -143,7 +144,7 @@ Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
       quantified formulas: the Lean checker states quantifier-free formulas only
   forall: UNSUPPORTED
     step ForAll(x, Not(P(x))): unsupported, mutant unsupported
-      quantified formulas: the Lean checker states quantifier-free formulas only</title><circle cx="51.8" cy="323.7" r="1.62" fill="#111827" fill-opacity="0"/><circle cx="51.8" cy="323.7" r="1.9" fill="#c084fc"/></g></a>
+      quantified formulas: the Lean checker states quantifier-free formulas only</title><circle cx="52.3" cy="322.7" r="1.52" fill="#111827" fill-opacity="0"/><circle cx="52.3" cy="322.7" r="1.9" fill="#c084fc"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/asserted/implication" target="_blank" aria-label="asserted/implication, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="asserted/implication scripts"><title>Unit test asserted/implication (rule asserted)
 Input: lean/python/data/proof_checker/rules/asserted/implication/input.smt2
 Exercises: an implication asserted with its premise and the negated conclusion
@@ -153,7 +154,7 @@ Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
     step Implies(p, q): accepted, mutant rejected
   atom over Bool: ACCEPT (expects ACCEPT)
     step p: accepted, mutant rejected
-    step Not(q): accepted, mutant rejected</title><circle cx="50.8" cy="326.8" r="1.62" fill="#111827" fill-opacity="0"/><circle cx="50.8" cy="326.8" r="1.9" fill="#34d399"/></g></a>
+    step Not(q): accepted, mutant rejected</title><circle cx="51.2" cy="325.5" r="1.52" fill="#111827" fill-opacity="0"/><circle cx="51.2" cy="325.5" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/asserted/int-equality" target="_blank" aria-label="asserted/int-equality, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="asserted/int-equality scripts"><title>Unit test asserted/int-equality (rule asserted)
 Input: lean/python/data/proof_checker/rules/asserted/int-equality/input.smt2
 Exercises: an equality and its negation over Int
@@ -161,7 +162,7 @@ Shared input, not aimed at this rule: also unit-resolution/int-equality
 Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
   atom over Int: ACCEPT (expects ACCEPT)
     step x == y: accepted, mutant rejected
-    step Not(x == y): accepted, mutant rejected</title><circle cx="50.5" cy="330.0" r="1.62" fill="#111827" fill-opacity="0"/><circle cx="50.5" cy="330.0" r="1.9" fill="#34d399"/></g></a>
+    step Not(x == y): accepted, mutant rejected</title><circle cx="50.6" cy="328.5" r="1.52" fill="#111827" fill-opacity="0"/><circle cx="50.6" cy="328.5" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/asserted/negated-and" target="_blank" aria-label="asserted/negated-and, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="asserted/negated-and scripts"><title>Unit test asserted/negated-and (rule asserted)
 Input: lean/python/data/proof_checker/rules/asserted/negated-and/input.smt2
 Exercises: a negated conjunction refuted by both conjuncts
@@ -170,7 +171,7 @@ Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
     step Not(And(p, q)): accepted, mutant rejected
   atom over Bool: ACCEPT (expects ACCEPT)
     step p: accepted, mutant rejected
-    step q: accepted, mutant rejected</title><circle cx="50.8" cy="333.2" r="1.62" fill="#111827" fill-opacity="0"/><circle cx="50.8" cy="333.2" r="1.9" fill="#34d399"/></g></a>
+    step q: accepted, mutant rejected</title><circle cx="50.6" cy="331.5" r="1.52" fill="#111827" fill-opacity="0"/><circle cx="50.6" cy="331.5" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/asserted/negated-iff" target="_blank" aria-label="asserted/negated-iff, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="asserted/negated-iff scripts"><title>Unit test asserted/negated-iff (rule asserted)
 Input: lean/python/data/proof_checker/rules/asserted/negated-iff/input.smt2
 Exercises: a negated Boolean equivalence refuted by both sides being true
@@ -179,7 +180,7 @@ Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
     step p: accepted, mutant rejected
     step q: accepted, mutant rejected
   iff: ACCEPT (expects ACCEPT)
-    step Not(p == q): accepted, mutant rejected</title><circle cx="51.8" cy="336.3" r="1.62" fill="#111827" fill-opacity="0"/><circle cx="51.8" cy="336.3" r="1.9" fill="#34d399"/></g></a>
+    step Not(p == q): accepted, mutant rejected</title><circle cx="51.2" cy="334.5" r="1.52" fill="#111827" fill-opacity="0"/><circle cx="51.2" cy="334.5" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/asserted/negated-implication" target="_blank" aria-label="asserted/negated-implication, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="asserted/negated-implication scripts"><title>Unit test asserted/negated-implication (rule asserted)
 Input: lean/python/data/proof_checker/rules/asserted/negated-implication/input.smt2
 Exercises: a negated implication refuted by its equivalent positive disjunction
@@ -187,7 +188,7 @@ Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
   =&gt;: ACCEPT (expects ACCEPT)
     step Not(Implies(p, q)): accepted, mutant rejected
   or: ACCEPT (expects ACCEPT)
-    step Or(Not(p), q): accepted, mutant rejected</title><circle cx="53.5" cy="339.1" r="1.62" fill="#111827" fill-opacity="0"/><circle cx="53.5" cy="339.1" r="1.9" fill="#34d399"/></g></a>
+    step Or(Not(p), q): accepted, mutant rejected</title><circle cx="52.3" cy="337.3" r="1.52" fill="#111827" fill-opacity="0"/><circle cx="52.3" cy="337.3" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/asserted/negated-ite" target="_blank" aria-label="asserted/negated-ite, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="asserted/negated-ite scripts"><title>Unit test asserted/negated-ite (rule asserted)
 Input: lean/python/data/proof_checker/rules/asserted/negated-ite/input.smt2
 Exercises: a negated Boolean conditional refuted by both branches being true
@@ -196,7 +197,16 @@ Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
     step r: accepted, mutant rejected
     step q: accepted, mutant rejected
   ite: ACCEPT (expects ACCEPT)
-    step Not(If(p, q, r)): accepted, mutant rejected</title><circle cx="55.6" cy="341.5" r="1.62" fill="#111827" fill-opacity="0"/><circle cx="55.6" cy="341.5" r="1.9" fill="#34d399"/></g></a>
+    step Not(If(p, q, r)): accepted, mutant rejected</title><circle cx="54.0" cy="339.8" r="1.52" fill="#111827" fill-opacity="0"/><circle cx="54.0" cy="339.8" r="1.9" fill="#34d399"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/asserted/negated-xor" target="_blank" aria-label="asserted/negated-xor, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="asserted/negated-xor scripts"><title>Unit test asserted/negated-xor (rule asserted)
+Input: lean/python/data/proof_checker/rules/asserted/negated-xor/input.smt2
+Exercises: a negated exclusive or refuted by opposite truth values
+Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
+  atom over Bool: ACCEPT (expects ACCEPT)
+    step p: accepted, mutant rejected
+    step Not(q): accepted, mutant rejected
+  xor: ACCEPT (expects ACCEPT)
+    step Not(Xor(p, q)): accepted, mutant rejected</title><circle cx="56.2" cy="342.0" r="1.52" fill="#111827" fill-opacity="0"/><circle cx="56.2" cy="342.0" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/asserted/or-against-negated-prefix" target="_blank" aria-label="asserted/or-against-negated-prefix, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="asserted/or-against-negated-prefix scripts"><title>Unit test asserted/or-against-negated-prefix (rule asserted)
 Input: lean/python/data/proof_checker/rules/asserted/or-against-negated-prefix/input.smt2
 Exercises: a ternary disjunction refuted by a negated binary prefix and a negative Boolean unit
@@ -205,7 +215,7 @@ Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
     step Not(r): accepted, mutant rejected
   or: ACCEPT (expects ACCEPT)
     step Or(p, q, r): accepted, mutant rejected
-    step Not(Or(p, q)): accepted, mutant rejected</title><circle cx="58.2" cy="343.4" r="1.62" fill="#111827" fill-opacity="0"/><circle cx="58.2" cy="343.4" r="1.9" fill="#34d399"/></g></a>
+    step Not(Or(p, q)): accepted, mutant rejected</title><circle cx="58.7" cy="343.7" r="1.52" fill="#111827" fill-opacity="0"/><circle cx="58.7" cy="343.7" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/asserted/positive-and" target="_blank" aria-label="asserted/positive-and, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="asserted/positive-and scripts"><title>Unit test asserted/positive-and (rule asserted)
 Input: lean/python/data/proof_checker/rules/asserted/positive-and/input.smt2
 Exercises: a conjunction refuted by the negation of one conjunct
@@ -213,14 +223,14 @@ Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
   and: ACCEPT (expects ACCEPT)
     step And(p, q): accepted, mutant rejected
   atom over Bool: ACCEPT (expects ACCEPT)
-    step Not(p): accepted, mutant rejected</title><circle cx="61.2" cy="344.7" r="1.62" fill="#111827" fill-opacity="0"/><circle cx="61.2" cy="344.7" r="1.9" fill="#34d399"/></g></a>
+    step Not(p): accepted, mutant rejected</title><circle cx="61.5" cy="344.8" r="1.52" fill="#111827" fill-opacity="0"/><circle cx="61.5" cy="344.8" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/asserted/real-equality" target="_blank" aria-label="asserted/real-equality, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="asserted/real-equality scripts"><title>Unit test asserted/real-equality (rule asserted)
 Input: lean/python/data/proof_checker/rules/asserted/real-equality/input.smt2
 Exercises: an equality and its negation over Real
 Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
   atom over Real: ACCEPT (expects ACCEPT)
     step x == y: accepted, mutant rejected
-    step Not(x == y): accepted, mutant rejected</title><circle cx="64.4" cy="345.4" r="1.62" fill="#111827" fill-opacity="0"/><circle cx="64.4" cy="345.4" r="1.9" fill="#34d399"/></g></a>
+    step Not(x == y): accepted, mutant rejected</title><circle cx="64.5" cy="345.4" r="1.52" fill="#111827" fill-opacity="0"/><circle cx="64.5" cy="345.4" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/asserted/bool-iff" target="_blank" aria-label="asserted/bool-iff, verified checker (z3check): ACCEPT"><g data-rule="asserted/bool-iff verified"><title>Unit test asserted/bool-iff (rule asserted)
 Input: lean/python/data/proof_checker/rules/asserted/bool-iff/input.smt2
 Exercises: a Boolean equivalence asserted with one side true and the other false
@@ -230,7 +240,7 @@ Route: verified checker (z3check): ACCEPT
     step p: accepted, mutant rejected
     step Not(q): accepted, mutant rejected
   iff: ACCEPT (expects ACCEPT)
-    step p == q: accepted, mutant rejected</title><circle cx="68.2" cy="314.7" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="68.2" cy="314.7" r="1.9" fill="#34d399"/></g></a>
+    step p == q: accepted, mutant rejected</title><circle cx="68.0" cy="314.6" r="2.02" fill="#111827" fill-opacity="0"/><circle cx="68.0" cy="314.6" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/asserted/bool-ite" target="_blank" aria-label="asserted/bool-ite, verified checker (z3check): ACCEPT"><g data-rule="asserted/bool-ite verified"><title>Unit test asserted/bool-ite (rule asserted)
 Input: lean/python/data/proof_checker/rules/asserted/bool-ite/input.smt2
 Exercises: a Boolean ite asserted with both branches false
@@ -240,7 +250,7 @@ Route: verified checker (z3check): ACCEPT
     step Not(r): accepted, mutant rejected
     step Not(q): accepted, mutant rejected
   ite: ACCEPT (expects ACCEPT)
-    step If(p, q, r): accepted, mutant rejected</title><circle cx="72.4" cy="315.9" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="72.4" cy="315.9" r="1.9" fill="#34d399"/></g></a>
+    step If(p, q, r): accepted, mutant rejected</title><circle cx="71.9" cy="315.7" r="2.02" fill="#111827" fill-opacity="0"/><circle cx="71.9" cy="315.7" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/asserted/bool-or" target="_blank" aria-label="asserted/bool-or, verified checker (z3check): ACCEPT"><g data-rule="asserted/bool-or verified"><title>Unit test asserted/bool-or (rule asserted)
 Input: lean/python/data/proof_checker/rules/asserted/bool-or/input.smt2
 Exercises: a binary disjunction asserted with both disjuncts false
@@ -250,7 +260,7 @@ Route: verified checker (z3check): ACCEPT
     step Not(p): accepted, mutant rejected
     step Not(q): accepted, mutant rejected
   or: ACCEPT (expects ACCEPT)
-    step Or(p, q): accepted, mutant rejected</title><circle cx="76.2" cy="318.3" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="76.2" cy="318.3" r="1.9" fill="#34d399"/></g></a>
+    step Or(p, q): accepted, mutant rejected</title><circle cx="75.4" cy="317.7" r="2.02" fill="#111827" fill-opacity="0"/><circle cx="75.4" cy="317.7" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/asserted/bool-xor" target="_blank" aria-label="asserted/bool-xor, verified checker (z3check): ACCEPT"><g data-rule="asserted/bool-xor verified"><title>Unit test asserted/bool-xor (rule asserted)
 Input: lean/python/data/proof_checker/rules/asserted/bool-xor/input.smt2
 Exercises: an exclusive or asserted with both sides true
@@ -258,7 +268,9 @@ Shared input, not aimed at this rule: also def-axiom/bool-xor
 Route: verified checker (z3check): ACCEPT
   atom over Bool: ACCEPT (expects ACCEPT)
     step p: accepted, mutant rejected
-    step q: accepted, mutant rejected</title><circle cx="79.0" cy="321.6" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="79.0" cy="321.6" r="1.9" fill="#34d399"/></g></a>
+    step q: accepted, mutant rejected
+  xor: ACCEPT (expects ACCEPT)
+    step Xor(p, q): accepted, mutant rejected</title><circle cx="78.3" cy="320.6" r="2.02" fill="#111827" fill-opacity="0"/><circle cx="78.3" cy="320.6" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/asserted/implication" target="_blank" aria-label="asserted/implication, verified checker (z3check): ACCEPT"><g data-rule="asserted/implication verified"><title>Unit test asserted/implication (rule asserted)
 Input: lean/python/data/proof_checker/rules/asserted/implication/input.smt2
 Exercises: an implication asserted with its premise and the negated conclusion
@@ -268,7 +280,7 @@ Route: verified checker (z3check): ACCEPT
     step Implies(p, q): accepted, mutant rejected
   atom over Bool: ACCEPT (expects ACCEPT)
     step p: accepted, mutant rejected
-    step Not(q): accepted, mutant rejected</title><circle cx="80.9" cy="325.6" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="80.9" cy="325.6" r="1.9" fill="#34d399"/></g></a>
+    step Not(q): accepted, mutant rejected</title><circle cx="80.3" cy="324.1" r="2.02" fill="#111827" fill-opacity="0"/><circle cx="80.3" cy="324.1" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/asserted/negated-and" target="_blank" aria-label="asserted/negated-and, verified checker (z3check): ACCEPT"><g data-rule="asserted/negated-and verified"><title>Unit test asserted/negated-and (rule asserted)
 Input: lean/python/data/proof_checker/rules/asserted/negated-and/input.smt2
 Exercises: a negated conjunction refuted by both conjuncts
@@ -277,7 +289,7 @@ Route: verified checker (z3check): ACCEPT
     step Not(And(p, q)): accepted, mutant rejected
   atom over Bool: ACCEPT (expects ACCEPT)
     step p: accepted, mutant rejected
-    step q: accepted, mutant rejected</title><circle cx="81.5" cy="330.0" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="81.5" cy="330.0" r="1.9" fill="#34d399"/></g></a>
+    step q: accepted, mutant rejected</title><circle cx="81.4" cy="328.0" r="2.02" fill="#111827" fill-opacity="0"/><circle cx="81.4" cy="328.0" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/asserted/negated-iff" target="_blank" aria-label="asserted/negated-iff, verified checker (z3check): ACCEPT"><g data-rule="asserted/negated-iff verified"><title>Unit test asserted/negated-iff (rule asserted)
 Input: lean/python/data/proof_checker/rules/asserted/negated-iff/input.smt2
 Exercises: a negated Boolean equivalence refuted by both sides being true
@@ -286,7 +298,7 @@ Route: verified checker (z3check): ACCEPT
     step p: accepted, mutant rejected
     step q: accepted, mutant rejected
   iff: ACCEPT (expects ACCEPT)
-    step Not(p == q): accepted, mutant rejected</title><circle cx="80.9" cy="334.4" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="80.9" cy="334.4" r="1.9" fill="#34d399"/></g></a>
+    step Not(p == q): accepted, mutant rejected</title><circle cx="81.4" cy="332.0" r="2.02" fill="#111827" fill-opacity="0"/><circle cx="81.4" cy="332.0" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/asserted/negated-implication" target="_blank" aria-label="asserted/negated-implication, verified checker (z3check): ACCEPT"><g data-rule="asserted/negated-implication verified"><title>Unit test asserted/negated-implication (rule asserted)
 Input: lean/python/data/proof_checker/rules/asserted/negated-implication/input.smt2
 Exercises: a negated implication refuted by its equivalent positive disjunction
@@ -294,7 +306,7 @@ Route: verified checker (z3check): ACCEPT
   =&gt;: ACCEPT (expects ACCEPT)
     step Not(Implies(p, q)): accepted, mutant rejected
   or: ACCEPT (expects ACCEPT)
-    step Or(Not(p), q): accepted, mutant rejected</title><circle cx="79.0" cy="338.4" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="79.0" cy="338.4" r="1.9" fill="#34d399"/></g></a>
+    step Or(Not(p), q): accepted, mutant rejected</title><circle cx="80.3" cy="335.9" r="2.02" fill="#111827" fill-opacity="0"/><circle cx="80.3" cy="335.9" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/asserted/negated-ite" target="_blank" aria-label="asserted/negated-ite, verified checker (z3check): ACCEPT"><g data-rule="asserted/negated-ite verified"><title>Unit test asserted/negated-ite (rule asserted)
 Input: lean/python/data/proof_checker/rules/asserted/negated-ite/input.smt2
 Exercises: a negated Boolean conditional refuted by both branches being true
@@ -303,7 +315,16 @@ Route: verified checker (z3check): ACCEPT
     step r: accepted, mutant rejected
     step q: accepted, mutant rejected
   ite: ACCEPT (expects ACCEPT)
-    step Not(If(p, q, r)): accepted, mutant rejected</title><circle cx="76.2" cy="341.7" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="76.2" cy="341.7" r="1.9" fill="#34d399"/></g></a>
+    step Not(If(p, q, r)): accepted, mutant rejected</title><circle cx="78.3" cy="339.4" r="2.02" fill="#111827" fill-opacity="0"/><circle cx="78.3" cy="339.4" r="1.9" fill="#34d399"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/asserted/negated-xor" target="_blank" aria-label="asserted/negated-xor, verified checker (z3check): ACCEPT"><g data-rule="asserted/negated-xor verified"><title>Unit test asserted/negated-xor (rule asserted)
+Input: lean/python/data/proof_checker/rules/asserted/negated-xor/input.smt2
+Exercises: a negated exclusive or refuted by opposite truth values
+Route: verified checker (z3check): ACCEPT
+  atom over Bool: ACCEPT (expects ACCEPT)
+    step p: accepted, mutant rejected
+    step Not(q): accepted, mutant rejected
+  xor: ACCEPT (expects ACCEPT)
+    step Not(Xor(p, q)): accepted, mutant rejected</title><circle cx="75.4" cy="342.3" r="2.02" fill="#111827" fill-opacity="0"/><circle cx="75.4" cy="342.3" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/asserted/or-against-negated-prefix" target="_blank" aria-label="asserted/or-against-negated-prefix, verified checker (z3check): ACCEPT"><g data-rule="asserted/or-against-negated-prefix verified"><title>Unit test asserted/or-against-negated-prefix (rule asserted)
 Input: lean/python/data/proof_checker/rules/asserted/or-against-negated-prefix/input.smt2
 Exercises: a ternary disjunction refuted by a negated binary prefix and a negative Boolean unit
@@ -312,7 +333,7 @@ Route: verified checker (z3check): ACCEPT
     step Not(r): accepted, mutant rejected
   or: ACCEPT (expects ACCEPT)
     step Or(p, q, r): accepted, mutant rejected
-    step Not(Or(p, q)): accepted, mutant rejected</title><circle cx="72.4" cy="344.1" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="72.4" cy="344.1" r="1.9" fill="#34d399"/></g></a>
+    step Not(Or(p, q)): accepted, mutant rejected</title><circle cx="71.9" cy="344.3" r="2.02" fill="#111827" fill-opacity="0"/><circle cx="71.9" cy="344.3" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/asserted/positive-and" target="_blank" aria-label="asserted/positive-and, verified checker (z3check): ACCEPT"><g data-rule="asserted/positive-and verified"><title>Unit test asserted/positive-and (rule asserted)
 Input: lean/python/data/proof_checker/rules/asserted/positive-and/input.smt2
 Exercises: a conjunction refuted by the negation of one conjunct
@@ -320,7 +341,7 @@ Route: verified checker (z3check): ACCEPT
   and: ACCEPT (expects ACCEPT)
     step And(p, q): accepted, mutant rejected
   atom over Bool: ACCEPT (expects ACCEPT)
-    step Not(p): accepted, mutant rejected</title><circle cx="68.2" cy="345.3" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="68.2" cy="345.3" r="1.9" fill="#34d399"/></g></a>
+    step Not(p): accepted, mutant rejected</title><circle cx="68.0" cy="345.4" r="2.02" fill="#111827" fill-opacity="0"/><circle cx="68.0" cy="345.4" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/hypothesis" target="_blank" aria-label="hypothesis: scripts PARTIAL, verified checker N/A"><g data-rule="hypothesis"><title>hypothesis: a local hypothesis; checked inside the subproofs of the lemma row
 Group: Assertions and lemmas
 Scripts: PARTIAL; verified checker: N/A
@@ -1307,7 +1328,7 @@ Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
     step P(x + 1*y) == P(x + y): accepted, mutant rejected</title><circle cx="1240.4" cy="345.4" r="1.62" fill="#111827" fill-opacity="0"/><circle cx="1240.4" cy="345.4" r="1.9" fill="#34d399"/></g></a>
 <text x="24" y="542" font-size="17" fill="#e5e7eb">Rewriting</text>
 <text x="24" y="562" font-size="12" fill="#94a3b8">2 rules (1 tested), 18 tests (15 aimed); accept: scripts 0, verified n/a</text>
-<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/rewrite" target="_blank" aria-label="rewrite: scripts PARTIAL, verified checker N/A"><g data-rule="rewrite"><title>rewrite: one rewriter step, by any of the rewriter's 1,145 rewrites
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/rewrite" target="_blank" aria-label="rewrite: scripts PARTIAL, verified checker N/A"><g data-rule="rewrite"><title>rewrite: one rewriter step, by any of the rewriter&#x27;s 1,145 rewrites
 Group: Rewriting
 Scripts: PARTIAL; verified checker: N/A
 Classes of its steps (scripts / verified, steps):
@@ -6268,7 +6289,7 @@ No unit test makes Z3 use this rule yet: add one to lean/python/data/proof_check
 <p>One row per inference rule of the catalog (<code>lean/python/data/proof_checker/catalog.json</code>); its unit tests are the directories <code>lean/python/data/proof_checker/rules/SLUG/TEST/</code>, each an input (<code>input.smt2</code>) and what the test expects (<code>test.json</code>). Gray: a test whose input is shared with other rules' tests, so not aimed at this rule (hover for which). Underlined in red: a unit test that does not meet its test.json (hover for why).</p>
 <input id="filter" type="search" placeholder="Filter rules: name, group, status, test">
 <table id="rules"><thead><tr><th>Rule</th><th>Group</th><th>What it proves</th><th>Scripts</th><th>Verified checker</th><th>Classes accepted (scripts / verified)</th><th>Unit tests</th></tr></thead><tbody>
-<tr><td><code>asserted</code></td><td>Assertions and lemmas</td><td>an assertion of the input</td><td><span class="s" style="background:#fb923c"></span>PARTIAL</td><td><span class="s" style="background:#34d399"></span>ACCEPT</td><td>10/12 / 6/6</td><td>15: <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/asserted/bool-iff" target="_blank"><code class="shared" title="input shared with def-axiom/bool-iff, unit-resolution/bool-iff">bool-iff</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/asserted/bool-ite" target="_blank"><code class="shared" title="input shared with def-axiom/bool-ite">bool-ite</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/asserted/bool-or" target="_blank"><code class="shared" title="input shared with log-assume/bool-or">bool-or</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/asserted/bool-xor" target="_blank"><code class="shared" title="input shared with def-axiom/bool-xor">bool-xor</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/asserted/distinct-pair" target="_blank"><code>distinct-pair</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/asserted/exists-forall" target="_blank"><code>exists-forall</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/asserted/implication" target="_blank"><code class="shared" title="input shared with mp/bool-implication, rewrite/bool-implication">implication</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/asserted/int-equality" target="_blank"><code class="shared" title="input shared with unit-resolution/int-equality">int-equality</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/asserted/negated-and" target="_blank"><code>negated-and</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/asserted/negated-iff" target="_blank"><code>negated-iff</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/asserted/negated-implication" target="_blank"><code>negated-implication</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/asserted/negated-ite" target="_blank"><code>negated-ite</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/asserted/or-against-negated-prefix" target="_blank"><code>or-against-negated-prefix</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/asserted/positive-and" target="_blank"><code>positive-and</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/asserted/real-equality" target="_blank"><code>real-equality</code></a></td></tr>
+<tr><td><code>asserted</code></td><td>Assertions and lemmas</td><td>an assertion of the input</td><td><span class="s" style="background:#fb923c"></span>PARTIAL</td><td><span class="s" style="background:#34d399"></span>ACCEPT</td><td>10/12 / 7/7</td><td>16: <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/asserted/bool-iff" target="_blank"><code class="shared" title="input shared with def-axiom/bool-iff, unit-resolution/bool-iff">bool-iff</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/asserted/bool-ite" target="_blank"><code class="shared" title="input shared with def-axiom/bool-ite">bool-ite</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/asserted/bool-or" target="_blank"><code class="shared" title="input shared with log-assume/bool-or">bool-or</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/asserted/bool-xor" target="_blank"><code class="shared" title="input shared with def-axiom/bool-xor">bool-xor</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/asserted/distinct-pair" target="_blank"><code>distinct-pair</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/asserted/exists-forall" target="_blank"><code>exists-forall</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/asserted/implication" target="_blank"><code class="shared" title="input shared with mp/bool-implication, rewrite/bool-implication">implication</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/asserted/int-equality" target="_blank"><code class="shared" title="input shared with unit-resolution/int-equality">int-equality</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/asserted/negated-and" target="_blank"><code>negated-and</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/asserted/negated-iff" target="_blank"><code>negated-iff</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/asserted/negated-implication" target="_blank"><code>negated-implication</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/asserted/negated-ite" target="_blank"><code>negated-ite</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/asserted/negated-xor" target="_blank"><code>negated-xor</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/asserted/or-against-negated-prefix" target="_blank"><code>or-against-negated-prefix</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/asserted/positive-and" target="_blank"><code>positive-and</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/asserted/real-equality" target="_blank"><code>real-equality</code></a></td></tr>
 <tr><td><code>hypothesis</code></td><td>Assertions and lemmas</td><td>a local hypothesis; checked inside the subproofs of the lemma row</td><td><span class="s" style="background:#fb923c"></span>PARTIAL</td><td><span class="s" style="background:#374151"></span>N/A</td><td>0/3</td><td>12: <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/hypothesis/binary-clauses" target="_blank"><code class="shared" title="input shared with lemma/binary-clauses">binary-clauses</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/hypothesis/bit-vector-comparator-gates" target="_blank"><code>bit-vector-comparator-gates</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/hypothesis/bit-vector-integer-conversion" target="_blank"><code>bit-vector-integer-conversion</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/hypothesis/congruence-equality-and-disequality" target="_blank"><code>congruence-equality-and-disequality</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/hypothesis/datatype-negative-testers" target="_blank"><code>datatype-negative-testers</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/hypothesis/integer-parity-assumptions" target="_blank"><code>integer-parity-assumptions</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/hypothesis/negated-integer-bound" target="_blank"><code>negated-integer-bound</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/hypothesis/predicate-truth-under-equality" target="_blank"><code>predicate-truth-under-equality</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/hypothesis/quantifier-and-negated-instance" target="_blank"><code>quantifier-and-negated-instance</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/hypothesis/read-at-equal-index" target="_blank"><code>read-at-equal-index</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/hypothesis/ternary-clauses" target="_blank"><code class="shared" title="input shared with lemma/ternary-clauses">ternary-clauses</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/hypothesis/transitive-equality-decision" target="_blank"><code>transitive-equality-decision</code></a></td></tr>
 <tr><td><code>lemma</code></td><td>Assertions and lemmas</td><td>discharges the hypotheses of a refutation; the unit test keeps its subproof</td><td><span class="s" style="background:#fb923c"></span>PARTIAL</td><td><span class="s" style="background:#374151"></span>N/A</td><td>2/3</td><td>12: <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/lemma/array-extensionality-finite-index" target="_blank"><code>array-extensionality-finite-index</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/lemma/array-read-at-other-index" target="_blank"><code>array-read-at-other-index</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/lemma/binary-clauses" target="_blank"><code class="shared" title="input shared with hypothesis/binary-clauses">binary-clauses</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/lemma/datatype-disjoint-constructors" target="_blank"><code>datatype-disjoint-constructors</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/lemma/datatype-injective-constructor" target="_blank"><code>datatype-injective-constructor</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/lemma/datatype-recursive-cycle" target="_blank"><code>datatype-recursive-cycle</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/lemma/integer-tightening-discharge" target="_blank"><code>integer-tightening-discharge</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/lemma/negated-existential-guard" target="_blank"><code>negated-existential-guard</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/lemma/nonlinear-product-discharge" target="_blank"><code>nonlinear-product-discharge</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/lemma/positive-transitive-equality" target="_blank"><code>positive-transitive-equality</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/lemma/real-bounds-force-equality" target="_blank"><code>real-bounds-force-equality</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/lemma/ternary-clauses" target="_blank"><code class="shared" title="input shared with hypothesis/ternary-clauses">ternary-clauses</code></a></td></tr>
 <tr><td><code>true-axiom</code></td><td>Assertions and lemmas</td><td>proves true</td><td><span class="s" style="background:#34d399"></span>ACCEPT</td><td><span class="s" style="background:#374151"></span>N/A</td><td>1/1</td><td>1: <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/true-axiom/div-pinned" target="_blank"><code>div-pinned</code></a></td></tr>
@@ -6290,7 +6311,7 @@ No unit test makes Z3 use this rule yet: add one to lean/python/data/proof_check
 <tr><td><code>trans</code></td><td>Equality</td><td>from s = t and t = u, s = u</td><td><span class="s" style="background:#fb923c"></span>PARTIAL</td><td><span class="s" style="background:#374151"></span>N/A</td><td>1/2</td><td>3: <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/trans/iff-double-negation" target="_blank"><code class="shared" title="input shared with monotonicity/iff-double-negation">iff-double-negation</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/trans/nested-plus-zero" target="_blank"><code>nested-plus-zero</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/trans/unit-times-sum" target="_blank"><code>unit-times-sum</code></a></td></tr>
 <tr><td><code>trans*</code></td><td>Equality</td><td>transitivity along a chain of equalities</td><td><span class="s" style="background:#34d399"></span>ACCEPT</td><td><span class="s" style="background:#374151"></span>N/A</td><td>1/1</td><td>1: <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/trans-star/int-chain" target="_blank"><code>int-chain</code></a></td></tr>
 <tr><td><code>monotonicity</code></td><td>Equality</td><td>congruence: equal arguments give equal applications</td><td><span class="s" style="background:#fb923c"></span>PARTIAL</td><td><span class="s" style="background:#374151"></span>N/A</td><td>10/14</td><td>15: <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/monotonicity/eq-plus-zero" target="_blank"><code>eq-plus-zero</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/monotonicity/ge-plus-zero" target="_blank"><code>ge-plus-zero</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/monotonicity/iff-double-negation" target="_blank"><code class="shared" title="input shared with trans/iff-double-negation">iff-double-negation</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/monotonicity/implies-double-negation" target="_blank"><code>implies-double-negation</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/monotonicity/int-function-congruence" target="_blank"><code>int-function-congruence</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/monotonicity/ite-branch" target="_blank"><code>ite-branch</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/monotonicity/le-plus-one" target="_blank"><code>le-plus-one</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/monotonicity/nested-plus-zero" target="_blank"><code>nested-plus-zero</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/monotonicity/nested-quantifiers" target="_blank"><code>nested-quantifiers</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/monotonicity/or-double-negation" target="_blank"><code>or-double-negation</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/monotonicity/predicate-and" target="_blank"><code>predicate-and</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/monotonicity/quantified-disjunct" target="_blank"><code>quantified-disjunct</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/monotonicity/real-function-congruence" target="_blank"><code>real-function-congruence</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/monotonicity/select-congruence" target="_blank"><code>select-congruence</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/monotonicity/sum-unit-product" target="_blank"><code>sum-unit-product</code></a></td></tr>
-<tr><td><code>rewrite</code></td><td>Rewriting</td><td>one rewriter step, by any of the rewriter's 1,145 rewrites</td><td><span class="s" style="background:#fb923c"></span>PARTIAL</td><td><span class="s" style="background:#374151"></span>N/A</td><td>18/19</td><td>18: <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/rewrite/bool-implication" target="_blank"><code class="shared" title="input shared with asserted/implication, mp/bool-implication">bool-implication</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/rewrite/double-negation" target="_blank"><code>double-negation</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/rewrite/iff-true" target="_blank"><code>iff-true</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/rewrite/int-equation" target="_blank"><code class="shared" title="input shared with mp/shifted-equality">int-equation</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/rewrite/int-negation" target="_blank"><code>int-negation</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/rewrite/int-product" target="_blank"><code class="shared" title="input shared with mp/predicate-product">int-product</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/rewrite/int-reversed-ge" target="_blank"><code>int-reversed-ge</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/rewrite/int-reversed-le" target="_blank"><code>int-reversed-le</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/rewrite/int-strict-bounds" target="_blank"><code>int-strict-bounds</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/rewrite/int-sum" target="_blank"><code>int-sum</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/rewrite/nested-and" target="_blank"><code>nested-and</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/rewrite/or-false" target="_blank"><code>or-false</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/rewrite/quantified-or" target="_blank"><code>quantified-or</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/rewrite/real-reversed-ge" target="_blank"><code>real-reversed-ge</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/rewrite/real-reversed-le" target="_blank"><code>real-reversed-le</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/rewrite/real-strict-bounds" target="_blank"><code>real-strict-bounds</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/rewrite/select-store" target="_blank"><code>select-store</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/rewrite/xor-self" target="_blank"><code>xor-self</code></a></td></tr>
+<tr><td><code>rewrite</code></td><td>Rewriting</td><td>one rewriter step, by any of the rewriter&#x27;s 1,145 rewrites</td><td><span class="s" style="background:#fb923c"></span>PARTIAL</td><td><span class="s" style="background:#374151"></span>N/A</td><td>18/19</td><td>18: <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/rewrite/bool-implication" target="_blank"><code class="shared" title="input shared with asserted/implication, mp/bool-implication">bool-implication</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/rewrite/double-negation" target="_blank"><code>double-negation</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/rewrite/iff-true" target="_blank"><code>iff-true</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/rewrite/int-equation" target="_blank"><code class="shared" title="input shared with mp/shifted-equality">int-equation</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/rewrite/int-negation" target="_blank"><code>int-negation</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/rewrite/int-product" target="_blank"><code class="shared" title="input shared with mp/predicate-product">int-product</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/rewrite/int-reversed-ge" target="_blank"><code>int-reversed-ge</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/rewrite/int-reversed-le" target="_blank"><code>int-reversed-le</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/rewrite/int-strict-bounds" target="_blank"><code>int-strict-bounds</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/rewrite/int-sum" target="_blank"><code>int-sum</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/rewrite/nested-and" target="_blank"><code>nested-and</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/rewrite/or-false" target="_blank"><code>or-false</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/rewrite/quantified-or" target="_blank"><code>quantified-or</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/rewrite/real-reversed-ge" target="_blank"><code>real-reversed-ge</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/rewrite/real-reversed-le" target="_blank"><code>real-reversed-le</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/rewrite/real-strict-bounds" target="_blank"><code>real-strict-bounds</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/rewrite/select-store" target="_blank"><code>select-store</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/rewrite/xor-self" target="_blank"><code>xor-self</code></a></td></tr>
 <tr><td><code>rewrite*</code></td><td>Rewriting</td><td>several rewriter steps at once</td><td><span class="s" style="border:1px dashed #64748b;box-sizing:border-box"></span>NO CASE</td><td><span class="s" style="background:#374151"></span>N/A</td><td>-</td><td>none yet (<code>lean/python/data/proof_checker/rules/rewrite-star/TEST/</code>)</td></tr>
 <tr><td><code>th-lemma arith farkas</code></td><td>Theory lemmas</td><td>linear arithmetic conflict with Farkas coefficients</td><td><span class="s" style="background:#34d399"></span>ACCEPT</td><td><span class="s" style="background:#374151"></span>N/A</td><td>4/4</td><td>4: <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/th-lemma-arith-farkas/int-opposite-bounds" target="_blank"><code>int-opposite-bounds</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/th-lemma-arith-farkas/int-sum-bounds" target="_blank"><code class="shared" title="input shared with th-lemma-arith-lp-input/int-sum-bounds, th-lemma-arith-lp-linear/int-sum-bounds">int-sum-bounds</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/th-lemma-arith-farkas/real-strict-cycle" target="_blank"><code>real-strict-cycle</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/th-lemma-arith-farkas/real-sum-bounds" target="_blank"><code>real-sum-bounds</code></a></td></tr>
 <tr><td><code>th-lemma arith bound</code></td><td>Theory lemmas</td><td>a bound implied by other bounds</td><td><span class="s" style="background:#34d399"></span>ACCEPT</td><td><span class="s" style="background:#374151"></span>N/A</td><td>1/1</td><td>1: <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/th-lemma-arith-bound/int-fixed-distinct" target="_blank"><code>int-fixed-distinct</code></a></td></tr>
