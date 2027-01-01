@@ -1,0 +1,8 @@
+(declare-const a Bool)
+(declare-const b Bool)
+(declare-const c Bool)
+(declare-const d Bool)
+(declare-fun Q (Bool Bool) Bool)
+(assert (distinct (Q (and a b) c) (Q (and b d) c)))
+(assert (not b))
+(check-sat)

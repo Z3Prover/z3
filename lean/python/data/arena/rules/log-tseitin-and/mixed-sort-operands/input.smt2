@@ -1,0 +1,8 @@
+(declare-const a Bool)
+(declare-const x Int)
+(declare-const y Real)
+(declare-fun P (Bool) Bool)
+(assert (P (and (> x 0) (< y 1) a)))
+(assert (not (P false)))
+(assert (>= y 1))
+(check-sat)

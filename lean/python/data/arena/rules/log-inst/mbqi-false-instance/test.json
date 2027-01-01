@@ -1,0 +1,5 @@
+{
+ "rule": "log inst",
+ "description": "MBQI binds the bound itself and the substituted arithmetic body simplifies to false",
+ "expect": {}
+}

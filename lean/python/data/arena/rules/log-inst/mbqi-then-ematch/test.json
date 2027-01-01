@@ -1,0 +1,5 @@
+{
+ "rule": "log inst",
+ "description": "a positive-value MBQI instance creates a ground application reused by a generation-one E-match for the nonpositive bound",
+ "expect": {}
+}
