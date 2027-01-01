@@ -560,6 +560,29 @@ using the same options as runs 1587 and 1588: `-T:5 -st model_validate=true
 tactic.arena_solve_eqs=true`, Ramon `--limit-time 10`, 128 workers on
 `rise-runner-2`.
 
+### CoZ3 run 1589 (round 9)
+
+The run produced [run 1589][1589] (report SHA-256
+`fd7932a8707a4376e2b88e8e8f22238220d0b0ebbc0002114e80247ecd4de0de`). None of
+the comparisons below have SAT/UNSAT disagreements.
+
+| Comparison | Paired | Solved before → after | Gains / losses | Capped s before → after | Solved-time ratio |
+| --- | ---: | --- | --- | --- | ---: |
+| 1588 → 1589, full | 46,191 | 40,617 → 40,602 | +71 / −86 | 44,861.4 → 44,893.4 | 1.0061 |
+| 1588 → 1589, cohort | 1,000 | 814 → 805 | +10 / −19 | 3,300.6 → 3,309.6 | 0.9997 |
+| 1584 → 1589, full | 46,191 | 40,574 → 40,602 | +240 / −212 | 44,992.6 → 44,893.4 | 1.0306 |
+| 1569 legacy → 1589, full | 46,191 | 41,040 → 40,602 | +427 / −865 | 42,634.9 → 44,893.4 | 1.0398 |
+
+Rounds 7–9 are exact work reductions: every recorded counter matched their
+baselines on the local cohort. The 15-solve difference from run 1588 (Sage2
++53/−66) therefore comes from runner timing, not from changed elimination
+decisions. This run does not show the speedup of about 1% that the local
+profiles measured. Against the original `solve-eqs-arena` baseline (run 1584),
+the branch still solves 28 more, and the gap to legacy `solve-eqs` is 438.
+Sage2 accounts for 714 of the 865 losses against legacy.
+
+![CoZ3 run 1588 against run 1589 on the frozen cohort](arena_solve_eqs_coz3_r9.png)
+
 ## Round 10: Per-node ids in use counting
 
 A section profile of `count_uses` on the round 9 binary (20 workers, `-T:4`,
@@ -609,5 +632,6 @@ an exact work reduction.
 [1584]: https://github.com/Z3Prover/coz3/blob/main/run-1584-arena-qfbv-solve-eqs-arena-stats.md
 [1587]: https://github.com/Z3Prover/coz3/blob/main/run-1587-arena-qfbv-solve-eqs-r3-0e2fd131-stats.md
 [1588]: https://github.com/Z3Prover/coz3/blob/main/run-1588-arena-qfbv-solve-eqs-r6-56b7fedd-stats.md
+[1589]: https://github.com/Z3Prover/coz3/blob/main/run-1589-arena-qfbv-solve-eqs-r9-2531a878-stats.md
 [sea]: https://github.com/seahorn/sea-mlir/blob/b0cfe0524f2cda6f6e144f7e7871fcf24f5e33cc/lib/Expr/ArenaSolveEqs.cpp#L709-L831
 [sea-cost]: https://github.com/seahorn/sea-mlir/blob/b0cfe0524f2cda6f6e144f7e7871fcf24f5e33cc/lib/Expr/ArenaSolveEqs.cpp#L943
