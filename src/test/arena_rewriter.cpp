@@ -4329,15 +4329,21 @@ static void arena_equation_planning() {
             for (bool permanent : {false, true}) {
                 params_ref full_params(single_params);
                 full_params.set_bool("arena_solve_eqs_incremental_phase", false);
-                equations full(m, full_params), incremental(m, single_params);
-                full.set_permanent(permanent); incremental.set_permanent(permanent);
-                add(full, input); add(incremental, input);
-                full.reduce(); incremental.reduce();
+                params_ref verify_params(single_params);
+                verify_params.set_bool("arena_solve_eqs_verify_fixpoint", true);
+                equations full(m, full_params), incremental(m, single_params), verified(m, verify_params);
+                full.set_permanent(permanent); incremental.set_permanent(permanent); verified.set_permanent(permanent);
+                add(full, input); add(incremental, input); add(verified, input);
+                full.reduce(); incremental.reduce(); verified.reduce();
+                // The recorded fixpoint is trusted; a verifying full pass finds nothing to rewrite.
+                ENSURE(verified.stats().phases == incremental.stats().phases);
                 ENSURE(incremental.stats().phases >= 2 && incremental.stats().phases == full.stats().phases);
                 ENSURE(incremental.stats().incremental_phases > 0 && full.stats().incremental_phases == 0);
                 ENSURE(incremental.num_assertions() == full.num_assertions());
-                for (unsigned i = 0; i < full.num_assertions(); ++i)
+                for (unsigned i = 0; i < full.num_assertions(); ++i) {
                     ENSURE(incremental.read(i).fml() == full.read(i).fml());
+                    ENSURE(verified.read(i).fml() == full.read(i).fml());
+                }
                 ENSURE(incremental.arena().check_invariant());
                 check_models(incremental, input);
             }

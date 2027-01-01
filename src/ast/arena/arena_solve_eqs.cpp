@@ -910,7 +910,11 @@ bool solve_eqs_arena::phase() {
         }
         // Charges a trial's renormalization steps (rolled back with the trial) and its measurement.
         auto charge = [&](unsigned steps, cost const& after) { m_cost_work += (m_steps - steps) + after.nodes; };
+        // Trials renormalize incrementally when the phase starts at a fixpoint. A recorded one
+        // is trusted: probing it with a full normalization never rewrote on the QF_BV cohort.
         std::optional<bool> incremental;
+        bool verify = arena_solve_eqs_params(m_params).verify_fixpoint();
+        if (!verify && m_fixpoint && m_arena.is_valid(*m_fixpoint)) incremental = true;
         unsigned trials = 0, limit = arena_solve_eqs_params(m_params).max_trials();
         // A long run of rejected trials means the remaining optional choices rarely pay for their cost.
         unsigned& rejections = m_rejections;
@@ -1557,8 +1561,9 @@ void solve_eqs_arena::reduce() {
     while (true) {
         while (!inconsistent() && !phase_limit() && phase())
             if (preprocess()) normalize();
-        if (!m_incremental_commit || inconsistent()) break;
-        // Incremental commits restore the fixpoint of their edits; one full pass confirms it.
+        // Incremental commits restore the fixpoint of their edits (normalize_query_since); a
+        // full pass confirms it only when verifying.
+        if (!m_incremental_commit || !arena_solve_eqs_params(m_params).verify_fixpoint() || inconsistent()) break;
         m_incremental_commit = false;
         unsigned steps = m_steps;
         normalize();

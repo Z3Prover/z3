@@ -348,6 +348,49 @@ gained three solves; no overall speedup is claimed.
 
 ![Round 5 paired wall times on the fixed cohort](arena_solve_eqs_r5.png)
 
+## Round 6: Trust recorded normalization fixpoints
+
+A cohort-wide diagnostic with the round 5 binary (16 workers, `-T:5 -v:10`,
+first solve-eqs step only) measured 207.7 s of `solve-eqs-arena` against 30.3 s
+of legacy `solve-eqs`; 225 files spent over 0.25 s longer in the arena step.
+The largest gap was Sydr `bst/yices/predicate_2772_96` (1.82 s against 0.04 s),
+where two phases and 139 substitutions cost 0.80 s. Stage timers attributed
+0.18 s to the initial normalization, 0.27 s to committed phase normalization,
+0.12 s to cost measurement, 0.065 s to a full-normalization probe before
+costed trials and about 0.1 s to the closing full normalization added in
+round 4.
+
+Both full passes only verify that the query is already a normalization
+fixpoint. Across the cohort, 695 costing probes ran on a recorded valid
+fixpoint and none rewrote, and none of 885 closing passes rewrote. Round 6
+trusts a valid recorded fixpoint for costed trials and drops the closing pass.
+The parameter `rewriter.arena_solve_eqs_verify_fixpoint` (default false)
+restores both checks, and the round 4 regression now also requires identical
+results with verification enabled.
+
+The candidate `arena_solve_eqs.cpp` blob is
+`7711c5db777ef78e68666148fc64091f989bff59` and candidate binary SHA-256 is
+`dba03ce750d5645a004f279b73d0d4f6fa4173d7c8983f7ad97173038b4f007a`.
+The incremental build took 46.33 s, and the five suites passed in 6.91 s.
+Sydr `predicate_2772_96` went from 1.12 s to 1.01 s with identical output;
+zipcpu, Samba `vc344389` and catchconv 1619 were unchanged.
+
+| Metric | Round 5 | Round 6 |
+| --- | ---: | ---: |
+| Solved | 854 | 869 |
+| Solver timeouts | 146 | 131 |
+| Hard timeouts / errors | 0 / 0 | 0 / 0 |
+| Capped seconds | 2,976.26 | 2,953.06 |
+
+The 10-worker paired run took 598.90 s wall. Round 6 gained 31 solves (Sage2
+25, Samba 3) and lost 16 (Sage2 15), with no SAT/UNSAT disagreements. Every
+recorded equation counter matched on all 838 common solves, so the outputs are
+unchanged; the common-solved time ratio was 1.0018. Retained: it removes two
+whole-query passes that never rewrote on the cohort. The solve-count
+difference is within the host noise measured in round 5.
+
+![Round 6 paired wall times on the fixed cohort](arena_solve_eqs_r6.png)
+
 [1569]: https://github.com/Z3Prover/coz3/blob/main/run-1569-arena-qfbv-simplify-6c9e7201-stats.md
 [1578]: https://github.com/Z3Prover/coz3/blob/main/run-1578-arena-qfbv-arena-simplify-a09f1133-stats.md
 [1583]: https://github.com/Z3Prover/coz3/blob/main/run-1583-arena-qfbv-arena-simplify-solve-eqs-stats.md
