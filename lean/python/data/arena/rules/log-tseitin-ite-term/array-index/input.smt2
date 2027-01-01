@@ -1,0 +1,7 @@
+(declare-const c Bool)
+(declare-const i Int)
+(declare-const j Int)
+(declare-const a (Array Int Int))
+(assert (not (= (select (store a i 7) (ite c i j)) 7)))
+(assert (= (select a j) 7))
+(check-sat)

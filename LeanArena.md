@@ -133,7 +133,7 @@ parallel campaign, run by id it checks only that test's input.
 
 <!-- lean-rules:start -->
 
-Measured 2027-01-01 08:05 UTC on revision `9add0d8d9` with Z3 5.5.0 and Lean 4.34.0.
+Measured 2027-01-01 09:50 UTC on revision `7246cdf6a` with Z3 5.5.0 and Lean 4.34.0.
 
 [![Z3 proof rules checked in Lean](doc/lean-arena/progress.svg)](https://z3prover.github.io/coz3/lean-arena.html)
 
@@ -143,8 +143,8 @@ Each rule's unit tests are directories of their own, `lean/python/data/arena/rul
 
 | Status | Scripts | Verified checker |
 |---|---:|---:|
-| ACCEPT | 27 | 20 |
-| PARTIAL | 12 | 2 |
+| ACCEPT | 26 | 18 |
+| PARTIAL | 13 | 4 |
 | FAIL | 2 | 0 |
 | UNSUPPORTED | 16 | 4 |
 | NO CASE | 21 | 10 |
@@ -153,7 +153,7 @@ Each rule's unit tests are directories of their own, `lean/python/data/arena/rul
 
 Status: **ACCEPT**: every unit test of the rule checks and every mutant is rejected. **PARTIAL**: some unit tests check. **FAIL**: the route rejects them. **UNSUPPORTED**: the route does not handle the formulas or the rule yet (for example quantifiers, or bit-vectors and constant arrays in the verified checker). **NO CASE**: no test makes Z3 use the rule yet, a gap of the catalog. **UNSOUND**: a mutant was accepted. The verified checker reads clause logs and selected legacy proof steps. Verified statuses count only the instances sent to that route.
 
-Coverage of the catalog: 57 of 78 inference rules have a unit test (372 tests: 336 aimed at their rule, 36 with an input shared by several rules); the scripts accept 27 of the rules, the verified checker 20 of the 36 applicable rules.
+Coverage of the catalog: 57 of 78 inference rules have a unit test (402 tests: 366 aimed at their rule, 36 with an input shared by several rules); the scripts accept 26 of the rules, the verified checker 18 of the 36 applicable rules.
 
 Rules without a unit test (add one to `lean/python/data/arena/rules/SLUG/TEST/`): `goal` (`goal`), `iff-true` (`iff-true`), `iff-false` (`iff-false`), `distributivity` (`distributivity`), `intro-def` (`intro-def`), `apply-def` (`apply-def`), `hyper-res` (`hyper-res`), `rewrite*` (`rewrite-star`), `iff~` (`iff-oeq`), `pull-quant` (`pull-quant`), `push-quant` (`push-quant`), `log tseitin =>` (`log-tseitin-implies`), `log tseitin xor` (`log-tseitin-xor`), `log alldiff` (`log-alldiff`), `log bit2ne` (`log-bit2ne`), `log ne2bit` (`log-ne2bit`), `log bv2int` (`log-bv2int`), `log ff-pac` (`log-ff-pac`), `log smt` (`log-smt`), `log res` (`log-res`), `log cnf` (`log-cnf`).
 
@@ -422,12 +422,12 @@ Unit tests that do not meet their `test.json`: none.
 | `log rup` | a clause that follows by unit propagation from earlier clauses | 5/5 | ACCEPT | ACCEPT | 12/12 (mutants rejected 12/12) | 12/12 (mutants rejected 12/12) | application-cases, bool-cases, int-cases, int-cube, real-cases |
 | `log tseitin and` | a Tseitin clause of a conjunction | 3/3 | ACCEPT | ACCEPT | 31/31 (mutants rejected 0/0) | 31/31 (mutants rejected 0/0) | boolean-ite-branch, disjunctive-child, iff-operand, mixed-sort-operands, negated-gate, negative-child, paired-congruence, term-ite-condition, three-way-reverse, under-predicate |
 | `log tseitin or` | a Tseitin clause of a disjunction | 2/2 | ACCEPT | ACCEPT | 3/3 (mutants rejected 0/0) | 3/3 (mutants rejected 0/0) | under-predicate |
-| `log tseitin not` | a Tseitin clause of a negation used as a term | 2/2 | ACCEPT | ACCEPT | 2/2 (mutants rejected 2/2) | 2/2 (mutants rejected 2/2) | under-predicate |
+| `log tseitin not` | a Tseitin clause of a negation used as a term | 3/3 | ACCEPT | ACCEPT | 21/21 (mutants rejected 21/21) | 21/21 (mutants rejected 21/21) | array-index, array-store-value, constructor-field, false-predicate-operand, integer-bound, negated-conjunction, negated-disjunction, negated-ite, operand-unit-first, uf-disequality, under-predicate |
 | `log tseitin =>` | a Tseitin clause of an implication | - | NO CASE | NO CASE | - | - | - |
 | `log tseitin xor` | a Tseitin clause of an exclusive or | - | NO CASE | NO CASE | - | - | - |
 | `log tseitin iff` | a Tseitin clause of an equivalence (= over Bool) | 2/2 | ACCEPT | ACCEPT | 40/40 (mutants rejected 0/0) | 40/40 (mutants rejected 0/0) | boolean-ite-else, chained-equality, conjunct, implication-antecedent, negated-equivalence, nested-equivalence, predicate-operand, term-ite-condition, under-disjunction, unequal-predicate-argument |
-| `log tseitin ite` | a Tseitin clause of a Boolean if-then-else | 2/2 | ACCEPT | ACCEPT | 4/4 (mutants rejected 0/0) | 4/4 (mutants rejected 0/0) | under-predicate |
-| `log tseitin ite-term` | a Tseitin clause of a term if-then-else: (= (ite c a b) t) | 1/1 | ACCEPT | ACCEPT | 2/2 (mutants rejected 0/0) | 2/2 (mutants rejected 0/0) | ite-equals-constant |
+| `log tseitin ite` | a Tseitin clause of a Boolean if-then-else | 3/3 | ACCEPT | PARTIAL | 41/41 (mutants rejected 1/1) | 40/41 (mutants rejected 1/1) | both-branches-false, both-branches-true, else-false, else-true, iff-operand, nested-condition, nested-else, term-selector, then-false, under-predicate, units-first |
+| `log tseitin ite-term` | a Tseitin clause of a term if-then-else: (= (ite c a b) t) | 1/2 | PARTIAL | PARTIAL | 17/21 (mutants rejected 1/1) | 16/21 (mutants rejected 1/1) | array-index, array-receiver, bitvector-extract, datatype-selector, equality-selector, guard-unit-first, ite-equals-constant, negated-guard, nested-then, real-affine-bound, uf-argument |
 | `log farkas` | a linear arithmetic lemma with Farkas coefficients | 9/9 | ACCEPT | ACCEPT | 16/16 (mutants rejected 16/16) | 16/16 (mutants rejected 16/16) | int-bound-split, int-division, int-equal-opposite-bounds, int-excluded-bound, int-pairwise-sum, int-uf-bound-split, real-bound-split, real-equal-opposite-bounds, real-excluded-bound, real-uf-bound-split |
 | `log bound` | a bound implied by other bounds | 4/4 | ACCEPT | ACCEPT | 22/22 (mutants rejected 22/22) | 22/22 (mutants rejected 22/22) | equality-row-refutes-lower, int-difference-refutes-upper, int-implies-upper, int-nonunit-pivot, mixed-row-real-target, real-implies-lower, real-open-lower-refutes-upper, real-open-upper-refutes-lower, real-three-summand-bound, sum-with-disjunctive-bounds |
 | `log implied-eq` | an equality implied by arithmetic | 2/2 | ACCEPT | ACCEPT | 4/4 (mutants rejected 4/4) | 4/4 (mutants rejected 4/4) | antisymmetric-bounds, uf-antisymmetric-bounds |
@@ -454,7 +454,7 @@ Unit tests that do not meet their `test.json`: none.
 | `log cnf` | a clause of the input's CNF conversion | - | NO CASE | NO CASE | - | - | - |
 
 <details>
-<summary>73 classes of steps in Clause log (sat.smt)</summary>
+<summary>76 classes of steps in Clause log (sat.smt)</summary>
 
 | Rule | Class | Scripts | Verified checker | Steps | Tests |
 |---|---|---|---|---:|---|
@@ -479,13 +479,16 @@ Unit tests that do not meet their `test.json`: none.
 | `log tseitin and` | positive, wide | ACCEPT | ACCEPT | 2 | mixed-sort-operands, three-way-reverse |
 | `log tseitin or` | negative, ternary | ACCEPT | ACCEPT | 1 | under-predicate |
 | `log tseitin or` | positive, binary | ACCEPT | ACCEPT | 2 | under-predicate |
-| `log tseitin not` | negative, binary | ACCEPT | ACCEPT | 1 | under-predicate |
-| `log tseitin not` | positive, binary | ACCEPT | ACCEPT | 1 | under-predicate |
+| `log tseitin not` | negative, binary | ACCEPT | ACCEPT | 10 | array-index, array-store-value, constructor-field, false-predicate-operand, integer-bound, negated-conjunction, negated-disjunction, negated-ite, uf-disequality, under-predicate |
+| `log tseitin not` | negative, unit | ACCEPT | ACCEPT | 1 | operand-unit-first |
+| `log tseitin not` | positive, binary | ACCEPT | ACCEPT | 10 | array-index, array-store-value, constructor-field, false-predicate-operand, integer-bound, negated-conjunction, negated-disjunction, negated-ite, uf-disequality, under-predicate |
 | `log tseitin iff` | negative, ternary | ACCEPT | ACCEPT | 20 | boolean-ite-else, chained-equality, conjunct, implication-antecedent, negated-equivalence, nested-equivalence, predicate-operand, term-ite-condition, under-disjunction, unequal-predicate-argument |
 | `log tseitin iff` | positive, ternary | ACCEPT | ACCEPT | 20 | boolean-ite-else, chained-equality, conjunct, implication-antecedent, negated-equivalence, nested-equivalence, predicate-operand, term-ite-condition, under-disjunction, unequal-predicate-argument |
-| `log tseitin ite` | negative, ternary | ACCEPT | ACCEPT | 2 | under-predicate |
-| `log tseitin ite` | positive, ternary | ACCEPT | ACCEPT | 2 | under-predicate |
-| `log tseitin ite-term` | positive, binary | ACCEPT | ACCEPT | 2 | ite-equals-constant |
+| `log tseitin ite` | negative, ternary | ACCEPT | ACCEPT | 20 | both-branches-false, both-branches-true, else-false, else-true, iff-operand, nested-condition, nested-else, term-selector, then-false, under-predicate |
+| `log tseitin ite` | negative, unit | ACCEPT | FAIL | 1 | units-first |
+| `log tseitin ite` | positive, ternary | ACCEPT | ACCEPT | 20 | both-branches-false, both-branches-true, else-false, else-true, iff-operand, nested-condition, nested-else, term-selector, then-false, under-predicate |
+| `log tseitin ite-term` | positive, binary | PARTIAL | PARTIAL | 20 | array-index, array-receiver, bitvector-extract, datatype-selector, equality-selector, ite-equals-constant, negated-guard, nested-then, real-affine-bound, uf-argument |
+| `log tseitin ite-term` | positive, unit | ACCEPT | FAIL | 1 | guard-unit-first |
 | `log farkas` | Int, binary | ACCEPT | ACCEPT | 2 | int-bound-split |
 | `log farkas` | Int, binary, with applications | ACCEPT | ACCEPT | 2 | int-uf-bound-split |
 | `log farkas` | Int, ternary | ACCEPT | ACCEPT | 1 | int-equal-opposite-bounds |
@@ -535,7 +538,7 @@ Unit tests that do not meet their `test.json`: none.
 </details>
 
 <details>
-<summary>372 unit tests</summary>
+<summary>402 unit tests</summary>
 
 One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of the rule's steps in the test's input that reach ACCEPT, of those observed. `test.json`: the classes it expects, and whether the test meets them.
 
@@ -790,6 +793,16 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 | `log-tseitin-and/three-way-reverse` | `log tseitin and` | three true operands force the gate using the four-literal reverse clause | aimed | 2/2 | 2/2 | 4 classes, meets |
 | `log-tseitin-and/under-predicate` | `log tseitin and` | the conjunction is an argument of P, so it is a term with its own Tseitin clauses | aimed | 2/2 | 2/2 | 4 classes, meets |
 | `log-tseitin-or/under-predicate` | `log tseitin or` | the disjunction is an argument of P, so it is a term with its own Tseitin clauses | aimed | 2/2 | 2/2 | 4 classes, meets |
+| `log-tseitin-not/array-index` | `log tseitin not` | a signed Boolean term must be attached as an array index | aimed | 2/2 | 2/2 | 4 classes, meets |
+| `log-tseitin-not/array-store-value` | `log tseitin not` | a signed Boolean term is attached as the value of an array write | aimed | 2/2 | 2/2 | 4 classes, meets |
+| `log-tseitin-not/constructor-field` | `log tseitin not` | a signed Boolean term is attached inside a datatype constructor field | aimed | 2/2 | 2/2 | 4 classes, meets |
+| `log-tseitin-not/false-predicate-operand` | `log tseitin not` | a false predicate application forces its first-class negation true | aimed | 2/2 | 2/2 | 4 classes, meets |
+| `log-tseitin-not/integer-bound` | `log tseitin not` | integer arithmetic falsifies the bound used by a first-class negation | aimed | 2/2 | 2/2 | 4 classes, meets |
+| `log-tseitin-not/negated-conjunction` | `log tseitin not` | one false conjunct forces the sign alias of a three-operand conjunction true | aimed | 2/2 | 2/2 | 4 classes, meets |
+| `log-tseitin-not/negated-disjunction` | `log tseitin not` | the sign alias consumes a disjunction gate | aimed | 2/2 | 2/2 | 4 classes, meets |
+| `log-tseitin-not/negated-ite` | `log tseitin not` | a sign alias consumes the result of a Boolean ite | aimed | 2/2 | 2/2 | 4 classes, meets |
+| `log-tseitin-not/operand-unit-first` | `log tseitin not` | a prior operand unit reduces the first-class negation alias clause to a unit | aimed | 1/1 | 1/1 | 2 classes, meets |
+| `log-tseitin-not/uf-disequality` | `log tseitin not` | a first-class disequality negates an equality established by congruence | aimed | 2/2 | 2/2 | 4 classes, meets |
 | `log-tseitin-not/under-predicate` | `log tseitin not` | the negation is an argument of P, so it is a term with its own Tseitin clauses | aimed | 2/2 | 2/2 | 4 classes, meets |
 | `log-tseitin-iff/boolean-ite-else` | `log tseitin iff` | two true operands force the equivalence in the selected else branch of a Boolean ite | aimed | 2/2 | 2/2 | 4 classes, meets |
 | `log-tseitin-iff/chained-equality` | `log tseitin iff` | a root Boolean equality constrains a non-root equivalence gate | aimed | 2/2 | 2/2 | 4 classes, meets |
@@ -801,8 +814,28 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 | `log-tseitin-iff/term-ite-condition` | `log tseitin iff` | the false equivalence gate controls a non-Boolean ite and rules out its then value | aimed | 2/2 | 2/2 | 4 classes, meets |
 | `log-tseitin-iff/under-disjunction` | `log tseitin iff` | an equivalence of two arithmetic atoms under a disjunction | aimed | 2/2 | 2/2 | 4 classes, meets |
 | `log-tseitin-iff/unequal-predicate-argument` | `log tseitin iff` | true and false operands force a first-class equivalence argument false | aimed | 2/2 | 2/2 | 4 classes, meets |
+| `log-tseitin-ite/both-branches-false` | `log tseitin ite` | an inner ite in the then branch and the outer else branch are both false without fixing either guard | aimed | 2/2 | 2/2 | 4 classes, meets |
+| `log-tseitin-ite/both-branches-true` | `log tseitin ite` | two negated operands are both true and force the gate true without the selector | aimed | 2/2 | 2/2 | 4 classes, meets |
+| `log-tseitin-ite/else-false` | `log tseitin ite` | an ite in a root disjunction is false because its selected else branch is false | aimed | 2/2 | 2/2 | 4 classes, meets |
+| `log-tseitin-ite/else-true` | `log tseitin ite` | a false conjunct selects the true else branch of an ite with a compound guard | aimed | 2/2 | 2/2 | 4 classes, meets |
+| `log-tseitin-ite/iff-operand` | `log tseitin ite` | a Boolean ite is internalized below an asserted equivalence | aimed | 2/2 | 2/2 | 4 classes, meets |
+| `log-tseitin-ite/nested-condition` | `log tseitin ite` | an inner Boolean ite supplies the selector of another Boolean ite | aimed | 2/2 | 2/2 | 4 classes, meets |
+| `log-tseitin-ite/nested-else` | `log tseitin ite` | the selected else operand is another Boolean ite | aimed | 2/2 | 2/2 | 4 classes, meets |
+| `log-tseitin-ite/term-selector` | `log tseitin ite` | a Boolean ite is internalized as the selector of an Int-valued ite | aimed | 2/2 | 2/2 | 4 classes, meets |
+| `log-tseitin-ite/then-false` | `log tseitin ite` | a first-class ite under a predicate, refuted by selecting its false then branch in the full input | aimed | 2/2 | 2/2 | 4 classes, meets |
 | `log-tseitin-ite/under-predicate` | `log tseitin ite` | the Boolean if-then-else is an argument of P | aimed | 2/2 | 2/2 | 4 classes, meets |
+| `log-tseitin-ite/units-first` | `log tseitin ite` | prior guard and then-branch units reduce the negative ite clause to a unit | aimed | 1/1 | 0/1 | 1 classes, meets |
+| `log-tseitin-ite-term/array-index` | `log tseitin ite-term` | the term ite supplies the index of a read over a write | aimed | 1/1 | 1/1 | 2 classes, meets |
+| `log-tseitin-ite-term/array-receiver` | `log tseitin ite-term` | array-valued branches determine which array a select reads | aimed | 1/1 | 1/1 | 2 classes, meets |
+| `log-tseitin-ite-term/bitvector-extract` | `log tseitin ite-term` | extract distributes across a bit-vector ite, leaving a gate over the sliced branches | aimed | 0/1 | 0/1 | meets |
+| `log-tseitin-ite-term/datatype-selector` | `log tseitin ite-term` | a datatype-valued ite is the argument of a constructor selector | aimed | 0/1 | 0/1 | meets |
+| `log-tseitin-ite-term/equality-selector` | `log tseitin ite-term` | an equality over the term ite supplies the selector of a Boolean ite | aimed | 1/1 | 1/1 | 2 classes, meets |
+| `log-tseitin-ite-term/guard-unit-first` | `log tseitin ite-term` | a prior guard unit reduces the selected then-branch equality clause to a unit | aimed | 1/1 | 0/1 | 1 classes, meets |
 | `log-tseitin-ite-term/ite-equals-constant` | `log tseitin ite-term` | an Int if-then-else equals 5 while neither branch does | aimed | 1/1 | 1/1 | 2 classes, meets |
+| `log-tseitin-ite-term/negated-guard` | `log tseitin ite-term` | rewriting a negated conjunction selector swaps the branches before term-ite emission | aimed | 1/1 | 1/1 | 2 classes, meets |
+| `log-tseitin-ite-term/nested-then` | `log tseitin ite-term` | sample the inner and outer else-branch equalities when the outer then operand is itself an ite | aimed | 1/1 | 1/1 | 2 classes, meets |
+| `log-tseitin-ite-term/real-affine-bound` | `log tseitin ite-term` | a Real-valued ite is an operand in a linear inequality | aimed | 1/1 | 1/1 | 2 classes, meets |
+| `log-tseitin-ite-term/uf-argument` | `log tseitin ite-term` | an ite over an uninterpreted sort feeds predicate congruence in both branches | aimed | 1/1 | 1/1 | 2 classes, meets |
 | `log-farkas/int-bound-split` | `log farkas` | a case split on opposite Int bounds of x | aimed | 2/2 | 2/2 | 4 classes, meets |
 | `log-farkas/int-division` | `log farkas` | a Farkas lemma over integer division (div/mod terms) | aimed | 1/1 | 1/1 | 2 classes, meets |
 | `log-farkas/int-equal-opposite-bounds` | `log farkas` | equal Int variables with contradictory bounds | aimed | 1/1 | 1/1 | 2 classes, meets |
@@ -943,6 +976,9 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 | `quant-inst` | scripts | unsupported (forall-instance): quantified formulas: the Lean checker states quantifier-free formulas only |
 | `elim-unused` | scripts | unsupported (bool-body): quantified formulas: the Lean checker states quantifier-free formulas only |
 | `der` | scripts | unsupported (cyclic-definitions): quantified formulas: the Lean checker states quantifier-free formulas only |
+| `log tseitin ite` | verified | rejected (units-first): the normalizer could not justify every step ({'a': 4, 'x': 1, 'r': 1, 'fail_reasons': {'tseitin lemma not justified': 1}}) |
+| `log tseitin ite-term` | scripts | unsupported (bitvector-extract): unsupported sort: BitVec(2) |
+| `log tseitin ite-term` | verified | unsupported (bitvector-extract): unsupported sort: BitVec(4) |
 | `log nla` | scripts | rejected (application-factor): the refutation uses a lemma of the nonlinear solver, which is not certified: nla |
 | `log array` | scripts | unsupported (extensionality-after-write): unsupported arithmetic operator: array-ext |
 | `log datatype` | scripts | unsupported (cyclic-list): the cut-out step is not valid SMT-LIB: b'(error "line 1 column 19: Invalid function declaration: unknown sort \'L\'")\n(error "line 2 column 30: unknown constant l")\n' |
@@ -1010,5 +1046,6 @@ Rules Z3 used that no row lists: `th-lemma arith lp-integer-lattice` (2), `th-le
 | 212 | 2027-01-01 | `7e034da04` | 27 | 12 | 1 | 17 | 21 | 20 | 0 | Verify propositional legacy unit resolution to false with one or two units. |
 | 213 | 2027-01-01 | `74ee3fb17` | 27 | 12 | 2 | 16 | 21 | 19 | 0 | Expand the log inst, log tseitin and, and log tseitin iff emitter suites without checker changes |
 | 215 | 2027-01-01 | `9add0d8d9` | 27 | 12 | 2 | 16 | 21 | 20 | 0 | Verify ternary Tseitin equivalence over Boolean-valued predicates |
+| 216 | 2027-01-01 | `7246cdf6a` | 26 | 13 | 2 | 16 | 21 | 18 | 0 | Expand ITE and NOT Tseitin suites and record unit-reduction gaps |
 
 <!-- lean-rules:end -->

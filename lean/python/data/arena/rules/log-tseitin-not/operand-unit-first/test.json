@@ -1,0 +1,12 @@
+{
+ "rule": "log tseitin not",
+ "description": "a prior operand unit reduces the first-class negation alias clause to a unit",
+ "expect": {
+  "scripts": {
+   "negative, unit": "ACCEPT"
+  },
+  "verified": {
+   "negative, unit": "ACCEPT"
+  }
+ }
+}

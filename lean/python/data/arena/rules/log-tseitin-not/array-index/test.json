@@ -1,0 +1,14 @@
+{
+ "rule": "log tseitin not",
+ "description": "a signed Boolean term must be attached as an array index",
+ "expect": {
+  "scripts": {
+   "negative, binary": "ACCEPT",
+   "positive, binary": "ACCEPT"
+  },
+  "verified": {
+   "negative, binary": "ACCEPT",
+   "positive, binary": "ACCEPT"
+  }
+ }
+}

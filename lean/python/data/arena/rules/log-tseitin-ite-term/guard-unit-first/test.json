@@ -1,0 +1,9 @@
+{
+ "rule": "log tseitin ite-term",
+ "description": "a prior guard unit reduces the selected then-branch equality clause to a unit",
+ "expect": {
+  "scripts": {
+   "positive, unit": "ACCEPT"
+  }
+ }
+}
