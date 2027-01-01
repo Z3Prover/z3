@@ -382,14 +382,12 @@ SORTED_LINEAR_CASES = (
      "(declare-fun g (Int) Universe)(assert (> (h a) (- 2)))(assert (< (h a) 0))"
      "(assert (not (= (g (h a)) (g (- 1)))))"),
     ("offset-chain-equality", FSTAR_QUERY_PREAMBLE + offset_chain(4)),
-)
-# Integer division axioms are not linear consequences of their premises: they stay open
-# `th-lemma` obligations. Satisfiable variants (one bound only; a non-strict bound in place of the
-# strict one; h a = 0 claimed from 0 < h a < 2, where h a = 1) are never certified.
-SORTED_LINEAR_OPEN_CASES = (
+    # Division axioms with a constant divisor, whose d = 0 guard z3 folds to false.
     ("integer-division-bounds", FSTAR_QUERY_PREAMBLE +
-     "(declare-const x Int)(assert (>= x 0))(assert (< (div x 2) 0))", 2),
+     "(declare-const x Int)(assert (>= x 0))(assert (< (div x 2) 0))"),
 )
+# Satisfiable variants (one bound only; a non-strict bound in place of the strict one;
+# h a = 0 claimed from 0 < h a < 2, where h a = 1) are never certified.
 SORTED_LINEAR_SATISFIABLE_CASES = (
     ("one-sided-bound", FSTAR_QUERY_PREAMBLE +
      "(declare-fun g (Int) Universe)(assert (<= (h a) (+ 1 (h b))))"
@@ -1158,15 +1156,6 @@ class DirectCheckerTests(unittest.TestCase):
             self.assertIn("unsat\n; proof-check ACCEPT\n", result.stdout)
             self.assertIn("semantics=sorted-datatype", result.stdout)
             self.assertIn("diagnostic\tchecked\tpending=0", result.stderr)
-        for name, source, pending in SORTED_LINEAR_OPEN_CASES:
-            for interactive in (False, True):
-                with self.subTest(case=name, interactive=interactive):
-                    args = ["--diagnostics"] + (["--interactive"] if interactive else [])
-                    result = self.run_checker(source + ("(check-sat)" if interactive else ""), *args)
-                    self.assertEqual(result.returncode, 3, result.stdout + result.stderr)
-                    self.assertIn(f"unsat\n; proof-check PARTIAL {pending}\n" if interactive
-                                  else f"PARTIAL {pending}", result.stdout)
-                    self.assertEqual(result.stderr.count("obligation\tth-lemma\t"), pending, result.stderr)
         for name, source in SORTED_LINEAR_SATISFIABLE_CASES:
             with self.subTest(case=name):
                 result = self.run_checker(source, "--diagnostics")

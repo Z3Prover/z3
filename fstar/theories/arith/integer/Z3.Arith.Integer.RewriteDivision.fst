@@ -173,14 +173,14 @@ let lemma_upper_bound (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_c
           (ensures T.evaluate s bc model other a == T.evaluate s bc model other b) =
   let rho = T.empty_environment (S.signature s) in
   match A.comparison a with
-  | Some (A.Lt, App f [x; d], bound) ->
+  | Some (r, App f [x; d], bound) ->
     let k, _ = Some?.v (A.numeral d) in
     let limit, _ = Some?.v (A.numeral bound) in
-    AR.lemma_comparison s bc model other [] rho a (App f [x; d]) bound A.Lt;
+    AR.lemma_comparison s bc model other [] rho a (App f [x; d]) bound r;
     DV.lemma_remainder_at s bc model other [] rho f x d;
     AR.lemma_int_numeral s bc model other [] rho k d;
     AR.lemma_int_numeral s bc model other [] rho limit bound;
-    lemma_modulo_upper (AR.integer s bc model other [] rho x) k limit;
+    lemma_modulo_upper (AR.integer s bc model other [] rho x) k (if r = A.Lt then limit else limit + 1);
     (match b with
      | App g [] ->
        T.lemma_evaluate_core_at s bc model other [] rho g [];

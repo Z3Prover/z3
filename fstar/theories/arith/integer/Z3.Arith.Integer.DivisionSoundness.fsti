@@ -265,20 +265,33 @@ let remainder_arguments (e:expr) : option (expr & expr) =
   | App f [x; d] -> if classify f = Remainder then Some (x, d) else None
   | _ -> None
 
+(* The value of a canonical Int numeral. *)
+let numeral_of (e:expr) : option int =
+  match e with
+  | App k [] -> (match I.classify k with I.Numeral n -> Some n | _ -> None)
+  | _ -> None
+
 (* The guard literal d = 0: the canonical Int equality of d and the canonical
-   Int numeral 0, in this orientation. *)
+   Int numeral 0, in this orientation; or `false` when d is a nonzero numeral
+   (z3 simplifies the guard of a constant divisor away). *)
 let zero_guard (d lit:expr) : bool =
-  match lit with
-  | App f [a; z] -> f = R.eq_decl A.int_s && a = d && AR.int_numeral 0 z
-  | _ -> false
+  (match lit with
+   | App f [a; z] -> f = R.eq_decl A.int_s && a = d && AR.int_numeral 0 z
+   | _ -> false) ||
+  (lit = R.false_expr && (match numeral_of d with Some n -> n <> 0 | None -> false))
 
 (* The guard literals d <= 0 (rel = Le) and d >= 0 (rel = Ge): a canonical
-   Int comparison of d against the canonical Int numeral 0. *)
+   Int comparison of d against the canonical Int numeral 0, or `false` when d
+   is a numeral that falsifies it. *)
 let sign_guard (rel:A.relation) (d lit:expr) : bool =
-  match A.comparison lit with
-  | Some (r, a, z) ->
-    (rel = A.Le || rel = A.Ge) && r = rel && get_sort a = A.int_s && a = d && AR.int_numeral 0 z
-  | None -> false
+  (match A.comparison lit with
+   | Some (r, a, z) ->
+     (rel = A.Le || rel = A.Ge) && r = rel && get_sort a = A.int_s && a = d && AR.int_numeral 0 z
+   | None -> false) ||
+  (lit = R.false_expr &&
+   (match numeral_of d with
+    | Some n -> (rel = A.Le && n > 0) || (rel = A.Ge && n < 0)
+    | None -> false))
 
 val lemma_zero_guard (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
                      (model:T.scalar_model base) (other:V.interpretation base (S.signature s))
