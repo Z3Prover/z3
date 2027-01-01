@@ -387,9 +387,16 @@ void solve_eqs_arena::count_uses(vector<proposal>& ps, unsigned max_occs) {
     }
     // The dense ids each proposal counts: the structurally equal representatives of a term
     // variable (hashed children first with structural_hash's formula), or its atom's symbol.
+    // Hashes of the census nodes live in a dense array; the memo serves only nodes outside it.
     node_index_map<unsigned> hashes;
+    unsigned_vector h;
+    auto hash_of = [&](node_id n) {
+        n = m_arena.find(n);
+        unsigned k = number[n];
+        return k != UINT_MAX ? h[k] : structural_hash(n, hashes);
+    };
     if (has_terms) {
-        unsigned_vector h(count, 0u);
+        h.resize(count, 0u);
         for (unsigned k = count; k-- > 0;) {
             auto n = nodes[k];
             auto kind = m_arena.get_kind(n);
@@ -399,11 +406,10 @@ void solve_eqs_arena::count_uses(vector<proposal>& ps, unsigned max_occs) {
             unsigned hn = hash_u_u(static_cast<unsigned>(kind), hash_u_u(key, args.size()));
             for (auto child : args) hn = combine_hash(hn, h[number[m_arena.find(child)]]);
             h[k] = hn;
-            hashes.insert(n.index, hn);
         }
     }
     svector<std::pair<unsigned, unsigned>> buckets;   // (hash, term id), sorted by hash
-    for (unsigned t = 0; t < term_reps.size(); ++t) buckets.push_back({structural_hash(term_reps[t], hashes), t});
+    for (unsigned t = 0; t < term_reps.size(); ++t) buckets.push_back({hash_of(term_reps[t]), t});
     std::stable_sort(buckets.begin(), buckets.end(), [](auto const& x, auto const& y) { return x.first < y.first; });
     vector<unsigned_vector> ids(ps.size());
     for (unsigned q = 0; q < ps.size(); ++q) {
@@ -413,10 +419,10 @@ void solve_eqs_arena::count_uses(vector<proposal>& ps, unsigned max_occs) {
             if (atom_id.find(m_arena.get_decl(variable)->get_id(), a)) ids[q].push_back(a);
             continue;
         }
-        unsigned h = structural_hash(variable, hashes);
-        auto it = std::lower_bound(buckets.begin(), buckets.end(), h,
+        unsigned hv = hash_of(variable);
+        auto it = std::lower_bound(buckets.begin(), buckets.end(), hv,
                                    [](auto const& x, unsigned h) { return x.first < h; });
-        for (; it != buckets.end() && it->first == h; ++it)
+        for (; it != buckets.end() && it->first == hv; ++it)
             if (b.equal(term_reps[it->second], variable)) ids[q].push_back(it->second);
     }
 

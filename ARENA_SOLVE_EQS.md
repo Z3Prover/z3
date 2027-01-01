@@ -398,6 +398,55 @@ using the same options as run 1587: `-T:5 -st model_validate=true
 tactic.arena_solve_eqs=true`, Ramon `--limit-time 10`, 128 workers on
 `rise-runner-2`.
 
+## Round 7: Dense structural hashes in use counting
+
+A cohort-wide stage profile of the round 6 step (16 workers, `-T:4`, first
+`solve-eqs-arena` call) measured 191.4 s of `reduce`:
+
+| Stage | Seconds |
+| --- | ---: |
+| `candidates()` | 76.4 |
+| Committed phase normalization | 59.5 |
+| Initial normalization | 22.9 |
+| Cost measurement | 9.0 |
+| Speculative normalization | 7.3 |
+| Definition dropping | 1.4 |
+
+Import and export outside `reduce` took 4.6 s and 6.7 s. Inside `candidates()`,
+use counting took 36.2 s, plugin extraction 22.5 s, the free-variable check
+11.2 s and the occurs/leaf checks 4.2 s. Section timers in `count_uses` on
+ChannelRouting, catchconv 1615 and zipcpu showed the reachability matrix
+(0.21/0.12/0.06 s), the structural hashing for term candidates
+(0.07/0.06/0.10 s) and the CSR grouping (0.03/0.04/0.07 s) as the main parts.
+
+The hashing pass computed every census node's hash in a dense array and also
+inserted each one into a `node_index_map`, only so that `structural_hash`
+could look up the term representatives and candidate variables. Round 7 reads
+those hashes from the dense array and keeps the memo for nodes outside the
+census. The hash formula and all results are unchanged.
+
+The candidate `arena_solve_eqs.cpp` blob is
+`a26dbf051ae310c7ed00ee4cdbbf335429e23f0a` and candidate binary SHA-256 is
+`3f44318bb83568b3e3a7e4853d7a8278c2f34ad63a4fb8a90f860d40213bc60e`.
+The incremental build took 25.63 s, and the five suites passed in 6.80 s.
+Spot checks had identical outputs, with the step going from 1.26 s to 1.19 s on
+ChannelRouting and from 1.23 s to 1.16 s on zipcpu.
+
+| Metric | Round 6 | Round 7 |
+| --- | ---: | ---: |
+| Solved | 852 | 868 |
+| Solver timeouts | 148 | 132 |
+| Hard timeouts / errors | 0 / 0 | 0 / 0 |
+| Capped seconds | 2,980.85 | 2,945.96 |
+
+The 10-worker paired run took 598.46 s wall. Round 7 gained 30 solves (Sage2
+22, Samba 5) and lost 14 (Sage2 12), with no SAT/UNSAT disagreements and a
+common-solved time ratio of 0.9938. Every recorded counter matched on all 838
+common solves. The round 6 arm solved 852 here against 869 in its own run, so
+the solve-count gain is host noise. Retained as an exact work reduction.
+
+![Round 7 paired wall times on the fixed cohort](arena_solve_eqs_r7.png)
+
 [1569]: https://github.com/Z3Prover/coz3/blob/main/run-1569-arena-qfbv-simplify-6c9e7201-stats.md
 [1578]: https://github.com/Z3Prover/coz3/blob/main/run-1578-arena-qfbv-arena-simplify-a09f1133-stats.md
 [1583]: https://github.com/Z3Prover/coz3/blob/main/run-1583-arena-qfbv-arena-simplify-solve-eqs-stats.md
