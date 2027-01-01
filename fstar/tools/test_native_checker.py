@@ -208,8 +208,6 @@ PENDING_RULE_EXTENSION_CASES = (
      " (lambda ((x Int)) 3))))"),
     ("lambda-beta", "(assert (not (= (select (lambda ((x Int)) (+ x 1)) 5) 6)))"),
     ("constant-read", "(assert (not (= (select ((as const (Array Int Int)) 3) 5) 3)))"),
-    ("read-over-write", "(declare-const a (Array Int Int))(declare-const i Int)(declare-const v Int)"
-     "(assert (not (= (select (store a i v) i) v)))"),
     ("bv-idempotence", "(declare-const v (_ BitVec 8))"
      "(assert (not (= (bvand v v) v)))"),
     ("bv-wrap", "(assert (not (= (bvadd #xff #x01) #x00)))"),
@@ -662,6 +660,12 @@ class DirectCheckerTests(unittest.TestCase):
         command = ([*wsl, "-e", "bash", "-c", checker + ' "$@"', "checker", *args]
                    if os.name == "nt" else [os.path.expanduser(checker), *args])
         return subprocess.run(command, input=source, text=True, capture_output=True, timeout=30)
+
+    def array_replay(self):
+        # Cherry applies the array fallback by default; the OCaml checker on --array-replay.
+        options = self.run_checker("", "--help")
+        return (("--array-replay",)
+                if "--array-replay" in options.stdout + options.stderr else ())
 
     def assert_partial(self, result, interactive=False):
         self.assertEqual(result.returncode, 3, result.stdout + result.stderr)
@@ -1349,6 +1353,26 @@ class DirectCheckerTests(unittest.TestCase):
                     self.assert_partial(result, interactive)
                     self.assertIn("obligation\t", result.stderr)
 
+    def test_array_read_over_write_is_certified_in_both_modes(self):
+        # Array rewrites and lemmas, certified by the array fallback (Z3.Checker.ArrayFallback).
+        cases = (
+            "(declare-const a (Array Int Int))(declare-const i Int)(declare-const v Int)"
+            "(assert (not (= (select (store a i v) i) v)))",
+            "(declare-const a (Array Int Int))(declare-const i Int)(declare-const j Int)(declare-const v Int)"
+            "(assert (not (= i j)))(assert (not (= (select (store a i v) j) (select a j))))",
+            "(declare-const a (Array Int Int))(declare-const i Int)"
+            "(assert (not (= (store a i (select a i)) a)))",
+        )
+        replay = self.array_replay()
+        for source in cases:
+            with self.subTest(source=source):
+                result = self.run_checker(source, "--diagnostics", *replay)
+                self.assertEqual((result.returncode, result.stdout.strip()), (0, "ACCEPT"),
+                                 result.stdout + result.stderr)
+                interactive = self.run_checker(source + "(check-sat)", "--interactive", *replay)
+                self.assertEqual(interactive.returncode, 0, interactive.stdout + interactive.stderr)
+                self.assertIn("unsat\n; proof-check ACCEPT\n", interactive.stdout)
+
     def test_nnf_skolem_chain_is_certified(self):
         # Reduced from fstar-build FStar.Bijection query 9 (see fstar/NNF_RULES.md): one
         # nnf-neg certificate over twelve nested closed sk steps, certified only by the
@@ -1709,18 +1733,14 @@ class DirectCheckerTests(unittest.TestCase):
         for source in sources:
             for flags in ((), ("--sorted-core",)) if source == sources[0] else ((),):
                 with self.subTest(source=source, flags=flags):
-                    result = self.run_checker(source, "--clause-proofs", *flags)
                     if source in sources[3:]:
-                        self.assert_partial(result)
-                    else:
-                        self.assertEqual((result.returncode, result.stdout.strip()), (0, "ACCEPT"), result.stderr)
+                        flags = (*flags, *self.array_replay())
+                    result = self.run_checker(source, "--clause-proofs", *flags)
+                    self.assertEqual((result.returncode, result.stdout.strip()), (0, "ACCEPT"), result.stderr)
                     result = self.run_checker(source + "(check-sat)",
                                               "--interactive", "--clause-proofs", *flags)
-                    if source in sources[3:]:
-                        self.assert_partial(result, True)
-                    else:
-                        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-                        self.assertIn("unsat\n; proof-check ACCEPT", result.stdout)
+                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                    self.assertIn("unsat\n; proof-check ACCEPT", result.stdout)
 
     def test_clause_proofs_across_scopes_assumptions_and_resets(self):
         result = self.run_checker(

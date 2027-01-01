@@ -648,7 +648,9 @@
     "glue/checker/Z3.Checker.Main.fsti",
     "glue/checker/Z3.Checker.Main.fst",
     "glue/checker/Z3.Checker.DefinitionFallback.fsti",
-    "glue/checker/Z3.Checker.DefinitionFallback.fst"
+    "glue/checker/Z3.Checker.DefinitionFallback.fst",
+    "glue/checker/Z3.Checker.ArrayFallback.fsti",
+    "glue/checker/Z3.Checker.ArrayFallback.fst"
   ],
   "cherry_modules": [
     "util/Z3.Util.IdTable-c.cherry.fst"
