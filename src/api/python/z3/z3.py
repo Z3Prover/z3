@@ -1366,6 +1366,9 @@ def _coerce_expr_list(alist, ctx=None):
         ctx = ctx if ctx is not None else _ctx_from_ast_arg_list(alist)
         alist = [ComplexVal(a, ctx=ctx) if isinstance(a, complex) else a for a in alist]
     s = _reduce(_coerce_expr_merge, alist, None)
+    if isinstance(s, ArithSortRef) and s.is_int() and any(isinstance(a, float) for a in alist):
+        s = RealSort(s.ctx)
+        alist = [int(a) if isinstance(a, bool) else a for a in alist]
     return [s.cast(a) for a in alist]
 
 
@@ -1545,6 +1548,8 @@ def Distinct(*args):
     Distinct(x, y, z)
     >>> simplify(Distinct(x, y, z), blast_distinct=True)
     And(Not(x == y), Not(x == z), Not(y == z))
+    >>> Distinct(x, 0.5)
+    ToReal(x) != 1/2
     """
     args = _get_args(args)
     ctx = _ctx_from_ast_arg_list(args)
@@ -10010,6 +10015,10 @@ def Sum(*args):
     >>> A = IntVector('a', 5)
     >>> Sum(A)
     a__0 + a__1 + a__2 + a__3 + a__4
+    >>> Sum(a, 0.5)
+    ToReal(a) + 1/2
+    >>> Sum(a, True, 0.5)
+    ToReal(a) + 1 + 1/2
     """
     args = _get_args(args)
     if len(args) == 0:
@@ -10036,6 +10045,8 @@ def Product(*args):
     >>> A = IntVector('a', 5)
     >>> Product(A)
     a__0*a__1*a__2*a__3*a__4
+    >>> Product(a, 0.5)
+    ToReal(a)*1/2
     """
     args = _get_args(args)
     if len(args) == 0:
