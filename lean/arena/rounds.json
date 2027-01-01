@@ -900,5 +900,27 @@
    "UNSOUND": 0
   },
   "note": "Expand the log bv, log eq2bit, and log fpa emitter suites without checker changes"
+ },
+ {
+  "round": "212",
+  "timestamp": "2027-01-01T00:54:15.642601+00:00",
+  "revision": "7e034da04a0c9e7402991ec0151440ae6be22cce",
+  "counts": {
+   "ACCEPT": 27,
+   "PARTIAL": 12,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 20,
+   "PARTIAL": 2,
+   "FAIL": 0,
+   "UNSUPPORTED": 4,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "Verify propositional legacy unit resolution to false with one or two units."
  }
 ]

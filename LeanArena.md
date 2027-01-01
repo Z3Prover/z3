@@ -26,8 +26,8 @@ repository. This report has one row per proof rule and checks it on two routes:
   logs and selected legacy proof cut-outs into its certificate. On the legacy
   route it checks propositional `asserted` steps in the `atom over Bool` and
   `or` classes, and propositional `unit-resolution` steps with one or two
-  units and a nonempty conclusion. The resolution steps, including the
-  closing refutation, are checked by RUP.
+  units, whether they conclude a nonempty clause or `false`. The resolution
+  steps, including the closing refutation, are checked by RUP.
 
 ## How a rule is tested
 
@@ -133,7 +133,7 @@ parallel campaign, run by id it checks only that test's input.
 
 <!-- lean-rules:start -->
 
-Measured 2026-12-31 20:18 UTC on revision `861f3907d` with Z3 5.5.0 and Lean 4.34.0.
+Measured 2027-01-01 00:54 UTC on revision `7e034da04` with Z3 5.5.0 and Lean 4.34.0.
 
 [![Z3 proof rules checked in Lean](doc/lean-arena/progress.svg)](https://z3prover.github.io/coz3/lean-arena.html)
 
@@ -153,7 +153,7 @@ Each rule's unit tests are directories of their own, `lean/python/data/arena/rul
 
 Status: **ACCEPT**: every unit test of the rule checks and every mutant is rejected. **PARTIAL**: some unit tests check. **FAIL**: the route rejects them. **UNSUPPORTED**: the route does not handle the formulas or the rule yet (for example quantifiers, or bit-vectors and constant arrays in the verified checker). **NO CASE**: no test makes Z3 use the rule yet, a gap of the catalog. **UNSOUND**: a mutant was accepted. The verified checker reads clause logs and selected legacy proof steps. Verified statuses count only the instances sent to that route.
 
-Coverage of the catalog: 57 of 78 inference rules have a unit test (344 tests: 308 aimed at their rule, 36 with an input shared by several rules); the scripts accept 27 of the rules, the verified checker 20 of the 36 applicable rules.
+Coverage of the catalog: 57 of 78 inference rules have a unit test (345 tests: 309 aimed at their rule, 36 with an input shared by several rules); the scripts accept 27 of the rules, the verified checker 20 of the 36 applicable rules.
 
 Rules without a unit test (add one to `lean/python/data/arena/rules/SLUG/TEST/`): `goal` (`goal`), `iff-true` (`iff-true`), `iff-false` (`iff-false`), `distributivity` (`distributivity`), `intro-def` (`intro-def`), `apply-def` (`apply-def`), `hyper-res` (`hyper-res`), `rewrite*` (`rewrite-star`), `iff~` (`iff-oeq`), `pull-quant` (`pull-quant`), `push-quant` (`push-quant`), `log tseitin =>` (`log-tseitin-implies`), `log tseitin xor` (`log-tseitin-xor`), `log alldiff` (`log-alldiff`), `log bit2ne` (`log-bit2ne`), `log ne2bit` (`log-ne2bit`), `log bv2int` (`log-bv2int`), `log ff-pac` (`log-ff-pac`), `log smt` (`log-smt`), `log res` (`log-res`), `log cnf` (`log-cnf`).
 
@@ -201,7 +201,7 @@ Unit tests that do not meet their `test.json`: none.
 | Rule | What it proves | Classes accepted | Scripts | Verified checker | Unit tests, scripts | Unit tests, verified | Tests |
 |---|---|---:|---|---|---|---|---|
 | `mp` | from p and p = q (or p => q), q | 4/6 | PARTIAL | N/A | 5/8 (mutants rejected 5/5) | - | bool-implication, elim-unused-forall, predicate-product, quantified-conjunction, scaled-equality, shifted-equality |
-| `unit-resolution` | resolves a clause with unit literals | 4/5 | PARTIAL | ACCEPT | 9/10 (mutants rejected 9/9) | 4/4 (mutants rejected 4/4) | bool-iff, clause-chain, int-equality, mixed-polarity-propagation, quantified-instances, ternary-clause |
+| `unit-resolution` | resolves a clause with unit literals | 4/5 | PARTIAL | ACCEPT | 10/11 (mutants rejected 10/10) | 8/8 (mutants rejected 8/8) | bool-iff, clause-chain, implication-to-unit, int-equality, mixed-polarity-propagation, quantified-instances, ternary-clause |
 | `and-elim` | a conjunct of a proved conjunction | 0/2 | PARTIAL | N/A | 2/4 (mutants rejected 0/0) | - | forall-conjunct, int-conjunct |
 | `not-or-elim` | a negated disjunct of a denied disjunction | 1/1 | ACCEPT | N/A | 1/1 (mutants rejected 1/1) | - | bool-disjunct |
 | `def-axiom` | a Tseitin clause of a Boolean connective | 7/7 | ACCEPT | N/A | 8/8 (mutants rejected 8/8) | - | bool-iff, bool-ite, bool-xor, distinct-triple, ite-term-argument, or-of-and |
@@ -225,9 +225,9 @@ Unit tests that do not meet their `test.json`: none.
 | `mp` | via symm | ACCEPT | N/A | 1 | scaled-equality |
 | `mp` | via trans | ACCEPT | N/A | 1 | shifted-equality |
 | `unit-resolution` | 1 unit, to a clause | ACCEPT | ACCEPT | 2 | bool-iff, mixed-polarity-propagation |
-| `unit-resolution` | 1 unit, to false | ACCEPT | N/A | 1 | int-equality |
+| `unit-resolution` | 1 unit, to false | ACCEPT | ACCEPT | 2 | implication-to-unit, int-equality |
 | `unit-resolution` | 2 units, to a clause | ACCEPT | ACCEPT | 2 | clause-chain, mixed-polarity-propagation |
-| `unit-resolution` | 2 units, to false | ACCEPT | N/A | 3 | bool-iff, clause-chain, mixed-polarity-propagation |
+| `unit-resolution` | 2 units, to false | ACCEPT | ACCEPT | 3 | bool-iff, clause-chain, mixed-polarity-propagation |
 | `unit-resolution` | 3 units, to false | PARTIAL | N/A | 2 | quantified-instances, ternary-clause |
 | `and-elim` | atom over Int | PARTIAL | N/A | 3 | forall-conjunct, int-conjunct |
 | `and-elim` | forall | UNSUPPORTED | N/A | 1 | forall-conjunct |
@@ -533,7 +533,7 @@ Unit tests that do not meet their `test.json`: none.
 </details>
 
 <details>
-<summary>344 unit tests</summary>
+<summary>345 unit tests</summary>
 
 One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of the rule's steps in the test's input that reach ACCEPT, of those observed. `test.json`: the classes it expects, and whether the test meets them.
 
@@ -585,10 +585,11 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 | `mp/quantified-conjunction` | `mp` | a quantified body (and (f x) true) is simplified under the binder | aimed | 0/1 | - | meets |
 | `mp/scaled-equality` | `mp` | the equality (= (* 2 x) (* 2 y)) is oriented by symmetry before use | aimed | 2/2 | - | 2 classes, meets |
 | `mp/shifted-equality` | `mp` | the equation (= (+ x 1) 2) is simplified through a transitivity chain | shared with 1 | 1/1 | - | 1 classes, meets |
-| `unit-resolution/bool-iff` | `unit-resolution` | a Boolean equivalence asserted with one side true and the other false | shared with 2 | 2/2 | 1/1 | 3 classes, meets |
-| `unit-resolution/clause-chain` | `unit-resolution` | a ternary clause and a binary clause resolved with unit literals | aimed | 2/2 | 1/1 | 3 classes, meets |
+| `unit-resolution/bool-iff` | `unit-resolution` | a Boolean equivalence asserted with one side true and the other false | shared with 2 | 2/2 | 2/2 | 4 classes, meets |
+| `unit-resolution/clause-chain` | `unit-resolution` | a ternary clause and a binary clause resolved with unit literals | aimed | 2/2 | 2/2 | 4 classes, meets |
+| `unit-resolution/implication-to-unit` | `unit-resolution` | an implication simplified to a positive unit refutes its asserted negation | aimed | 1/1 | 1/1 | 2 classes, meets |
 | `unit-resolution/int-equality` | `unit-resolution` | an equality and its negation over Int | shared with 1 | 1/1 | - | 1 classes, meets |
-| `unit-resolution/mixed-polarity-propagation` | `unit-resolution` | a shared negative unit yields not p from a binary clause and, with a positive unit, not q from a ternary clause | aimed | 3/3 | 2/2 | 5 classes, meets |
+| `unit-resolution/mixed-polarity-propagation` | `unit-resolution` | a shared negative unit yields not p from a binary clause and, with a positive unit, not q from a ternary clause | aimed | 3/3 | 3/3 | 6 classes, meets |
 | `unit-resolution/quantified-instances` | `unit-resolution` | unit resolution over instances of a two-variable universal formula | aimed | 0/1 | - | meets |
 | `unit-resolution/ternary-clause` | `unit-resolution` | a ternary clause with all three literals false | aimed | 1/1 | - | 1 classes, meets |
 | `and-elim/forall-conjunct` | `and-elim` | a conjunction of a universal and a negated instance of it | aimed | 0/2 | - | meets |
@@ -977,5 +978,6 @@ Rules Z3 used that no row lists: `th-lemma arith lp-integer-lattice` (2), `th-le
 | 207 | 2026-12-31 | `630be731b` | 27 | 12 | 1 | 17 | 21 | 20 | 0 | Expand binder elimination, bit equality, and arithmetic bound suites |
 | 209 | 2026-12-31 | `de3738232` | 27 | 12 | 1 | 17 | 21 | 21 | 0 | Verify mixed Int/Real bound propagation by lowering to_real to the same numeric value |
 | 210 | 2026-12-31 | `861f3907d` | 27 | 12 | 1 | 17 | 21 | 20 | 0 | Expand the log bv, log eq2bit, and log fpa emitter suites without checker changes |
+| 212 | 2027-01-01 | `7e034da04` | 27 | 12 | 1 | 17 | 21 | 20 | 0 | Verify propositional legacy unit resolution to false with one or two units. |
 
 <!-- lean-rules:end -->

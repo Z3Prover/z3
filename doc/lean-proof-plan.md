@@ -8537,6 +8537,16 @@ backjumping. Clauses retain their original order for RUP reasons. On the
 checker failures and the same one existing obligation. The checker and
 certificate format are unchanged.
 
+## 2026-12-31: verified closing Boolean unit resolutions
+
+The Lean Arena now also sends propositional legacy `unit-resolution`
+cut-outs with one or two units and conclusion `false` to `z3check`.
+The existing normalizer matches each premise to the isolated source
+and emits a checked RUP step for the empty clause. Nonpropositional
+closures do not reach `z3check`; the verified route can still report an
+exporter's refusal as `UNSUPPORTED`. Closures with more than two units
+remain unrouted.
+
 ## Completed first-milestone evidence
 
 - CMake/Ninja Release build with local Python bindings; full native build

@@ -12,7 +12,7 @@
 <rect width="100%" height="100%" fill="#111827"/>
 <g font-family="sans-serif">
 <text x="24" y="34" font-size="24" fill="#e5e7eb">Lean Arena: Z3 inference rules checked in Lean</text>
-<text x="24" y="62" font-size="15" fill="#e5e7eb">Round 210: 78 inference rules, 57 with a unit test; 344 unit tests, 308 aimed at their rule, 36 with an input shared by several rules.</text>
+<text x="24" y="62" font-size="15" fill="#e5e7eb">Round 212: 78 inference rules, 57 with a unit test; 345 unit tests, 309 aimed at their rule, 36 with an input shared by several rules.</text>
 <text x="24" y="84" font-size="15" fill="#e5e7eb">Rules on the scripts route: 27 accept, 12 partial, 1 fail, 17 unsupported, 21 no case.</text>
 <text x="24" y="106" font-size="15" fill="#e5e7eb">Rules on the verified checker: 20 accept, 2 partial, 4 unsupported, 10 no case.</text>
 <g data-rule="rule"><title>rule: 
@@ -576,7 +576,7 @@ No unit test makes Z3 use this rule yet: add one to lean/python/data/arena/rules
 <text x="402.0" y="355.0" font-size="10" text-anchor="middle" fill="#e5e7eb">goal</text>
 </g>
 <text x="444" y="278" font-size="17" fill="#e5e7eb">Propositional reasoning</text>
-<text x="444" y="298" font-size="12" fill="#94a3b8">12 rules (6 tested), 33 tests (24 aimed); accept: scripts 2, verified 1/1</text>
+<text x="444" y="298" font-size="12" fill="#94a3b8">12 rules (6 tested), 34 tests (25 aimed); accept: scripts 2, verified 1/1</text>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/mp" target="_blank" aria-label="mp: scripts PARTIAL, verified checker N/A"><g data-rule="mp"><title>mp: from p and p = q (or p =&gt; q), q
 Group: Propositional reasoning
 Scripts: PARTIAL; verified checker: N/A
@@ -645,13 +645,14 @@ Group: Propositional reasoning
 Scripts: PARTIAL; verified checker: ACCEPT
 Classes of its steps (scripts / verified, steps):
   1 unit, to a clause: ACCEPT / ACCEPT, 2
-  1 unit, to false: ACCEPT / N/A, 1
+  1 unit, to false: ACCEPT / ACCEPT, 2
   2 units, to a clause: ACCEPT / ACCEPT, 2
-  2 units, to false: ACCEPT / N/A, 3
+  2 units, to false: ACCEPT / ACCEPT, 3
   3 units, to false: PARTIAL / N/A, 2
 Unit tests (scripts / verified):
   unit-resolution/bool-iff: ACCEPT / ACCEPT; input shared with 2 other rules
   unit-resolution/clause-chain: ACCEPT / ACCEPT
+  unit-resolution/implication-to-unit: ACCEPT / ACCEPT
   unit-resolution/int-equality: ACCEPT / -; input shared with 1 other rules
   unit-resolution/mixed-polarity-propagation: ACCEPT / ACCEPT
   unit-resolution/quantified-instances: UNSUPPORTED / -
@@ -664,7 +665,7 @@ Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
   1 unit, to a clause: ACCEPT (expects ACCEPT)
     step Or(Not(p), q): accepted, mutant rejected
   2 units, to false: ACCEPT (expects ACCEPT)
-    step False: accepted, mutant rejected</title><circle cx="566.0" cy="315.0" r="3.50" fill="#111827" fill-opacity="0"/><circle cx="566.0" cy="315.0" r="1.9" fill="#34d399"/></g></a>
+    step False: accepted, mutant rejected</title><circle cx="566.6" cy="314.9" r="3.45" fill="#111827" fill-opacity="0"/><circle cx="566.6" cy="314.9" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/unit-resolution/clause-chain" target="_blank" aria-label="unit-resolution/clause-chain, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="unit-resolution/clause-chain scripts"><title>Unit test unit-resolution/clause-chain (rule unit-resolution)
 Input: lean/python/data/arena/rules/unit-resolution/clause-chain/input.smt2
 Exercises: a ternary clause and a binary clause resolved with unit literals
@@ -672,14 +673,20 @@ Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
   2 units, to a clause: ACCEPT (expects ACCEPT)
     step r: accepted, mutant rejected
   2 units, to false: ACCEPT (expects ACCEPT)
-    step False: accepted, mutant rejected</title><circle cx="559.0" cy="319.0" r="3.50" fill="#111827" fill-opacity="0"/><circle cx="559.0" cy="319.0" r="1.9" fill="#34d399"/></g></a>
+    step False: accepted, mutant rejected</title><circle cx="560.3" cy="317.9" r="3.45" fill="#111827" fill-opacity="0"/><circle cx="560.3" cy="317.9" r="1.9" fill="#34d399"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/unit-resolution/implication-to-unit" target="_blank" aria-label="unit-resolution/implication-to-unit, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="unit-resolution/implication-to-unit scripts"><title>Unit test unit-resolution/implication-to-unit (rule unit-resolution)
+Input: lean/python/data/arena/rules/unit-resolution/implication-to-unit/input.smt2
+Exercises: an implication simplified to a positive unit refutes its asserted negation
+Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
+  1 unit, to false: ACCEPT (expects ACCEPT)
+    step False: accepted, mutant rejected</title><circle cx="556.0" cy="323.3" r="3.45" fill="#111827" fill-opacity="0"/><circle cx="556.0" cy="323.3" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/unit-resolution/int-equality" target="_blank" aria-label="unit-resolution/int-equality, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="unit-resolution/int-equality scripts"><title>Unit test unit-resolution/int-equality (rule unit-resolution)
 Input: lean/python/data/arena/rules/unit-resolution/int-equality/input.smt2
 Exercises: an equality and its negation over Int
 Shared input, not aimed at this rule: also asserted/int-equality
 Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
   1 unit, to false: ACCEPT (expects ACCEPT)
-    step False: accepted, mutant rejected</title><circle cx="555.0" cy="326.0" r="3.50" fill="#111827" fill-opacity="0"/><circle cx="555.0" cy="326.0" r="1.9" fill="#34d399"/></g></a>
+    step False: accepted, mutant rejected</title><circle cx="554.5" cy="330.0" r="3.45" fill="#111827" fill-opacity="0"/><circle cx="554.5" cy="330.0" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/unit-resolution/mixed-polarity-propagation" target="_blank" aria-label="unit-resolution/mixed-polarity-propagation, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="unit-resolution/mixed-polarity-propagation scripts"><title>Unit test unit-resolution/mixed-polarity-propagation (rule unit-resolution)
 Input: lean/python/data/arena/rules/unit-resolution/mixed-polarity-propagation/input.smt2
 Exercises: a shared negative unit yields not p from a binary clause and, with a positive unit, not q from a ternary clause
@@ -689,33 +696,43 @@ Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
   2 units, to a clause: ACCEPT (expects ACCEPT)
     step Not(q): accepted, mutant rejected
   2 units, to false: ACCEPT (expects ACCEPT)
-    step False: accepted, mutant rejected</title><circle cx="555.0" cy="334.0" r="3.50" fill="#111827" fill-opacity="0"/><circle cx="555.0" cy="334.0" r="1.9" fill="#34d399"/></g></a>
+    step False: accepted, mutant rejected</title><circle cx="556.0" cy="336.7" r="3.45" fill="#111827" fill-opacity="0"/><circle cx="556.0" cy="336.7" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/unit-resolution/quantified-instances" target="_blank" aria-label="unit-resolution/quantified-instances, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="unit-resolution/quantified-instances scripts"><title>Unit test unit-resolution/quantified-instances (rule unit-resolution)
 Input: lean/python/data/arena/rules/unit-resolution/quantified-instances/input.smt2
 Exercises: unit resolution over instances of a two-variable universal formula
 Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
   3 units, to false: UNSUPPORTED
     step False: unsupported, mutant unsupported
-      quantified formulas: the Lean checker states quantifier-free formulas only</title><circle cx="559.0" cy="341.0" r="3.50" fill="#111827" fill-opacity="0"/><circle cx="559.0" cy="341.0" r="1.9" fill="#c084fc"/></g></a>
+      quantified formulas: the Lean checker states quantifier-free formulas only</title><circle cx="560.3" cy="342.1" r="3.45" fill="#111827" fill-opacity="0"/><circle cx="560.3" cy="342.1" r="1.9" fill="#c084fc"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/unit-resolution/ternary-clause" target="_blank" aria-label="unit-resolution/ternary-clause, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="unit-resolution/ternary-clause scripts"><title>Unit test unit-resolution/ternary-clause (rule unit-resolution)
 Input: lean/python/data/arena/rules/unit-resolution/ternary-clause/input.smt2
 Exercises: a ternary clause with all three literals false
 Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
   3 units, to false: ACCEPT (expects ACCEPT)
-    step False: accepted, mutant rejected</title><circle cx="566.0" cy="345.0" r="3.50" fill="#111827" fill-opacity="0"/><circle cx="566.0" cy="345.0" r="1.9" fill="#34d399"/></g></a>
+    step False: accepted, mutant rejected</title><circle cx="566.6" cy="345.1" r="3.45" fill="#111827" fill-opacity="0"/><circle cx="566.6" cy="345.1" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/unit-resolution/bool-iff" target="_blank" aria-label="unit-resolution/bool-iff, verified checker (z3check): ACCEPT"><g data-rule="unit-resolution/bool-iff verified"><title>Unit test unit-resolution/bool-iff (rule unit-resolution)
 Input: lean/python/data/arena/rules/unit-resolution/bool-iff/input.smt2
 Exercises: a Boolean equivalence asserted with one side true and the other false
 Shared input, not aimed at this rule: also asserted/bool-iff, def-axiom/bool-iff
 Route: verified checker (z3check): ACCEPT
   1 unit, to a clause: ACCEPT (expects ACCEPT)
-    step Or(Not(p), q): accepted, mutant rejected</title><circle cx="577.8" cy="316.6" r="3.50" fill="#111827" fill-opacity="0"/><circle cx="577.8" cy="316.6" r="1.9" fill="#34d399"/></g></a>
+    step Or(Not(p), q): accepted, mutant rejected
+  2 units, to false: ACCEPT (expects ACCEPT)
+    step False: accepted, mutant rejected</title><circle cx="575.9" cy="315.7" r="3.50" fill="#111827" fill-opacity="0"/><circle cx="575.9" cy="315.7" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/unit-resolution/clause-chain" target="_blank" aria-label="unit-resolution/clause-chain, verified checker (z3check): ACCEPT"><g data-rule="unit-resolution/clause-chain verified"><title>Unit test unit-resolution/clause-chain (rule unit-resolution)
 Input: lean/python/data/arena/rules/unit-resolution/clause-chain/input.smt2
 Exercises: a ternary clause and a binary clause resolved with unit literals
 Route: verified checker (z3check): ACCEPT
   2 units, to a clause: ACCEPT (expects ACCEPT)
-    step r: accepted, mutant rejected</title><circle cx="585.5" cy="330.0" r="3.50" fill="#111827" fill-opacity="0"/><circle cx="585.5" cy="330.0" r="1.9" fill="#34d399"/></g></a>
+    step r: accepted, mutant rejected
+  2 units, to false: ACCEPT (expects ACCEPT)
+    step False: accepted, mutant rejected</title><circle cx="584.3" cy="324.1" r="3.50" fill="#111827" fill-opacity="0"/><circle cx="584.3" cy="324.1" r="1.9" fill="#34d399"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/unit-resolution/implication-to-unit" target="_blank" aria-label="unit-resolution/implication-to-unit, verified checker (z3check): ACCEPT"><g data-rule="unit-resolution/implication-to-unit verified"><title>Unit test unit-resolution/implication-to-unit (rule unit-resolution)
+Input: lean/python/data/arena/rules/unit-resolution/implication-to-unit/input.smt2
+Exercises: an implication simplified to a positive unit refutes its asserted negation
+Route: verified checker (z3check): ACCEPT
+  1 unit, to false: ACCEPT (expects ACCEPT)
+    step False: accepted, mutant rejected</title><circle cx="584.3" cy="335.9" r="3.50" fill="#111827" fill-opacity="0"/><circle cx="584.3" cy="335.9" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/unit-resolution/mixed-polarity-propagation" target="_blank" aria-label="unit-resolution/mixed-polarity-propagation, verified checker (z3check): ACCEPT"><g data-rule="unit-resolution/mixed-polarity-propagation verified"><title>Unit test unit-resolution/mixed-polarity-propagation (rule unit-resolution)
 Input: lean/python/data/arena/rules/unit-resolution/mixed-polarity-propagation/input.smt2
 Exercises: a shared negative unit yields not p from a binary clause and, with a positive unit, not q from a ternary clause
@@ -723,7 +740,9 @@ Route: verified checker (z3check): ACCEPT
   1 unit, to a clause: ACCEPT (expects ACCEPT)
     step Not(p): accepted, mutant rejected
   2 units, to a clause: ACCEPT (expects ACCEPT)
-    step Not(q): accepted, mutant rejected</title><circle cx="577.8" cy="343.4" r="3.50" fill="#111827" fill-opacity="0"/><circle cx="577.8" cy="343.4" r="1.9" fill="#34d399"/></g></a>
+    step Not(q): accepted, mutant rejected
+  2 units, to false: ACCEPT (expects ACCEPT)
+    step False: accepted, mutant rejected</title><circle cx="575.9" cy="344.3" r="3.50" fill="#111827" fill-opacity="0"/><circle cx="575.9" cy="344.3" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/and-elim" target="_blank" aria-label="and-elim: scripts PARTIAL, verified checker N/A"><g data-rule="and-elim"><title>and-elim: a conjunct of a proved conjunction
 Group: Propositional reasoning
 Scripts: PARTIAL; verified checker: N/A
@@ -4900,7 +4919,7 @@ No unit test makes Z3 use this rule yet: add one to lean/python/data/arena/rules
 <tr><td><code>true-axiom</code></td><td>Assertions and lemmas</td><td>proves true</td><td><span class="s" style="background:#34d399"></span>ACCEPT</td><td><span class="s" style="background:#374151"></span>N/A</td><td>1/1</td><td>1: <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/true-axiom/div-pinned" target="_blank"><code>div-pinned</code></a></td></tr>
 <tr><td><code>goal</code></td><td>Assertions and lemmas</td><td>a goal of a tactic</td><td><span class="s" style="border:1px dashed #64748b;box-sizing:border-box"></span>NO CASE</td><td><span class="s" style="background:#374151"></span>N/A</td><td>-</td><td>none yet (<code>lean/python/data/arena/rules/goal/TEST/</code>)</td></tr>
 <tr><td><code>mp</code></td><td>Propositional reasoning</td><td>from p and p = q (or p =&gt; q), q</td><td><span class="s" style="background:#fb923c"></span>PARTIAL</td><td><span class="s" style="background:#374151"></span>N/A</td><td>4/6</td><td>6: <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/mp/bool-implication" target="_blank"><code class="shared" title="input shared with asserted/implication, rewrite/bool-implication">bool-implication</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/mp/elim-unused-forall" target="_blank"><code class="shared" title="input shared with elim-unused/bool-body">elim-unused-forall</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/mp/predicate-product" target="_blank"><code class="shared" title="input shared with rewrite/int-product">predicate-product</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/mp/quantified-conjunction" target="_blank"><code>quantified-conjunction</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/mp/scaled-equality" target="_blank"><code>scaled-equality</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/mp/shifted-equality" target="_blank"><code class="shared" title="input shared with rewrite/int-equation">shifted-equality</code></a></td></tr>
-<tr><td><code>unit-resolution</code></td><td>Propositional reasoning</td><td>resolves a clause with unit literals</td><td><span class="s" style="background:#fb923c"></span>PARTIAL</td><td><span class="s" style="background:#34d399"></span>ACCEPT</td><td>4/5 / 2/2</td><td>6: <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/unit-resolution/bool-iff" target="_blank"><code class="shared" title="input shared with asserted/bool-iff, def-axiom/bool-iff">bool-iff</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/unit-resolution/clause-chain" target="_blank"><code>clause-chain</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/unit-resolution/int-equality" target="_blank"><code class="shared" title="input shared with asserted/int-equality">int-equality</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/unit-resolution/mixed-polarity-propagation" target="_blank"><code>mixed-polarity-propagation</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/unit-resolution/quantified-instances" target="_blank"><code>quantified-instances</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/unit-resolution/ternary-clause" target="_blank"><code>ternary-clause</code></a></td></tr>
+<tr><td><code>unit-resolution</code></td><td>Propositional reasoning</td><td>resolves a clause with unit literals</td><td><span class="s" style="background:#fb923c"></span>PARTIAL</td><td><span class="s" style="background:#34d399"></span>ACCEPT</td><td>4/5 / 4/4</td><td>7: <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/unit-resolution/bool-iff" target="_blank"><code class="shared" title="input shared with asserted/bool-iff, def-axiom/bool-iff">bool-iff</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/unit-resolution/clause-chain" target="_blank"><code>clause-chain</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/unit-resolution/implication-to-unit" target="_blank"><code>implication-to-unit</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/unit-resolution/int-equality" target="_blank"><code class="shared" title="input shared with asserted/int-equality">int-equality</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/unit-resolution/mixed-polarity-propagation" target="_blank"><code>mixed-polarity-propagation</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/unit-resolution/quantified-instances" target="_blank"><code>quantified-instances</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/unit-resolution/ternary-clause" target="_blank"><code>ternary-clause</code></a></td></tr>
 <tr><td><code>and-elim</code></td><td>Propositional reasoning</td><td>a conjunct of a proved conjunction</td><td><span class="s" style="background:#fb923c"></span>PARTIAL</td><td><span class="s" style="background:#374151"></span>N/A</td><td>0/2</td><td>2: <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/and-elim/forall-conjunct" target="_blank"><code>forall-conjunct</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/and-elim/int-conjunct" target="_blank"><code>int-conjunct</code></a></td></tr>
 <tr><td><code>not-or-elim</code></td><td>Propositional reasoning</td><td>a negated disjunct of a denied disjunction</td><td><span class="s" style="background:#34d399"></span>ACCEPT</td><td><span class="s" style="background:#374151"></span>N/A</td><td>1/1</td><td>1: <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/not-or-elim/bool-disjunct" target="_blank"><code>bool-disjunct</code></a></td></tr>
 <tr><td><code>def-axiom</code></td><td>Propositional reasoning</td><td>a Tseitin clause of a Boolean connective</td><td><span class="s" style="background:#34d399"></span>ACCEPT</td><td><span class="s" style="background:#374151"></span>N/A</td><td>7/7</td><td>6: <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/def-axiom/bool-iff" target="_blank"><code class="shared" title="input shared with asserted/bool-iff, unit-resolution/bool-iff">bool-iff</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/def-axiom/bool-ite" target="_blank"><code class="shared" title="input shared with asserted/bool-ite">bool-ite</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/def-axiom/bool-xor" target="_blank"><code class="shared" title="input shared with asserted/bool-xor">bool-xor</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/def-axiom/distinct-triple" target="_blank"><code>distinct-triple</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/def-axiom/ite-term-argument" target="_blank"><code>ite-term-argument</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/def-axiom/or-of-and" target="_blank"><code>or-of-and</code></a></td></tr>
