@@ -1862,7 +1862,7 @@ regenerates LeanProofChecker.md at the repository root with its picture in
 doc/lean-proof-checker/; `python3 lean_proof_checker.py record` raises the expectations in
 test.json to what the run reached. lean_proof_checker_tests.py has one test per test
 directory and fails when the input misses its rule, a mutant is accepted, or a
-class falls below its expectation. The nightly and on-demand `Lean proofs`
+class falls below its expectation. The on-demand `Lean proofs`
 workflow runs it by name in shard 1 of `Check native proofs in Lean`, via
 `scripts/ci_lean_proofs.sh`. test_proof_to_lean_proof_checker.py also runs the same
 tests as part of the local reconstruction suite. The data directory is the one

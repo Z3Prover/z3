@@ -44,8 +44,8 @@ shows the results recorded in `lean/proof_checker/results.json`. The workflow
 `lean-proof-checker-page.yml` renders and publishes it when a change to that file is
 merged into `master`; nothing is measured again, so a change to the Lean Proof Checker or
 the checkers has to include the results of `lean_proof_checker.py run`. The rule
-graphic comes first, followed by its legend and the results table. Nightly
-runs check the Lean Proof Checker but do not publish the page.
+graphic comes first, followed by its legend and the results table. Runs of the
+`Lean proofs` workflow check the Lean Proof Checker but do not publish the page.
 
 The page's progress section shows how each merged pull request changed the unit
 tests. `scripts/lean_proof_checker_history.py` reads it from the versions of
@@ -53,7 +53,7 @@ tests. `scripts/lean_proof_checker_history.py` reads it from the versions of
 
 The page also draws which rules the Lean-verified proofs of whole benchmarks
 use, from `lean/proof_checker/benchmarks.json`. `lean/python/lean_proof_checker_benchmarks.py`
-writes that file from the artifacts of a nightly's boundary probe, and
+writes that file from the artifacts of a `Lean proofs` run's boundary probe, and
 `scripts/lean_proof_checker_layout.mjs` adds the graphs' layout with msagljs.
 
 From the Z3 repository root, with a Release build in `build/`, run the Lean Proof Checker

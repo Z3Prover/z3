@@ -1,6 +1,6 @@
 name: Lean proofs
 
-# Nightly and on-demand check of Z3's native proofs in Lean; the nightly build (nightly.yml) calls it.
+# On-demand check of Z3's native proofs in Lean.
 # One job builds z3 (Release, clang, Python bindings, ccache) from the selected branch; the others
 # share that build and run scripts/ci_lean_proofs.sh in shards: the gated checks in SHARDS jobs
 # (the per-rule Lean Proof Checker runs only in shard 1),
@@ -38,7 +38,7 @@ on:
         description: 'Reconstruction and Lean limit in seconds per probed benchmark'
         type: string
         default: '20'
-  # The nightly build (nightly.yml) runs the workflow with the defaults below.
+  # Other workflows can call it; it then runs with the defaults below.
   workflow_call:
     inputs:
       z3test_repository:
@@ -70,7 +70,7 @@ permissions:
   contents: read
 
 concurrency:
-  # Called from nightly.yml, github.workflow names the caller; keep the group this workflow's own.
+  # When called from another workflow, github.workflow names the caller; keep the group this workflow's own.
   group: lean-proofs-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
