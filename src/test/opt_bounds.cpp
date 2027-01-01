@@ -2998,6 +2998,88 @@ static void tst_maxsmt_mutex_existing_disjunction() {
     }
 }
 
+// #12320: after maximizing x, the witness must also maximize y at x = 1.
+static void tst_symba_lex_model() {
+    opt_fixture f("lex", 64, true, 100000, "symba");
+    Z3_optimize_from_string(f.ctx, f.opt,
+        "(declare-const x Int) (declare-const y Real) "
+        "(assert (and (>= x 0) (>= y 0) (<= (+ x y) 2) (<= x 1)))");
+    ENSURE(Z3_get_error_code(f.ctx) == Z3_OK);
+    Z3_ast x = Z3_mk_const(f.ctx, f.symbol("x"), Z3_mk_int_sort(f.ctx));
+    Z3_ast y = f.real("y");
+    unsigned hx = f.objective(x);
+    unsigned hy = f.objective(y);
+    ENSURE(f.check() == Z3_L_TRUE);
+    ensure_finite_bounds(f, hx, f.num(1), Z3_INT_SORT);
+    ensure_finite_bounds(f, hy, f.num(1), Z3_INT_SORT);
+    ensure_model_value(f, x, f.num(1));
+    ensure_model_value(f, y, f.num(1));
+}
+
+// #12320: the initial feasible model need not attain the final bound.
+static void tst_symba_optimal_model() {
+    opt_fixture f("lex", 64, true, 100000, "symba");
+    // A real slack selects theory_inf_arith without changing the integer objectives.
+    Z3_optimize_from_string(f.ctx, f.opt,
+        "(declare-const a Int) (declare-const b Int) "
+        "(declare-const r Real) (assert (>= r 0)) "
+        "(assert (or (and (= a 0) (= b 0)) (and (= a 1) (= b 2)))) "
+        "(assert (<= b 2))");
+    ENSURE(Z3_get_error_code(f.ctx) == Z3_OK);
+    Z3_sort integer = Z3_mk_int_sort(f.ctx);
+    Z3_ast a = Z3_mk_const(f.ctx, f.symbol("a"), integer);
+    Z3_ast b = Z3_mk_const(f.ctx, f.symbol("b"), integer);
+    unsigned h = f.objective(b);
+    ENSURE(f.check() == Z3_L_TRUE);
+    ensure_finite_bounds(f, h, f.num(2), Z3_INT_SORT);
+    ensure_model_value(f, b, f.num(2));
+    ensure_model_value(f, a, f.num(1));
+}
+
+// An unbounded second objective must preserve the first objective's optimum.
+static void tst_symba_lex_unbounded_model() {
+    for (bool nonnegative_y : {false, true}) {
+        opt_fixture f("lex", 64, true, 100000, "symba");
+        Z3_optimize_from_string(f.ctx, f.opt,
+            "(declare-const x Real) (declare-const y Real) (declare-const z Int) "
+            "(assert (<= x 5)) (assert (<= (+ x z) 7)) (assert (>= z 0))");
+        ENSURE(Z3_get_error_code(f.ctx) == Z3_OK);
+        Z3_ast x = f.real("x");
+        Z3_ast y = f.real("y");
+        if (nonnegative_y)
+            Z3_optimize_assert(f.ctx, f.opt, Z3_mk_ge(f.ctx, y, f.num(0)));
+        unsigned hx = f.objective(x);
+        unsigned hy = f.objective(y);
+        ENSURE(f.check() == Z3_L_TRUE);
+        ensure_finite_bounds(f, hx, f.num(5), Z3_INT_SORT);
+        ensure_symbolic_bounds(f, hy, 1, 0, 0);
+        ensure_model_value(f, x, f.num(5));
+    }
+}
+
+// The baseline can improve x after a different witness has been cached.
+static void tst_symba_lex_baseline_witness() {
+    opt_fixture f("lex", 64, true, 100000, "symba");
+    // A real slack selects theory_inf_arith without changing the integer objectives.
+    Z3_optimize_from_string(f.ctx, f.opt,
+        "(declare-const x Int) (declare-const y Int) (declare-const z Int) "
+        "(declare-const r Real) (assert (>= r 0)) "
+        "(assert (or (and (= z 0) (= x (- 45828867941))) "
+        "            (and (= z 1) (= x (- 45697614632))) "
+        "            (and (= z 2) (<= x (- 45697614631)))))");
+    ENSURE(Z3_get_error_code(f.ctx) == Z3_OK);
+    Z3_sort integer = Z3_mk_int_sort(f.ctx);
+    Z3_ast x = Z3_mk_const(f.ctx, f.symbol("x"), integer);
+    Z3_ast y = Z3_mk_const(f.ctx, f.symbol("y"), integer);
+    unsigned hx = f.objective(x);
+    unsigned hy = f.objective(y);
+    ENSURE(f.check() == Z3_L_TRUE);
+    Z3_ast expected = Z3_mk_int64(f.ctx, -45697614631LL, integer);
+    ensure_finite_bounds(f, hx, expected, Z3_INT_SORT);
+    ensure_symbolic_bounds(f, hy, 1, 0, 0);
+    ensure_model_value(f, x, expected);
+}
+
 static void tst_symba_bounds() {
     // An integer slack selects theory_inf_arith instead of the pure-LRA
     // shortcut, so these cases exercise SYMBA's vector-bound updates.
@@ -3225,6 +3307,10 @@ void tst_opt_bounds() {
     tst_infinity_and_epsilon();
     tst_strict_optimum_with_assumption();
     tst_lex_epsilon_bounds();
+    tst_symba_lex_model();
+    tst_symba_optimal_model();
+    tst_symba_lex_unbounded_model();
+    tst_symba_lex_baseline_witness();
     tst_strict_bound_models();
     tst_symba_bounds();
     tst_symba_boolean_equality_bounds();
