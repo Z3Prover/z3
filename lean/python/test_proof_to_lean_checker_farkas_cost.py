@@ -125,10 +125,12 @@ def mode_step_source(frame, modes=4):
 
 
 def trimmed_log(source):
-    """Z3's sat.smt clause log of an input, trimmed to the clauses its refutation uses."""
+    """Z3's sat.smt clause log of an input, trimmed to the clauses its refutation uses. The time
+    limit only stops a hung Z3: plan-21 takes 29 s on a laptop and 90 to 103 s on two Linux servers."""
     z3 = proof_certificate.default_z3_executable()
     commands, _, _ = proof_certificate.query_snapshot(source, None)
-    return str(proof_clause_log.trim_clause_log(z3, proof_clause_log.run_clause_log(z3, commands, 60, 4096), 60, 4096))
+    log = proof_clause_log.run_clause_log(z3, commands, 300, 4096)
+    return str(proof_clause_log.trim_clause_log(z3, log, 300, 4096))
 
 
 class TooManyCalls(BaseException):
