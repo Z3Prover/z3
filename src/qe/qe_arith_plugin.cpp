@@ -2161,7 +2161,7 @@ public:
                 m_util.m_replace.apply_substitution(atm, z1, result);  
 
                 //
-                // conjoin (coeff*z + rest - z1) mod k == 0 to result
+                // conjoin z1 <= k - 1 and (coeff*z + rest - z1) mod k == 0 to result
                 //
                 expr_ref mod_eq(m), tmp1(m), tmp2(m);
                 
@@ -2173,7 +2173,8 @@ public:
 
                 mod_eq = m.mk_eq(tmp1, m_util.mk_zero(z));
                 m_util.simplify(mod_eq);
-                result = m.mk_and(result, mod_eq);
+                tmp1 = m_util.m_arith.mk_le(z1, m_util.m_arith.mk_numeral(k - rational(1), true));
+                result = m.mk_and(result, tmp1, mod_eq);
 
                 TRACE(qe, tout << mk_pp(mod_eq, m) << "\n";);
             }
