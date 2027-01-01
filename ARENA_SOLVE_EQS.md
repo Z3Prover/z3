@@ -209,6 +209,12 @@ contributed nine gains and no losses.
 
 ![Round 3 paired wall times on the fixed cohort](arena_solve_eqs_r3.png)
 
+The [full QF_BV CoZ3 run](https://github.com/Z3Prover/bench/actions/runs/53062308649)
+was dispatched with `perf/arena-solve-eqs` pinned to
+`0e2fd131556844ee42851b7f32e4f1e6634c030a`, using `-T:5 -st model_validate=true
+tactic.arena_solve_eqs=true`, Ramon `--limit-time 10`, and 128 workers. Compare
+its published per-file report against runs 1584 and 1569 when available.
+
 [1569]: https://github.com/Z3Prover/coz3/blob/main/run-1569-arena-qfbv-simplify-6c9e7201-stats.md
 [1578]: https://github.com/Z3Prover/coz3/blob/main/run-1578-arena-qfbv-arena-simplify-a09f1133-stats.md
 [1583]: https://github.com/Z3Prover/coz3/blob/main/run-1583-arena-qfbv-arena-simplify-solve-eqs-stats.md
