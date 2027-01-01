@@ -683,6 +683,30 @@ solver source changed this round.
 
 ![Round 11 cost-model ablation on the fixed cohort](arena_solve_eqs_r11.png)
 
+## Campaign status
+
+The campaign stops after round 11 because no sound, measurable improvement
+remains within its scope.
+
+* Against the original `solve-eqs-arena` (run 1584), the latest full CoZ3 run
+  (1589, round 9) solves 40,602 against 40,574 (+240/−212), with no SAT/UNSAT
+  disagreements. The round 6 run (1588) reached 40,617.
+* Rounds 7–10 were exact work reductions. In local section profiles they
+  removed about 11 s of free-variable walks, 13.5 s of BV candidate
+  extraction, 5.8 s of use counting and the round 7 hashing work across the
+  1,000-file cohort. Every counter matched, but these savings of about 1% are
+  below the noise of both the cohort and CoZ3.
+* The remaining `candidates()` and `count_uses` sections are each under
+  about 10 s per cohort pass.
+* The gap to legacy `solve-eqs` (438 in run 1589) is mostly Sage2. Round 11
+  ties it to seed-sensitive SAT search on circuits of equal size, and to the
+  arena BV rewriter's canonical forms rather than to elimination decisions.
+  Aligning those forms (`bvadd` summand order, bit tests as `bit2bool`) would
+  change shared arena simplify and certified sorting behavior. It needs its
+  own campaign with proof and producer validation, not a solve-eqs change.
+* Disabling the cost model, the one parameter-level option the Sage2 sample
+  suggested, lost 21 cohort solves.
+
 [1569]: https://github.com/Z3Prover/coz3/blob/main/run-1569-arena-qfbv-simplify-6c9e7201-stats.md
 [1578]: https://github.com/Z3Prover/coz3/blob/main/run-1578-arena-qfbv-arena-simplify-a09f1133-stats.md
 [1583]: https://github.com/Z3Prover/coz3/blob/main/run-1583-arena-qfbv-arena-simplify-solve-eqs-stats.md
