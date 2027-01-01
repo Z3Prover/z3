@@ -1487,6 +1487,13 @@ public:
     };
 
     
+    // Constraint added to the solver when a branch is assigned.
+    struct branch_constraint {
+        bool     m_use_current_val;
+        expr*    m_l1;
+        expr*    m_l2;
+    };
+
     struct branch_formula {
         expr*    m_fml;
         app*     m_var;
@@ -1495,17 +1502,20 @@ public:
         rational m_coeff;
         expr*    m_term;
         ptr_vector<app> m_vars;
+        svector<branch_constraint> m_constraints;
 
         branch_formula(): m_fml(nullptr), m_var(nullptr), m_branch(0), m_result(nullptr), m_term(nullptr) {}
         
-        branch_formula(expr* fml, app* var, unsigned b, expr* r, rational coeff, expr* term, app_ref_vector const& vars):
+        branch_formula(expr* fml, app* var, unsigned b, expr* r, rational coeff, expr* term, app_ref_vector const& vars,
+                       svector<branch_constraint> const& constraints = svector<branch_constraint>()):
             m_fml(fml),
             m_var(var),
             m_branch(b),
             m_result(r),
             m_coeff(coeff),
             m_term(term),
-            m_vars(vars.size(), vars.data())
+            m_vars(vars.size(), vars.data()),
+            m_constraints(constraints)
         {}
         
         unsigned mk_hash() const {
@@ -1539,6 +1549,7 @@ public:
         expr_ref_vector    m_trail;
         bounds_cache       m_bounds_cache;
         subst_cache        m_subst;
+        svector<branch_constraint> m_branch_constraints; // constraints of the branch being assigned
 
     public:
         arith_plugin(i_solver_context& ctx, ast_manager& m, smt_params& p): 
@@ -1560,10 +1571,11 @@ public:
             unsigned t_size, e_size;
             x_subst x_t(m_util);
 
-            if (get_cache(x, fml, v, result)) {
+            // The cached constraints have to be added at this search node, too.
+            if (get_cache(x, fml, v, result, true))
                 return;
-            }
             m_util.m_vars_added.reset();
+            m_branch_constraints.reset();
             
             bounds_proc& bounds = get_bounds(x, fml);            
             bool is_lower = get_bound_sizes(bounds, x, t_size, e_size);            
@@ -2041,10 +2053,18 @@ public:
             m_trail.push_back(fml);
             m_trail.push_back(result);
             if (term) m_trail.push_back(term);
-            m_subst.insert(branch_formula(fml, x, v, result, coeff, term, m_util.m_vars_added));
+            m_subst.insert(branch_formula(fml, x, v, result, coeff, term, m_util.m_vars_added, m_branch_constraints));
+        }
+
+        // Add a constraint for the current branch and record it for the cache.
+        void add_constraint(bool use_current_val, expr* l1, expr* l2 = nullptr) {
+            m_trail.push_back(l1);
+            if (l2) m_trail.push_back(l2);
+            m_branch_constraints.push_back({ use_current_val, l1, l2 });
+            m_ctx.add_constraint(use_current_val, l1, l2);
         }
         
-        bool get_cache(app* x, expr* fml, unsigned v, expr_ref& result) {
+        bool get_cache(app* x, expr* fml, unsigned v, expr_ref& result, bool add_constraints = false) {
             branch_formula bf;
             if (!m_subst.find(branch_formula(fml, x, v, nullptr, rational::zero(), nullptr, m_util.m_vars_added), bf)) {
                 return false;
@@ -2054,6 +2074,10 @@ public:
             for (app* v : bf.m_vars) {
                 m_util.add_var(v, false);
             }            
+            if (add_constraints) {
+                for (auto const& [use_current_val, l1, l2] : bf.m_constraints)
+                    m_ctx.add_constraint(use_current_val, l1, l2);
+            }
             return true;
         }
 
@@ -2076,7 +2100,7 @@ public:
 
             // z < d
             expr* z_lt_d = m_util.m_arith.mk_le(z, m_util.m_arith.mk_numeral(d-rational(1), true));
-            m_ctx.add_constraint(false, z_lt_d);
+            add_constraint(false, z_lt_d);
             TRACE(qe, tout << mk_pp(z_lt_d, m) << "\n";);
 
             // result <- result & z <= d - 1
@@ -2090,7 +2114,7 @@ public:
             expr_ref t1(m), new_atom(m);
             t1 = m_util.mk_sub(x, z);
             m_util.mk_divides(d, t1, new_atom);
-            m_ctx.add_constraint(false, new_atom);
+            add_constraint(false, new_atom);
             TRACE(qe, tout << mk_pp(new_atom, m) << "\n";);
             
             // (c | ax + t <-> c | az + t) for each divisor.
@@ -2119,8 +2143,8 @@ public:
                 m_util.mk_divides(divisors[i], t1, new_atom);
                 m_util.m_replace.apply_substitution(atm, new_atom.get(), result);
                 
-                m_ctx.add_constraint(false, mk_not(atm), new_atom);
-                m_ctx.add_constraint(false, mk_not(new_atom), atm);
+                add_constraint(false, mk_not(atm), new_atom);
+                add_constraint(false, mk_not(new_atom), atm);
             }
         }
 
@@ -2151,12 +2175,12 @@ public:
                 // 
 
                 expr* z_lt_k = m_util.m_arith.mk_le(z1, m_util.m_arith.mk_numeral(k-rational(1), true));
-                m_ctx.add_constraint(false, z_lt_k);
+                add_constraint(false, z_lt_k);
                 expr* e1 = m_util.m_arith.mk_sub(atm->get_arg(0), z1);
                 expr* e2 = atm->get_arg(1);
                 expr_ref mod_term2(m_util.m_arith.mk_mod(e1, e2), m);
                 m_util.simplify(mod_term2);
-                m_ctx.add_constraint(false, m.mk_eq(mod_term2, m_util.mk_zero(mod_term2)));
+                add_constraint(false, m.mk_eq(mod_term2, m_util.mk_zero(mod_term2)));
 
                 m_util.m_replace.apply_substitution(atm, z1, result);  
 
@@ -2189,7 +2213,7 @@ public:
             unsigned sz = bounds.size(is_strict, is_lower);
             for (unsigned i = 0; i < sz; ++i) {
                 app* e = bounds.atoms(is_strict, is_lower)[i];
-                m_ctx.add_constraint(true, mk_not(e));
+                add_constraint(true, mk_not(e));
                 m_util.m_replace.apply_substitution(e, m.mk_false(), result);
             }            
         }
@@ -2198,7 +2222,7 @@ public:
             unsigned sz = bounds.size(is_strict, !is_lower);
             for (unsigned i = 0; i < sz; ++i) {
                 app* e = bounds.atoms(is_strict, !is_lower)[i];
-                m_ctx.add_constraint(true, e);
+                add_constraint(true, e);
                 m_util.m_replace.apply_substitution(e, m.mk_true(), result); 
             }
         }
@@ -2308,15 +2332,15 @@ public:
                         TRACE(qe, tout << "a:" << a << " x: " << mk_pp(x, m) << "t: " << 
                               mk_pp(t, m) << " eq: " << mk_pp(eq, m) << "\n";);
                         if (is_eq_ctx) {
-                            m_ctx.add_constraint(true, eq);
+                            add_constraint(true, eq);
                         }
                         else {
-                            m_ctx.add_constraint(true, mk_not(eq));
-                            m_ctx.add_constraint(true, e);
+                            add_constraint(true, mk_not(eq));
+                            add_constraint(true, e);
                         }
                     }
                     else {
-                        m_ctx.add_constraint(true, e);
+                        add_constraint(true, e);
                     }
                     m_util.m_replace.apply_substitution(atm, m.mk_true(), result);
                     continue;
@@ -2342,7 +2366,7 @@ public:
                       tout << mk_pp(e,  m) << " --> ";
                       tout << mk_pp(tmp.get(), m) << "\n";);
 
-                m_ctx.add_constraint(true, mk_not(e), tmp);
+                add_constraint(true, mk_not(e), tmp);
             }
         }
 
@@ -2372,7 +2396,7 @@ public:
                 expr_ref save_result(result);
                 m_util.m_replace.apply_substitution(e, tmp.get(), result);
                 
-                m_ctx.add_constraint(true, mk_not(e), tmp);
+                add_constraint(true, mk_not(e), tmp);
 
                 TRACE(qe_verbose, 
                       app* atm = bounds.atoms(is_strict_ctx, is_lower)[index];    
