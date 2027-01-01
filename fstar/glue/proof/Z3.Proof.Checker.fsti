@@ -825,6 +825,21 @@ let remainder_upper_negative (guard body:expr) : bool =
      | _ -> false)
   | _ -> false
 
+(* d = 0 \/ (mod x d) <= c, d and c numerals with |d| - 1 <= c: the upper remainder
+   bound after z3 folds a constant divisor. *)
+let remainder_upper_constant (guard body:expr) : bool =
+  match LA.comparison body with
+  | Some (LA.Le, m, c) ->
+    get_sort m = LA.int_s &&
+    (match DV.remainder_arguments m, DV.numeral_of c with
+     | Some (_, d), Some limit ->
+       DV.zero_guard d guard &&
+       (match DV.numeral_of d with
+        | Some k -> k <> 0 && (if k > 0 then k else -k) <= limit + 1
+        | None -> false)
+     | _, _ -> false)
+  | _ -> false
+
 (* x = d*(div x d) + mod x d, read from the sum side `sum` and the plain side `x`. *)
 let decomposed (x sum guard:expr) : bool =
   match sum with
@@ -845,7 +860,8 @@ let remainder_decomposition (guard body:expr) : bool =
 
 let division_literals (guard body:expr) : bool =
   remainder_lower guard body || remainder_upper_positive guard body ||
-  remainder_upper_negative guard body || remainder_decomposition guard body
+  remainder_upper_negative guard body || remainder_upper_constant guard body ||
+  remainder_decomposition guard body
 
 (* The two-literal clause, literals in either order. *)
 let division_clause (conclusion:expr) : bool =
@@ -880,6 +896,14 @@ val lemma_remainder_upper_negative (#base:sort -> Type0) (s:S.checked_schema) (b
   : Lemma (requires DV.division_laws s bc eq other /\ D.scoped [] conclusion /\ get_sort conclusion == bool_sort /\
                     L.mem guard (DT.literals conclusion) /\ L.mem body (DT.literals conclusion) /\
                     remainder_upper_negative guard body)
+          (ensures T.truth s bc eq other conclusion)
+
+val lemma_remainder_upper_constant (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
+                                   (eq:T.scalar_model base) (other:V.interpretation base (S.signature s))
+                                   (conclusion guard body:expr)
+  : Lemma (requires DV.division_laws s bc eq other /\ D.scoped [] conclusion /\ get_sort conclusion == bool_sort /\
+                    L.mem guard (DT.literals conclusion) /\ L.mem body (DT.literals conclusion) /\
+                    remainder_upper_constant guard body)
           (ensures T.truth s bc eq other conclusion)
 
 val lemma_decomposed (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
