@@ -257,12 +257,16 @@ def wide_clause_search(z3cert, width):
     # disjunction. The other polarity of p makes q and ~q unit.
     clauses = [[a, -b] for a, b in zip(atoms, atoms[1:])]
     clauses += [atoms, [-p, q], [-p, -q]]
+    return clause_search_certificate(z3cert, graph, clauses)
 
+
+def clause_search_certificate(z3cert, graph, clauses):
     def node(lit):
         atom = int(abs(lit)) - 1
         return atom if lit > 0 else graph.node("!", [atom], "Bool")
 
-    assertions = [graph.node("|", [node(lit) for lit in clause], "Bool") for clause in clauses]
+    assertions = [node(c[0]) if len(c) == 1 else graph.node("|", [node(l) for l in c], "Bool")
+                  for c in clauses]
     norm = z3cert.Normalizer(graph, assertions, z3cert.Log(graph, ""))
     norm.occurrences = {}
     local = []
@@ -277,6 +281,25 @@ def wide_clause_search(z3cert, width):
     return result, lookups, certificate
 
 
+def sparse_reason_search(z3cert, size):
+    graph = z3cert.Graph()
+
+    def atom(name):
+        return Literal(graph.constant(name, "Bool") + 1)
+
+    root, implied = atom("root"), atom("implied")
+    choices = [(atom(f"x{i}"), atom(f"y{i}")) for i in range(size)]
+    padding = [atom(f"pad{i}") for i in range(size)]
+    clauses = [[root], [-root, implied], *([p] for p in padding)]
+    # Each ~x decision gives a conflict whose hint needs the ordered root
+    # reasons, but none of the unrelated unit facts. Once x is learned,
+    # x -> y makes y a root fact instead of a repeated decision.
+    for x, y in choices:
+        clauses.extend(([x, y, -implied], [x, -y, -implied], [-x, y]))
+    clauses.append([-x for x, _ in choices])
+    return clause_search_certificate(z3cert, graph, clauses)
+
+
 class CaseSearchCostTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -288,6 +311,22 @@ class CaseSearchCostTests(unittest.TestCase):
                         "the normalizer does not justify %s: %s" % (what, result["stats"]))
         derived, failed, obligations, summary = z3check(result["certificate"])
         self.assertTrue(derived and failed == 0 and obligations == 0, "z3check on %s: %s" % (what, summary))
+
+    def test_sparse_level_zero_hints_do_not_scan_the_whole_trail(self):
+        z3cert, _ = checker_modules()
+        counts = []
+        for size in (64, 512):
+            result, lookups, certificate = sparse_reason_search(z3cert, size)
+            self.assertIsNotNone(result, "CDCL did not finish the refutation")
+            derived, failed, obligations, summary = z3check(certificate)
+            self.assertEqual((derived, failed, obligations), (True, 0, 0), summary)
+            counts.append(lookups)
+
+        # Eight times as many independent conflicts and unit facts; allow
+        # twice linear growth instead of a trail scan for every RUP hint.
+        self.assertLessEqual(counts[1], 16 * counts[0],
+                             f"CDCL made {counts[0]:,} literal lookups at size 64 and "
+                             f"{counts[1]:,} at size 512 (bound: 16x growth)")
 
     def test_lines_grow_with_the_choices_a_case_search_decides_not_their_square(self):
         """An input clause the normalizer derives by case analysis, in an assertion with `frame`

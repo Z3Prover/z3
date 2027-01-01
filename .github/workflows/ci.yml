@@ -361,6 +361,19 @@ jobs:
           PYTHONPATH: ${{ github.workspace }}/build/python
         run: python -m unittest discover -s lean/python -p test_proof_trim_memory.py -v
 
+      - name: Install the Lean toolchain for proof tests
+        if: matrix.name == 'releaseClang'
+        run: |
+          sudo apt-get update && sudo apt-get install -y elan
+          elan toolchain install "$(cat lean/lean-toolchain)"
+
+      - name: Run the sparse CDCL proof cost test
+        if: matrix.name == 'releaseClang'
+        working-directory: lean/python
+        env:
+          PYTHONPATH: ${{ github.workspace }}/build/python
+        run: python -m unittest -v test_proof_to_lean_checker_case_search_cost.CaseSearchCostTests.test_sparse_level_zero_hints_do_not_scan_the_whole_trail
+
       - name: Run proof canaries
         if: matrix.name == 'releaseClang'
         run: |

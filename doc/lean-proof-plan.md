@@ -8562,6 +8562,15 @@ existing Tseitin checks validate both ternary polarities over a predicate
 operand. Predicate-result congruence and Boolean-valued array operations
 remain outside this change.
 
+## 2027-01-01: order only the selected root reasons in CDCL hints
+
+The compiled normalizer records trail positions for level-zero
+implications and sorts only the reasons each RUP hint needs. Backjumps
+preserve those positions. The sparse-reason case-search pin checks both
+refutations with `z3check` and caps lookup growth at 16x. At 64 and 512
+gadgets, the counts dropped from 17,114 / 595,930 (34.82x growth) to
+8,666 / 69,594 (8.03x).
+
 ## Completed first-milestone evidence
 
 - CMake/Ninja Release build with local Python bindings; full native build

@@ -2382,6 +2382,7 @@ def cdcl(norm, target, local, conflict_limit, theory_limit=0):
     # search is over when every variable is
     variables = sorted({abs(l) for c in clauses.values() for l in c} | {abs(l) for l in target})
     value, level, reason, trail, lims = {}, {}, {}, [], []
+    root_order = {}
     activity, bump = dict.fromkeys(variables, 0.0), [1.0]
     # The next decision is the unassigned variable of the largest activity, the smaller one on a
     # tie. `heap` holds an entry (-activity, variable) for every unassigned variable, and `queued`
@@ -2403,7 +2404,11 @@ def cdcl(norm, target, local, conflict_limit, theory_limit=0):
         return None if v is None else v == (l > 0)
 
     def assign(l, r):
-        value[abs(l)], level[abs(l)], reason[abs(l)] = l > 0, len(lims), r
+        v = abs(l)
+        value[v], level[v], reason[v] = l > 0, len(lims), r
+        # Backjumps never remove these assignments or change their trail positions.
+        if not lims and r is not None:
+            root_order[v] = len(trail)
         trail.append(l)
 
     def backjump(to):
@@ -2487,10 +2492,10 @@ def cdcl(norm, target, local, conflict_limit, theory_limit=0):
         need, pending = set(), [x for c in seed_clauses for x in clauses[c]]
         while pending:
             v = abs(pending.pop())
-            if level.get(v) == 0 and reason.get(v) is not None and v not in need:
+            if v in root_order and v not in need:
                 need.add(v)
                 pending.extend(clauses[reason[v]])
-        return [reason[abs(l)] for l in trail if abs(l) in need]
+        return [reason[v] for v in sorted(need, key=root_order.__getitem__)]
 
     def emit(lits, chain):
         cid = norm.emit("r", lits, " ; " + " ".join(map(str, level0_reasons(chain) + chain)))
