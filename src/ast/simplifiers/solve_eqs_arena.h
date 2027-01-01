@@ -48,6 +48,7 @@ public:
         st.update("arena-solve-eqs-declined", m_stats.declined);
         st.update("arena-solve-eqs-replay-drift", m_stats.replay_drift);
         st.update("arena-solve-eqs-merged-copies", m_stats.merged_copies);
+        st.update("arena-solve-eqs-incremental-phases", m_stats.incremental_phases);
         st.update("arena-solve-eqs-order-calls", m_stats.order_calls);
         st.update("arena-solve-eqs-order-visits", static_cast<double>(m_stats.order_visits));
         st.update("arena-solve-eqs-occurs-visits", static_cast<double>(m_stats.occurs_visits));
@@ -255,6 +256,7 @@ public:
         m_stats.declined += stats.declined;
         m_stats.replay_drift += stats.replay_drift;
         m_stats.merged_copies += stats.merged_copies;
+        m_stats.incremental_phases += stats.incremental_phases;
         m_stats.order_calls += stats.order_calls;
         m_stats.order_visits += stats.order_visits;
         m_stats.occurs_visits += stats.occurs_visits;

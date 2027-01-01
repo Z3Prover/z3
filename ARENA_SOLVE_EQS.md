@@ -212,12 +212,98 @@ contributed nine gains and no losses.
 The [full QF_BV CoZ3 run](https://github.com/Z3Prover/bench/actions/runs/53062308649)
 was dispatched with `perf/arena-solve-eqs` pinned to
 `0e2fd131556844ee42851b7f32e4f1e6634c030a`, using `-T:5 -st model_validate=true
-tactic.arena_solve_eqs=true`, Ramon `--limit-time 10`, and 128 workers. Compare
-its published per-file report against runs 1584 and 1569 when available.
+tactic.arena_solve_eqs=true`, Ramon `--limit-time 10`, and 128 workers. It
+completed successfully and published [run 1587][1587] (report SHA-256
+`eba41929…6fcd3`).
+
+### CoZ3 run 1587 (round 3) against earlier runs
+
+| Comparison | Files | Gains | Losses | Capped s before → after | Solved-time ratio |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1584 → 1587, full QF_BV | 46,191 | 112 | 117 | 44,992.6 → 45,088.6 | 1.0295 |
+| 1584 → 1587, frozen cohort | 1,000 | 29 | 26 | 3,343.9 → 3,324.8 | 0.9952 |
+| 1569 (legacy) → 1587, full QF_BV | 46,191 | 427 | 898 | 42,634.9 → 45,088.6 | 1.0386 |
+| 1583 → 1587, full QF_BV | 46,191 | 558 | 928 | 43,129.2 → 45,088.6 | 1.0405 |
+
+Run 1587 solved 40,569 files, against 40,574 for run 1584 and 41,040 for legacy
+run 1569; no comparison has a SAT/UNSAT disagreement. At full scale, rounds 1-3
+are neutral against run 1584: Sage2 accounts for 83 gains and 89 losses, and
+Samba nets +5. The cohort comparison with legacy is biased by construction
+(the cohort contains only files run 1569 solved) and is omitted. The legacy gap
+of about 470 solves remains, still dominated by Sage2 (709 losses, 240 gains).
+The round 3 work reduction did not yet translate into full-corpus solves,
+which motivated profiling solve-eqs-arena's own time in round 4.
+
+![CoZ3 run 1584 against run 1587 on the frozen cohort](arena_solve_eqs_coz3_r3.png)
+
+## Round 4: Incremental renormalization of committed phases
+
+Round 3 left the fastest legacy-only solves (Sage2 `bench_3608`, 0.93 s legacy)
+as SAT-search luck: both engines eliminated the same 20 variables and reached
+the same bit-blasted size, and a rerun solved it faster with arena (4.07 s
+against 5.47 s). The preprocessing step itself was the measurable gap. On the
+cases with the most equation work, `solve-eqs-arena` took 2.42 s (zipcpu,
+29 phases), 1.20 s (Samba `vc344389`, 30 phases) and 1.67 s (catchconv 1619,
+14 phases), against 0.31 s, 0.15 s and 0.19 s for legacy `solve-eqs`.
+Parameter ablation ruled out costing (`arena_solve_eqs_cost=false` saved only
+0.2 s on zipcpu). Temporary phase timers on zipcpu attributed 0.91 s to
+`candidates()` and 1.08 s to the full-query `normalize_query` after each
+committed phase; trial renormalizations took 0.02 s.
+
+Legacy `solve_eqs` substitutes once and normalizes once per pass. The arena
+already had `normalize_query_since`, which restores a normalization fixpoint
+from the edits since a checkpoint; costed trials used it, but committed
+phases renormalized the whole query. Round 4 records a checkpoint after every
+completed nonspeculative `normalize()` (the query is a fixpoint there) and
+commits the next phase incrementally from it. Safeguards:
+
+- normalization that stopped at a false root records no checkpoint;
+- a costing probe that finds the phase start is not a fixpoint drops it;
+- an invalid checkpoint (journal forgotten, rolled back or scope changed)
+  falls back to full renormalization;
+- permanent solvers keep the journal through the commit and forget it after
+  normalizing;
+- after the phase loop, one full normalization closes the call, and if it
+  still rewrites, phases resume.
+
+`rewrite_arena::is_valid` checks a checkpoint without throwing, the parameter
+`rewriter.arena_solve_eqs_incremental_phase` (default true) switches the
+behavior, and the statistic `arena-solve-eqs-incremental-phases` counts
+incremental commits. A new regression runs a four-phase chain with batching
+off, transactional and permanent, and requires identical results, phase
+counts and valid models with and without the incremental path.
+
+On zipcpu the committed normalization fell from 1.08 s to 0.60 s and the step
+from 2.36 s to 1.98 s, with identical output size and substitutions. Samba
+`vc344389` fell from 1.20 s to 1.13 s; catchconv 1619 from 1.67 s to 1.43 s.
+
+The candidate `arena_solve_eqs.cpp` blob is
+`6427b2aaa7bcd6eefd069e4daf12271609ad49e5` and candidate binary SHA-256 is
+`8ba0e7d706b0d75bdee76bf4ca9338ab7a0867203e2c0cac0a7e0ebf9ae3e10d`.
+The incremental build took 47.18 s, and the five suites passed in 7.28 s.
+
+| Metric | Round 3 | Round 4 |
+| --- | ---: | ---: |
+| Solved | 815 | 825 |
+| Solver timeouts | 185 | 175 |
+| Hard timeouts / errors | 0 / 0 | 0 / 0 |
+| Capped seconds | 3,146.31 | 3,124.65 |
+| Incremental phases on the 774 common solves | 0 | 6,660 |
+
+The 10-worker paired run took 633.78 s wall. Round 4 gained 51 solves
+(Sage2 30, Samba 17) and lost 41 (Sage2 25, Samba 10), with no SAT/UNSAT
+disagreements and a common-solved time ratio of 0.9917. On the common solves,
+phases and substitutions are unchanged; other work counters moved by less
+than 0.5%. Retained. The round 3 arm reproduced its earlier 815 solves.
+`candidates()` is now about half of the remaining step time on zipcpu and is
+the next target.
+
+![Round 4 paired wall times on the fixed cohort](arena_solve_eqs_r4.png)
 
 [1569]: https://github.com/Z3Prover/coz3/blob/main/run-1569-arena-qfbv-simplify-6c9e7201-stats.md
 [1578]: https://github.com/Z3Prover/coz3/blob/main/run-1578-arena-qfbv-arena-simplify-a09f1133-stats.md
 [1583]: https://github.com/Z3Prover/coz3/blob/main/run-1583-arena-qfbv-arena-simplify-solve-eqs-stats.md
 [1584]: https://github.com/Z3Prover/coz3/blob/main/run-1584-arena-qfbv-solve-eqs-arena-stats.md
+[1587]: https://github.com/Z3Prover/coz3/blob/main/run-1587-arena-qfbv-solve-eqs-r3-0e2fd131-stats.md
 [sea]: https://github.com/seahorn/sea-mlir/blob/b0cfe0524f2cda6f6e144f7e7871fcf24f5e33cc/lib/Expr/ArenaSolveEqs.cpp#L709-L831
 [sea-cost]: https://github.com/seahorn/sea-mlir/blob/b0cfe0524f2cda6f6e144f7e7871fcf24f5e33cc/lib/Expr/ArenaSolveEqs.cpp#L943

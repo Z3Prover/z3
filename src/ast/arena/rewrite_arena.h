@@ -147,6 +147,8 @@ public:
     unsigned num_scopes() const;
 
     checkpoint mark() const;
+    // False once forget_undo, a rollback before it or a scope change invalidated the checkpoint.
+    bool is_valid(checkpoint const& mark) const;
     void rollback(checkpoint const& mark);
     void forget_undo();
     // Outside scopes only: while suspended, updates are not journaled (they cannot be rolled

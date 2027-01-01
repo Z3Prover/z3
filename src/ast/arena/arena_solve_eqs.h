@@ -19,6 +19,7 @@ Abstract:
 #include "util/hash.h"
 #include "util/map.h"
 #include <functional>
+#include <optional>
 
 namespace arena {
 
@@ -38,6 +39,8 @@ public:
         unsigned declined = 0, replay_drift = 0, order_calls = 0, self_cyclic = 0;
         // merged_copies: structurally equal copies of planned variables merged into them.
         unsigned merged_copies = 0;
+        // incremental_phases: committed phases renormalized only around their edits.
+        unsigned incremental_phases = 0;
         uint64_t atom_use_visits = 0, term_use_visits = 0, ground_visits = 0;
         uint64_t order_visits = 0, occurs_visits = 0, graph_visits = 0;
     };
@@ -120,6 +123,10 @@ private:
     // journal outside trials (open_trials counts the trials that may still roll back).
     bool m_permanent = false;
     unsigned m_open_trials = 0;
+    // The query was a normalization fixpoint here (set by nonspeculative normalize); a committed
+    // phase then renormalizes only its edits. An incremental commit is closed by a full pass.
+    std::optional<rewrite_arena::checkpoint> m_fixpoint;
+    bool m_incremental_commit = false;
     bool permanent_now() const { return m_permanent && !m_open_trials && !m_arena.num_scopes(); }
     uint64_t const* signature(node_id n) const;
     unsigned m_steps = 0;
@@ -158,7 +165,8 @@ private:
     cost current_cost() const;
     checkpoint mark() const;
     void rollback(checkpoint const& c);
-    void normalize(rewrite_arena::checkpoint const* since = nullptr);
+    // A speculative normalization (inside a costed trial) leaves the recorded fixpoint alone.
+    void normalize(rewrite_arena::checkpoint const* since = nullptr, bool speculative = false);
     void step();
 public:
     explicit solve_eqs_arena(ast_manager& m, params_ref const& p = params_ref());

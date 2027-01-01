@@ -820,10 +820,11 @@ unsigned solve_eqs_arena::apply(vector<proposal> const& choices, unsigned_vector
         m_definitions.push_back(std::move(d));
         m_arena.replace_asserted(variable, term, m_definitions.back().assertion);
         m_arena.remove_root(pin);
-        if (!speculative && permanent_now()) m_arena.forget_undo();
+        // An incremental commit reads this phase's journal; normalize forgets it afterwards.
+        if (!speculative && !since && permanent_now()) m_arena.forget_undo();
         ++count;
     }
-    normalize(since);
+    normalize(since, speculative);
     if (!speculative) m_stats.substitutions += count;
     return count;
 }
@@ -968,6 +969,7 @@ bool solve_eqs_arena::phase() {
                 bool rewrote = false;
                 m_rewriter.normalize_query([&] { rewrote = true; });
                 incremental = !rewrote;
+                if (rewrote) m_fixpoint.reset();
             }
             // An accepted batch stays applied on the stack of accepted choices. A rejected
             // batch is rolled back, and so is a stack opened only for it: the per-slot trials
@@ -1031,6 +1033,7 @@ bool solve_eqs_arena::phase() {
                     bool rewrote = false;
                     m_rewriter.normalize_query([&] { rewrote = true; });
                     incremental = !rewrote;
+                    if (rewrote) m_fixpoint.reset();
                 }
                 {
                     trial scope(*this);
@@ -1140,7 +1143,12 @@ bool solve_eqs_arena::phase() {
     m_stats.merged_copies += merged;
     // Occurrence signatures are valid only until the first replacement.
     m_occurs = indexed && !merged ? &index : nullptr;
-    if (!apply(choices, ordered, false)) return false;
+    rewrite_arena::checkpoint const* since = nullptr;
+    if (arena_solve_eqs_params(m_params).incremental_phase() && m_fixpoint && m_arena.is_valid(*m_fixpoint))
+        since = &*m_fixpoint;
+    m_incremental_commit |= since != nullptr;
+    m_stats.incremental_phases += since != nullptr;
+    if (!apply(choices, ordered, false, since)) return false;
     // The replay is sound either way; a different cost only means the estimate drifted.
     if (verify_cost && ordered.size() == plan.size() && !(current_cost() == expected_cost))
         ++m_stats.replay_drift;
@@ -1477,7 +1485,7 @@ void solve_eqs_arena::get_param_descrs(param_descrs& r) {
     arena_solve_eqs_params::collect_param_descrs(r);
 }
 
-void solve_eqs_arena::normalize(rewrite_arena::checkpoint const* since) {
+void solve_eqs_arena::normalize(rewrite_arena::checkpoint const* since, bool speculative) {
     if (since) m_rewriter.normalize_query_since(*since, [&] { step(); });
     else m_rewriter.normalize_query([&] { step(); }, {}, permanent_now());
     m_assertions.refresh();
@@ -1486,6 +1494,15 @@ void solve_eqs_arena::normalize(rewrite_arena::checkpoint const* since) {
         m_rewriter.normalize_query([&] { step(); }, {}, permanent_now());
         m_assertions.refresh();
     }
+    if (speculative) return;
+    m_fixpoint.reset();
+    // normalize_query stops at a false root without reaching a fixpoint.
+    for (unsigned i = 0; i < num_assertions(); ++i) {
+        auto const& v = m_assertions.at(m_assertions.current(i));
+        if (!v.retained && b.is_false(m_arena.find(v.node))) return;
+    }
+    if (permanent_now()) m_arena.forget_undo();
+    m_fixpoint = m_arena.mark();
 }
 
 // A query with a false assertion is unsatisfiable: further phases, costed trials and
@@ -1511,6 +1528,8 @@ void solve_eqs_arena::reduce() {
     m_rejections = 0;
     m_cost_work = m_cost_budget = 0;
     m_cost_exhausted = false;
+    m_fixpoint.reset();
+    m_incremental_commit = false;
     m_rewriter.prepare_plugins();
     for (auto* plugin : m_plugins) plugin->reset();
     auto preprocess = [&] {
@@ -1521,8 +1540,16 @@ void solve_eqs_arena::reduce() {
     preprocess();
     normalize();
     if (preprocess()) normalize();
-    while (!inconsistent() && phase())
-        if (preprocess()) normalize();
+    while (true) {
+        while (!inconsistent() && phase())
+            if (preprocess()) normalize();
+        if (!m_incremental_commit || inconsistent()) break;
+        // Incremental commits restore the fixpoint of their edits; one full pass confirms it.
+        m_incremental_commit = false;
+        unsigned steps = m_steps;
+        normalize();
+        if (m_steps == steps) break;
+    }
     drop_definitions();
     check_must();
     m_rewriter.check_state();

@@ -26,6 +26,7 @@ Abstract:
 #include "util/uint_set.h"
 #include <algorithm>
 #include <limits>
+#include <stdexcept>
 #include <ostream>
 #include <type_traits>
 #include <unordered_map>
@@ -752,6 +753,16 @@ void rewrite_arena::pop(unsigned count) {
 
 unsigned rewrite_arena::num_scopes() const { return m_imp->scopes.size(); }
 rewrite_arena::checkpoint rewrite_arena::mark() const { return m_imp->mark(); }
+
+bool rewrite_arena::is_valid(checkpoint const& c) const {
+    try {
+        m_imp->validate(c);
+        return !m_imp->journal_suspended;
+    }
+    catch (std::invalid_argument const&) {
+        return false;
+    }
+}
 
 void rewrite_arena::rollback(checkpoint const& c) {
     m_imp->validate(c);

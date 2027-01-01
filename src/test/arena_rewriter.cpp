@@ -4320,6 +4320,28 @@ static void arena_equation_planning() {
         add(single, input); single.reduce();
         ENSURE(single.stats().phases == 2);
         check_models(single, input);
+        {
+            // Later phases renormalize only the committed edits when the query was a fixpoint;
+            // the result matches full renormalization, transactional or permanent.
+            input.reset();
+            input.push_back(m.mk_eq(x, fy)); input.push_back(m.mk_eq(y, bv.mk_bv_add(z, one)));
+            input.push_back(m.mk_eq(z, bv.mk_bv_add(fx, zero))); input.push_back(px);
+            for (bool permanent : {false, true}) {
+                params_ref full_params(single_params);
+                full_params.set_bool("arena_solve_eqs_incremental_phase", false);
+                equations full(m, full_params), incremental(m, single_params);
+                full.set_permanent(permanent); incremental.set_permanent(permanent);
+                add(full, input); add(incremental, input);
+                full.reduce(); incremental.reduce();
+                ENSURE(incremental.stats().phases >= 2 && incremental.stats().phases == full.stats().phases);
+                ENSURE(incremental.stats().incremental_phases > 0 && full.stats().incremental_phases == 0);
+                ENSURE(incremental.num_assertions() == full.num_assertions());
+                for (unsigned i = 0; i < full.num_assertions(); ++i)
+                    ENSURE(incremental.read(i).fml() == full.read(i).fml());
+                ENSURE(incremental.arena().check_invariant());
+                check_models(incremental, input);
+            }
+        }
 
         {
             // Normalizing x + 0 retargets f(x + 0) to x without merging it into f(x): the atoms
