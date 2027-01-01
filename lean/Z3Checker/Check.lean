@@ -93,7 +93,7 @@ kind of formula but `ite`. An `ite` has the value of a branch, and nothing says 
 a formula: `ite p x q` with a term `x` has the key of a formula and, where `p` holds, the value
 of `x`. -/
 def Node.isProp : Node → Bool
-  | .bv | .tt | .ff | .not _ | .and _ | .or _ | .imp _ _ | .iff _ _ | .xor _ _
+  | .bv | .pred .. | .tt | .ff | .not _ | .and _ | .or _ | .imp _ _ | .iff _ _ | .xor _ _
   | .le _ _ | .lt _ _ | .ge _ _ | .gt _ _ | .eq _ _ | .distinct _ => true
   | _ => false
 

@@ -1,0 +1,5 @@
+{
+ "rule": "elim-unused",
+ "description": "Under negation, existential binder removal shifts the surviving variable to index zero.",
+ "expect": {}
+}

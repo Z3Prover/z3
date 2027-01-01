@@ -1,0 +1,8 @@
+(declare-const a Bool)
+(declare-const b Bool)
+(declare-const x Int)
+(assert (= (ite (and a b) 1 2) x))
+(assert (= x 2))
+(assert a)
+(assert b)
+(check-sat)

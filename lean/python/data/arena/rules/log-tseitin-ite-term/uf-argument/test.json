@@ -1,0 +1,12 @@
+{
+ "rule": "log tseitin ite-term",
+ "description": "an ite over an uninterpreted sort feeds predicate congruence in both branches",
+ "expect": {
+  "scripts": {
+   "positive, binary": "ACCEPT"
+  },
+  "verified": {
+   "positive, binary": "ACCEPT"
+  }
+ }
+}

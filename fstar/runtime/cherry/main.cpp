@@ -48,6 +48,7 @@ struct Options {
     bool sorted_core = false;
     bool clause_proofs = false;
     bool interactive = false;
+    bool skolem_witnesses = false;
     uint32_t timeout = 0;
     std::string path;
 };
@@ -767,6 +768,8 @@ static Report check_proof(z3::context& context, Options const& options, Clock::t
     summary << " assertions=" << assertions.size() << " proof_edges=" << edges
             << " binder_nodes=" << binder_nodes << " binder_edges=" << binder_edges
             << " pending=" << pending;
+    if (options.skolem_witnesses)
+        summary << " skolem_witnesses=" << integer(marshaled.value.skolem_witnesses);
     int status = rejected ? 1 : pending == "0" ? 0 : 3;
     return {status, rejected ? "REJECT" : pending == "0" ? "ACCEPT" : "PARTIAL " + pending, summary.str()};
 }
@@ -958,13 +961,15 @@ static int interactive(z3::context& context, Options const& options) {
 
 static char const* usage =
     "usage: checker [--interactive] [--clause-proofs] [--stats] [--diagnostics] [--readable] "
-    "[--sorted-core] [--timeout-ms N] [input.smt2]\n"
+    "[--sorted-core] [--skolem-witnesses] [--timeout-ms N] [input.smt2]\n"
     "  --interactive    Evaluate stdin commands and certify each UNSAT proof\n"
     "  --clause-proofs  Certify clausal SMT search proofs\n"
     "  --stats          Report phase timings and marshaled node counts\n"
     "  --diagnostics    Report typed unmet-obligation fingerprints\n"
     "  --readable       Also print bounded readable pending/rejected conditions (implies --diagnostics)\n"
     "  --sorted-core    Compatibility option; sort-indexed checking is always enabled\n"
+    "  --skolem-witnesses  Annotate Skolem steps with their witnesses (nnf.sk_witnesses)\n"
+    "                   and check annotated proofs with their Skolem context first\n"
     "  --version        Report the embedded Z3 version\n"
     "  --timeout-ms N   Solver timeout, 0..4294967295 milliseconds (0 is unlimited)\n";
 
@@ -991,6 +996,7 @@ static int run(int argc, char** argv) {
         else if (!anonymous && argument == "--readable") options.readable = options.diagnostics = true;
         else if (!anonymous && argument == "--sorted-core") options.sorted_core = true;
         else if (!anonymous && argument == "--clause-proofs") options.clause_proofs = true;
+        else if (!anonymous && argument == "--skolem-witnesses") options.skolem_witnesses = true;
         else if (!anonymous && (argument == "--timeout-ms" || argument.starts_with("--timeout-ms="))) {
             std::string value;
             if (argument == "--timeout-ms") {
@@ -1015,6 +1021,8 @@ static int run(int argc, char** argv) {
     }
     if (options.interactive && has_path && options.path != "-")
         throw NativeError("--interactive reads commands from stdin, not an input file");
+    if (options.skolem_witnesses)
+        Z3_global_param_set("nnf.sk_witnesses", "true");
     z3::config config;
     config.set("proof", true);
     config.set("timeout", std::to_string(options.timeout).c_str());

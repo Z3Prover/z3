@@ -1,0 +1,9 @@
+{
+ "rule": "lemma",
+ "description": "Discharge a disequality hypothesis to conclude a positive equality after a transitivity conflict.",
+ "expect": {
+  "scripts": {
+   "1 hypothesis": "ACCEPT"
+  }
+ }
+}

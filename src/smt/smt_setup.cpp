@@ -197,6 +197,12 @@ namespace smt {
             st.collect(fmls.size(), fmls.data());
             TRACE(setup, st.display_primitive(tout););
             IF_VERBOSE(1000, st.display_primitive(verbose_stream()););
+            // Labels are only eliminated by NNF preprocessing, which several logic
+            // configurations disable; keep it enabled by using the configuration for ALL.
+            if (st.m_has_labels) {
+                setup_unknown();
+                return;
+            }
             if (m_logic == "QF_UF") 
                 setup_QF_UF(st);
             else if (m_logic == "QF_RDL")

@@ -75,6 +75,7 @@ class skolemizer {
     cache         m_cache;
     cache         m_cache_pr;
     bool          m_proofs_enabled;
+    bool          m_witnesses_enabled = false;
     used_vars     m_uv;
 
 
@@ -149,12 +150,26 @@ class skolemizer {
         r = m_subst(body, substitution);
         p = nullptr;
         if (m_proofs_enabled) {
+            expr_ref q_fact(m);
+            expr_ref r_fact(m);
             if (q->get_kind() == forall_k) {
-                auto a = mk_not(m, q); 
-                p = m.mk_skolemization(a , mk_not(m, r));
+                q_fact = mk_not(m, q);
+                r_fact = mk_not(m, r);
+            }
+            else {
+                q_fact = q;
+                r_fact = r;
+            }
+            if (m_witnesses_enabled) {
+                // substitution now ends with the witness of (VAR num_decls-1) ... (VAR 0).
+                vector<parameter> params;
+                for (unsigned i = 0; i < num_decls; ++i)
+                    params.push_back(parameter(substitution.get(substitution.size() - 1 - i)));
+                expr * fact = m.mk_oeq(q_fact, r_fact);
+                p = m.mk_app(basic_family_id, PR_SKOLEMIZE, params.size(), params.data(), 1, &fact);
             }
             else
-                p = m.mk_skolemization(q, r);
+                p = m.mk_skolemization(q_fact, r_fact);
         }
     }
 
@@ -171,6 +186,10 @@ public:
 
     void set_sk_hack(bool f) {
         m_sk_hack_enabled  = f;
+    }
+
+    void set_witnesses(bool f) {
+        m_witnesses_enabled = f;
     }
 
     void operator()(quantifier * q, expr_ref & r, proof_ref & p) {
@@ -308,6 +327,7 @@ struct nnf::imp {
         m_ignore_labels    = p.ignore_labels();
         m_max_memory       = megabytes_to_bytes(p.max_memory());
         m_skolemizer.set_sk_hack(p.sk_hack());
+        m_skolemizer.set_witnesses(p.sk_witnesses());
     }
 
     static void get_param_descrs(param_descrs & r) {

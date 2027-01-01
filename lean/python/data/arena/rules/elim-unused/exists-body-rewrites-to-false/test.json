@@ -1,0 +1,5 @@
+{
+ "rule": "elim-unused",
+ "description": "Body simplification first makes a used binder vacuous, so the existential reduces to false.",
+ "expect": {}
+}

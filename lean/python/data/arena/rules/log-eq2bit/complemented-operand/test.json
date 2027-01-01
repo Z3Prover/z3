@@ -1,0 +1,5 @@
+{
+ "rule": "log eq2bit",
+ "description": "a vector equality transfers a complemented bit literal to the other operand",
+ "expect": {}
+}

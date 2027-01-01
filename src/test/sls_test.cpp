@@ -365,6 +365,54 @@ static void test_restart_base_zero() {
     }
 }
 
+static void test_smt_sls_assumptions() {
+    struct test_case {
+        char const* assumption;
+        char const* check;
+    };
+    for (auto const& test : {
+             test_case{"p", "(check-sat-assuming (p))"},
+             test_case{"(not p)", "(check-sat-assuming ((not p)))"},
+             test_case{"(or p q)", "(check-sat-assuming ((or p q)))"},
+             test_case{nullptr, "(check-sat)"}
+         }) {
+        for (bool satisfiable : {false, true}) {
+            Z3_context ctx = Z3_mk_context(nullptr);
+            std::string spec =
+                "(set-option :smt.sls.enable true)"
+                "(set-option :timeout 2000)"
+                "(set-option :produce-unsat-cores true)"
+                "(declare-const p Bool)(declare-const q Bool)"
+                "(declare-const x Int)(declare-const y Int)";
+            std::string equation = satisfiable ?
+                "(= (* x x) (+ 1 (* 5 y)))" :
+                "(= (* x x) (+ 2 (* 5 y)))";
+            if (test.assumption)
+                spec += "(assert (=> " + std::string(test.assumption) + " " + equation + "))";
+            else
+                spec += "(assert (! " + equation + " :named a))";
+            spec += test.check;
+            if (satisfiable) {
+                spec += "(get-value (";
+                if (test.assumption)
+                    spec += std::string(test.assumption) + " ";
+                spec += equation + "))";
+            }
+            std::string response = Z3_eval_smtlib2_string(ctx, spec.c_str());
+            Z3_del_context(ctx);
+            // Squares are never 2 modulo 5; an incomplete solver may return unknown.
+            bool ok = satisfiable ?
+                response.starts_with("sat\n") &&
+                    response.find("false") == std::string::npos &&
+                    response.find("error") == std::string::npos :
+                response == "unsat\n" || response == "unknown\n";
+            if (!ok)
+                std::cout << spec << "\n" << response << "\n";
+            ENSURE(ok);
+        }
+    }
+}
+
 static void test_sls_overflow_and_strings() {
     char const* bv_decls =
         "(declare-const x (_ BitVec 4))"
@@ -427,6 +475,7 @@ void tst_sls_test() {
     test_best_phase();
 #endif
     test_restart_base_zero();
+    test_smt_sls_assumptions();
     test_sls_overflow_and_strings();
     //test_eval1();
     //test_repair1();

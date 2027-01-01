@@ -1,0 +1,12 @@
+{
+ "rule": "log tseitin ite-term",
+ "description": "a Real-valued ite is an operand in a linear inequality",
+ "expect": {
+  "scripts": {
+   "positive, binary": "ACCEPT"
+  },
+  "verified": {
+   "positive, binary": "ACCEPT"
+  }
+ }
+}

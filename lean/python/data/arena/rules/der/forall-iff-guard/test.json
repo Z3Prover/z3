@@ -1,0 +1,5 @@
+{
+ "rule": "der",
+ "description": "A positive Boolean equivalence in a universal disjunction substitutes the complement of its other side.",
+ "expect": {}
+}

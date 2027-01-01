@@ -1284,7 +1284,7 @@ def _to_expr_ref(a, ctx):
     return ExprRef(a, ctx)
 
 
-def _coerce_expr_merge(s, a):
+def _coerce_expr_merge(s, a, ctx=None):
     if is_expr(a):
         s1 = a.sort()
         if s is None:
@@ -1295,10 +1295,15 @@ def _coerce_expr_merge(s, a):
             return s1
         elif s1.subsort(s):
             return s
+        elif isinstance(s1, FPSortRef) and isinstance(s, ArithSortRef) and s.is_real():
+            # Python floats merged before a floating-point expression are cast to it.
+            return s1
         else:
             if z3_debug():
                 _z3_assert(s1.ctx == s.ctx, "context mismatch")
                 _z3_assert(False, "sort mismatch")        
+    elif isinstance(a, float) and (s is None or s.kind() in (Z3_BOOL_SORT, Z3_INT_SORT)):
+        return RealSort(s.ctx if s is not None else ctx)
     else:
         return s
 
@@ -1365,7 +1370,7 @@ def _coerce_expr_list(alist, ctx=None):
     else:
         ctx = ctx if ctx is not None else _ctx_from_ast_arg_list(alist)
         alist = [ComplexVal(a, ctx=ctx) if isinstance(a, complex) else a for a in alist]
-    s = _reduce(_coerce_expr_merge, alist, None)
+    s = _reduce(lambda s, a: _coerce_expr_merge(s, a, ctx), alist, None)
     return [s.cast(a) for a in alist]
 
 
@@ -1545,6 +1550,10 @@ def Distinct(*args):
     Distinct(x, y, z)
     >>> simplify(Distinct(x, y, z), blast_distinct=True)
     And(Not(x == y), Not(x == z), Not(y == z))
+    >>> Distinct(x, 0.5)
+    ToReal(x) != 1/2
+    >>> Distinct(0.5, FP('f', Float32()))
+    1*(2**-1) != f
     """
     args = _get_args(args)
     ctx = _ctx_from_ast_arg_list(args)
@@ -2526,7 +2535,7 @@ class ArithSortRef(SortRef):
             if self.is_int():
                 return IntVal(val, self.ctx)
             if self.is_real():
-                return RealVal(val, self.ctx)
+                return RealVal(int(val) if isinstance(val, bool) else val, self.ctx)
             if z3_debug():
                 msg = "int, long, float, string (numeral), or Z3 Integer/Real expression expected. Got %s"
                 _z3_assert(False, msg % self)
@@ -10010,6 +10019,16 @@ def Sum(*args):
     >>> A = IntVector('a', 5)
     >>> Sum(A)
     a__0 + a__1 + a__2 + a__3 + a__4
+    >>> Sum(a, 0.5)
+    ToReal(a) + 1/2
+    >>> Sum(0.5, a)
+    1/2 + ToReal(a)
+    >>> Sum(a, True, 0.5)
+    ToReal(a) + 1 + 1/2
+    >>> Sum(Bool('p'), 0.5, a)
+    If(p, 1, 0) + 1/2 + ToReal(a)
+    >>> Sum(Complex('z'), 0.5)
+    z + complex.make(1/2, 0)
     """
     args = _get_args(args)
     if len(args) == 0:
@@ -10036,6 +10055,8 @@ def Product(*args):
     >>> A = IntVector('a', 5)
     >>> Product(A)
     a__0*a__1*a__2*a__3*a__4
+    >>> Product(a, 0.5)
+    ToReal(a)*1/2
     """
     args = _get_args(args)
     if len(args) == 0:

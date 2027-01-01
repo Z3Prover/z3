@@ -1,0 +1,17 @@
+{
+ "rule": "asserted",
+ "description": "a negated implication refuted by its equivalent positive disjunction",
+ "expect": {
+  "scripts": {
+   "=>": "ACCEPT",
+   "or": "ACCEPT"
+  },
+  "verified": {
+   "=>": "ACCEPT",
+   "or": "ACCEPT"
+  }
+ },
+ "verified_instances": [
+  "(not (=> p q))"
+ ]
+}

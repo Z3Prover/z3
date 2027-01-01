@@ -23,7 +23,7 @@ def long_symbol_chain(width):
 
 
 def normalize_counting_tokenizer(z3cert, source, log):
-    tokenize = z3cert.sexpressions
+    tokenize = z3cert.iter_sexpressions
     lines = 0
 
     def trace(frame, event, arg):
@@ -33,14 +33,19 @@ def normalize_counting_tokenizer(z3cert, source, log):
         return trace
 
     def counted(text):
-        previous = sys.gettrace()
-        sys.settrace(trace)
-        try:
-            return tokenize(text)
-        finally:
-            sys.settrace(previous)
+        commands = tokenize(text)
+        while True:
+            previous = sys.gettrace()
+            sys.settrace(trace)
+            try:
+                command = next(commands)
+            except StopIteration:
+                return
+            finally:
+                sys.settrace(previous)
+            yield command
 
-    with mock.patch.object(z3cert, "sexpressions", counted):
+    with mock.patch.object(z3cert, "iter_sexpressions", counted):
         certificate, stats, done = z3cert.certificate(source, log)
     return certificate, stats, done, lines
 

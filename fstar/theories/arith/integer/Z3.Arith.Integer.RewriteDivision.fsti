@@ -116,13 +116,14 @@ let guarded_idempotent (a b:expr) : bool =
 let upper_bound (a b:expr) : bool =
   b = R.true_expr &&
   (match A.comparison a with
-   | Some (A.Lt, App f [_; d], bound) ->
+   | Some (r, App f [_; d], bound) ->
+     (r = A.Lt || r = A.Le) &&
      DV.classify f = DV.Remainder &&
      (match A.numeral d with
       | Some (k, 1) ->
         k <> 0 &&
         (match A.numeral bound with
-         | Some (limit, 1) -> (if k > 0 then k else -k) <= limit
+         | Some (limit, 1) -> (if k > 0 then k else -k) <= (if r = A.Lt then limit else limit + 1)
          | _ -> false)
       | _ -> false)
    | _ -> false)

@@ -1,0 +1,6 @@
+(declare-const x (_ BitVec 8))
+(declare-const y (_ BitVec 8))
+(declare-fun p (Bool) Bool)
+(assert (p (= x y)))
+(assert (not (p (= y x))))
+(check-sat)

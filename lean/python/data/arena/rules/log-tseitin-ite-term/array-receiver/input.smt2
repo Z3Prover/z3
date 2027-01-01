@@ -1,0 +1,7 @@
+(declare-const c Bool)
+(declare-const a (Array Int Int))
+(declare-const b (Array Int Int))
+(assert (= (select (ite c a b) 0) 1))
+(assert (not (= (select a 0) 1)))
+(assert (not (= (select b 0) 1)))
+(check-sat)

@@ -1,0 +1,5 @@
+{
+ "rule": "th-lemma arith lp-linear",
+ "description": "A strict Real lower bound supplies the infinitesimal in a weighted row conflict at equality.",
+ "expect": {"scripts": {"Bool, empty": "ACCEPT"}}
+}

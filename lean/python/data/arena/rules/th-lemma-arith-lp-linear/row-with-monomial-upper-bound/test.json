@@ -1,0 +1,5 @@
+{
+ "rule": "th-lemma arith lp-linear",
+ "description": "A three-premise Real tableau row combines a derived monomial interval with two input bounds.",
+ "expect": {}
+}

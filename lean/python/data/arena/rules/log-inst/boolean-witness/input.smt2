@@ -1,0 +1,8 @@
+(declare-fun f (Int) Int)
+(declare-fun g (Int) Int)
+(declare-fun R (Int Int) Bool)
+(declare-const i Int)
+(declare-const j Int)
+(assert (forall ((x Int) (y Int)) (! (R (f x) (g y)) :pattern ((f x) (g y)))))
+(assert (not (R (f i) (g j))))
+(check-sat)

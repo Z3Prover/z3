@@ -1,0 +1,8 @@
+(declare-const a Int)
+(declare-const b Int)
+(declare-const x Real)
+(declare-const y Real)
+(assert (> (ite (or (< a 4) (> b 5)) x y) 0.0))
+(assert (<= x 0.0))
+(assert (< (- a b) (- 1)))
+(check-sat)

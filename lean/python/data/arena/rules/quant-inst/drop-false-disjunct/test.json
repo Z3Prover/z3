@@ -1,0 +1,5 @@
+{
+ "rule": "quant-inst",
+ "description": "A negative integer binding makes one disjunct false, leaving an equality in the simplified instance.",
+ "expect": {}
+}

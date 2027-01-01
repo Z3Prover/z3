@@ -1,0 +1,5 @@
+{
+ "rule": "proof-bind",
+ "description": "Bind a rewrite inside an array-valued lambda used as an uninterpreted function argument.",
+ "expect": {}
+}

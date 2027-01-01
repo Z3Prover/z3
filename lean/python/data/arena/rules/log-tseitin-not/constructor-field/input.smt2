@@ -1,0 +1,7 @@
+(declare-datatype D ((box (flag Bool))))
+(declare-const p Bool)
+(declare-fun F (D) Bool)
+(assert (F (box (not p))))
+(assert (not (F (box false))))
+(assert p)
+(check-sat)

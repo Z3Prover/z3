@@ -1,0 +1,12 @@
+{
+ "rule": "unit-resolution",
+ "description": "an implication simplified to a positive unit refutes its asserted negation",
+ "expect": {
+  "scripts": {
+   "1 unit, to false": "ACCEPT"
+  },
+  "verified": {
+   "1 unit, to false": "ACCEPT"
+  }
+ }
+}

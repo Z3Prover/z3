@@ -8472,6 +8472,113 @@ reinsertion. Backward propagation still undoes every attachment and
 deletion in the original log. The certificate checker and its trust boundary
 are unchanged.
 
+## 2026-12-30: verified legacy Boolean unit resolution
+
+The Lean Arena routes propositional `unit-resolution` cut-outs with one or
+two units and a nonempty conclusion to `z3check`. The normalizer reads the
+stated residual clause and emits a RUP step using only that inference's
+premises, then checks the closing resolution separately. Asserted leaves
+still have to match the isolated source. Other resolution classes remain
+unrouted, and no Lean rule or trust assumption was added.
+
+## 2026-12-30: verified legacy implication and negated conjunction assertions
+
+The Lean Arena also routes propositional `asserted / =>` and `asserted / and`
+cut-outs to `z3check`. Both polarities of each connective check using the
+existing source-backed assumptions and closing RUP step; all four
+satisfiable mutants are rejected. This does not add support for the
+corresponding rewrite steps in whole legacy proofs.
+
+## 2026-12-30: reuse native dependency spans
+
+The dependency core extractor reads canonical `Proof (deps ...)` bodies
+as flat tokens and copies their original spans into the preamble instead
+of rebuilding S-expression trees. Other definitions still use the full
+parser; dependency order and the certificate checker are unchanged.
+
+## 2026-12-30: parse retained aliases once
+
+The span scan indexes alias names and checks definition arity without
+building term trees. Retained term and hint aliases share one parse for
+reference discovery and preamble rendering. Dependency order and the
+certificate checker are unchanged.
+
+## 2026-12-30: verified legacy Boolean equivalence and conditional assertions
+
+The Lean Arena routes propositional `asserted / iff` and `asserted / ite`
+cut-outs to `z3check` using the existing source-backed assumptions and
+closing RUP step. This does not add support for equivalence or conditional
+rewrite steps in whole legacy proofs.
+
+## 2026-12-31: stream clause-log parsing in the compiled route
+
+The normalizer reads one top-level S-expression at a time, retaining
+definitions needed by later steps rather than every command's syntax tree.
+It still checks the syntax after the empty clause and starts each retry
+from the original log text. On `gensys_brn805`, normalization peak RSS
+fell from 240.3 MB to 195.6 MB with the same certificate size and checker
+verdict. The log text remains in memory; the checker is unchanged.
+`test_proof_to_lean_checker_log_reading_memory.py` covers the startup
+memory bound and parsing across command lines and after the empty clause.
+
+## 2026-12-31: verified mixed Int/Real bound propagation
+
+The compiled route reads `to_real` as the same numeric value as its Int
+operand, retaining the Real sort when reading log terms. This lets the
+existing checked linear rules verify the mixed-row Real bound cut-outs
+without a new certificate rule or a fresh variable for the cast.
+
+## 2026-12-31: watched propagation in the compiled normalizer's case search
+
+CDCL watches two literals per clause and resumes replacement scans from
+the previous position, wrapping to reconsider literals freed by
+backjumping. Clauses retain their original order for RUP reasons. On the
+15-node startup benchmark, normalization took 3.62 → 3.15 s with zero
+checker failures and the same one existing obligation. The checker and
+certificate format are unchanged.
+
+## 2026-12-31: verified closing Boolean unit resolutions
+
+The Lean Arena now also sends propositional legacy `unit-resolution`
+cut-outs with one or two units and conclusion `false` to `z3check`.
+The existing normalizer matches each premise to the isolated source
+and emits a checked RUP step for the empty clause. Nonpropositional
+closures do not reach `z3check`; the verified route can still report an
+exporter's refusal as `UNSUPPORTED`. Closures with more than two units
+remain unrouted.
+
+## 2026-12-31: trace shared level-zero reasons once per native trim analysis
+
+The native trimmer expands each level-zero assignment's justification once
+per conflict analysis, keeping first-visit dependency order. The visited
+set resets for each analysis because backward replay can change the
+justifications. The certificate checker and trust boundary are unchanged.
+
+## 2026-12-31: verified Tseitin equivalence over predicates
+
+The compiled route preserves Boolean-valued uninterpreted applications as
+formula nodes (`fb`), with their function symbol and argument nodes. The
+existing Tseitin checks validate both ternary polarities over a predicate
+operand. Predicate-result congruence and Boolean-valued array operations
+remain outside this change.
+
+## 2027-01-01: order only the selected root reasons in CDCL hints
+
+The compiled normalizer records trail positions for level-zero
+implications and sorts only the reasons each RUP hint needs. Backjumps
+preserve those positions. The sparse-reason case-search pin checks both
+refutations with `z3check` and caps lookup growth at 16x. At 64 and 512
+gadgets, the counts dropped from 17,114 / 595,930 (34.82x growth) to
+8,666 / 69,594 (8.03x).
+
+## 2027-01-01: verified unit-reduced ITE Tseitin clauses
+
+The compiled route proves the full clause listed in a Tseitin hint, then
+checks the logged residual by reverse unit propagation. Arena cut-outs
+keep earlier units that refute omitted disjuncts and add the negated
+target only after the inference. The Boolean and integer ITE unit cases
+now pass `z3check`; the checker rules are unchanged.
+
 ## Completed first-milestone evidence
 
 - CMake/Ninja Release build with local Python bindings; full native build

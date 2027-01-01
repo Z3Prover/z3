@@ -1,0 +1,8 @@
+(declare-const p Bool)
+(declare-const q Bool)
+(declare-const x Int)
+(declare-const y Int)
+(assert (distinct (ite (not (and p q)) x y) y))
+(assert p)
+(assert q)
+(check-sat)

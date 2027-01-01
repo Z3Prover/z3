@@ -1,0 +1,5 @@
+{
+ "rule": "elim-unused",
+ "description": "Existential DER substitutes through a positive Boolean equality guard, then drops the Boolean binder and shifts the surviving integer binder.",
+ "expect": {}
+}

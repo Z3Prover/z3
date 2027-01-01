@@ -60,7 +60,7 @@ Out of this module's reach, and not asserted: Bool `ite` arguments ((f (ite r p 
 formulas that are equal by a congruence of their own, where neither truth value is known
 (x = z gives (f (= x 12)) = (f (= z 12)), the hint has (cc (= (= z 12) (= x 12)))); inputs
 whose assertions Z3 rewrites before the log ((f (or p q)) against (f (or q p)), an obligation
-for the input clause); Bool-valued functions and uninterpreted sorts, which z3cert.py refuses.
+for the input clause); congruence with Boolean-valued results or arguments of uninterpreted sorts.
 """
 
 import re

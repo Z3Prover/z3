@@ -4558,6 +4558,18 @@ class TestClauseLogDependencies(unittest.TestCase):
         self.assertNotIn("(assume (f", core)
         self.assertNotIn("(define-const d0 ", core)
 
+    def test_dependency_core_preserves_symbol_discovery_in_native_dependency_bodies(self):
+        log = _DEPENDENCY_LOG.replace("(define-const d0 Proof (deps 0))", """\
+(define-const |base alias| Bool p)
+(define-const deps Bool |base alias|)
+(define-const 00 Bool q)
+(define-const d0 Proof (deps 00))""")
+        core = proof_clause_log._dependency_core(log)
+        self.assertIn("(define-const |base alias| Bool p)\n"
+                      "(define-const deps Bool |base alias|)\n"
+                      "(define-const 00 Bool q)\n"
+                      "(define-const d0 Proof (deps 00))\n", core)
+
     def test_dependency_core_validates_even_discarded_commands(self):
         for discarded, message in [
             ("(assume (f #z) d2)", "unsupported token"),
@@ -4570,6 +4582,18 @@ class TestClauseLogDependencies(unittest.TestCase):
                 log = _DEPENDENCY_LOG.replace("(assume q d2)", discarded)
                 with self.assertRaisesRegex(proof_certificate.ProofExportError, message):
                     proof_clause_log._dependency_core(log)
+
+    def test_dependency_core_validates_even_unused_definitions(self):
+        prefix = "(define-const |unused alias| (Array Int Bool) ; definition body follows\n"
+        for definition in [
+            prefix + ")",
+            prefix + "((as const (Array Int Bool)) true) false)",
+            "(define-const (unused) Bool true)",
+            "(define-const unused Bool (f #z))",
+        ]:
+            with self.subTest(definition=definition):
+                with self.assertRaises(proof_certificate.ProofExportError):
+                    proof_clause_log._dependency_core(definition + "\n" + _DEPENDENCY_LOG)
 
     def test_dependencies_do_not_authorize_invalid_rup(self):
         log = _DEPENDENCY_LOG.replace("(assume (not p) d1)", "(assume q d1)")

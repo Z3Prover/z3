@@ -27,7 +27,7 @@ class seq_regular_simplifier : public dependent_expr_simplifier {
     unsigned m_definitions = 0;
     stopwatch m_watch;
 public:
-    static bool has_string_terms(ast_manager& m, expr* e);
+    static bool has_string_terms(ast_manager& m, expr* e, expr_mark& seen);
     seq_regular_simplifier(ast_manager& m, params_ref const& p, dependent_expr_state& s, bool automatic = false);
     char const* name() const override { return "seq-regular"; }
     void reduce() override;

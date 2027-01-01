@@ -116,6 +116,15 @@ let replay_diagnostic schema doc verdict =
   | Z3_Document_Soundness.RootCertified -> Z3_Document_Syntax.DocumentChecked (Z.zero, [])
   | _ -> Z3_Checker_Main.diagnose schema doc
 
+(* Finite-field replay certifies a pending verdict on every route; --field-replay
+   (with optional prime evidence) already selected it. *)
+let field_fallback field_replay schema doc verdict diagnostic =
+  match verdict with
+  | Z3_Document_Soundness.RootPending _
+    when not field_replay && Z3_Checker_FieldFallback.certified schema doc ->
+      Z3_Document_Soundness.RootCertified, Some (Z3_Document_Syntax.DocumentChecked (Z.zero, []))
+  | _ -> verdict, diagnostic
+
 let whitespace = function ' ' | '\t' | '\r' | '\n' -> true | _ -> false
 
 let read_command channel =
@@ -192,9 +201,21 @@ let parse_prime_evidence text =
       a, xs
   | _ -> bad ()
 
+(* A proof whose `sk` steps carry witness annotations and that the sorted check
+   leaves pending is checked once with its Skolem choice context
+   (Z3.Checker.SkolemFirst) before the selected replay route. *)
+let skolem_first enabled diagnostics schema doc witnesses =
+  if enabled && Z.gt witnesses Z.zero &&
+     (match Z3_Checker_Main.check schema doc with
+      | Z3_Document_Soundness.RootPending _ -> Z3_Checker_SkolemFirst.certified schema doc
+      | _ -> false) then
+    Some (Z3_Document_Soundness.RootCertified,
+          if diagnostics then Some (Z3_Document_Syntax.DocumentChecked (Prims.int_zero, [])) else None)
+  else None
+
 let interactive
     statistics diagnostics distinct_replay skolem_replay field_replay prime_evidence
-    array_replay definition_replay definition_array_replay clause_proofs timeout =
+    array_replay definition_replay definition_array_replay clause_proofs skolem_witnesses timeout =
   let context = Z3_Native_Api.create_context timeout in
   let error = ref false and rejected = ref false and pending = ref false
   and uncovered = ref false and queries = ref 0 in
@@ -204,9 +225,12 @@ let interactive
     let solved = Unix.gettimeofday () in
     let assertions = List.init (Z3native.ast_vector_size context vector)
         (Z3native.ast_vector_get context vector) in
-    let doc, schema = Z3_Native_Proof.marshal_with_datatypes assertions proof in
+    let doc, schema, witnesses = Z3_Native_Proof.marshal_with_annotations assertions proof in
     let marshaled = Unix.gettimeofday () in
     let verdict, cached_diagnostic =
+      match skolem_first skolem_witnesses diagnostics schema doc witnesses with
+      | Some result -> result
+      | None ->
       if diagnostics && definition_array_replay then
         let verdict, diagnostic = Z3_Checker_Main.check_definition_array_fast_diagnosed schema doc in
         verdict, Some diagnostic
@@ -232,6 +256,8 @@ let interactive
          else if array_replay then Z3_Checker_Main.check_array schema doc
          else if definition_replay then Z3_Checker_Main.check_definition schema doc
          else Z3_Checker_Main.check schema doc), None in
+    let verdict, cached_diagnostic =
+      field_fallback field_replay schema doc verdict cached_diagnostic in
     let checked = Unix.gettimeofday () in
     (match verdict with
      | Z3_Document_Soundness.RootRejected -> rejected := true
@@ -274,7 +300,8 @@ let interactive
          else if definition_array_replay then "sorted-definition-array"
          else if array_replay then "sorted-array"
          else if definition_replay then "sorted-definition"
-         else "sorted-core") in
+         else "sorted-core")
+      ^ (if skolem_witnesses then " skolem_witnesses=" ^ Z.to_string witnesses else "") in
     if statistics then Printf.eprintf "%s\n%!" summary;
     "; proof-check " ^ result_text verdict ^ "\n; proof-stats " ^ summary ^ nnf_summary)
   in
@@ -327,6 +354,7 @@ let run args =
   let interactive_mode = ref false in
   let prime_evidence = ref None in
   let clause_proofs = ref false and path = ref None in
+  let skolem_witnesses = ref false in
   let options = [
     "--stats", Arg.Set statistics, " Report phase timings and proof sizes";
     "--diagnostics", Arg.Set diagnostics, " Report unmet-obligation families";
@@ -343,6 +371,8 @@ let run args =
       " Enable combined definition, NNF, Skolem and array replay";
     "--interactive", Arg.Set interactive_mode, " Check an incremental SMT-LIB session from stdin";
     "--clause-proofs", Arg.Set clause_proofs, " Enable clausal proof production";
+    "--skolem-witnesses", Arg.Set skolem_witnesses,
+      " Annotate Skolem steps with their witnesses and check annotated proofs with their Skolem context first";
     "--timeout-ms", Arg.String (fun value ->
       try
         let n = Z.of_string value in
@@ -359,7 +389,8 @@ let run args =
   in
   try
     Arg.parse_argv ~current:(ref 0) (Array.of_list ("checker" :: args)) options
-      input_path "usage: checker [--interactive] [--distinct-replay | --skolem-replay | --field-replay | --array-replay | --definition-replay | --definition-array-replay] [--stats] [--diagnostics] [--clause-proofs] [--timeout-ms N] [input.smt2]";
+      input_path "usage: checker [--interactive] [--distinct-replay | --skolem-replay | --field-replay | --array-replay | --definition-replay | --definition-array-replay] [--stats] [--diagnostics] [--clause-proofs] [--skolem-witnesses] [--timeout-ms N] [input.smt2]";
+    if !skolem_witnesses then Z3native.global_param_set "nnf.sk_witnesses" "true";
     if !distinct_replay && !skolem_replay then
       raise (Arg.Bad "--distinct-replay and --skolem-replay cannot be combined");
     if !field_replay && (!distinct_replay || !skolem_replay) then
@@ -378,7 +409,7 @@ let run args =
       if !path <> None then raise (Arg.Bad "--interactive reads commands from stdin");
       exit (interactive !statistics !diagnostics !distinct_replay !skolem_replay
         !field_replay !prime_evidence !array_replay !definition_replay
-        !definition_array_replay !clause_proofs !timeout));
+        !definition_array_replay !clause_proofs !skolem_witnesses !timeout));
     let input = match !path with
       | None | Some "-" -> read_all stdin
       | Some name ->
@@ -392,9 +423,12 @@ let run args =
     | Z3_Native_Api.Unknown reason -> Printf.printf "UNKNOWN %s\n" reason; exit 5
     | Z3_Native_Api.Unsat (assertions, proof) ->
         let solved = Unix.gettimeofday () in
-        let doc, schema = Z3_Native_Proof.marshal_with_datatypes assertions proof in
+        let doc, schema, witnesses = Z3_Native_Proof.marshal_with_annotations assertions proof in
         let marshaled = Unix.gettimeofday () in
         let verdict, cached_diagnostic =
+          match skolem_first !skolem_witnesses !diagnostics schema doc witnesses with
+          | Some result -> result
+          | None ->
           if !diagnostics && !definition_array_replay then
             let verdict, diagnostic = Z3_Checker_Main.check_definition_array_fast_diagnosed schema doc in
             verdict, Some diagnostic
@@ -421,6 +455,8 @@ let run args =
              else if !array_replay then Z3_Checker_Main.check_array schema doc
              else if !definition_replay then Z3_Checker_Main.check_definition schema doc
              else Z3_Checker_Main.check schema doc), None in
+        let verdict, cached_diagnostic =
+          field_fallback !field_replay schema doc verdict cached_diagnostic in
         let checked = Unix.gettimeofday () in
         if !diagnostics then
           report_diagnostics verdict
@@ -433,7 +469,7 @@ let run args =
                  else Z3_Checker_Main.diagnose schema doc);
         if !statistics then
           Printf.eprintf
-            "solve_ms=%.3f marshal_ms=%.3f check_ms=%.3f expressions=%d declarations=%d proof_nodes=%d semantics=%s\n%!"
+            "solve_ms=%.3f marshal_ms=%.3f check_ms=%.3f expressions=%d declarations=%d proof_nodes=%d semantics=%s%s\n%!"
             ((solved -. started) *. 1000.) ((marshaled -. solved) *. 1000.)
             ((checked -. marshaled) *. 1000.)
             (List.length doc.Z3_Document_Syntax.expressions)
@@ -444,7 +480,8 @@ let run args =
              else if !definition_array_replay then "sorted-definition-array"
              else if !array_replay then "sorted-array"
              else if !definition_replay then "sorted-definition"
-             else "sorted-core");
+             else "sorted-core")
+            (if !skolem_witnesses then " skolem_witnesses=" ^ Z.to_string witnesses else "");
         match verdict with
         | Z3_Document_Soundness.RootCertified -> print_endline "ACCEPT"; exit 0
         | Z3_Document_Soundness.RootPending n ->

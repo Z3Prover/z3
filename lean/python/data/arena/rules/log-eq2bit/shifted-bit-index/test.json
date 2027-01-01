@@ -1,0 +1,5 @@
+{
+ "rule": "log eq2bit",
+ "description": "a zero-filled left-shift result relates input bit zero to output bit one",
+ "expect": {}
+}

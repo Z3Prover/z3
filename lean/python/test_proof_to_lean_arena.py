@@ -92,6 +92,33 @@ class SerialCampaignTests(unittest.TestCase):
         self.assertEqual(outcomes, {("ACCEPTED", "REJECTED")})
 
 
+class TseitinCutOutTests(unittest.TestCase):
+    def test_ite_cutout_uses_only_live_earlier_units_for_omitted_disjuncts(self):
+        entries = [["declare-fun", name, [], "Bool"] for name in ("c", "t", "e", "p")]
+        definitions = {"gate": ["ite", "c", "t", "e"], "nc": ["not", "c"],
+                       "hint": ["tseitin", ["not", "gate"], "nc", "t"]}
+        entries += [
+            ["define-const", name, "Proof" if name == "hint" else "Bool", body]
+            for name, body in definitions.items()
+        ]
+        inference = ["infer", ["not", "gate"], "hint"]
+        for deleted in (False, True):
+            prefix = entries + [["assume", "c"], ["assume", ["not", "t"]], ["assume", "p"]]
+            if deleted:
+                prefix.append(["del", "c"])
+            log_entries = prefix + [inference, ["assume", "c"]]
+            for mutant in (False, True):
+                with self.subTest(deleted=deleted, mutant=mutant):
+                    _, log, _ = lean_arena.isolate_log("", log_entries, definitions, len(prefix), mutant)
+                    steps = [line for line in log.splitlines() if line.startswith(("(assume ", "(infer "))]
+                    units = ["(assume (not t))"] + ([] if deleted else ["(assume c)"])
+                    residual, claim = ("gate", "(not gate)") if mutant else ("(not gate)", "gate")
+                    self.assertCountEqual(steps[:-3], units)
+                    self.assertEqual(steps[-3:], [
+                        "(infer %s hint)" % residual, "(assume %s)" % claim, "(infer rup)",
+                    ])
+
+
 class LegacyCutOutTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -108,15 +135,16 @@ class LegacyCutOutTests(unittest.TestCase):
         clause, not_p, not_q, r, not_r = [builder.node(asserted, [a]) for a in assertions]
         false = builder.expression(z3.BoolVal(False, ctx=context))
         cases = (
-            ("valid", [not_p, not_q], None),
-            ("contradictory unrelated units", [r, not_r], "does not complement"),
-            ("extra unrelated unit", [not_p, not_q, r], "does not complement"),
-            ("missing unit", [not_p], "nonempty residual"),
+            ("valid", clause, [not_p, not_q], None),
+            ("contradictory unrelated units", clause, [r, not_r], "does not complement"),
+            ("extra unrelated unit", clause, [not_p, not_q, r], "does not complement"),
+            ("missing unit", clause, [not_p], "nonempty residual"),
+            ("unrelated single unit", not_p, [not_q], "does not complement"),
         )
-        for name, units, error in cases:
+        for name, main, units, error in cases:
             with self.subTest(case=name):
                 resolve = builder.rule(z3.Z3_OP_PR_UNIT_RESOLUTION, "unit-resolution", len(units) + 1)
-                root = builder.node(resolve, [clause, *units, false])
+                root = builder.node(resolve, [main, *units, false])
                 proof = builder.certificate(source, "propositional", assertions, root, compact=True)
                 result = lean_arena.check(("proof-verified", source, proof, False))
                 if error:
@@ -128,6 +156,38 @@ class LegacyCutOutTests(unittest.TestCase):
                     result = lean_arena.check(("proof-verified", source, proof, False))
                     self.assertEqual((result["by"], result["outcome"]), ("normalizer", "REJECTED"), result)
                     self.assertIn("assertion table does not match", result["detail"])
+
+    def test_verified_resolution_checks_the_intermediate_clause(self):
+        source = """(declare-const p Bool) (declare-const q Bool) (declare-const r Bool)
+(assert (or p q r)) (assert (not r)) (assert (not p)) (assert (not q)) (check-sat)
+"""
+        context = z3.Context()
+        builder = DagBuilder()
+        parsed = z3.parse_smt2_string(source, ctx=context)
+        assertions = [builder.expression(a) for a in parsed]
+        asserted = builder.rule(z3.Z3_OP_PR_ASSERTED, "asserted", 0)
+        clause, not_r, not_p, not_q = [builder.node(asserted, [a]) for a in assertions]
+        p, q, _ = parsed[0].children()
+        resolve = builder.rule(z3.Z3_OP_PR_UNIT_RESOLUTION, "unit-resolution", 2)
+        close = builder.rule(z3.Z3_OP_PR_UNIT_RESOLUTION, "unit-resolution", 3)
+        false = builder.expression(z3.BoolVal(False, ctx=context))
+        reordered = z3.Or(q, p)
+        shared = reordered
+        for _ in range(28):
+            shared = z3.Or(shared, shared)
+        for name, residual, valid in (("reordered", reordered, True), ("shared", shared, True),
+                                      ("strengthened", p, False)):
+            with self.subTest(residual=name):
+                inner = builder.node(resolve, [clause, not_r, builder.expression(residual)])
+                root = (builder.node(close, [inner, not_p, not_q, false]) if valid
+                        else builder.node(resolve, [inner, not_p, false]))
+                proof = builder.certificate(source, "propositional", assertions, root, compact=True)
+                result = lean_arena.check(("proof-verified", source, proof, False))
+                if valid:
+                    self.assertEqual((result["by"], result["outcome"]), ("z3check", "ACCEPTED"), result)
+                else:
+                    self.assertEqual((result["by"], result["outcome"]), ("normalizer", "REJECTED"), result)
+                    self.assertIn("does not match the residual clause", result["detail"])
 
     def test_verified_instance_expectations_require_routing_and_a_rejected_mutant(self):
         name, negative = "test", "(not (or p q))"

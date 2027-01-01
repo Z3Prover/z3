@@ -1,0 +1,5 @@
+{
+ "rule": "log bv",
+ "description": "the high sum-bit alias contains a carry forced by the low two bits",
+ "expect": {}
+}

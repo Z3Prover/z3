@@ -1,0 +1,12 @@
+{
+ "rule": "log tseitin or",
+ "description": "Three earlier false operands reduce the negative wide OR clause to a unit.",
+ "expect": {
+  "scripts": {
+   "negative, unit": "ACCEPT"
+  },
+  "verified": {
+   "negative, unit": "ACCEPT"
+  }
+ }
+}

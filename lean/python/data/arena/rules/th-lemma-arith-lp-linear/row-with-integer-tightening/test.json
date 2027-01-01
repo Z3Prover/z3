@@ -1,0 +1,9 @@
+{
+ "rule": "th-lemma arith lp-linear",
+ "description": "A three-premise Int row conflict combines input bounds with an integer tightening.",
+ "expect": {
+  "scripts": {
+   "Bool, empty": "ACCEPT"
+  }
+ }
+}

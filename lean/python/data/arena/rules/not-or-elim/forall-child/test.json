@@ -1,0 +1,5 @@
+{
+ "rule": "not-or-elim",
+ "description": "Selecting a universal disjunct produces a negated universal with a Skolem counterexample.",
+ "expect": {}
+}

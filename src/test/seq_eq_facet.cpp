@@ -1386,6 +1386,7 @@ namespace {
             expr_ref number(m.mk_fresh_const("number", a.mk_int()), m);
             expr_ref itos(u.str.mk_itos(number), m);
             expr_ref one(u.str.mk_string("1"), m);
+            trail.push_scope();
             ef.add_equation(itos, one, dm.mk_leaf(19));
             stx::simplify_result result;
             do {
@@ -1398,6 +1399,12 @@ namespace {
             expr_ref numeric_eq(m.mk_eq(number, numeral), m);
             ENSURE(root->facet_as<seq::solver_facet>(arith_id).implies(numeric_eq, &dep) == l_true);
             ENSURE(dm.contains(dep, 19));
+            dep = nullptr;
+            ENSURE(ef.get_subst(itos, tokens, &dep));
+            ENSURE(tokens == mk_toks(u, m, one));
+            ENSURE(dm.contains(dep, 19));
+            trail.pop_scope(1);
+            ENSURE(!ef.get_subst(itos, tokens));
         }
     }
 

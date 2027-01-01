@@ -1,0 +1,6 @@
+(declare-const a (Array Int Int))
+(declare-const b (Array Int Int))
+(declare-const spare Bool)
+(assert (not (or spare (= a b))))
+(assert (= (store a 0 (select a 0)) b))
+(check-sat)

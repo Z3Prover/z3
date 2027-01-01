@@ -1,0 +1,14 @@
+{
+ "rule": "log tseitin ite",
+ "description": "a Boolean ite is internalized below an asserted equivalence",
+ "expect": {
+  "scripts": {
+   "negative, ternary": "ACCEPT",
+   "positive, ternary": "ACCEPT"
+  },
+  "verified": {
+   "negative, ternary": "ACCEPT",
+   "positive, ternary": "ACCEPT"
+  }
+ }
+}

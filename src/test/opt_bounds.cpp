@@ -35,6 +35,64 @@ Abstract:
 
 namespace {
 
+// #12274: only (0,b,0,0) and (1,b,4,1) are possible. For b = 0 or 22,
+// both contains predicates agree. Negating the xor admits both tuples.
+static void check_itos_contains(unsigned b, bool negate) {
+    std::ostringstream script;
+    script << "(declare-const a Int)(declare-const b Int)(declare-const c Int)(declare-const d Int)"
+           << "(assert (<= b " << (b == 0 ? 5 : b) << "))"
+           << "(assert (and (<= 0 c) (<= c 5)))(assert (<= 0 d))"
+           << "(assert " << (negate ? "(not " : "")
+           << "(xor (str.contains (str.++ (str.from_int a) (str.from_int b)) (str.from_int c))"
+           << "     (str.contains (str.++ (str.from_int b) (str.from_int c)) (str.from_int d)))"
+           << (negate ? "))" : ")")
+           << "(assert (or (and (= a 0) (= b " << b << ") (= c 0))"
+           << "            (and (= a 0) (= b 1) (= c 2))"
+           << "            (and (= a 0) (= b 4) (= c 1))"
+           << "            (and (= a 1) (= b " << b << ") (= c 4))"
+           << "            (and (= a 2) (= b 3) (= c 4))"
+           << "            (and (= a 4) (= b 4) (= c 4))))"
+           << "(assert (or (and (= b " << b << ") (= c 0) (= d 0))"
+           << "            (and (= b " << b << ") (= c 4) (= d 1))"
+           << "            (and (= b 1) (= c 0) (= d 4))"
+           << "            (and (= b 1) (= c 3) (= d 1))"
+           << "            (and (= b 4) (= c 0) (= d 3))))"
+           << "(minimize (+ a d))(check-sat)";
+
+    std::ostringstream out;
+    cmd_context cmd;
+    cmd.set_regular_stream(out);
+    cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+    install_opt_cmds(cmd);
+    std::istringstream in(script.str());
+    ENSURE(parse_smt2_commands(cmd, in));
+    auto* result = cmd.get_check_sat_result();
+    ENSURE(result && result->status() == (negate ? l_true : l_false));
+    if (!negate)
+        return;
+
+    model_ref mdl;
+    result->get_model(mdl);
+    ENSURE(mdl);
+    ast_manager& m = cmd.m();
+    arith_util arith(m);
+    auto variable = [&](char const* name) {
+        func_decl* decl = cmd.find_func_decl(symbol(name));
+        ENSURE(decl);
+        return expr_ref(m.mk_const(decl), m);
+    };
+    auto check_value = [&](expr* term, unsigned expected) {
+        rational value;
+        ENSURE(arith.is_numeral((*mdl)(term), value) && value == rational(expected));
+    };
+    expr_ref a = variable("a"), d = variable("d");
+    check_value(a, 0);
+    check_value(variable("b"), b);
+    check_value(variable("c"), 0);
+    check_value(d, 0);
+    check_value(arith.mk_add(a, d), 0);
+}
+
 static void tst_objective_search() {
     using opt::inf_eps;
     inf_eps infinity(rational(1), inf_rational(0));
@@ -2060,16 +2118,40 @@ static void tst_lex_after_unbounded() {
             unsigned h = f.objective(Z3_mk_ite(f.ctx, b, hi, lo), maximize);
             ENSURE(f.check() == Z3_L_TRUE);
             ensure_symbolic_bounds(f, first, is_real ? 1 : -1, 0, 0);
-            Z3_ast lower = scalar_bound(f, h, true);
-            Z3_ast upper = scalar_bound(f, h, false);
-            ENSURE(Z3_algebraic_le(f.ctx, lower, upper));
-            // The interval must contain the limiting optimum, even when this
-            // converted MaxSMT objective is not optimized after the unbounded one.
-            Z3_ast expected = maximize ? hi : lo;
-            ENSURE(Z3_algebraic_le(f.ctx, lower, expected));
-            ENSURE(Z3_algebraic_le(f.ctx, expected, upper));
-            ensure_vector(f, h, true, 0, lower, 0, Z3_INT_SORT);
-            ensure_vector(f, h, false, 0, upper, 0, Z3_INT_SORT);
+            ensure_finite_bounds(f, h, maximize ? hi : lo, Z3_INT_SORT);
+        }
+    }
+    {
+        // #11820: e = 1 is feasible, but cannot persist as e tends to -oo.
+        opt_fixture f;
+        Z3_ast e = f.real("e");
+        f.objective(e, false);
+        Z3_ast cost = Z3_mk_ite(f.ctx, Z3_mk_eq(f.ctx, e, f.num(1)), f.num(1), f.num(3));
+        unsigned h = f.objective(cost, false);
+        ENSURE(f.check() == Z3_L_TRUE);
+        ensure_finite_bounds(f, h, f.num(3), Z3_INT_SORT);
+        ensure_model_value(f, cost, f.num(3));
+    }
+    for (unsigned rounds : {0u, 64u}) {
+        opt_fixture f("lex", rounds);
+        Z3_ast e = f.real("e"), y = f.real("y");
+        Z3_ast b = Z3_mk_const(f.ctx, f.symbol("b"), Z3_mk_bool_sort(f.ctx));
+        f.add(Z3_mk_le(f.ctx, y, Z3_mk_ite(f.ctx, b, f.num(2), f.num(5))));
+        f.objective(e, false);
+        unsigned h = Z3_optimize_assert_soft(f.ctx, f.opt, Z3_mk_eq(f.ctx, e, f.num(1)), "1/2", nullptr);
+        Z3_optimize_assert_soft(f.ctx, f.opt, b, "3/4", nullptr);
+        unsigned last = f.objective(y);
+        ENSURE(f.check() == Z3_L_TRUE);
+        if (rounds == 0) {
+            // No probes: report the full penalty range, including its limiting optimum.
+            ensure_value(f, scalar_bound(f, h, true), f.num(0));
+            ensure_value(f, scalar_bound(f, h, false), f.num(5, 4));
+        }
+        else {
+            ensure_finite_bounds(f, h, f.num(1, 2));
+            // The minimum limiting penalty forces b before maximizing y.
+            ensure_finite_bounds(f, last, f.num(2), Z3_INT_SORT);
+            ensure_model_value(f, y, f.num(2));
         }
     }
     for (bool minimize_first : {false, true}) {
@@ -2916,6 +2998,88 @@ static void tst_maxsmt_mutex_existing_disjunction() {
     }
 }
 
+// #12320: after maximizing x, the witness must also maximize y at x = 1.
+static void tst_symba_lex_model() {
+    opt_fixture f("lex", 64, true, 100000, "symba");
+    Z3_optimize_from_string(f.ctx, f.opt,
+        "(declare-const x Int) (declare-const y Real) "
+        "(assert (and (>= x 0) (>= y 0) (<= (+ x y) 2) (<= x 1)))");
+    ENSURE(Z3_get_error_code(f.ctx) == Z3_OK);
+    Z3_ast x = Z3_mk_const(f.ctx, f.symbol("x"), Z3_mk_int_sort(f.ctx));
+    Z3_ast y = f.real("y");
+    unsigned hx = f.objective(x);
+    unsigned hy = f.objective(y);
+    ENSURE(f.check() == Z3_L_TRUE);
+    ensure_finite_bounds(f, hx, f.num(1), Z3_INT_SORT);
+    ensure_finite_bounds(f, hy, f.num(1), Z3_INT_SORT);
+    ensure_model_value(f, x, f.num(1));
+    ensure_model_value(f, y, f.num(1));
+}
+
+// #12320: the initial feasible model need not attain the final bound.
+static void tst_symba_optimal_model() {
+    opt_fixture f("lex", 64, true, 100000, "symba");
+    // A real slack selects theory_inf_arith without changing the integer objectives.
+    Z3_optimize_from_string(f.ctx, f.opt,
+        "(declare-const a Int) (declare-const b Int) "
+        "(declare-const r Real) (assert (>= r 0)) "
+        "(assert (or (and (= a 0) (= b 0)) (and (= a 1) (= b 2)))) "
+        "(assert (<= b 2))");
+    ENSURE(Z3_get_error_code(f.ctx) == Z3_OK);
+    Z3_sort integer = Z3_mk_int_sort(f.ctx);
+    Z3_ast a = Z3_mk_const(f.ctx, f.symbol("a"), integer);
+    Z3_ast b = Z3_mk_const(f.ctx, f.symbol("b"), integer);
+    unsigned h = f.objective(b);
+    ENSURE(f.check() == Z3_L_TRUE);
+    ensure_finite_bounds(f, h, f.num(2), Z3_INT_SORT);
+    ensure_model_value(f, b, f.num(2));
+    ensure_model_value(f, a, f.num(1));
+}
+
+// An unbounded second objective must preserve the first objective's optimum.
+static void tst_symba_lex_unbounded_model() {
+    for (bool nonnegative_y : {false, true}) {
+        opt_fixture f("lex", 64, true, 100000, "symba");
+        Z3_optimize_from_string(f.ctx, f.opt,
+            "(declare-const x Real) (declare-const y Real) (declare-const z Int) "
+            "(assert (<= x 5)) (assert (<= (+ x z) 7)) (assert (>= z 0))");
+        ENSURE(Z3_get_error_code(f.ctx) == Z3_OK);
+        Z3_ast x = f.real("x");
+        Z3_ast y = f.real("y");
+        if (nonnegative_y)
+            Z3_optimize_assert(f.ctx, f.opt, Z3_mk_ge(f.ctx, y, f.num(0)));
+        unsigned hx = f.objective(x);
+        unsigned hy = f.objective(y);
+        ENSURE(f.check() == Z3_L_TRUE);
+        ensure_finite_bounds(f, hx, f.num(5), Z3_INT_SORT);
+        ensure_symbolic_bounds(f, hy, 1, 0, 0);
+        ensure_model_value(f, x, f.num(5));
+    }
+}
+
+// The baseline can improve x after a different witness has been cached.
+static void tst_symba_lex_baseline_witness() {
+    opt_fixture f("lex", 64, true, 100000, "symba");
+    // A real slack selects theory_inf_arith without changing the integer objectives.
+    Z3_optimize_from_string(f.ctx, f.opt,
+        "(declare-const x Int) (declare-const y Int) (declare-const z Int) "
+        "(declare-const r Real) (assert (>= r 0)) "
+        "(assert (or (and (= z 0) (= x (- 45828867941))) "
+        "            (and (= z 1) (= x (- 45697614632))) "
+        "            (and (= z 2) (<= x (- 45697614631)))))");
+    ENSURE(Z3_get_error_code(f.ctx) == Z3_OK);
+    Z3_sort integer = Z3_mk_int_sort(f.ctx);
+    Z3_ast x = Z3_mk_const(f.ctx, f.symbol("x"), integer);
+    Z3_ast y = Z3_mk_const(f.ctx, f.symbol("y"), integer);
+    unsigned hx = f.objective(x);
+    unsigned hy = f.objective(y);
+    ENSURE(f.check() == Z3_L_TRUE);
+    Z3_ast expected = Z3_mk_int64(f.ctx, -45697614631LL, integer);
+    ensure_finite_bounds(f, hx, expected, Z3_INT_SORT);
+    ensure_symbolic_bounds(f, hy, 1, 0, 0);
+    ensure_model_value(f, x, expected);
+}
+
 static void tst_symba_bounds() {
     // An integer slack selects theory_inf_arith instead of the pure-LRA
     // shortcut, so these cases exercise SYMBA's vector-bound updates.
@@ -3070,6 +3234,10 @@ static void tst_bitvector_initial_values() {
 
 // Run all the optimization tests defined above.
 void tst_opt_bounds() {
+    for (unsigned b : {0u, 22u}) {
+        check_itos_contains(b, false);
+        check_itos_contains(b, true);
+    }
     tst_objective_search();
     std::cout << "opt_bounds: per-call arithmetic results\n";
     tst_maximize_result();
@@ -3139,6 +3307,10 @@ void tst_opt_bounds() {
     tst_infinity_and_epsilon();
     tst_strict_optimum_with_assumption();
     tst_lex_epsilon_bounds();
+    tst_symba_lex_model();
+    tst_symba_optimal_model();
+    tst_symba_lex_unbounded_model();
+    tst_symba_lex_baseline_witness();
     tst_strict_bound_models();
     tst_symba_bounds();
     tst_symba_boolean_equality_bounds();

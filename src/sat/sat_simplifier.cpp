@@ -225,46 +225,39 @@ namespace sat {
             }
         }
 
-        unsigned count = 0;
-        std::exception_ptr stopped;
-        try {
-            do {
-                if (m_subsumption)
-                    subsume();
-                if (s.inconsistent())
-                    return;
-                if (!learned && elim_vars_enabled())
-                    elim_vars();            
-                if (s.inconsistent())
-                    return;
-                if (!m_subsumption || m_sub_counter < 0)
-                    break;
-                ++count;
+        on_scope_exit _on_exit([&] {
+            bool vars_eliminated = m_num_elim_vars > m_old_num_elim_vars;
+
+            if (m_need_cleanup || vars_eliminated) {
+                TRACE(after_simplifier, tout << "cleanning watches...\n";);
+                cleanup_watches();
+                move_clauses(s.m_learned, true);
+                move_clauses(s.m_clauses, false);
+                cleanup_clauses(s.m_learned, true, vars_eliminated);
+                cleanup_clauses(s.m_clauses, false, vars_eliminated);
             }
-            while (!m_sub_todo.empty() && count < 20);
-        }
-        catch (solver_exception const&) {
-            // Clauses are shortened in place. The watch lists have to be restored before the exception is
-            // passed on, otherwise propagation misses these clauses in later checks.
-            stopped = std::current_exception();
-        }
-        bool vars_eliminated = m_num_elim_vars > m_old_num_elim_vars;
 
-        if (m_need_cleanup || vars_eliminated) {
-            TRACE(after_simplifier, tout << "cleanning watches...\n";);
-            cleanup_watches();
-            move_clauses(s.m_learned, true);
-            move_clauses(s.m_clauses, false);
-            cleanup_clauses(s.m_learned, true, vars_eliminated);
-            cleanup_clauses(s.m_clauses, false, vars_eliminated);
+            CASSERT("sat_solver", s.check_invariant());
+            TRACE(sat_simplifier, s.display(tout); tout << "model_converter:\n"; s.m_mc.display(tout););
+
+            finalize();
+        });
+
+        unsigned count = 0;
+        do {
+            if (m_subsumption)
+                subsume();
+            if (s.inconsistent())
+                return;
+            if (!learned && elim_vars_enabled())
+                elim_vars();
+            if (s.inconsistent())
+                return;
+            if (!m_subsumption || m_sub_counter < 0)
+                break;
+            ++count;
         }
-
-        CASSERT("sat_solver", s.check_invariant());
-        TRACE(sat_simplifier, s.display(tout); tout << "model_converter:\n"; s.m_mc.display(tout););
-
-        finalize();
-        if (stopped)
-            std::rethrow_exception(stopped);
+        while (!m_sub_todo.empty() && count < 20);
     }
 
     /**

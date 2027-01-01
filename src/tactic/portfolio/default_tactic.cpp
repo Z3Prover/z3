@@ -110,11 +110,12 @@ public:
     void operator()(goal_ref const& in, goal_ref_buffer& result) override {
         smt_params_helper params(m_params);
         bool has_strings = false;
+        expr_mark seen;
         bool eligible = params.seq_regular() && params.string_solver() == "nseq" && !in->proofs_enabled();
         for (unsigned i = 0; eligible && i < in->size(); ++i) {
             eligible = !::has_quantifiers(in->form(i));
             if (!has_strings)
-                has_strings = seq_regular_simplifier::has_string_terms(in->m(), in->form(i));
+                has_strings = seq_regular_simplifier::has_string_terms(in->m(), in->form(i), seen);
         }
         if (!eligible || !has_strings) {
             result.push_back(in.get());

@@ -1,0 +1,8 @@
+(declare-const x Int) (declare-const y Int)
+(declare-const g Bool)
+(assert (= y 0))
+(assert (or g (> (+ (* 2 x) (* 3 y)) 0)))
+(assert (or g (< (+ (* 2 x) (* 3 y)) 2)))
+(assert (or (not g) (> (+ (* 2 x) (* 3 y)) 4)))
+(assert (or (not g) (< (+ (* 2 x) (* 3 y)) 6)))
+(check-sat)

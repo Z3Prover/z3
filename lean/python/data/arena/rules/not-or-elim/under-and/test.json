@@ -1,0 +1,9 @@
+{
+ "rule": "not-or-elim",
+ "description": "The negated disjunction used as the premise comes from and-elim rather than a direct assertion.",
+ "expect": {
+  "scripts": {
+   "atom over Bool": "ACCEPT"
+  }
+ }
+}

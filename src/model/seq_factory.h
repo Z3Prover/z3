@@ -24,6 +24,7 @@ class seq_factory : public value_factory {
     unsigned     m_next;
     std::string  m_unique_delim;
     obj_map<sort, expr*> m_unique_sequences;
+    obj_hashtable<expr>  m_used;
     expr_ref_vector m_trail;
 public:
     
@@ -125,13 +126,15 @@ public:
                 }                
                 m_trail.push_back(uniq);
                 m_unique_sequences.insert(s, uniq);
-                return uniq;
+                return m_used.contains(uniq) ? get_fresh_value(s) : uniq;
             }
         }        
         UNREACHABLE();
         return nullptr;
     }
     void register_value(expr* n) override {
+        m_trail.push_back(n);
+        m_used.insert(n);
         zstring s;
         if (u.str.is_string(n, s)) {
             symbol sym(s.encode());

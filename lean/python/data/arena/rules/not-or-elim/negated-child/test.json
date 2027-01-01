@@ -1,0 +1,9 @@
+{
+ "rule": "not-or-elim",
+ "description": "Selecting an already negated child produces a positive conclusion.",
+ "expect": {
+  "scripts": {
+   "atom over Bool": "ACCEPT"
+  }
+ }
+}

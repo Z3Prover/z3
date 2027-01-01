@@ -499,6 +499,35 @@ static void check_recfun_rlimit(char const* input, unsigned rlimit) {
     VERIFY(out.str() == "unknown\n");
 }
 
+// Labels are eliminated by NNF preprocessing; the QF_UF/QF_LIA configurations
+// disable it, so labelled formulas must select the configuration for ALL.
+static void check_quantifier_free_labels() {
+    auto check = [](char const* input, cmd_context::check_sat_state expected) {
+        ast_manager m;
+        reg_decl_plugins(m);
+        cmd_context cmd(false, &m);
+        cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+        std::ostringstream out;
+        cmd.set_regular_stream(out);
+        std::istringstream is(input);
+        VERIFY(parse_smt2_commands(cmd, is));
+        cmd.check_sat(0, nullptr);
+        VERIFY(cmd.cs_state() == expected);
+    };
+    check("(declare-const p Bool)(declare-const q Bool)"
+          "(assert (! (or p q) :lblneg L))(assert (not p))(assert (not q))",
+          cmd_context::css_unsat);
+    check("(declare-const p Bool)(declare-const x Int)"
+          "(assert (! (and p (> x 0)) :lblpos L))(assert (<= x 0))",
+          cmd_context::css_unsat);
+    check("(declare-const p Bool)(declare-const q Bool)"
+          "(assert (! (or p q) :lblneg L))(assert (not p))",
+          cmd_context::css_sat);
+    check("(declare-fun P (Int) Bool)"
+          "(assert (! (forall ((x Int)) (P x)) :lblpos L))(assert (not (P 3)))",
+          cmd_context::css_unsat);
+}
+
 // The helpers below have internal linkage: all tests are linked into one binary, and a helper
 // of the same name with a different layout in another test file (api.cpp has a similar
 // scoped_global_param) would violate the one definition rule.
@@ -2767,6 +2796,35 @@ static void check_nonlinear_to_int_nra_model() {
     }
 }
 
+// get_consequences pushes a scope of its own for the assumption (not b). At every limit, the scope of the user must stay.
+static void check_get_consequences_at_a_limit() {
+    lbool r = l_undef;
+    for (unsigned limit = 1; r == l_undef; ++limit) {
+        ast_manager m;
+        reg_decl_plugins(m);
+        arith_util a(m);
+        params_ref p;
+        ref<solver> s = mk_smt_solver(m, p, symbol::null);
+        expr_ref x(m.mk_const("x", a.mk_int()), m), b(m.mk_const("b", m.mk_bool_sort()), m);
+        expr_ref_vector asms(m), vars(m), conseq(m);
+        asms.push_back(m.mk_not(b));
+        vars.push_back(x);
+        s->push();
+        s->assert_expr(a.mk_ge(x, a.mk_int(5)));
+        try {
+            scoped_rlimit _limit(m.limit(), limit);
+            r = s->get_consequences(asms, vars, conseq);
+        }
+        catch (z3_exception&) {
+        }
+        s->assert_expr(a.mk_le(x, a.mk_int(3)));
+        VERIFY(s->check_sat(0, nullptr) == l_false);
+        s->pop(1);
+        s->assert_expr(a.mk_ge(x, a.mk_int(9)));
+        VERIFY(s->check_sat(0, nullptr) == l_true);
+    }
+}
+
 static void check_real_power_bounds() {
     for (unsigned seed = 0; seed < 8; ++seed) {
         for (char const* input : {
@@ -3325,6 +3383,23 @@ static void check_solver2tactic_proof_mode() {
         expr_ref_vector conditions(m);
         ENSURE(checker.check(pr, conditions) && conditions.empty());
     }
+}
+
+static void check_horn_uninterpreted_as_array() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    cmd_context cmd(false, &m);
+    cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+    std::ostringstream out;
+    cmd.set_regular_stream(out);
+    std::istringstream input(R"(
+(declare-fun f (Int) Int)
+(declare-fun g (Int) Int)
+(assert (= f g))
+(check-sat-using horn)
+)");
+    ENSURE(parse_smt2_commands(cmd, input));
+    ENSURE(out.str() == "unknown\n");
 }
 
 static void check_horn_proof_mode() {
@@ -4560,6 +4635,7 @@ void tst_smt_context()
     check_euf_completion_user_scopes();
     check_polymorphic_instance_chain();
     check_polymorphic_sorts();
+    check_quantifier_free_labels();
     VERIFY(check_sat_smt_result(
         "(declare-const x Int)\n"
         "(assert (<= x 4))\n"
@@ -4576,6 +4652,7 @@ void tst_smt_context()
     check_ctx_solver_simplify_unsat_core();
     check_solver2tactic_proof_mode();
     check_horn_proof_mode();
+    check_horn_uninterpreted_as_array();
     check_proof_mode_compositions();
     check_proof_mode_sls();
     check_proof_mode_fallbacks();
@@ -4600,6 +4677,7 @@ void tst_smt_context()
     check_nonlinear_to_int_nra_model();
     check_qe2_false_answer();
     check_real_power_bounds();
+    check_get_consequences_at_a_limit();
     check_symbolic_regex_substring();
     check_array_map_of_ite();
     check_nseq_shared_ite_model();
