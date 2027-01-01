@@ -1299,6 +1299,8 @@ def _coerce_expr_merge(s, a):
             if z3_debug():
                 _z3_assert(s1.ctx == s.ctx, "context mismatch")
                 _z3_assert(False, "sort mismatch")        
+    elif isinstance(a, float) and isinstance(s, ArithSortRef) and s.is_int():
+        return RealSort(s.ctx)
     else:
         return s
 
@@ -1365,10 +1367,9 @@ def _coerce_expr_list(alist, ctx=None):
     else:
         ctx = ctx if ctx is not None else _ctx_from_ast_arg_list(alist)
         alist = [ComplexVal(a, ctx=ctx) if isinstance(a, complex) else a for a in alist]
-    s = _reduce(_coerce_expr_merge, alist, None)
-    if isinstance(s, ArithSortRef) and s.is_int() and any(isinstance(a, float) for a in alist):
-        s = RealSort(s.ctx)
-        alist = [int(a) if isinstance(a, bool) else a for a in alist]
+    # Merge expression sorts before Python values, so a float can promote an Int sort.
+    merge_order = [a for a in alist if is_expr(a)] + [a for a in alist if not is_expr(a)]
+    s = _reduce(_coerce_expr_merge, merge_order, None)
     return [s.cast(a) for a in alist]
 
 
@@ -2531,7 +2532,7 @@ class ArithSortRef(SortRef):
             if self.is_int():
                 return IntVal(val, self.ctx)
             if self.is_real():
-                return RealVal(val, self.ctx)
+                return RealVal(int(val) if isinstance(val, bool) else val, self.ctx)
             if z3_debug():
                 msg = "int, long, float, string (numeral), or Z3 Integer/Real expression expected. Got %s"
                 _z3_assert(False, msg % self)
@@ -10017,6 +10018,8 @@ def Sum(*args):
     a__0 + a__1 + a__2 + a__3 + a__4
     >>> Sum(a, 0.5)
     ToReal(a) + 1/2
+    >>> Sum(0.5, a)
+    1/2 + ToReal(a)
     >>> Sum(a, True, 0.5)
     ToReal(a) + 1 + 1/2
     """
