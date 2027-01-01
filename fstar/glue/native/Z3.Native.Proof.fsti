@@ -34,6 +34,8 @@ type state = {
   entries: list P.entry;
   next_proof: nat;
   clausal: bool;
+  (* `sk` steps that carry their witness terms (`nnf.sk_witnesses`). *)
+  skolem_witnesses: nat;
 }
 
 let empty_state () : state = {
@@ -41,7 +43,7 @@ let empty_state () : state = {
   lp_certificates = Empty;
   retained_asts = []; retained_sorts = [];
   all_declarations = []; all_expressions = []; entries = []; next_proof = 0;
-  clausal = false;
+  clausal = false; skolem_witnesses = 0;
 }
 
 let require_some (#a:Type) (message:string) (x:option a) : ML a =
@@ -424,6 +426,9 @@ let rec cached_binder_premises (cache:index_tree nat) (children:list N.ast) : ML
     let indices = cached_binder_premises cache rest in
     index :: indices
 
+let annotated_skolem (view:N.proof_view) : nat =
+  if view.proof_name = "sk" && Cons? view.instantiations then 1 else 0
+
 let rec marshal_binder_jobs (st:state) (cache:index_tree nat)
                            (entries:list binder_entry) (next:nat) (jobs:list binder_job)
   : ML (state & index_tree nat & list binder_entry) =
@@ -452,7 +457,8 @@ let rec marshal_binder_jobs (st:state) (cache:index_tree nat)
       binder_name = name; binder_formula = cached_expression st view.conclusion;
       binder_premises = premises; binder_sorts = sorts;
     } in
-    let st = { st with retained_asts = p :: st.retained_asts } in
+    let st = { st with retained_asts = p :: st.retained_asts;
+                       skolem_witnesses = st.skolem_witnesses + annotated_skolem view } in
     marshal_binder_jobs st (index_put cache (N.ast_id p) next)
                        (entry :: entries) (next + 1) rest
 
@@ -570,8 +576,9 @@ let rec marshal_proof_jobs (st:state) (jobs:list proof_job) : ML state =
     marshal_proof_jobs st (VisitClauseTrail root entries conclusion db :: rest)
   | BuildProof p view :: rest ->
     let parameters = match view.lp_data with Some (_, ps) -> ps | None -> [] in
+    let instantiations = if view.proof_name = "sk" then [] else view.instantiations in
     let st = marshal_expressions st
-      (view.conclusion :: (view.instantiations @ parameter_expressions parameters)) in
+      (view.conclusion :: (instantiations @ parameter_expressions parameters)) in
     let st = marshal_ff_pac st view.ff_pac in
     let st =
       match view.lp_data with
@@ -623,7 +630,8 @@ let rec marshal_proof_jobs (st:state) (jobs:list proof_job) : ML state =
     let id = N.ast_id p in
     let st = { st with proofs = index_put st.proofs id st.next_proof;
                        retained_asts = p :: st.retained_asts;
-                       entries = entry :: st.entries; next_proof = st.next_proof + 1 } in
+                       entries = entry :: st.entries; next_proof = st.next_proof + 1;
+                       skolem_witnesses = st.skolem_witnesses + annotated_skolem view } in
     marshal_proof_jobs st rest
 
 let marshal_state (assertions:list N.ast) (proof:N.ast) : ML (P.document & state) =
@@ -658,3 +666,11 @@ let marshal_with_datatypes (assertions:list N.ast) (proof:N.ast)
   let doc, st = marshal_state assertions proof in
   let schema = N.view_datatypes st.retained_sorts in
   doc, schema
+
+(* The document, its datatype schema and the number of `sk` steps that carry
+   witness annotations; annotations never change the document. *)
+let marshal_with_annotations (assertions:list N.ast) (proof:N.ast)
+  : ML (P.document & Z3.Datatype.Signature.schema & nat) =
+  let doc, st = marshal_state assertions proof in
+  let schema = N.view_datatypes st.retained_sorts in
+  doc, schema, st.skolem_witnesses
