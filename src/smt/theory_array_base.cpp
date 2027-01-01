@@ -1160,10 +1160,14 @@ namespace smt {
         SASSERT(v != null_theory_var);
         sort * s           = n->get_sort();
         enode * else_val_n = get_default(v);
+        select_set * sel_set = nullptr;
+        m_selects.find(n->get_root(), sel_set);
         array_value_proc * result = nullptr;
 
-        if (m_use_unspecified_default) {
-            SASSERT(else_val_n == 0);
+        // An entryless array in a total model must have its default before it
+        // is registered, or later completion can make it equal to a fresh value.
+        if (m_use_unspecified_default && (mg.get_model().is_partial() || (sel_set && !sel_set->empty()))) {
+            SASSERT(!else_val_n);
             result = alloc(array_value_proc, get_id(), s);
         }
         else {
@@ -1199,8 +1203,6 @@ namespace smt {
             }
         }
         SASSERT(result != 0);
-        select_set * sel_set = nullptr;
-        m_selects.find(n->get_root(), sel_set);
         if (sel_set != nullptr) {
             // Only check for full coverage on small domains. When the selects cover
             // every index tuple, the array value does not use the else value.

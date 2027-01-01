@@ -182,13 +182,11 @@ static void test_fresh_datatype_value_old_arith(char const* field_sort, char con
         ENSURE(md->is_true(a));
 }
 
-// x must get a value other than the given one, and y another one than x.
-static void test_fresh_datatype_value(std::string const& decls, std::string const& value, std::string const& assertion = "") {
+static void check_datatype_model(std::string const& declarations) {
     ast_manager m;
     reg_decl_plugins(m);
     cmd_context cmd(false, &m);
-    std::istringstream input(decls + "(declare-const x R)\n(declare-const y R)\n"
-        "(assert (not (= x " + value + ")))\n(assert (not (= y x)))\n" + assertion);
+    std::istringstream input(declarations);
     ENSURE(parse_smt2_commands(cmd, input));
     for (auto mode : { arith_solver_id::AS_NEW_ARITH, arith_solver_id::AS_OLD_ARITH }) {
         smt_params params;
@@ -203,6 +201,28 @@ static void test_fresh_datatype_value(std::string const& decls, std::string cons
         for (expr* a : cmd.assertions())
             ENSURE(md->is_true(a));
     }
+}
+
+// x must get a value other than the given one, and y another one than x.
+static void test_fresh_datatype_value(std::string const& decls, std::string const& value, std::string const& assertion = "") {
+    check_datatype_model(decls + "(declare-const x R)\n(declare-const y R)\n"
+        "(assert (not (= x " + value + ")))\n(assert (not (= y x)))\n" + assertion);
+}
+
+static void test_distinct_datatypes_with_open_arrays() {
+    check_datatype_model(R"(
+        (declare-datatype R ((mk (a (Array Int Int)) (b Bool))))
+        (declare-const x R)
+        (declare-const y R)
+        (declare-const z R)
+        (assert (distinct x y z))
+        (assert (b x)))");
+    check_datatype_model(R"(
+        (declare-datatype R ((mk (a (Array Int Int)) (b (Array Int Bool)))))
+        (declare-const x R)
+        (declare-const y R)
+        (assert (distinct x y))
+        (assert (select (b y) 0)))");
 }
 
 static void test_fresh_datatype_value_of_fields() {
@@ -495,6 +515,7 @@ void tst_model_retrieval()
     test_fresh_datatype_value_old_arith("Int", "0");
     test_fresh_datatype_value_old_arith("Real", "0.0");
     test_fresh_datatype_value_of_fields();
+    test_distinct_datatypes_with_open_arrays();
     test_array_default_in_datatype();
     test_array_equality_finite_index();
     smt_params params;
