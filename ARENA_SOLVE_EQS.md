@@ -707,6 +707,140 @@ remains within its scope.
 * Disabling the cost model, the one parameter-level option the Sage2 sample
   suggested, lost 21 cohort solves.
 
+## Other arena features: elim-unconstrained and linear equations
+
+This follow-up checks the two other arena preprocessing features against their
+legacy counterparts. Work is on branch `perf/arena-features`.
+
+| Feature | Switch | Legacy counterpart |
+| --- | --- | --- |
+| `elim-unconstrained-arena` | `tactic.arena_elim_uncnstr=true` | `elim-uncnstr` |
+| Arena linear forms (`arena::linear_bv`) | `rewriter.arena_linear=true` (pipeline only); new `arena-linear` step | `bv-canonical-sums` |
+
+### Symmetric cohort
+
+The solve-eqs cohort was selected on legacy run 1569's solves, which biases
+it toward legacy: a first four-arm run there put legacy 48–136 solves ahead
+of every arena arm. The feature cohort in `build\arena-features` is therefore
+symmetric: a seeded sample of 1,000 of the 4,208 files that at least one of
+runs 1569/1578/1584/1586/1589 solved, and that took more than 2 s in at least
+one of them. All local runs use `-T:5`, a 10 s hard timeout, 10 workers and
+`model_validate=true`. Capped time is `min(t, 5)` over all 1,000 files.
+
+### elim-unconstrained-arena: parity
+
+On spear/samba losses, the arena and legacy outputs were identical up to the
+names of fresh constants. The arena's LIFO worklist created `k!N` in reverse
+order, which changes the bit-blaster's variable order. Commit `34c1566b`
+seeds the worklist in the legacy rewriter's order (assertions in order,
+post-order, arguments left to right) and drains it FIFO. The output then
+differs from legacy in 5 lines, and the `query_order` regression fails
+without the fix. Many spear files are bimodal across seeds (about 3.6 s vs
+5.5 s), so both orders fall within noise:
+
+| Arm | Solved | Capped s | vs legacy | Ratio |
+| --- | ---: | ---: | ---: | ---: |
+| Legacy | 815 | 2,660.5 | — | — |
+| Arena elim, LIFO | 818 | 2,611.6 | +45/−42 | 0.989 |
+| Arena elim, legacy order | 812 | 2,666.0 | +46/−49 | 0.996 |
+
+![elim-unconstrained-arena against legacy on the feature cohort](arena_features_elim.png)
+
+Full-corpus CoZ3 runs at `34c1566b` (46,191 files) confirm parity:
+
+| Run | Configuration | Solved |
+| --- | --- | ---: |
+| [1590] | legacy | 41,006 |
+| [1591] | `tactic.arena_elim_uncnstr=true` | 41,014 |
+
+Run 1591 gains 250 and loses 242 against 1590 (Sage2 +143/−131, samba
++71/−77), with no SAT/UNSAT disagreements. The common-solved time ratio is
+1.0035 and capped time differs by 0.13%. For scale, legacy runs 1569 and 1590
+at different revisions differ by +123/−157. On the feature cohort, CoZ3 gives
+legacy 787 and elim 777 solves (+52/−62, ratio 0.991).
+
+### Linear equations in the arena pipeline: behind legacy
+
+| Arm | Solved | Capped s |
+| --- | ---: | ---: |
+| Legacy | 818 | 2,651.6 |
+| `qfbv.preamble.arena_pipeline.enabled=true` | 676 | 3,022.5 |
+| Pipeline with `arena_linear=true` | 670 | 3,051.9 |
+
+The pipeline gains 75 and loses 217 against legacy, 200 of the losses in
+Sage2. Linear forms inside the pipeline are neutral (+49/−55). On 24 Sage2
+losses at `-T:10`, legacy solves 24 (median 0.7 s), the pipeline 4, and the
+pipeline with `max_occs=2` 8. In `bench_2957`, the pipeline's unbounded
+solve-eqs substitutes word-level concat definitions that legacy keeps
+(`max_occs=2`). elim-unconstrained then eliminates nothing (legacy: 40), gates
+grow from 23,823 to 33,367, and the printed goal doubles in size. The
+pipeline stays off by default. Linear forms are instead measured as a
+standalone preamble step.
+
+![arena-pipeline against the legacy preamble](arena_features_pipeline.png)
+
+### Standalone `arena-linear`: parity after four fixes
+
+`arena-linear` runs `arena::linear_bv` on the goal's ground, quantifier-free
+formulas. It is a preamble scope placed before canonical sums, off by default
+(`tactic.qfbv.preamble.arena_linear.enabled`). The measured arm enables it
+and disables canonical sums (`...canonical_sums.enabled=false`).
+
+Each file below was diagnosed by diffing
+`(apply (then <preamble> arena-linear))` against
+`(apply (then <preamble> bv-canonical-sums))`.
+
+1. **Sum shape and leaf order.** The pipeline planner builds left-nested
+   binary chains, so hash-consing reuses prefixes, and orders leaves by query
+   traversal. Canonical sums emits flat n-ary sums with leaves in original
+   AST-id order, and `max-bv-sharing` then chooses the association. For
+   imported terms the arena node index is the AST id. The new
+   `arena_linear_legacy_shape` option orders leaves by the caller's original
+   ids and builds flat n-ary sums. With it, `Sage2/bench_9254` becomes
+   byte-identical to canonical sums and drops from 8.3 s to 0.29 s.
+2. **Term creation order.** `rewrite_arena::mk_app` creates real ASTs, so
+   planning in the goal's manager shifted the ids and the recycled free ids
+   that later steps order by. `bench_3521` had identical printed output but
+   took 5.7 s against 0.4 s. Like canonical sums' guard, the step now plans in
+   a private manager. It translates back only the accepted result, with leaf
+   keys mapped to the original ids.
+3. **Guard.** The analytic per-root gate estimate kept one root's old form in
+   `bench_9422`, and accepted rewrites that legacy's bit-blast guard rejects in
+   `bench_17237` and `bench_15501` (exact: 24,973→25,417 gates; estimate:
+   240,097→68,065). Under the legacy shape the decision is now for the whole
+   goal, and the standalone step uses `arena_linear_exact_guard` by default,
+   without the node and form-entry caps. All three files match legacy again
+   (about 1.1 s instead of timeouts).
+4. **Overhead.** The exact guard blasted every root. Over a 60-file sample the
+   step cost 13.6 s against 10.1 s for canonical sums, and spear files paid
+   about 0.2 s each. The guard now blasts only changed roots, as
+   `mark_roots` does, and goals without `bvadd`/`bvsub` skip the translation.
+   The step now costs 10.2 s against 9.97 s.
+
+The pipeline keeps its existing defaults, and all new behavior is behind these
+parameters.
+
+| Binary | Legacy | Arena-linear | vs legacy | Capped s (legacy → arena) |
+| --- | ---: | ---: | ---: | --- |
+| `lin1` (pipeline shape) | 803 | 633 | +55/−225 | 2,734.6 → 3,265.8 |
+| `lin2` (fix 1) | 814 | 793 | +42/−63 | 2,719.8 → 2,617.1 |
+| `lin3` (fixes 1–3) | 803 | 787 | +23/−39 | 2,751.3 → 2,818.9 |
+| `lin3`, repeat | 813 | 798 | +21/−36 | 2,696.3 → 2,757.2 |
+| `lin4` (fixes 1–4) | 811 | 810 | +27/−28 | 2,637.7 → 2,668.5 |
+
+Several Sage2 files are nondeterministic with the same binary and options.
+Legacy `bench_9733` took 1.1 s, then a timeout, then 1.1 s. So single-run
+differences of 20–30 files in either direction are noise: the two `lin3`
+runs differ by +35/−25 on legacy alone. The consistent `lin3` gap came from
+the overhead that fix 4 removes. `lin4` is at parity (810 vs 811), with a
+common-solved time ratio of 1.020.
+
+![arena-linear, first version, against canonical sums](arena_features_linear1.png)
+![arena-linear with the legacy shape against canonical sums](arena_features_linear.png)
+
+CoZ3 runs of `arena-linear` in place of canonical sums are dispatched at
+`105cd721` (fixes 1–3) and `bccc9239` (fixes 1–4).
+
 [1569]: https://github.com/Z3Prover/coz3/blob/main/run-1569-arena-qfbv-simplify-6c9e7201-stats.md
 [1578]: https://github.com/Z3Prover/coz3/blob/main/run-1578-arena-qfbv-arena-simplify-a09f1133-stats.md
 [1583]: https://github.com/Z3Prover/coz3/blob/main/run-1583-arena-qfbv-arena-simplify-solve-eqs-stats.md
@@ -714,5 +848,7 @@ remains within its scope.
 [1587]: https://github.com/Z3Prover/coz3/blob/main/run-1587-arena-qfbv-solve-eqs-r3-0e2fd131-stats.md
 [1588]: https://github.com/Z3Prover/coz3/blob/main/run-1588-arena-qfbv-solve-eqs-r6-56b7fedd-stats.md
 [1589]: https://github.com/Z3Prover/coz3/blob/main/run-1589-arena-qfbv-solve-eqs-r9-2531a878-stats.md
+[1590]: https://github.com/Z3Prover/coz3/blob/main/run-1590-arena-qfbv-features-legacy-34c1566b-stats.md
+[1591]: https://github.com/Z3Prover/coz3/blob/main/run-1591-arena-qfbv-features-elim-uncnstr-arena-34c1566b-stats.md
 [sea]: https://github.com/seahorn/sea-mlir/blob/b0cfe0524f2cda6f6e144f7e7871fcf24f5e33cc/lib/Expr/ArenaSolveEqs.cpp#L709-L831
 [sea-cost]: https://github.com/seahorn/sea-mlir/blob/b0cfe0524f2cda6f6e144f7e7871fcf24f5e33cc/lib/Expr/ArenaSolveEqs.cpp#L943
