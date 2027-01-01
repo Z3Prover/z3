@@ -1010,5 +1010,27 @@
    "UNSOUND": 0
   },
   "note": "Verify unit-reduced Tseitin clauses from checked hints and prior units"
+ },
+ {
+  "round": "219",
+  "timestamp": "2027-01-01T13:42:42.653090+00:00",
+  "revision": "72353d8e499bc0349c04033752a159d3636db433",
+  "counts": {
+   "ACCEPT": 25,
+   "PARTIAL": 14,
+   "FAIL": 2,
+   "UNSUPPORTED": 16,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 19,
+   "PARTIAL": 3,
+   "FAIL": 0,
+   "UNSUPPORTED": 4,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "Expand OR Tseitin, negated-OR elimination, and quantifier-instantiation fixture suites; no checker changes"
  }
 ]

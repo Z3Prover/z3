@@ -4,8 +4,8 @@
 <rect width="100%" height="100%" fill="#111827"/>
 <g font-family="sans-serif">
 <text x="24" y="34" font-size="24" fill="#e5e7eb">Lean Arena: Z3 inference rules checked in Lean</text>
-<text x="24" y="62" font-size="15" fill="#e5e7eb">Round 218: 78 inference rules, 57 with a unit test; 402 unit tests, 366 aimed at their rule, 36 with an input shared by several rules.</text>
-<text x="24" y="84" font-size="15" fill="#e5e7eb">Rules on the scripts route: 26 accept, 13 partial, 2 fail, 16 unsupported, 21 no case.</text>
+<text x="24" y="62" font-size="15" fill="#e5e7eb">Round 219: 78 inference rules, 57 with a unit test; 430 unit tests, 394 aimed at their rule, 36 with an input shared by several rules.</text>
+<text x="24" y="84" font-size="15" fill="#e5e7eb">Rules on the scripts route: 25 accept, 14 partial, 2 fail, 16 unsupported, 21 no case.</text>
 <text x="24" y="106" font-size="15" fill="#e5e7eb">Rules on the verified checker: 19 accept, 3 partial, 4 unsupported, 10 no case.</text>
 <g data-rule="rule"><title>rule: 
 Group: 
@@ -568,7 +568,7 @@ No unit test makes Z3 use this rule yet: add one to lean/python/data/arena/rules
 <text x="402.0" y="355.0" font-size="10" text-anchor="middle" fill="#e5e7eb">goal</text>
 </g>
 <text x="444" y="278" font-size="17" fill="#e5e7eb">Propositional reasoning</text>
-<text x="444" y="298" font-size="12" fill="#94a3b8">12 rules (6 tested), 34 tests (25 aimed); accept: scripts 2, verified 1/1</text>
+<text x="444" y="298" font-size="12" fill="#94a3b8">12 rules (6 tested), 43 tests (34 aimed); accept: scripts 1, verified 1/1</text>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/mp" target="_blank" aria-label="mp: scripts PARTIAL, verified checker N/A"><g data-rule="mp"><title>mp: from p and p = q (or p =&gt; q), q
 Group: Propositional reasoning
 Scripts: PARTIAL; verified checker: N/A
@@ -761,19 +761,88 @@ Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
   atom over Int: ACCEPT (expects ACCEPT)
     step x == 2: accepted, mutant skipped
     step x == 1: accepted, mutant skipped</title><circle cx="643.0" cy="341.0" r="3.50" fill="#111827" fill-opacity="0"/><circle cx="643.0" cy="341.0" r="1.9" fill="#34d399"/></g></a>
-<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/not-or-elim" target="_blank" aria-label="not-or-elim: scripts ACCEPT, verified checker N/A"><g data-rule="not-or-elim"><title>not-or-elim: a negated disjunct of a denied disjunction
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/not-or-elim" target="_blank" aria-label="not-or-elim: scripts PARTIAL, verified checker N/A"><g data-rule="not-or-elim"><title>not-or-elim: a negated disjunct of a denied disjunction
 Group: Propositional reasoning
-Scripts: ACCEPT; verified checker: N/A
+Scripts: PARTIAL; verified checker: N/A
 Classes of its steps (scripts / verified, steps):
-  atom over Bool: ACCEPT / N/A, 1
+  and: ACCEPT / N/A, 1
+  atom over Bool: ACCEPT / N/A, 6
+  atom over Real: ACCEPT / N/A, 1
+  exists: UNSUPPORTED / N/A, 1
+  forall: UNSUPPORTED / N/A, 1
 Unit tests (scripts / verified):
-  not-or-elim/bool-disjunct: ACCEPT / -</title><rect x="696.0" y="311.0" width="84" height="62" fill="#111827" fill-opacity="0"/><path d="M738.0 319.0a11 11 0 0 0 0 22 Z" fill="#34d399"/><path d="M738.0 319.0a11 11 0 0 1 0 22 Z" fill="#374151"/><circle cx="738.0" cy="330.0" r="11" fill="none" stroke="#94a3b8" stroke-width="0.6"/><line x1="738.0" y1="319.0" x2="738.0" y2="341.0" stroke="#111827" stroke-width="0.8"/><text x="738.0" y="355.0" font-size="10" text-anchor="middle" fill="#e5e7eb">not-or-elim</text></g></a>
+  not-or-elim/array-equality: ACCEPT / -
+  not-or-elim/bool-disjunct: ACCEPT / -
+  not-or-elim/conjunctive-child: ACCEPT / -
+  not-or-elim/exists-child: UNSUPPORTED / -
+  not-or-elim/forall-child: UNSUPPORTED / -
+  not-or-elim/last-of-four: ACCEPT / -
+  not-or-elim/negated-child: ACCEPT / -
+  not-or-elim/nested-or: ACCEPT / -
+  not-or-elim/real-bound: ACCEPT / -
+  not-or-elim/under-and: ACCEPT / -</title><rect x="696.0" y="311.0" width="84" height="62" fill="#111827" fill-opacity="0"/><path d="M738.0 319.0a11 11 0 0 0 0 22 Z" fill="#fb923c"/><path d="M738.0 319.0a11 11 0 0 1 0 22 Z" fill="#374151"/><circle cx="738.0" cy="330.0" r="11" fill="none" stroke="#94a3b8" stroke-width="0.6"/><line x1="738.0" y1="319.0" x2="738.0" y2="341.0" stroke="#111827" stroke-width="0.8"/><text x="738.0" y="355.0" font-size="10" text-anchor="middle" fill="#e5e7eb">not-or-elim</text></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/not-or-elim/array-equality" target="_blank" aria-label="not-or-elim/array-equality, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="not-or-elim/array-equality scripts"><title>Unit test not-or-elim/array-equality (rule not-or-elim)
+Input: lean/python/data/arena/rules/not-or-elim/array-equality/input.smt2
+Exercises: An array equality disjunct is eliminated negatively and conflicts with a store of the current value.
+Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
+  atom over Bool: ACCEPT (expects ACCEPT)
+    step Not(a == b): accepted, mutant rejected</title><circle cx="735.6" cy="314.7" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="735.6" cy="314.7" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/not-or-elim/bool-disjunct" target="_blank" aria-label="not-or-elim/bool-disjunct, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="not-or-elim/bool-disjunct scripts"><title>Unit test not-or-elim/bool-disjunct (rule not-or-elim)
 Input: lean/python/data/arena/rules/not-or-elim/bool-disjunct/input.smt2
 Exercises: a negated disjunction asserted with one disjunct true
 Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
   atom over Bool: ACCEPT (expects ACCEPT)
-    step Not(p): accepted, mutant rejected</title><circle cx="722.5" cy="330.0" r="3.50" fill="#111827" fill-opacity="0"/><circle cx="722.5" cy="330.0" r="1.9" fill="#34d399"/></g></a>
+    step Not(p): accepted, mutant rejected</title><circle cx="731.0" cy="316.2" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="731.0" cy="316.2" r="1.9" fill="#34d399"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/not-or-elim/conjunctive-child" target="_blank" aria-label="not-or-elim/conjunctive-child, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="not-or-elim/conjunctive-child scripts"><title>Unit test not-or-elim/conjunctive-child (rule not-or-elim)
+Input: lean/python/data/arena/rules/not-or-elim/conjunctive-child/input.smt2
+Exercises: Selecting a conjunction in a negated disjunction produces a negated compound formula.
+Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
+  and: ACCEPT (expects ACCEPT)
+    step Not(And(q, r)): accepted, mutant rejected</title><circle cx="727.0" cy="319.0" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="727.0" cy="319.0" r="1.9" fill="#34d399"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/not-or-elim/exists-child" target="_blank" aria-label="not-or-elim/exists-child, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="not-or-elim/exists-child scripts"><title>Unit test not-or-elim/exists-child (rule not-or-elim)
+Input: lean/python/data/arena/rules/not-or-elim/exists-child/input.smt2
+Exercises: Selecting a two-variable existential produces a negated existential for NNF.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  exists: UNSUPPORTED
+    step Not(Exists([x, y], p(x, y))): unsupported, mutant unsupported
+      quantified formulas: the Lean checker states quantifier-free formulas only</title><circle cx="724.2" cy="323.0" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="724.2" cy="323.0" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/not-or-elim/forall-child" target="_blank" aria-label="not-or-elim/forall-child, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="not-or-elim/forall-child scripts"><title>Unit test not-or-elim/forall-child (rule not-or-elim)
+Input: lean/python/data/arena/rules/not-or-elim/forall-child/input.smt2
+Exercises: Selecting a universal disjunct produces a negated universal with a Skolem counterexample.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  forall: UNSUPPORTED
+    step Not(ForAll(x, p(x))): unsupported, mutant unsupported
+      quantified formulas: the Lean checker states quantifier-free formulas only</title><circle cx="722.7" cy="327.6" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="722.7" cy="327.6" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/not-or-elim/last-of-four" target="_blank" aria-label="not-or-elim/last-of-four, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="not-or-elim/last-of-four scripts"><title>Unit test not-or-elim/last-of-four (rule not-or-elim)
+Input: lean/python/data/arena/rules/not-or-elim/last-of-four/input.smt2
+Exercises: The last child of a four-way negated disjunction supplies the contradictory literal.
+Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
+  atom over Bool: ACCEPT (expects ACCEPT)
+    step Not(s): accepted, mutant rejected</title><circle cx="722.7" cy="332.4" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="722.7" cy="332.4" r="1.9" fill="#34d399"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/not-or-elim/negated-child" target="_blank" aria-label="not-or-elim/negated-child, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="not-or-elim/negated-child scripts"><title>Unit test not-or-elim/negated-child (rule not-or-elim)
+Input: lean/python/data/arena/rules/not-or-elim/negated-child/input.smt2
+Exercises: Selecting an already negated child produces a positive conclusion.
+Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
+  atom over Bool: ACCEPT (expects ACCEPT)
+    step q: accepted, mutant rejected</title><circle cx="724.2" cy="337.0" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="724.2" cy="337.0" r="1.9" fill="#34d399"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/not-or-elim/nested-or" target="_blank" aria-label="not-or-elim/nested-or, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="not-or-elim/nested-or scripts"><title>Unit test not-or-elim/nested-or (rule not-or-elim)
+Input: lean/python/data/arena/rules/not-or-elim/nested-or/input.smt2
+Exercises: An associativity rewrite flattens a nested OR before the proof selects an inner child.
+Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
+  atom over Bool: ACCEPT (expects ACCEPT)
+    step Not(r): accepted, mutant rejected</title><circle cx="727.0" cy="341.0" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="727.0" cy="341.0" r="1.9" fill="#34d399"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/not-or-elim/real-bound" target="_blank" aria-label="not-or-elim/real-bound, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="not-or-elim/real-bound scripts"><title>Unit test not-or-elim/real-bound (rule not-or-elim)
+Input: lean/python/data/arena/rules/not-or-elim/real-bound/input.smt2
+Exercises: Preprocessing rewrites a strict Real comparison to a negated child; elimination gives the nonstrict bound.
+Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
+  atom over Real: ACCEPT (expects ACCEPT)
+    step x &gt;= 0: accepted, mutant rejected</title><circle cx="731.0" cy="343.8" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="731.0" cy="343.8" r="1.9" fill="#34d399"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/not-or-elim/under-and" target="_blank" aria-label="not-or-elim/under-and, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="not-or-elim/under-and scripts"><title>Unit test not-or-elim/under-and (rule not-or-elim)
+Input: lean/python/data/arena/rules/not-or-elim/under-and/input.smt2
+Exercises: The negated disjunction used as the premise comes from and-elim rather than a direct assertion.
+Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
+  atom over Bool: ACCEPT (expects ACCEPT)
+    step Not(r): accepted, mutant rejected</title><circle cx="735.6" cy="345.3" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="735.6" cy="345.3" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/def-axiom" target="_blank" aria-label="def-axiom: scripts ACCEPT, verified checker N/A"><g data-rule="def-axiom"><title>def-axiom: a Tseitin clause of a Boolean connective
 Group: Propositional reasoning
 Scripts: ACCEPT; verified checker: N/A
@@ -1664,7 +1733,7 @@ Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
     step 1 == Store(A, i, 1)[i]: unsupported, mutant rejected
       th-lemma without a replayable theory hint: array</title><circle cx="638.5" cy="660.0" r="3.50" fill="#111827" fill-opacity="0"/><circle cx="638.5" cy="660.0" r="1.9" fill="#c084fc"/></g></a>
 <text x="864" y="542" font-size="17" fill="#e5e7eb">Quantifiers</text>
-<text x="864" y="562" font-size="12" fill="#94a3b8">12 rules (9 tested), 78 tests (70 aimed); accept: scripts 0, verified n/a</text>
+<text x="864" y="562" font-size="12" fill="#94a3b8">12 rules (9 tested), 87 tests (79 aimed); accept: scripts 0, verified n/a</text>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/nnf-pos" target="_blank" aria-label="nnf-pos: scripts UNSUPPORTED, verified checker N/A"><g data-rule="nnf-pos"><title>nnf-pos: negation normal form of a formula
 Group: Quantifiers
 Scripts: UNSUPPORTED; verified checker: N/A
@@ -2224,11 +2293,49 @@ Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
 Group: Quantifiers
 Scripts: UNSUPPORTED; verified checker: N/A
 Classes of its steps (scripts / verified, steps):
-  forall, 1 variable: UNSUPPORTED / N/A, 1
-  forall, 2 variables: UNSUPPORTED / N/A, 1
+  forall, 1 variable: UNSUPPORTED / N/A, 8
+  forall, 2 variables: UNSUPPORTED / N/A, 2
+  forall, 3 variables: UNSUPPORTED / N/A, 1
 Unit tests (scripts / verified):
+  quant-inst/boolean-binder: UNSUPPORTED / -
+  quant-inst/drop-false-disjunct: UNSUPPORTED / -
+  quant-inst/existential-array-witness: UNSUPPORTED / -
+  quant-inst/flatten-instance: UNSUPPORTED / -
   quant-inst/forall-instance: UNSUPPORTED / -; input shared with 4 other rules
-  quant-inst/forall-two-variables: UNSUPPORTED / -</title><rect x="1032.0" y="641.0" width="84" height="62" fill="#111827" fill-opacity="0"/><path d="M1074.0 649.0a11 11 0 0 0 0 22 Z" fill="#c084fc"/><path d="M1074.0 649.0a11 11 0 0 1 0 22 Z" fill="#374151"/><circle cx="1074.0" cy="660.0" r="11" fill="none" stroke="#94a3b8" stroke-width="0.6"/><line x1="1074.0" y1="649.0" x2="1074.0" y2="671.0" stroke="#111827" stroke-width="0.8"/><text x="1074.0" y="685.0" font-size="10" text-anchor="middle" fill="#e5e7eb">quant-inst</text></g></a>
+  quant-inst/forall-two-variables: UNSUPPORTED / -
+  quant-inst/multi-pattern: UNSUPPORTED / -
+  quant-inst/negative-existential: UNSUPPORTED / -
+  quant-inst/nested-function-equality: UNSUPPORTED / -
+  quant-inst/rewrite-ground-product: UNSUPPORTED / -
+  quant-inst/three-mixed-binders: UNSUPPORTED / -</title><rect x="1032.0" y="641.0" width="84" height="62" fill="#111827" fill-opacity="0"/><path d="M1074.0 649.0a11 11 0 0 0 0 22 Z" fill="#c084fc"/><path d="M1074.0 649.0a11 11 0 0 1 0 22 Z" fill="#374151"/><circle cx="1074.0" cy="660.0" r="11" fill="none" stroke="#94a3b8" stroke-width="0.6"/><line x1="1074.0" y1="649.0" x2="1074.0" y2="671.0" stroke="#111827" stroke-width="0.8"/><text x="1074.0" y="685.0" font-size="10" text-anchor="middle" fill="#e5e7eb">quant-inst</text></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/quant-inst/boolean-binder" target="_blank" aria-label="quant-inst/boolean-binder, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="quant-inst/boolean-binder scripts"><title>Unit test quant-inst/boolean-binder (rule quant-inst)
+Input: lean/python/data/arena/rules/quant-inst/boolean-binder/input.smt2
+Exercises: The Boolean binding false is substituted into a function under an integer bound.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  forall, 1 variable: UNSUPPORTED
+    step Or(Not(ForAll(b, f(b) &gt;= 0)), f(False) &gt;= 0): unsupported, mutant unsupported
+      quantified formulas: the Lean checker states quantifier-free formulas only</title><circle cx="1071.8" cy="644.7" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="1071.8" cy="644.7" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/quant-inst/drop-false-disjunct" target="_blank" aria-label="quant-inst/drop-false-disjunct, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="quant-inst/drop-false-disjunct scripts"><title>Unit test quant-inst/drop-false-disjunct (rule quant-inst)
+Input: lean/python/data/arena/rules/quant-inst/drop-false-disjunct/input.smt2
+Exercises: A negative integer binding makes one disjunct false, leaving an equality in the simplified instance.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  forall, 1 variable: UNSUPPORTED
+    step Or(Not(ForAll(x, Or(f(x) == 8, Not(x &lt;= 0)))), Or(f(-2) == 8, Not(-2 &lt;= 0))): unsupported, mutant unsupported
+      quantified formulas: the Lean checker states quantifier-free formulas only</title><circle cx="1067.6" cy="645.9" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="1067.6" cy="645.9" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/quant-inst/existential-array-witness" target="_blank" aria-label="quant-inst/existential-array-witness, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="quant-inst/existential-array-witness scripts"><title>Unit test quant-inst/existential-array-witness (rule quant-inst)
+Input: lean/python/data/arena/rules/quant-inst/existential-array-witness/input.smt2
+Exercises: An array Skolem witness supplies the binding for a universal implication over an array read.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  forall, 1 variable: UNSUPPORTED
+    step Or(Not(ForAll(b, Or(Not(tag(b)), Not(b[0] == 4)))), Or(Not(tag(a!0)), Not(a!0[0] == 4))): unsupported, mutant unsupported
+      quantified formulas: the Lean checker states quantifier-free formulas only</title><circle cx="1063.8" cy="648.3" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="1063.8" cy="648.3" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/quant-inst/flatten-instance" target="_blank" aria-label="quant-inst/flatten-instance, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="quant-inst/flatten-instance scripts"><title>Unit test quant-inst/flatten-instance (rule quant-inst)
+Input: lean/python/data/arena/rules/quant-inst/flatten-instance/input.smt2
+Exercises: An explicit trigger yields a disjunctive instance whose unchanged body is flattened into the lemma.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  forall, 1 variable: UNSUPPORTED
+    step Or(Not(ForAll(x, Or(p(f(x)), q(x)))), Or(p(f(a)), q(a))): unsupported, mutant unsupported
+      quantified formulas: the Lean checker states quantifier-free formulas only</title><circle cx="1061.0" cy="651.6" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="1061.0" cy="651.6" r="1.9" fill="#c084fc"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/quant-inst/forall-instance" target="_blank" aria-label="quant-inst/forall-instance, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="quant-inst/forall-instance scripts"><title>Unit test quant-inst/forall-instance (rule quant-inst)
 Input: lean/python/data/arena/rules/quant-inst/forall-instance/input.smt2
 Exercises: A universal predicate contradicted by one ground instance.
@@ -2236,14 +2343,49 @@ Shared input, not aimed at this rule: also mp-oeq/forall-instance, nnf-pos/foral
 Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
   forall, 1 variable: UNSUPPORTED
     step Or(Not(ForAll(x, P(x))), P(0)): unsupported, mutant unsupported
-      quantified formulas: the Lean checker states quantifier-free formulas only</title><circle cx="1063.0" cy="649.0" r="3.50" fill="#111827" fill-opacity="0"/><circle cx="1063.0" cy="649.0" r="1.9" fill="#c084fc"/></g></a>
+      quantified formulas: the Lean checker states quantifier-free formulas only</title><circle cx="1059.1" cy="655.6" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="1059.1" cy="655.6" r="1.9" fill="#c084fc"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/quant-inst/forall-two-variables" target="_blank" aria-label="quant-inst/forall-two-variables, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="quant-inst/forall-two-variables scripts"><title>Unit test quant-inst/forall-two-variables (rule quant-inst)
 Input: lean/python/data/arena/rules/quant-inst/forall-two-variables/input.smt2
 Exercises: A binary universal predicate contradicted by one ground instance.
 Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
   forall, 2 variables: UNSUPPORTED
     step Or(Not(ForAll([x, y], P(x, y))), P(0, 1)): unsupported, mutant unsupported
-      quantified formulas: the Lean checker states quantifier-free formulas only</title><circle cx="1063.0" cy="671.0" r="3.50" fill="#111827" fill-opacity="0"/><circle cx="1063.0" cy="671.0" r="1.9" fill="#c084fc"/></g></a>
+      quantified formulas: the Lean checker states quantifier-free formulas only</title><circle cx="1058.5" cy="660.0" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="1058.5" cy="660.0" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/quant-inst/multi-pattern" target="_blank" aria-label="quant-inst/multi-pattern, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="quant-inst/multi-pattern scripts"><title>Unit test quant-inst/multi-pattern (rule quant-inst)
+Input: lean/python/data/arena/rules/quant-inst/multi-pattern/input.smt2
+Exercises: Two ground applications jointly match an explicit multipattern and bind distinct variables.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  forall, 2 variables: UNSUPPORTED
+    step Or(Not(ForAll([x, y], f(x) == g(y))), f(a) == g(b)): unsupported, mutant unsupported
+      quantified formulas: the Lean checker states quantifier-free formulas only</title><circle cx="1059.1" cy="664.4" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="1059.1" cy="664.4" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/quant-inst/negative-existential" target="_blank" aria-label="quant-inst/negative-existential, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="quant-inst/negative-existential scripts"><title>Unit test quant-inst/negative-existential (rule quant-inst)
+Input: lean/python/data/arena/rules/quant-inst/negative-existential/input.smt2
+Exercises: Negating an existential gives the universal disequality instantiated at a ground fixed point.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  forall, 1 variable: UNSUPPORTED
+    step Or(Not(ForAll(x, Not(f(x) == x))), Not(f(a) == a)): unsupported, mutant unsupported
+      quantified formulas: the Lean checker states quantifier-free formulas only</title><circle cx="1061.0" cy="668.4" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="1061.0" cy="668.4" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/quant-inst/nested-function-equality" target="_blank" aria-label="quant-inst/nested-function-equality, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="quant-inst/nested-function-equality scripts"><title>Unit test quant-inst/nested-function-equality (rule quant-inst)
+Input: lean/python/data/arena/rules/quant-inst/nested-function-equality/input.smt2
+Exercises: A nested uninterpreted application yields a ground equality with the bound value on its right.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  forall, 1 variable: UNSUPPORTED
+    step Or(Not(ForAll(x, f(g(x)) == x)), f(g(a)) == a): unsupported, mutant unsupported
+      quantified formulas: the Lean checker states quantifier-free formulas only</title><circle cx="1063.8" cy="671.7" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="1063.8" cy="671.7" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/quant-inst/rewrite-ground-product" target="_blank" aria-label="quant-inst/rewrite-ground-product, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="quant-inst/rewrite-ground-product scripts"><title>Unit test quant-inst/rewrite-ground-product (rule quant-inst)
+Input: lean/python/data/arena/rules/quant-inst/rewrite-ground-product/input.smt2
+Exercises: Substituting zero into a product makes the arithmetic instance false after rewriting.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  forall, 1 variable: UNSUPPORTED
+    step Or(Not(ForAll(x, x*f(x) &gt;= 1)), 0*f(0) &gt;= 1): unsupported, mutant unsupported
+      quantified formulas: the Lean checker states quantifier-free formulas only</title><circle cx="1067.6" cy="674.1" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="1067.6" cy="674.1" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/quant-inst/three-mixed-binders" target="_blank" aria-label="quant-inst/three-mixed-binders, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="quant-inst/three-mixed-binders scripts"><title>Unit test quant-inst/three-mixed-binders (rule quant-inst)
+Input: lean/python/data/arena/rules/quant-inst/three-mixed-binders/input.smt2
+Exercises: A negative predicate has three ordered bindings of uninterpreted, Real, and Int sorts.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  forall, 3 variables: UNSUPPORTED
+    step Or(Not(ForAll([x, r, i], Not(p(x, r, i)))), Not(p(u, 1/2, 3))): unsupported, mutant unsupported
+      quantified formulas: the Lean checker states quantifier-free formulas only</title><circle cx="1071.8" cy="675.3" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="1071.8" cy="675.3" r="1.9" fill="#c084fc"/></g></a>
 <g data-rule="pull-quant"><title>pull-quant: pulls a quantifier out of a connective
 Group: Quantifiers
 Scripts: NO CASE; verified checker: N/A
@@ -2474,7 +2616,7 @@ Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
     step (ForAll([x, y], Or(Not(x == y), Not(x == a), p(x, y)))) == (ForAll([x, y], Or(p(y, y), Not(y == a)))): unsupported, mutant unsupported
       quantified formulas: the Lean checker states quantifier-free formulas only</title><circle cx="988.1" cy="741.4" r="1.87" fill="#111827" fill-opacity="0"/><circle cx="988.1" cy="741.4" r="1.9" fill="#c084fc"/></g></a>
 <text x="24" y="806" font-size="17" fill="#e5e7eb">Clause log (sat.smt)</text>
-<text x="24" y="826" font-size="12" fill="#94a3b8">34 rules (24 tested), 184 tests (183 aimed); accept: scripts 15, verified 17/34</text>
+<text x="24" y="826" font-size="12" fill="#94a3b8">34 rules (24 tested), 194 tests (193 aimed); accept: scripts 15, verified 17/34</text>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-assume" target="_blank" aria-label="log assume: scripts ACCEPT, verified checker ACCEPT"><g data-rule="log assume"><title>log assume: an input clause, implied by an assertion
 Group: Clause log (sat.smt)
 Scripts: ACCEPT; verified checker: ACCEPT
@@ -3039,10 +3181,107 @@ Route: verified checker (z3check): ACCEPT
 Group: Clause log (sat.smt)
 Scripts: ACCEPT; verified checker: ACCEPT
 Classes of its steps (scripts / verified, steps):
-  negative, ternary: ACCEPT / ACCEPT, 1
-  positive, binary: ACCEPT / ACCEPT, 2
+  negative, ternary: ACCEPT / ACCEPT, 7
+  negative, unit: ACCEPT / ACCEPT, 1
+  negative, wide: ACCEPT / ACCEPT, 2
+  positive, binary: ACCEPT / ACCEPT, 18
+  positive, unit: ACCEPT / ACCEPT, 1
 Unit tests (scripts / verified):
+  log-tseitin-or/all-operands-false-first: ACCEPT / ACCEPT
+  log-tseitin-or/array-index: ACCEPT / ACCEPT
+  log-tseitin-or/boolean-ite-then: ACCEPT / ACCEPT
+  log-tseitin-or/conjunct: ACCEPT / ACCEPT
+  log-tseitin-or/constructor-field: ACCEPT / ACCEPT
+  log-tseitin-or/iff-operand: ACCEPT / ACCEPT
+  log-tseitin-or/negated-gate: ACCEPT / ACCEPT
+  log-tseitin-or/negative-child: ACCEPT / ACCEPT
+  log-tseitin-or/operand-unit-first: ACCEPT / ACCEPT
+  log-tseitin-or/term-ite-selector: ACCEPT / ACCEPT
   log-tseitin-or/under-predicate: ACCEPT / ACCEPT</title><rect x="276.0" y="839.0" width="84" height="62" fill="#111827" fill-opacity="0"/><path d="M318.0 847.0a11 11 0 0 0 0 22 Z" fill="#34d399"/><path d="M318.0 847.0a11 11 0 0 1 0 22 Z" fill="#34d399"/><circle cx="318.0" cy="858.0" r="11" fill="none" stroke="#94a3b8" stroke-width="0.6"/><line x1="318.0" y1="847.0" x2="318.0" y2="869.0" stroke="#111827" stroke-width="0.8"/><text x="318.0" y="883.0" font-size="10" text-anchor="middle" fill="#e5e7eb">tseitin or</text></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-tseitin-or/all-operands-false-first" target="_blank" aria-label="log-tseitin-or/all-operands-false-first, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="log-tseitin-or/all-operands-false-first scripts"><title>Unit test log-tseitin-or/all-operands-false-first (rule log tseitin or)
+Input: lean/python/data/arena/rules/log-tseitin-or/all-operands-false-first/input.smt2
+Exercises: Three earlier false operands reduce the negative wide OR clause to a unit.
+Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
+  negative, unit: ACCEPT (expects ACCEPT)
+    step Not(Or(p, q, r)): accepted, mutant rejected</title><circle cx="315.8" cy="842.7" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="315.8" cy="842.7" r="1.9" fill="#34d399"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-tseitin-or/array-index" target="_blank" aria-label="log-tseitin-or/array-index, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="log-tseitin-or/array-index scripts"><title>Unit test log-tseitin-or/array-index (rule log tseitin or)
+Input: lean/python/data/arena/rules/log-tseitin-or/array-index/input.smt2
+Exercises: A binary OR is internalized as a Boolean array index forced true by an integer sum.
+Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
+  negative, ternary: ACCEPT (expects ACCEPT)
+    step Or(Not(x &lt;= 0), Not(y &lt;= 0), Not(Or(Not(x &lt;= 0), Not(y &lt;= 0)))): accepted, mutant rejected
+  positive, binary: ACCEPT (expects ACCEPT)
+    step Or(x &lt;= 0, Or(Not(x &lt;= 0), Not(y &lt;= 0))): accepted, mutant rejected
+    step Or(y &lt;= 0, Or(Not(x &lt;= 0), Not(y &lt;= 0))): accepted, mutant rejected</title><circle cx="311.6" cy="843.9" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="311.6" cy="843.9" r="1.9" fill="#34d399"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-tseitin-or/boolean-ite-then" target="_blank" aria-label="log-tseitin-or/boolean-ite-then, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="log-tseitin-or/boolean-ite-then scripts"><title>Unit test log-tseitin-or/boolean-ite-then (rule log tseitin or)
+Input: lean/python/data/arena/rules/log-tseitin-or/boolean-ite-then/input.smt2
+Exercises: A true OR gate supplies the selected then branch of a Boolean ITE.
+Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
+  negative, ternary: ACCEPT (expects ACCEPT)
+    step Or(Not(0 &lt;= a), Not(0 &lt;= b), Not(Or(Not(0 &lt;= a), Not(0 &lt;= b)))): accepted, mutant rejected
+  positive, binary: ACCEPT (expects ACCEPT)
+    step Or(0 &lt;= a, Or(Not(0 &lt;= a), Not(0 &lt;= b))): accepted, mutant rejected
+    step Or(0 &lt;= b, Or(Not(0 &lt;= a), Not(0 &lt;= b))): accepted, mutant rejected</title><circle cx="307.8" cy="846.3" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="307.8" cy="846.3" r="1.9" fill="#34d399"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-tseitin-or/conjunct" target="_blank" aria-label="log-tseitin-or/conjunct, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="log-tseitin-or/conjunct scripts"><title>Unit test log-tseitin-or/conjunct (rule log tseitin or)
+Input: lean/python/data/arena/rules/log-tseitin-or/conjunct/input.smt2
+Exercises: An OR gate supplies a conjunct of a first-class AND gate.
+Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
+  negative, ternary: ACCEPT (expects ACCEPT)
+    step Or(Not(a &lt;= 0), Not(b &lt;= 0), Not(Or(Not(a &lt;= 0), Not(b &lt;= 0)))): accepted, mutant rejected
+  positive, binary: ACCEPT (expects ACCEPT)
+    step Or(a &lt;= 0, Or(Not(a &lt;= 0), Not(b &lt;= 0))): accepted, mutant rejected
+    step Or(b &lt;= 0, Or(Not(a &lt;= 0), Not(b &lt;= 0))): accepted, mutant rejected</title><circle cx="305.0" cy="849.6" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="305.0" cy="849.6" r="1.9" fill="#34d399"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-tseitin-or/constructor-field" target="_blank" aria-label="log-tseitin-or/constructor-field, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="log-tseitin-or/constructor-field scripts"><title>Unit test log-tseitin-or/constructor-field (rule log tseitin or)
+Input: lean/python/data/arena/rules/log-tseitin-or/constructor-field/input.smt2
+Exercises: A three-input OR is reified in a Boolean datatype constructor field.
+Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
+  negative, wide: ACCEPT (expects ACCEPT)
+    step Or(p, q, r, Not(Or(p, q, r))): accepted, mutant rejected
+  positive, binary: ACCEPT (expects ACCEPT)
+    step Or(Not(p), Or(p, q, r)): accepted, mutant rejected
+    step Or(Not(q), Or(p, q, r)): accepted, mutant rejected</title><circle cx="303.1" cy="853.6" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="303.1" cy="853.6" r="1.9" fill="#34d399"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-tseitin-or/iff-operand" target="_blank" aria-label="log-tseitin-or/iff-operand, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="log-tseitin-or/iff-operand scripts"><title>Unit test log-tseitin-or/iff-operand (rule log tseitin or)
+Input: lean/python/data/arena/rules/log-tseitin-or/iff-operand/input.smt2
+Exercises: A root equivalence forces a three-input OR true despite all its operands being false.
+Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
+  negative, wide: ACCEPT (expects ACCEPT)
+    step Or(Not(0 &lt;= a), Not(0 &lt;= b), Not(0 &lt;= c), Not(Or(Not(0 &lt;= a), Not(0 &lt;= b), Not(0 &lt;= c)))): accepted, mutant rejected
+  positive, binary: ACCEPT (expects ACCEPT)
+    step Or(0 &lt;= a, Or(Not(0 &lt;= a), Not(0 &lt;= b), Not(0 &lt;= c))): accepted, mutant rejected
+    step Or(0 &lt;= b, Or(Not(0 &lt;= a), Not(0 &lt;= b), Not(0 &lt;= c))): accepted, mutant rejected</title><circle cx="302.5" cy="858.0" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="302.5" cy="858.0" r="1.9" fill="#34d399"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-tseitin-or/negated-gate" target="_blank" aria-label="log-tseitin-or/negated-gate, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="log-tseitin-or/negated-gate scripts"><title>Unit test log-tseitin-or/negated-gate (rule log tseitin or)
+Input: lean/python/data/arena/rules/log-tseitin-or/negated-gate/input.smt2
+Exercises: A negated OR of false Real comparisons is used as a predicate argument.
+Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
+  negative, ternary: ACCEPT (expects ACCEPT)
+    step Or(Not(y &lt;= x), Not(z &lt;= y), Not(Or(Not(y &lt;= x), Not(z &lt;= y)))): accepted, mutant rejected
+  positive, binary: ACCEPT (expects ACCEPT)
+    step Or(y &lt;= x, Or(Not(y &lt;= x), Not(z &lt;= y))): accepted, mutant rejected
+    step Or(z &lt;= y, Or(Not(y &lt;= x), Not(z &lt;= y))): accepted, mutant rejected</title><circle cx="303.1" cy="862.4" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="303.1" cy="862.4" r="1.9" fill="#34d399"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-tseitin-or/negative-child" target="_blank" aria-label="log-tseitin-or/negative-child, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="log-tseitin-or/negative-child scripts"><title>Unit test log-tseitin-or/negative-child (rule log tseitin or)
+Input: lean/python/data/arena/rules/log-tseitin-or/negative-child/input.smt2
+Exercises: A disequality is the signed operand that forces a binary OR true.
+Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
+  negative, ternary: ACCEPT (expects ACCEPT)
+    step Or(Not(x == y), Not(x &lt;= 0), Not(Or(Not(x == y), Not(x &lt;= 0)))): accepted, mutant rejected
+  positive, binary: ACCEPT (expects ACCEPT)
+    step Or(x == y, Or(Not(x == y), Not(x &lt;= 0))): accepted, mutant rejected
+    step Or(x &lt;= 0, Or(Not(x == y), Not(x &lt;= 0))): accepted, mutant rejected</title><circle cx="305.0" cy="866.4" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="305.0" cy="866.4" r="1.9" fill="#34d399"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-tseitin-or/operand-unit-first" target="_blank" aria-label="log-tseitin-or/operand-unit-first, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="log-tseitin-or/operand-unit-first scripts"><title>Unit test log-tseitin-or/operand-unit-first (rule log tseitin or)
+Input: lean/python/data/arena/rules/log-tseitin-or/operand-unit-first/input.smt2
+Exercises: An earlier true operand reduces the positive binary OR clause to a unit.
+Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
+  positive, unit: ACCEPT (expects ACCEPT)
+    step Or(p, q): accepted, mutant rejected</title><circle cx="307.8" cy="869.7" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="307.8" cy="869.7" r="1.9" fill="#34d399"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-tseitin-or/term-ite-selector" target="_blank" aria-label="log-tseitin-or/term-ite-selector, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="log-tseitin-or/term-ite-selector scripts"><title>Unit test log-tseitin-or/term-ite-selector (rule log tseitin or)
+Input: lean/python/data/arena/rules/log-tseitin-or/term-ite-selector/input.smt2
+Exercises: An OR of integer bounds selects the Real-valued then branch of a term ITE.
+Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
+  negative, ternary: ACCEPT (expects ACCEPT)
+    step Or(Not(4 &lt;= a), Not(b &lt;= 5), Not(Or(Not(4 &lt;= a), Not(b &lt;= 5)))): accepted, mutant rejected
+  positive, binary: ACCEPT (expects ACCEPT)
+    step Or(4 &lt;= a, Or(Not(4 &lt;= a), Not(b &lt;= 5))): accepted, mutant rejected
+    step Or(b &lt;= 5, Or(Not(4 &lt;= a), Not(b &lt;= 5))): accepted, mutant rejected</title><circle cx="311.6" cy="872.1" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="311.6" cy="872.1" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-tseitin-or/under-predicate" target="_blank" aria-label="log-tseitin-or/under-predicate, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="log-tseitin-or/under-predicate scripts"><title>Unit test log-tseitin-or/under-predicate (rule log tseitin or)
 Input: lean/python/data/arena/rules/log-tseitin-or/under-predicate/input.smt2
 Exercises: the disjunction is an argument of P, so it is a term with its own Tseitin clauses
@@ -3051,7 +3290,91 @@ Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
     step Or(Not(x &lt;= 0), Not(y &lt;= 0), Not(Or(Not(x &lt;= 0), Not(y &lt;= 0)))): accepted, mutant rejected
   positive, binary: ACCEPT (expects ACCEPT)
     step Or(x &lt;= 0, Or(Not(x &lt;= 0), Not(y &lt;= 0))): accepted, mutant rejected
-    step Or(y &lt;= 0, Or(Not(x &lt;= 0), Not(y &lt;= 0))): accepted, mutant rejected</title><circle cx="302.5" cy="858.0" r="3.50" fill="#111827" fill-opacity="0"/><circle cx="302.5" cy="858.0" r="1.9" fill="#34d399"/></g></a>
+    step Or(y &lt;= 0, Or(Not(x &lt;= 0), Not(y &lt;= 0))): accepted, mutant rejected</title><circle cx="315.8" cy="873.3" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="315.8" cy="873.3" r="1.9" fill="#34d399"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-tseitin-or/all-operands-false-first" target="_blank" aria-label="log-tseitin-or/all-operands-false-first, verified checker (z3check): ACCEPT"><g data-rule="log-tseitin-or/all-operands-false-first verified"><title>Unit test log-tseitin-or/all-operands-false-first (rule log tseitin or)
+Input: lean/python/data/arena/rules/log-tseitin-or/all-operands-false-first/input.smt2
+Exercises: Three earlier false operands reduce the negative wide OR clause to a unit.
+Route: verified checker (z3check): ACCEPT
+  negative, unit: ACCEPT (expects ACCEPT)
+    step Not(Or(p, q, r)): accepted, mutant rejected</title><circle cx="320.2" cy="842.7" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="320.2" cy="842.7" r="1.9" fill="#34d399"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-tseitin-or/array-index" target="_blank" aria-label="log-tseitin-or/array-index, verified checker (z3check): ACCEPT"><g data-rule="log-tseitin-or/array-index verified"><title>Unit test log-tseitin-or/array-index (rule log tseitin or)
+Input: lean/python/data/arena/rules/log-tseitin-or/array-index/input.smt2
+Exercises: A binary OR is internalized as a Boolean array index forced true by an integer sum.
+Route: verified checker (z3check): ACCEPT
+  negative, ternary: ACCEPT (expects ACCEPT)
+    step Or(Not(x &lt;= 0), Not(y &lt;= 0), Not(Or(Not(x &lt;= 0), Not(y &lt;= 0)))): accepted, mutant rejected
+  positive, binary: ACCEPT (expects ACCEPT)
+    step Or(x &lt;= 0, Or(Not(x &lt;= 0), Not(y &lt;= 0))): accepted, mutant rejected
+    step Or(y &lt;= 0, Or(Not(x &lt;= 0), Not(y &lt;= 0))): accepted, mutant rejected</title><circle cx="324.4" cy="843.9" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="324.4" cy="843.9" r="1.9" fill="#34d399"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-tseitin-or/boolean-ite-then" target="_blank" aria-label="log-tseitin-or/boolean-ite-then, verified checker (z3check): ACCEPT"><g data-rule="log-tseitin-or/boolean-ite-then verified"><title>Unit test log-tseitin-or/boolean-ite-then (rule log tseitin or)
+Input: lean/python/data/arena/rules/log-tseitin-or/boolean-ite-then/input.smt2
+Exercises: A true OR gate supplies the selected then branch of a Boolean ITE.
+Route: verified checker (z3check): ACCEPT
+  negative, ternary: ACCEPT (expects ACCEPT)
+    step Or(Not(0 &lt;= a), Not(0 &lt;= b), Not(Or(Not(0 &lt;= a), Not(0 &lt;= b)))): accepted, mutant rejected
+  positive, binary: ACCEPT (expects ACCEPT)
+    step Or(0 &lt;= a, Or(Not(0 &lt;= a), Not(0 &lt;= b))): accepted, mutant rejected
+    step Or(0 &lt;= b, Or(Not(0 &lt;= a), Not(0 &lt;= b))): accepted, mutant rejected</title><circle cx="328.2" cy="846.3" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="328.2" cy="846.3" r="1.9" fill="#34d399"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-tseitin-or/conjunct" target="_blank" aria-label="log-tseitin-or/conjunct, verified checker (z3check): ACCEPT"><g data-rule="log-tseitin-or/conjunct verified"><title>Unit test log-tseitin-or/conjunct (rule log tseitin or)
+Input: lean/python/data/arena/rules/log-tseitin-or/conjunct/input.smt2
+Exercises: An OR gate supplies a conjunct of a first-class AND gate.
+Route: verified checker (z3check): ACCEPT
+  negative, ternary: ACCEPT (expects ACCEPT)
+    step Or(Not(a &lt;= 0), Not(b &lt;= 0), Not(Or(Not(a &lt;= 0), Not(b &lt;= 0)))): accepted, mutant rejected
+  positive, binary: ACCEPT (expects ACCEPT)
+    step Or(a &lt;= 0, Or(Not(a &lt;= 0), Not(b &lt;= 0))): accepted, mutant rejected
+    step Or(b &lt;= 0, Or(Not(a &lt;= 0), Not(b &lt;= 0))): accepted, mutant rejected</title><circle cx="331.0" cy="849.6" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="331.0" cy="849.6" r="1.9" fill="#34d399"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-tseitin-or/constructor-field" target="_blank" aria-label="log-tseitin-or/constructor-field, verified checker (z3check): ACCEPT"><g data-rule="log-tseitin-or/constructor-field verified"><title>Unit test log-tseitin-or/constructor-field (rule log tseitin or)
+Input: lean/python/data/arena/rules/log-tseitin-or/constructor-field/input.smt2
+Exercises: A three-input OR is reified in a Boolean datatype constructor field.
+Route: verified checker (z3check): ACCEPT
+  negative, wide: ACCEPT (expects ACCEPT)
+    step Or(p, q, r, Not(Or(p, q, r))): accepted, mutant rejected
+  positive, binary: ACCEPT (expects ACCEPT)
+    step Or(Not(p), Or(p, q, r)): accepted, mutant rejected
+    step Or(Not(q), Or(p, q, r)): accepted, mutant rejected</title><circle cx="332.9" cy="853.6" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="332.9" cy="853.6" r="1.9" fill="#34d399"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-tseitin-or/iff-operand" target="_blank" aria-label="log-tseitin-or/iff-operand, verified checker (z3check): ACCEPT"><g data-rule="log-tseitin-or/iff-operand verified"><title>Unit test log-tseitin-or/iff-operand (rule log tseitin or)
+Input: lean/python/data/arena/rules/log-tseitin-or/iff-operand/input.smt2
+Exercises: A root equivalence forces a three-input OR true despite all its operands being false.
+Route: verified checker (z3check): ACCEPT
+  negative, wide: ACCEPT (expects ACCEPT)
+    step Or(Not(0 &lt;= a), Not(0 &lt;= b), Not(0 &lt;= c), Not(Or(Not(0 &lt;= a), Not(0 &lt;= b), Not(0 &lt;= c)))): accepted, mutant rejected
+  positive, binary: ACCEPT (expects ACCEPT)
+    step Or(0 &lt;= a, Or(Not(0 &lt;= a), Not(0 &lt;= b), Not(0 &lt;= c))): accepted, mutant rejected
+    step Or(0 &lt;= b, Or(Not(0 &lt;= a), Not(0 &lt;= b), Not(0 &lt;= c))): accepted, mutant rejected</title><circle cx="333.5" cy="858.0" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="333.5" cy="858.0" r="1.9" fill="#34d399"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-tseitin-or/negated-gate" target="_blank" aria-label="log-tseitin-or/negated-gate, verified checker (z3check): ACCEPT"><g data-rule="log-tseitin-or/negated-gate verified"><title>Unit test log-tseitin-or/negated-gate (rule log tseitin or)
+Input: lean/python/data/arena/rules/log-tseitin-or/negated-gate/input.smt2
+Exercises: A negated OR of false Real comparisons is used as a predicate argument.
+Route: verified checker (z3check): ACCEPT
+  negative, ternary: ACCEPT (expects ACCEPT)
+    step Or(Not(y &lt;= x), Not(z &lt;= y), Not(Or(Not(y &lt;= x), Not(z &lt;= y)))): accepted, mutant rejected
+  positive, binary: ACCEPT (expects ACCEPT)
+    step Or(y &lt;= x, Or(Not(y &lt;= x), Not(z &lt;= y))): accepted, mutant rejected
+    step Or(z &lt;= y, Or(Not(y &lt;= x), Not(z &lt;= y))): accepted, mutant rejected</title><circle cx="332.9" cy="862.4" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="332.9" cy="862.4" r="1.9" fill="#34d399"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-tseitin-or/negative-child" target="_blank" aria-label="log-tseitin-or/negative-child, verified checker (z3check): ACCEPT"><g data-rule="log-tseitin-or/negative-child verified"><title>Unit test log-tseitin-or/negative-child (rule log tseitin or)
+Input: lean/python/data/arena/rules/log-tseitin-or/negative-child/input.smt2
+Exercises: A disequality is the signed operand that forces a binary OR true.
+Route: verified checker (z3check): ACCEPT
+  negative, ternary: ACCEPT (expects ACCEPT)
+    step Or(Not(x == y), Not(x &lt;= 0), Not(Or(Not(x == y), Not(x &lt;= 0)))): accepted, mutant rejected
+  positive, binary: ACCEPT (expects ACCEPT)
+    step Or(x == y, Or(Not(x == y), Not(x &lt;= 0))): accepted, mutant rejected
+    step Or(x &lt;= 0, Or(Not(x == y), Not(x &lt;= 0))): accepted, mutant rejected</title><circle cx="331.0" cy="866.4" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="331.0" cy="866.4" r="1.9" fill="#34d399"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-tseitin-or/operand-unit-first" target="_blank" aria-label="log-tseitin-or/operand-unit-first, verified checker (z3check): ACCEPT"><g data-rule="log-tseitin-or/operand-unit-first verified"><title>Unit test log-tseitin-or/operand-unit-first (rule log tseitin or)
+Input: lean/python/data/arena/rules/log-tseitin-or/operand-unit-first/input.smt2
+Exercises: An earlier true operand reduces the positive binary OR clause to a unit.
+Route: verified checker (z3check): ACCEPT
+  positive, unit: ACCEPT (expects ACCEPT)
+    step Or(p, q): accepted, mutant rejected</title><circle cx="328.2" cy="869.7" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="328.2" cy="869.7" r="1.9" fill="#34d399"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-tseitin-or/term-ite-selector" target="_blank" aria-label="log-tseitin-or/term-ite-selector, verified checker (z3check): ACCEPT"><g data-rule="log-tseitin-or/term-ite-selector verified"><title>Unit test log-tseitin-or/term-ite-selector (rule log tseitin or)
+Input: lean/python/data/arena/rules/log-tseitin-or/term-ite-selector/input.smt2
+Exercises: An OR of integer bounds selects the Real-valued then branch of a term ITE.
+Route: verified checker (z3check): ACCEPT
+  negative, ternary: ACCEPT (expects ACCEPT)
+    step Or(Not(4 &lt;= a), Not(b &lt;= 5), Not(Or(Not(4 &lt;= a), Not(b &lt;= 5)))): accepted, mutant rejected
+  positive, binary: ACCEPT (expects ACCEPT)
+    step Or(4 &lt;= a, Or(Not(4 &lt;= a), Not(b &lt;= 5))): accepted, mutant rejected
+    step Or(b &lt;= 5, Or(Not(4 &lt;= a), Not(b &lt;= 5))): accepted, mutant rejected</title><circle cx="324.4" cy="872.1" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="324.4" cy="872.1" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-tseitin-or/under-predicate" target="_blank" aria-label="log-tseitin-or/under-predicate, verified checker (z3check): ACCEPT"><g data-rule="log-tseitin-or/under-predicate verified"><title>Unit test log-tseitin-or/under-predicate (rule log tseitin or)
 Input: lean/python/data/arena/rules/log-tseitin-or/under-predicate/input.smt2
 Exercises: the disjunction is an argument of P, so it is a term with its own Tseitin clauses
@@ -3060,7 +3383,7 @@ Route: verified checker (z3check): ACCEPT
     step Or(Not(x &lt;= 0), Not(y &lt;= 0), Not(Or(Not(x &lt;= 0), Not(y &lt;= 0)))): accepted, mutant rejected
   positive, binary: ACCEPT (expects ACCEPT)
     step Or(x &lt;= 0, Or(Not(x &lt;= 0), Not(y &lt;= 0))): accepted, mutant rejected
-    step Or(y &lt;= 0, Or(Not(x &lt;= 0), Not(y &lt;= 0))): accepted, mutant rejected</title><circle cx="333.5" cy="858.0" r="3.50" fill="#111827" fill-opacity="0"/><circle cx="333.5" cy="858.0" r="1.9" fill="#34d399"/></g></a>
+    step Or(y &lt;= 0, Or(Not(x &lt;= 0), Not(y &lt;= 0))): accepted, mutant rejected</title><circle cx="320.2" cy="873.3" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="320.2" cy="873.3" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-tseitin-not" target="_blank" aria-label="log tseitin not: scripts ACCEPT, verified checker ACCEPT"><g data-rule="log tseitin not"><title>log tseitin not: a Tseitin clause of a negation used as a term
 Group: Clause log (sat.smt)
 Scripts: ACCEPT; verified checker: ACCEPT

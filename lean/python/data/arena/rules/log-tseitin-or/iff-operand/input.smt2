@@ -1,0 +1,8 @@
+(declare-const a Int)
+(declare-const b Int)
+(declare-const c Int)
+(assert (= (or (< a 0) (< b 0) (< c 0)) (>= (+ a b c) 0)))
+(assert (>= a 0))
+(assert (>= b 0))
+(assert (>= c 0))
+(check-sat)

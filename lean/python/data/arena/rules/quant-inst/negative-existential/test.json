@@ -1,0 +1,5 @@
+{
+ "rule": "quant-inst",
+ "description": "Negating an existential gives the universal disequality instantiated at a ground fixed point.",
+ "expect": {}
+}

@@ -1,0 +1,14 @@
+{
+ "rule": "log tseitin or",
+ "description": "A negated OR of false Real comparisons is used as a predicate argument.",
+ "expect": {
+  "scripts": {
+   "negative, ternary": "ACCEPT",
+   "positive, binary": "ACCEPT"
+  },
+  "verified": {
+   "negative, ternary": "ACCEPT",
+   "positive, binary": "ACCEPT"
+  }
+ }
+}

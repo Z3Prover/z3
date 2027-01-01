@@ -137,7 +137,7 @@ parallel campaign, run by id it checks only that test's input.
 
 <!-- lean-rules:start -->
 
-Measured 2027-01-01 12:01 UTC on revision `d9683c5b1` with Z3 5.5.0 and Lean 4.34.0.
+Measured 2027-01-01 13:42 UTC on revision `72353d8e4` with Z3 5.5.0 and Lean 4.34.0.
 
 [![Z3 proof rules checked in Lean](doc/lean-arena/progress.svg)](https://z3prover.github.io/coz3/lean-arena.html)
 
@@ -147,8 +147,8 @@ Each rule's unit tests are directories of their own, `lean/python/data/arena/rul
 
 | Status | Scripts | Verified checker |
 |---|---:|---:|
-| ACCEPT | 26 | 19 |
-| PARTIAL | 13 | 3 |
+| ACCEPT | 25 | 19 |
+| PARTIAL | 14 | 3 |
 | FAIL | 2 | 0 |
 | UNSUPPORTED | 16 | 4 |
 | NO CASE | 21 | 10 |
@@ -157,7 +157,7 @@ Each rule's unit tests are directories of their own, `lean/python/data/arena/rul
 
 Status: **ACCEPT**: every unit test of the rule checks and every mutant is rejected. **PARTIAL**: some unit tests check. **FAIL**: the route rejects them. **UNSUPPORTED**: the route does not handle the formulas or the rule yet (for example quantifiers, or bit-vectors and constant arrays in the verified checker). **NO CASE**: no test makes Z3 use the rule yet, a gap of the catalog. **UNSOUND**: a mutant was accepted. The verified checker reads clause logs and selected legacy proof steps. Verified statuses count only the instances sent to that route.
 
-Coverage of the catalog: 57 of 78 inference rules have a unit test (402 tests: 366 aimed at their rule, 36 with an input shared by several rules); the scripts accept 26 of the rules, the verified checker 19 of the 36 applicable rules.
+Coverage of the catalog: 57 of 78 inference rules have a unit test (430 tests: 394 aimed at their rule, 36 with an input shared by several rules); the scripts accept 25 of the rules, the verified checker 19 of the 36 applicable rules.
 
 Rules without a unit test (add one to `lean/python/data/arena/rules/SLUG/TEST/`): `goal` (`goal`), `iff-true` (`iff-true`), `iff-false` (`iff-false`), `distributivity` (`distributivity`), `intro-def` (`intro-def`), `apply-def` (`apply-def`), `hyper-res` (`hyper-res`), `rewrite*` (`rewrite-star`), `iff~` (`iff-oeq`), `pull-quant` (`pull-quant`), `push-quant` (`push-quant`), `log tseitin =>` (`log-tseitin-implies`), `log tseitin xor` (`log-tseitin-xor`), `log alldiff` (`log-alldiff`), `log bit2ne` (`log-bit2ne`), `log ne2bit` (`log-ne2bit`), `log bv2int` (`log-bv2int`), `log ff-pac` (`log-ff-pac`), `log smt` (`log-smt`), `log res` (`log-res`), `log cnf` (`log-cnf`).
 
@@ -207,7 +207,7 @@ Unit tests that do not meet their `test.json`: none.
 | `mp` | from p and p = q (or p => q), q | 4/6 | PARTIAL | N/A | 5/8 (mutants rejected 5/5) | - | bool-implication, elim-unused-forall, predicate-product, quantified-conjunction, scaled-equality, shifted-equality |
 | `unit-resolution` | resolves a clause with unit literals | 4/5 | PARTIAL | ACCEPT | 10/11 (mutants rejected 10/10) | 8/8 (mutants rejected 8/8) | bool-iff, clause-chain, implication-to-unit, int-equality, mixed-polarity-propagation, quantified-instances, ternary-clause |
 | `and-elim` | a conjunct of a proved conjunction | 0/2 | PARTIAL | N/A | 2/4 (mutants rejected 0/0) | - | forall-conjunct, int-conjunct |
-| `not-or-elim` | a negated disjunct of a denied disjunction | 1/1 | ACCEPT | N/A | 1/1 (mutants rejected 1/1) | - | bool-disjunct |
+| `not-or-elim` | a negated disjunct of a denied disjunction | 3/5 | PARTIAL | N/A | 8/10 (mutants rejected 8/8) | - | array-equality, bool-disjunct, conjunctive-child, exists-child, forall-child, last-of-four, negated-child, nested-or, real-bound, under-and |
 | `def-axiom` | a Tseitin clause of a Boolean connective | 7/7 | ACCEPT | N/A | 8/8 (mutants rejected 8/8) | - | bool-iff, bool-ite, bool-xor, distinct-triple, ite-term-argument, or-of-and |
 | `iff-true` | from p, p = true | - | NO CASE | N/A | - | - | - |
 | `iff-false` | from not p, p = false | - | NO CASE | N/A | - | - | - |
@@ -218,7 +218,7 @@ Unit tests that do not meet their `test.json`: none.
 | `hyper-res` | hyper-resolution (Horn clause solving) | - | NO CASE | N/A | - | - | - |
 
 <details>
-<summary>26 classes of steps in Propositional reasoning</summary>
+<summary>30 classes of steps in Propositional reasoning</summary>
 
 | Rule | Class | Scripts | Verified checker | Steps | Tests |
 |---|---|---|---|---:|---|
@@ -235,7 +235,11 @@ Unit tests that do not meet their `test.json`: none.
 | `unit-resolution` | 3 units, to false | PARTIAL | N/A | 2 | quantified-instances, ternary-clause |
 | `and-elim` | atom over Int | PARTIAL | N/A | 3 | forall-conjunct, int-conjunct |
 | `and-elim` | forall | UNSUPPORTED | N/A | 1 | forall-conjunct |
-| `not-or-elim` | atom over Bool | ACCEPT | N/A | 1 | bool-disjunct |
+| `not-or-elim` | and | ACCEPT | N/A | 1 | conjunctive-child |
+| `not-or-elim` | atom over Bool | ACCEPT | N/A | 6 | array-equality, bool-disjunct, last-of-four, negated-child, nested-or, under-and |
+| `not-or-elim` | atom over Real | ACCEPT | N/A | 1 | real-bound |
+| `not-or-elim` | exists | UNSUPPORTED | N/A | 1 | exists-child |
+| `not-or-elim` | forall | UNSUPPORTED | N/A | 1 | forall-child |
 | `def-axiom` | and gate, negative | ACCEPT | N/A | 1 | distinct-triple |
 | `def-axiom` | distinct gate, negative | ACCEPT | N/A | 1 | distinct-triple |
 | `def-axiom` | iff gate, negative | ACCEPT | N/A | 1 | bool-iff |
@@ -371,14 +375,14 @@ Unit tests that do not meet their `test.json`: none.
 | `iff~` | an equivalence is an equisatisfiability | - | NO CASE | N/A | - | - | - |
 | `quant-intro` | rewrites under a binder | 0/2 | UNSUPPORTED | N/A | 0/3 (mutants rejected 0/0) | - | exists-double-negation, forall-instance |
 | `proof-bind` | a proof abstracted over bound variables | 0/1 | UNSUPPORTED | N/A | 0/20 (mutants rejected 0/0) | - | exists-transitive-rewrite, forall-arithmetic-congruence, forall-array-binder, forall-boolean-ite-rewrite, forall-dependent-skolem-disjunct, forall-implication-rewrite, forall-instance, forall-mixed-sort-pattern, forall-nested-trigger, lambda-body-congruence, negative-exists-disjunction |
-| `quant-inst` | if a formula holds for every x, it holds for one chosen value of x | 0/2 | UNSUPPORTED | N/A | 0/2 (mutants rejected 0/0) | - | forall-instance, forall-two-variables |
+| `quant-inst` | if a formula holds for every x, it holds for one chosen value of x | 0/3 | UNSUPPORTED | N/A | 0/11 (mutants rejected 0/0) | - | boolean-binder, drop-false-disjunct, existential-array-witness, flatten-instance, forall-instance, forall-two-variables, multi-pattern, negative-existential, nested-function-equality, rewrite-ground-product, three-mixed-binders |
 | `pull-quant` | pulls a quantifier out of a connective | - | NO CASE | N/A | - | - | - |
 | `push-quant` | pushes a quantifier into a conjunction | - | NO CASE | N/A | - | - | - |
 | `elim-unused` | drops unused bound variables | 0/5 | UNSUPPORTED | N/A | 0/11 (mutants rejected 0/0) | - | bool-body, bool-body-two-variables, der-drops-all-binders, der-retains-live-binder, exists-body-rewrites-to-false, exists-der-boolean-guard, exists-under-bool-argument, exists-vacuous-bool, forall-drop-outer-binder, forall-pull-then-drop-middle, negated-exists-drop-inner-binder |
 | `der` | destructive equality resolution | 0/3 | UNSUPPORTED | N/A | 0/14 (mutants rejected 0/0) | - | cyclic-definitions, dependent-definition-chain, equality-guard, exists-conjunctive-equality, exists-negative-bool-guard, exists-positive-bool-guard, exists-unit-equality, forall-iff-guard, forall-negative-bool-guard, forall-positive-bool-guard, forall-unit-disequality, retain-live-binder, retry-after-duplicate-definition |
 
 <details>
-<summary>33 classes of steps in Quantifiers</summary>
+<summary>34 classes of steps in Quantifiers</summary>
 
 | Rule | Class | Scripts | Verified checker | Steps | Tests |
 |---|---|---|---|---:|---|
@@ -405,8 +409,9 @@ Unit tests that do not meet their `test.json`: none.
 | `quant-intro` | exists | UNSUPPORTED | N/A | 1 | exists-double-negation |
 | `quant-intro` | forall | UNSUPPORTED | N/A | 2 | exists-double-negation, forall-instance |
 | `proof-bind` | all | UNSUPPORTED | N/A | 20 | exists-transitive-rewrite, forall-arithmetic-congruence, forall-array-binder, forall-boolean-ite-rewrite, forall-dependent-skolem-disjunct, forall-implication-rewrite, forall-instance, forall-mixed-sort-pattern, forall-nested-trigger, lambda-body-congruence, negative-exists-disjunction |
-| `quant-inst` | forall, 1 variable | UNSUPPORTED | N/A | 1 | forall-instance |
-| `quant-inst` | forall, 2 variables | UNSUPPORTED | N/A | 1 | forall-two-variables |
+| `quant-inst` | forall, 1 variable | UNSUPPORTED | N/A | 8 | boolean-binder, drop-false-disjunct, existential-array-witness, flatten-instance, forall-instance, negative-existential, nested-function-equality, rewrite-ground-product |
+| `quant-inst` | forall, 2 variables | UNSUPPORTED | N/A | 2 | forall-two-variables, multi-pattern |
+| `quant-inst` | forall, 3 variables | UNSUPPORTED | N/A | 1 | three-mixed-binders |
 | `elim-unused` | exists, 1 variable | UNSUPPORTED | N/A | 2 | exists-body-rewrites-to-false, exists-vacuous-bool |
 | `elim-unused` | exists, 2 variables | UNSUPPORTED | N/A | 3 | exists-der-boolean-guard, exists-under-bool-argument, negated-exists-drop-inner-binder |
 | `elim-unused` | forall, 1 variable | UNSUPPORTED | N/A | 1 | bool-body |
@@ -425,7 +430,7 @@ Unit tests that do not meet their `test.json`: none.
 | `log assume` | an input clause, implied by an assertion | 11/11 | ACCEPT | ACCEPT | 36/36 (mutants rejected 36/36) | 36/36 (mutants rejected 36/36) | application-unit-resolved-disjunct, argument-spelled-two-ways, bool-or, double-negated-ite-branch, int-application, int-or, negated-ite-argument, or-of-and, read-at-unwritten-index, read-at-written-index, real-application, real-or, respelled-argument, respelled-real-argument, unit-resolved-disjunct |
 | `log rup` | a clause that follows by unit propagation from earlier clauses | 5/5 | ACCEPT | ACCEPT | 12/12 (mutants rejected 12/12) | 12/12 (mutants rejected 12/12) | application-cases, bool-cases, int-cases, int-cube, real-cases |
 | `log tseitin and` | a Tseitin clause of a conjunction | 3/3 | ACCEPT | ACCEPT | 31/31 (mutants rejected 31/31) | 31/31 (mutants rejected 31/31) | boolean-ite-branch, disjunctive-child, iff-operand, mixed-sort-operands, negated-gate, negative-child, paired-congruence, term-ite-condition, three-way-reverse, under-predicate |
-| `log tseitin or` | a Tseitin clause of a disjunction | 2/2 | ACCEPT | ACCEPT | 3/3 (mutants rejected 3/3) | 3/3 (mutants rejected 3/3) | under-predicate |
+| `log tseitin or` | a Tseitin clause of a disjunction | 5/5 | ACCEPT | ACCEPT | 29/29 (mutants rejected 29/29) | 29/29 (mutants rejected 29/29) | all-operands-false-first, array-index, boolean-ite-then, conjunct, constructor-field, iff-operand, negated-gate, negative-child, operand-unit-first, term-ite-selector, under-predicate |
 | `log tseitin not` | a Tseitin clause of a negation used as a term | 3/3 | ACCEPT | ACCEPT | 21/21 (mutants rejected 21/21) | 21/21 (mutants rejected 21/21) | array-index, array-store-value, constructor-field, false-predicate-operand, integer-bound, negated-conjunction, negated-disjunction, negated-ite, operand-unit-first, uf-disequality, under-predicate |
 | `log tseitin =>` | a Tseitin clause of an implication | - | NO CASE | NO CASE | - | - | - |
 | `log tseitin xor` | a Tseitin clause of an exclusive or | - | NO CASE | NO CASE | - | - | - |
@@ -458,7 +463,7 @@ Unit tests that do not meet their `test.json`: none.
 | `log cnf` | a clause of the input's CNF conversion | - | NO CASE | NO CASE | - | - | - |
 
 <details>
-<summary>76 classes of steps in Clause log (sat.smt)</summary>
+<summary>79 classes of steps in Clause log (sat.smt)</summary>
 
 | Rule | Class | Scripts | Verified checker | Steps | Tests |
 |---|---|---|---|---:|---|
@@ -481,8 +486,11 @@ Unit tests that do not meet their `test.json`: none.
 | `log tseitin and` | negative, binary | ACCEPT | ACCEPT | 20 | boolean-ite-branch, disjunctive-child, iff-operand, mixed-sort-operands, negated-gate, negative-child, paired-congruence, term-ite-condition, three-way-reverse, under-predicate |
 | `log tseitin and` | positive, ternary | ACCEPT | ACCEPT | 9 | boolean-ite-branch, disjunctive-child, iff-operand, negated-gate, negative-child, paired-congruence, term-ite-condition, under-predicate |
 | `log tseitin and` | positive, wide | ACCEPT | ACCEPT | 2 | mixed-sort-operands, three-way-reverse |
-| `log tseitin or` | negative, ternary | ACCEPT | ACCEPT | 1 | under-predicate |
-| `log tseitin or` | positive, binary | ACCEPT | ACCEPT | 2 | under-predicate |
+| `log tseitin or` | negative, ternary | ACCEPT | ACCEPT | 7 | array-index, boolean-ite-then, conjunct, negated-gate, negative-child, term-ite-selector, under-predicate |
+| `log tseitin or` | negative, unit | ACCEPT | ACCEPT | 1 | all-operands-false-first |
+| `log tseitin or` | negative, wide | ACCEPT | ACCEPT | 2 | constructor-field, iff-operand |
+| `log tseitin or` | positive, binary | ACCEPT | ACCEPT | 18 | array-index, boolean-ite-then, conjunct, constructor-field, iff-operand, negated-gate, negative-child, term-ite-selector, under-predicate |
+| `log tseitin or` | positive, unit | ACCEPT | ACCEPT | 1 | operand-unit-first |
 | `log tseitin not` | negative, binary | ACCEPT | ACCEPT | 10 | array-index, array-store-value, constructor-field, false-predicate-operand, integer-bound, negated-conjunction, negated-disjunction, negated-ite, uf-disequality, under-predicate |
 | `log tseitin not` | negative, unit | ACCEPT | ACCEPT | 1 | operand-unit-first |
 | `log tseitin not` | positive, binary | ACCEPT | ACCEPT | 10 | array-index, array-store-value, constructor-field, false-predicate-operand, integer-bound, negated-conjunction, negated-disjunction, negated-ite, uf-disequality, under-predicate |
@@ -542,7 +550,7 @@ Unit tests that do not meet their `test.json`: none.
 </details>
 
 <details>
-<summary>402 unit tests</summary>
+<summary>430 unit tests</summary>
 
 One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of the rule's steps in the test's input that reach ACCEPT, of those observed. `test.json`: the classes it expects, and whether the test meets them.
 
@@ -603,7 +611,16 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 | `unit-resolution/ternary-clause` | `unit-resolution` | a ternary clause with all three literals false | aimed | 1/1 | - | 1 classes, meets |
 | `and-elim/forall-conjunct` | `and-elim` | a conjunction of a universal and a negated instance of it | aimed | 0/2 | - | meets |
 | `and-elim/int-conjunct` | `and-elim` | a conjunction of two contradictory Int equalities | aimed | 1/1 | - | 1 classes, meets |
+| `not-or-elim/array-equality` | `not-or-elim` | An array equality disjunct is eliminated negatively and conflicts with a store of the current value. | aimed | 1/1 | - | 1 classes, meets |
 | `not-or-elim/bool-disjunct` | `not-or-elim` | a negated disjunction asserted with one disjunct true | aimed | 1/1 | - | 1 classes, meets |
+| `not-or-elim/conjunctive-child` | `not-or-elim` | Selecting a conjunction in a negated disjunction produces a negated compound formula. | aimed | 1/1 | - | 1 classes, meets |
+| `not-or-elim/exists-child` | `not-or-elim` | Selecting a two-variable existential produces a negated existential for NNF. | aimed | 0/1 | - | meets |
+| `not-or-elim/forall-child` | `not-or-elim` | Selecting a universal disjunct produces a negated universal with a Skolem counterexample. | aimed | 0/1 | - | meets |
+| `not-or-elim/last-of-four` | `not-or-elim` | The last child of a four-way negated disjunction supplies the contradictory literal. | aimed | 1/1 | - | 1 classes, meets |
+| `not-or-elim/negated-child` | `not-or-elim` | Selecting an already negated child produces a positive conclusion. | aimed | 1/1 | - | 1 classes, meets |
+| `not-or-elim/nested-or` | `not-or-elim` | An associativity rewrite flattens a nested OR before the proof selects an inner child. | aimed | 1/1 | - | 1 classes, meets |
+| `not-or-elim/real-bound` | `not-or-elim` | Preprocessing rewrites a strict Real comparison to a negated child; elimination gives the nonstrict bound. | aimed | 1/1 | - | 1 classes, meets |
+| `not-or-elim/under-and` | `not-or-elim` | The negated disjunction used as the premise comes from and-elim rather than a direct assertion. | aimed | 1/1 | - | 1 classes, meets |
 | `def-axiom/bool-iff` | `def-axiom` | a Boolean equivalence asserted with one side true and the other false | shared with 2 | 1/1 | - | 1 classes, meets |
 | `def-axiom/bool-ite` | `def-axiom` | a Boolean ite asserted with both branches false | shared with 1 | 1/1 | - | 1 classes, meets |
 | `def-axiom/bool-xor` | `def-axiom` | an exclusive or asserted with both sides true | shared with 1 | 1/1 | - | 1 classes, meets |
@@ -740,8 +757,17 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 | `proof-bind/forall-nested-trigger` | `proof-bind` | Bind a pull-quant body proof and the reflexive two-variable proof when pattern inference retries after pulling a nested universal. | aimed | 0/1 | - | meets |
 | `proof-bind/lambda-body-congruence` | `proof-bind` | Bind a rewrite inside an array-valued lambda used as an uninterpreted function argument. | aimed | 0/1 | - | meets |
 | `proof-bind/negative-exists-disjunction` | `proof-bind` | Bind the negative NNF child proof when dualizing an existential disjunction. | aimed | 0/1 | - | meets |
+| `quant-inst/boolean-binder` | `quant-inst` | The Boolean binding false is substituted into a function under an integer bound. | aimed | 0/1 | - | meets |
+| `quant-inst/drop-false-disjunct` | `quant-inst` | A negative integer binding makes one disjunct false, leaving an equality in the simplified instance. | aimed | 0/1 | - | meets |
+| `quant-inst/existential-array-witness` | `quant-inst` | An array Skolem witness supplies the binding for a universal implication over an array read. | aimed | 0/1 | - | meets |
+| `quant-inst/flatten-instance` | `quant-inst` | An explicit trigger yields a disjunctive instance whose unchanged body is flattened into the lemma. | aimed | 0/1 | - | meets |
 | `quant-inst/forall-instance` | `quant-inst` | A universal predicate contradicted by one ground instance. | shared with 4 | 0/1 | - | meets |
 | `quant-inst/forall-two-variables` | `quant-inst` | A binary universal predicate contradicted by one ground instance. | aimed | 0/1 | - | meets |
+| `quant-inst/multi-pattern` | `quant-inst` | Two ground applications jointly match an explicit multipattern and bind distinct variables. | aimed | 0/1 | - | meets |
+| `quant-inst/negative-existential` | `quant-inst` | Negating an existential gives the universal disequality instantiated at a ground fixed point. | aimed | 0/1 | - | meets |
+| `quant-inst/nested-function-equality` | `quant-inst` | A nested uninterpreted application yields a ground equality with the bound value on its right. | aimed | 0/1 | - | meets |
+| `quant-inst/rewrite-ground-product` | `quant-inst` | Substituting zero into a product makes the arithmetic instance false after rewriting. | aimed | 0/1 | - | meets |
+| `quant-inst/three-mixed-binders` | `quant-inst` | A negative predicate has three ordered bindings of uninterpreted, Real, and Int sorts. | aimed | 0/1 | - | meets |
 | `elim-unused/bool-body` | `elim-unused` | A universal over one variable with a body not mentioning it. | shared with 1 | 0/1 | - | meets |
 | `elim-unused/bool-body-two-variables` | `elim-unused` | A universal over two variables with a body mentioning neither. | aimed | 0/1 | - | meets |
 | `elim-unused/der-drops-all-binders` | `elim-unused` | Destructive equality resolution consumes the only guard and eliminates both binders from the result. | aimed | 0/1 | - | meets |
@@ -796,6 +822,16 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 | `log-tseitin-and/term-ite-condition` | `log tseitin and` | the conjunction gate controls the branch of an integer-valued ite | aimed | 2/2 | 2/2 | 4 classes, meets |
 | `log-tseitin-and/three-way-reverse` | `log tseitin and` | three true operands force the gate using the four-literal reverse clause | aimed | 2/2 | 2/2 | 4 classes, meets |
 | `log-tseitin-and/under-predicate` | `log tseitin and` | the conjunction is an argument of P, so it is a term with its own Tseitin clauses | aimed | 2/2 | 2/2 | 4 classes, meets |
+| `log-tseitin-or/all-operands-false-first` | `log tseitin or` | Three earlier false operands reduce the negative wide OR clause to a unit. | aimed | 1/1 | 1/1 | 2 classes, meets |
+| `log-tseitin-or/array-index` | `log tseitin or` | A binary OR is internalized as a Boolean array index forced true by an integer sum. | aimed | 2/2 | 2/2 | 4 classes, meets |
+| `log-tseitin-or/boolean-ite-then` | `log tseitin or` | A true OR gate supplies the selected then branch of a Boolean ITE. | aimed | 2/2 | 2/2 | 4 classes, meets |
+| `log-tseitin-or/conjunct` | `log tseitin or` | An OR gate supplies a conjunct of a first-class AND gate. | aimed | 2/2 | 2/2 | 4 classes, meets |
+| `log-tseitin-or/constructor-field` | `log tseitin or` | A three-input OR is reified in a Boolean datatype constructor field. | aimed | 2/2 | 2/2 | 4 classes, meets |
+| `log-tseitin-or/iff-operand` | `log tseitin or` | A root equivalence forces a three-input OR true despite all its operands being false. | aimed | 2/2 | 2/2 | 4 classes, meets |
+| `log-tseitin-or/negated-gate` | `log tseitin or` | A negated OR of false Real comparisons is used as a predicate argument. | aimed | 2/2 | 2/2 | 4 classes, meets |
+| `log-tseitin-or/negative-child` | `log tseitin or` | A disequality is the signed operand that forces a binary OR true. | aimed | 2/2 | 2/2 | 4 classes, meets |
+| `log-tseitin-or/operand-unit-first` | `log tseitin or` | An earlier true operand reduces the positive binary OR clause to a unit. | aimed | 1/1 | 1/1 | 2 classes, meets |
+| `log-tseitin-or/term-ite-selector` | `log tseitin or` | An OR of integer bounds selects the Real-valued then branch of a term ITE. | aimed | 2/2 | 2/2 | 4 classes, meets |
 | `log-tseitin-or/under-predicate` | `log tseitin or` | the disjunction is an argument of P, so it is a term with its own Tseitin clauses | aimed | 2/2 | 2/2 | 4 classes, meets |
 | `log-tseitin-not/array-index` | `log tseitin not` | a signed Boolean term must be attached as an array index | aimed | 2/2 | 2/2 | 4 classes, meets |
 | `log-tseitin-not/array-store-value` | `log tseitin not` | a signed Boolean term is attached as the value of an array write | aimed | 2/2 | 2/2 | 4 classes, meets |
@@ -964,6 +1000,7 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 | `mp` | scripts | unsupported (elim-unused-forall): quantified formulas: the Lean checker states quantifier-free formulas only |
 | `unit-resolution` | scripts | unsupported (quantified-instances): quantified formulas: the Lean checker states quantifier-free formulas only |
 | `and-elim` | scripts | unsupported (forall-conjunct): quantified formulas: the Lean checker states quantifier-free formulas only |
+| `not-or-elim` | scripts | unsupported (exists-child): quantified formulas: the Lean checker states quantifier-free formulas only |
 | `commutativity` | scripts | unsupported (swapped-array-extensionality-index): unsupported arithmetic operator: array-ext |
 | `refl` | scripts | unsupported (or-exists): equisatisfiability (~): the Lean checker states equivalences only |
 | `trans` | scripts | rejected (nested-plus-zero): incorrect trans premises or conclusion at node 11 |
@@ -977,7 +1014,7 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 | `mp~` | scripts | unsupported (exists-conjunct): equisatisfiability (~): the Lean checker states equivalences only |
 | `quant-intro` | scripts | unsupported (exists-double-negation): quantified formulas: the Lean checker states quantifier-free formulas only |
 | `proof-bind` | scripts | unsupported (exists-transitive-rewrite): quantified formulas: the Lean checker states quantifier-free formulas only |
-| `quant-inst` | scripts | unsupported (forall-instance): quantified formulas: the Lean checker states quantifier-free formulas only |
+| `quant-inst` | scripts | unsupported (boolean-binder): quantified formulas: the Lean checker states quantifier-free formulas only |
 | `elim-unused` | scripts | unsupported (bool-body): quantified formulas: the Lean checker states quantifier-free formulas only |
 | `der` | scripts | unsupported (cyclic-definitions): quantified formulas: the Lean checker states quantifier-free formulas only |
 | `log tseitin ite-term` | scripts | unsupported (bitvector-extract): unsupported sort: BitVec(2) |
@@ -1051,5 +1088,6 @@ Rules Z3 used that no row lists: `th-lemma arith lp-integer-lattice` (2), `th-le
 | 215 | 2027-01-01 | `9add0d8d9` | 27 | 12 | 2 | 16 | 21 | 20 | 0 | Verify ternary Tseitin equivalence over Boolean-valued predicates |
 | 216 | 2027-01-01 | `7246cdf6a` | 26 | 13 | 2 | 16 | 21 | 18 | 0 | Expand ITE and NOT Tseitin suites and record unit-reduction gaps |
 | 218 | 2027-01-01 | `d9683c5b1` | 26 | 13 | 2 | 16 | 21 | 19 | 0 | Verify unit-reduced Tseitin clauses from checked hints and prior units |
+| 219 | 2027-01-01 | `72353d8e4` | 25 | 14 | 2 | 16 | 21 | 19 | 0 | Expand OR Tseitin, negated-OR elimination, and quantifier-instantiation fixture suites; no checker changes |
 
 <!-- lean-rules:end -->

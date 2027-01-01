@@ -1,0 +1,5 @@
+{
+ "rule": "quant-inst",
+ "description": "Substituting zero into a product makes the arithmetic instance false after rewriting.",
+ "expect": {}
+}

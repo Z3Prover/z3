@@ -1,0 +1,9 @@
+{
+ "rule": "not-or-elim",
+ "description": "Selecting a conjunction in a negated disjunction produces a negated compound formula.",
+ "expect": {
+  "scripts": {
+   "and": "ACCEPT"
+  }
+ }
+}

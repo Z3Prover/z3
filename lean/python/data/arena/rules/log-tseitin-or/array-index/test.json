@@ -1,0 +1,14 @@
+{
+ "rule": "log tseitin or",
+ "description": "A binary OR is internalized as a Boolean array index forced true by an integer sum.",
+ "expect": {
+  "scripts": {
+   "negative, ternary": "ACCEPT",
+   "positive, binary": "ACCEPT"
+  },
+  "verified": {
+   "negative, ternary": "ACCEPT",
+   "positive, binary": "ACCEPT"
+  }
+ }
+}

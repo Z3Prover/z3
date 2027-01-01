@@ -1,0 +1,5 @@
+{
+ "rule": "quant-inst",
+ "description": "An explicit trigger yields a disjunctive instance whose unchanged body is flattened into the lemma.",
+ "expect": {}
+}
