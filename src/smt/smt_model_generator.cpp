@@ -470,8 +470,8 @@ namespace smt {
                     }
                     val = proc->mk_value(*this, dependency_values);
                 }
-                register_value(val);
                 m_asts.push_back(val);
+                register_value(val);
                 m_root2value.insert(n, val);
             }
         }        
