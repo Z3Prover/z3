@@ -507,6 +507,52 @@ level. Retained as an exact work reduction.
 
 ![Round 8 paired wall times on the fixed cohort](arena_solve_eqs_r8.png)
 
+## Round 9: Reuse the BV plugin's visited set
+
+A per-plugin profile of the round 8 binary (20 workers, `-T:4`, all 1,000
+cohort files) measured the following inside `candidates()`:
+
+| Stage | Seconds |
+| --- | ---: |
+| `count_uses` | 39.3 |
+| BV plugin `get_candidates` | 21.1 |
+| occurs/leaf checks | 4.6 |
+| Basic plugin | 2.5 |
+| Other theory plugins | 2.4 |
+
+The BV plugin spent 21.1 s producing only 408,290 candidates (the basic plugin
+produced 9.76 M in 2.5 s). On Bouvier `vlsat3_g50` it took 0.26 s and produced
+no BV candidates at all. For each side of each equation,
+`bv_solve_eqs::get_candidates` built a fresh dense `node_set`, whose bit
+vector is sized by the highest node index. Each equation therefore cleared
+memory proportional to the whole arena, whatever the size of its walk. The
+`sparse_node_set` comment in `arena_node_set.h` describes this hazard.
+
+Round 9 keeps one scratch set in the plugin and clears it by erasing only the
+nodes each walk marked. A scope guard also clears it when the walk is
+cancelled. The traversal and candidates are unchanged. In a rerun of the
+probe, BV plugin time fell from 21.1 s to 7.6 s with the same 408,290
+candidates. The arith and finite-field plugins use the same pattern but
+return immediately for bit-vector equations, so they are out of scope here.
+
+The candidate `arena_solve_eqs_plugin.cpp` blob is
+`e9a8d600dfcdbe61170b8e352fc97706d4e7ae88` and candidate binary SHA-256 is
+`fd824a218f22e8a7b16475c1fe37b0adb6268dc34839212f21f03a3b387e18cd`.
+The incremental build took 12.6 s, and the five arena suites passed in 6.7 s.
+
+| Metric | Round 8 | Round 9 |
+| --- | ---: | ---: |
+| Solved | 855 | 851 |
+| Capped seconds | 2,968.93 | 2,980.59 |
+
+The 10-worker paired run took 601.13 s wall. Round 9 gained 19 solves and
+lost 23, with no SAT/UNSAT disagreements and a common-solved time ratio of
+0.9965. Every recorded counter matched on all 832 common solves. The saved
+13.5 s of cohort CPU is below the paired run's solve-count noise. Retained as
+an exact work reduction.
+
+![Round 9 paired wall times on the fixed cohort](arena_solve_eqs_r9.png)
+
 [1569]: https://github.com/Z3Prover/coz3/blob/main/run-1569-arena-qfbv-simplify-6c9e7201-stats.md
 [1578]: https://github.com/Z3Prover/coz3/blob/main/run-1578-arena-qfbv-arena-simplify-a09f1133-stats.md
 [1583]: https://github.com/Z3Prover/coz3/blob/main/run-1583-arena-qfbv-arena-simplify-solve-eqs-stats.md

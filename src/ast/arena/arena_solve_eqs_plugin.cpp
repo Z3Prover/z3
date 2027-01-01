@@ -266,6 +266,15 @@ namespace {
 
 class bv_solve_eqs : public solve_eqs_plugin {
     bool m_linear;
+    // Reused across equations: a fresh node_set sizes its bit vector by the highest node
+    // index, so each equation would clear memory proportional to the arena.
+    node_set m_seen;
+    vector<node_id> m_marked;
+    void mark(node_id n) { m_seen.insert(n); m_marked.push_back(n); }
+    void unmark() {
+        for (auto n : m_marked) m_seen.erase(n);
+        m_marked.reset();
+    }
     bool invertible(rewrite_builder& b, node_id n, unsigned i) {
         if (b.is_bv(n, OP_BADD) || b.is_bv(n, OP_BSUB) || b.is_bv(n, OP_BNEG) ||
             b.is_bv(n, OP_BNOT) || b.is_bv(n, OP_BXOR)) return true;
@@ -287,12 +296,13 @@ public:
         struct frame { node_id n; unsigned next = 0; };
         vector<frame> todo;
         unsigned_vector path;
+        struct cleanup { bv_solve_eqs& p; ~cleanup() { p.unmark(); } } clear{*this};
         for (unsigned side = 0; side < 2; ++side) {
-            node_set seen;
+            unmark();
             path.reset();
             path.push_back(side);
             todo.push_back({b.a.arg(n, side)});
-            seen.insert(todo.back().n);
+            mark(todo.back().n);
             while (!todo.empty()) {
                 if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
                 auto& f = todo.back();
@@ -311,8 +321,8 @@ public:
                     unsigned i = f.next++;
                     if (!invertible(b, f.n, i)) continue;
                     auto child = b.a.arg(f.n, i);
-                    if (seen.contains(child)) continue;
-                    seen.insert(child);
+                    if (m_seen.contains(child)) continue;
+                    mark(child);
                     path.push_back(i);
                     todo.push_back({child});
                 }
