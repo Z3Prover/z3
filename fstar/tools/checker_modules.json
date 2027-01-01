@@ -532,9 +532,6 @@
     "theories/finite_field/Z3.FiniteField.Tags.fst",
     "theories/quantifier/Z3.Quantifier.NativeRewriteDispatch.fsti",
     "theories/quantifier/Z3.Quantifier.NativeRewriteDispatch.fst",
-    "glue/native/Z3.Native.Api.fsti",
-    "glue/native/Z3.Native.Proof.fsti",
-    "glue/native/Z3.Native.Proof.fst",
     "theories/arith/integer/Z3.Arith.Integer.ModPow.fsti",
     "theories/arith/integer/Z3.Arith.Integer.ModPow.fst",
     "theories/arith/integer/Z3.Arith.Integer.ModOrder.fsti",
@@ -654,7 +651,10 @@
     "theories/quantifier/Z3.Quantifier.SkolemOnce.fsti",
     "theories/quantifier/Z3.Quantifier.SkolemOnce.fst",
     "glue/checker/Z3.Checker.SkolemFirst.fsti",
-    "glue/checker/Z3.Checker.SkolemFirst.fst"
+    "glue/checker/Z3.Checker.SkolemFirst.fst",
+    "glue/native/Z3.Native.Api.fsti",
+    "glue/native/Z3.Native.Proof.fsti",
+    "glue/native/Z3.Native.Proof.fst"
   ],
   "cherry_modules": [
     "util/Z3.Util.IdTable-c.cherry.fst"
