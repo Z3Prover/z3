@@ -153,7 +153,7 @@
     "key": "rewrite",
     "kind": "Z3_OP_PR_REWRITE",
     "hint": null,
-    "description": "one rewriter step; ArenaCertified.md breaks it down by rewrite (1,145 rows)"
+    "description": "one rewriter step, by any of the rewriter's 1,145 rewrites"
    },
    {
     "key": "rewrite*",

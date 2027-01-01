@@ -5,7 +5,7 @@ z3check built from lean/Z3Checker, whose theorem check_sound is about the certif
 Before these tests the graph had no node for an integer quotient or remainder: z3cert.py
 stopped on the first one with "unsupported operator: /" (div) or "unsupported operator: %"
 (mod), so every input that mentions (div x 2) or (mod x 2) was refused before any step was
-checked. The Lean Arena showed it as three classes of the verified route (test_proof_to_lean_arena, data/arena/rules): `log arith
+checked. The Lean Proof Checker showed it as three classes of the verified route (test_proof_to_lean_proof_checker, data/proof_checker/rules): `log arith
 / Int, unit` (the rule has no other class), `log euf / equalities` and `log farkas / Int, wide`.
 
 Z3 keeps a quotient or remainder by a numeral as a term of its own and logs what defines it, for
@@ -57,7 +57,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import lean_arena
+import lean_proof_checker
 from test_proof_to_lean_checker_applications import clause_log, variables, verified
 from test_proof_to_lean_checker_cut import reference, z3check
 
@@ -136,7 +136,7 @@ SAME_FORM_OTHER_DIVISOR = {
 }
 
 # A divisor that is 0 or not a numeral is outside the fragment. The normalizer says `unsupported`,
-# the word by which the Lean Arena tells UNSUPPORTED from a rejection (lean_arena._check_verified).
+# the word by which the Lean Proof Checker tells UNSUPPORTED from a rejection (lean_proof_checker._check_verified).
 OTHER_DIVISORS = {
     "a remainder by a variable": ["(= y 2)", "(> (mod x y) 5)"],
     "a quotient by a variable": ["(= y 2)", "(> (* 2 (div x y)) x)"],
@@ -332,9 +332,9 @@ def rewritten(certificate, pattern, replacement):
 class CheckerDivModTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        lean_arena.build_z3check()
-        if str(lean_arena.CHECKER_DIR) not in sys.path:
-            sys.path.insert(0, str(lean_arena.CHECKER_DIR))
+        lean_proof_checker.build_z3check()
+        if str(lean_proof_checker.CHECKER_DIR) not in sys.path:
+            sys.path.insert(0, str(lean_proof_checker.CHECKER_DIR))
 
     def certified(self, assertions):
         """The certificate of an input whose clause log mentions a quotient or a remainder and
@@ -463,7 +463,7 @@ class CheckerDivModTests(unittest.TestCase):
         """The soundness proof builds with the two node kinds, their values are Euclidean
         quotient and remainder, and the theorems keep their three axioms."""
         import lean_test_support
-        lean_arena.build_z3check("Z3Checker.Proof")
+        lean_proof_checker.build_z3check("Z3Checker.Proof")
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "DivMod.lean"
             path.write_text(SEMANTICS, encoding="utf-8")

@@ -1,5 +1,5 @@
-// The panel that a dot of the rule graphic in lean-arena.html opens: whether its unit test got
-// through a checker and, if not, the first step that stopped it. lean_arena_page.py inlines this
+// The panel that a dot of the rule graphic in lean-proof-checker.html opens: whether its unit test got
+// through a checker and, if not, the first step that stopped it. lean_proof_checker_page.py inlines this
 // file with the data (test_details).
 (() => {
   const cases = JSON.parse(document.getElementById('case-data').textContent);

@@ -4,13 +4,13 @@ import unittest
 
 import z3
 
-import lean_arena
+import lean_proof_checker
 
 
 class UnitTseitinTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        lean_arena.build_z3check()
+        lean_proof_checker.build_z3check()
 
     def test_ite_unit_requires_the_logged_guard(self):
         cases = (
@@ -19,14 +19,14 @@ class UnitTseitinTests(unittest.TestCase):
         )
         for rule, name, kind in cases:
             with self.subTest(rule=rule):
-                path = lean_arena.TEST_DIR / lean_arena.slug(rule) / name / lean_arena.INPUT
+                path = lean_proof_checker.TEST_DIR / lean_proof_checker.slug(rule) / name / lean_proof_checker.INPUT
                 source = path.read_text(encoding="utf-8")
-                entries, definitions, rows, _ = lean_arena._log_steps(source)
+                entries, definitions, rows, _ = lean_proof_checker._log_steps(source)
                 indices = [i for shape, i in rows[rule] if shape == kind]
                 self.assertEqual(len(indices), 1)
                 index = indices[0]
                 lemma = entries[index]
-                negated = lean_arena._negate(lemma[1])
+                negated = lean_proof_checker._negate(lemma[1])
                 self.assertIn(["assume", "c"], entries[:index])
 
                 for keep_guard in (False, True):
@@ -35,15 +35,15 @@ class UnitTseitinTests(unittest.TestCase):
                                   if keep_guard or entry != ["assume", "c"]]
                         units = [literal for tag, *args in prefix if tag == "assume" for literal in args]
                         assertions = [
-                            "(assert %s)" % lean_arena._sexpr_text(lean_arena._expand(unit, definitions))
+                            "(assert %s)" % lean_proof_checker._sexpr_text(lean_proof_checker._expand(unit, definitions))
                             for unit in units + [negated]
                         ]
-                        cutout = "\n".join([lean_arena._declarations_of(source), *assertions, "(check-sat)"])
-                        log = "\n".join(map(lean_arena._sexpr_text, [
+                        cutout = "\n".join([lean_proof_checker._declarations_of(source), *assertions, "(check-sat)"])
+                        log = "\n".join(map(lean_proof_checker._sexpr_text, [
                             *prefix, lemma, ["assume", negated], ["declare-fun", "rup", [], "Proof"],
                             ["infer", "rup"],
                         ]))
-                        result = lean_arena.check(("log-verified", cutout, log, not keep_guard))
+                        result = lean_proof_checker.check(("log-verified", cutout, log, not keep_guard))
                         if keep_guard:
                             self.assertEqual((result["by"], result["outcome"]), ("z3check", "ACCEPTED"), result)
                         else:

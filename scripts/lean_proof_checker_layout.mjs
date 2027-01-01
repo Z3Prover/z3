@@ -1,10 +1,10 @@
-// Lay out the graphs of lean/arena/benchmarks.json (written by lean/python/lean_arena_benchmarks.py)
+// Lay out the graphs of lean/proof_checker/benchmarks.json (written by lean/python/lean_proof_checker_benchmarks.py)
 // with msagljs and store the node centers and edge paths in the file, so that rendering
-// lean-arena.html needs Python only. In an empty directory:
+// lean-proof-checker.html needs Python only. In an empty directory:
 //
 //   npm install --ignore-scripts @msagl/core@1.1.28 esbuild
-//   NODE_PATH=node_modules npx esbuild Z3/scripts/lean_arena_layout.mjs --bundle --platform=node --outfile=layout.cjs
-//   node layout.cjs Z3/lean/arena/benchmarks.json
+//   NODE_PATH=node_modules npx esbuild Z3/scripts/lean_proof_checker_layout.mjs --bundle --platform=node --outfile=layout.cjs
+//   node layout.cjs Z3/lean/proof_checker/benchmarks.json
 //
 // The layout is multidimensional scaling: the larger the share of a family's verified proofs that
 // use a rule, the shorter their edge. The edges are splines routed around the other nodes.
@@ -15,7 +15,7 @@ import fs from 'fs'
 const file = process.argv[2]
 const data = JSON.parse(fs.readFileSync(file, 'utf8'))
 const FAMILY = [86, 46]
-const label = (rule) => (data.labels[rule] || [rule.replace(/^log /, '')])[0] // as in lean_arena_graph.js
+const label = (rule) => (data.labels[rule] || [rule.replace(/^log /, '')])[0] // as in lean_proof_checker_graph.js
 const ruleSize = (rule) => [label(rule).length * 7.8 + 16, 24]
 
 function layout(families) {

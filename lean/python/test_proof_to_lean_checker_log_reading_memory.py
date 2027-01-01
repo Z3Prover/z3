@@ -3,7 +3,7 @@
 import tracemalloc
 import unittest
 
-import lean_arena
+import lean_proof_checker
 from test_proof_to_lean_checker_farkas_cost import checker_modules, z3check
 from test_proof_to_lean_checker_rup_cost import chain_with_dependencies
 
@@ -38,7 +38,7 @@ def first_step_peak(z3cert, text):
 class LogReadingMemoryTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        lean_arena.build_z3check()
+        lean_proof_checker.build_z3check()
 
     def test_long_log_does_not_materialize_its_tail_before_replay(self):
         z3cert, _ = checker_modules()

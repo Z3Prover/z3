@@ -1,5 +1,5 @@
-// The graphs of whole benchmarks in lean-arena.html; lean_arena_page.py inlines this file. The data
-// is lean/arena/benchmarks.json, with the test directory of each rule that has unit tests.
+// The graphs of whole benchmarks in lean-proof-checker.html; lean_proof_checker_page.py inlines this file. The data
+// is lean/proof_checker/benchmarks.json, with the test directory of each rule that has unit tests.
 const graphData = JSON.parse(document.getElementById('graph-data').textContent);
 const text = (t) => String(t).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 const shortName = (rule) => (graphData.labels[rule] || [rule.replace(/^log /, '')])[0];  // the heading names the format

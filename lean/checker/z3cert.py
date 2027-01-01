@@ -601,7 +601,7 @@ def division_node(graph, kind, args):
     """Integer div or mod by an integer numeral that is not 0: the node `div A K`, or `mod A K D`
     with D the node `div A K`. The checker gives the two the values of Euclidean division, so
     nothing else is a node: SMT-LIB leaves a division by 0 open. The refusals say `unsupported`,
-    as those of an operator or a sort do: the Lean Arena tells by that word an input outside the
+    as those of an operator or a sort do: the Lean Proof Checker tells by that word an input outside the
     fragment from one the route fails on."""
     if len(args) != 2:
         raise ValueError("unsupported %s of %d arguments" % (kind, len(args)))

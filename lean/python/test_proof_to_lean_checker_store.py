@@ -3,7 +3,7 @@
 The verified route is lean/checker/z3cert.py (the normalizer, not trusted), then the executable
 z3check built from lean/Z3Checker. Since array variables and `select` are read
 (test_proof_to_lean_checker_arrays), the normalizer stops at the first `store` with "unsupported
-operator: Store", so nothing is checked. In the Lean Arena that is UNSUPPORTED for
+operator: Store", so nothing is checked. In the Lean Proof Checker that is UNSUPPORTED for
 `log array / Int, unit` (log-array/select-of-stored-array), a class the scripts route accepts.
 
 What Z3 logs for a read of a stored array is a lemma with the hint `array`, an instance of one of
@@ -89,7 +89,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-import lean_arena
+import lean_proof_checker
 import proof_certificate
 import proof_clause_log
 from test_proof_to_lean_checker_applications import clause_log, verified
@@ -498,9 +498,9 @@ example : ∃ (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (φ : Na
 class CheckerStoreTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        lean_arena.build_z3check()
-        if str(lean_arena.CHECKER_DIR) not in sys.path:
-            sys.path.insert(0, str(lean_arena.CHECKER_DIR))
+        lean_proof_checker.build_z3check()
+        if str(lean_proof_checker.CHECKER_DIR) not in sys.path:
+            sys.path.insert(0, str(lean_proof_checker.CHECKER_DIR))
 
     def certified(self, source, log):
         """The certificate of an input that the verified route accepts."""
@@ -706,7 +706,7 @@ class CheckerStoreTests(unittest.TestCase):
 
     def test_soundness_theorem_states_read_over_write(self):
         import lean_test_support
-        lean_arena.build_z3check("Z3Checker.Proof")
+        lean_proof_checker.build_z3check("Z3Checker.Proof")
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "Semantics.lean"
             path.write_text(SEMANTICS, encoding="utf-8")

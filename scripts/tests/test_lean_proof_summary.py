@@ -15,8 +15,8 @@ import unittest
 _ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(_ROOT / "scripts"))
 import lean_proof_summary  # noqa: E402
-from lean_arena_history import changes  # noqa: E402
-from lean_arena_page import gaps, page, rule_graphic, ONE_ROUTE, REJECTED, UNTESTED  # noqa: E402
+from lean_proof_checker_history import changes  # noqa: E402
+from lean_proof_checker_page import gaps, page, rule_graphic, ONE_ROUTE, REJECTED, UNTESTED  # noqa: E402
 
 _UNITTEST_LOG = """\
 test_a (test_proof_to_lean_uf.TestUF.test_a) ... ok
@@ -52,7 +52,7 @@ class TestLeanProofSummary(unittest.TestCase):
         path.write_text("".join(json.dumps(r) + "\n" for r in records))
         return path
 
-    def summarize(self, checks, gate=(), probe=None, arena=None):
+    def summarize(self, checks, gate=(), probe=None, proof_checker=None):
         tsv = self.root / "checks.tsv"
         tsv.write_text("".join("\t".join(str(field) for field in check) + "\n" for check in checks))
         command = [sys.executable, str(_ROOT / "scripts" / "lean_proof_summary.py"), "--checks", str(tsv),
@@ -61,8 +61,8 @@ class TestLeanProofSummary(unittest.TestCase):
         if probe is not None:
             command += ["--probe", str(self.write_jsonl("probe.jsonl", probe)), "--probe-timeout", "10",
                         "--probe-lean-timeout", "120", "--corpus", "z3test sample=%s" % self.corpus]
-        if arena is not None:
-            command += ["--arena", str(self.write_jsonl("arena.jsonl", arena))]
+        if proof_checker is not None:
+            command += ["--proof-checker", str(self.write_jsonl("proof_checker.jsonl", proof_checker))]
         return subprocess.run(command, capture_output=True, text=True, check=True).stdout
 
     def test_unittest_log_is_counted_by_module_with_skip_reasons(self):
@@ -135,8 +135,8 @@ class TestLeanProofSummary(unittest.TestCase):
         self.assertIn("- `boolean_rewrite.smt2` (legacy proof object): Lean rejected step N", text)
         self.assertNotIn("Boundary probe", text)
 
-    def test_arena_leads_with_rule_coverage_separate_from_case_failures(self):
-        arena = [
+    def test_proof_checker_leads_with_rule_coverage_separate_from_case_failures(self):
+        proof_checker = [
             dict(key="rewrite", slug="rewrite", group="Legacy proof object", status="PARTIAL", verified="N/A",
                  tests=[dict(name="known-gap", problems=[]),
                         dict(name="regression", problems=["regression: expected ACCEPT, got FAIL"])]),
@@ -145,8 +145,8 @@ class TestLeanProofSummary(unittest.TestCase):
             dict(key="log rup", slug="log-rup", group="Clause log (sat.smt)", status="NO CASE", verified="NO CASE",
                  tests=[]),
         ]
-        text = self.summarize([("Lean Arena inference rule tests", "arena", "gate", 1, 21, ""),
-                               ("Lean reconstruction tests", "unittest", "gate", 0, 5, self.log)], arena=arena)
+        text = self.summarize([("Lean Proof Checker inference rule tests", "proof_checker", "gate", 1, 21, ""),
+                               ("Lean reconstruction tests", "unittest", "gate", 0, 5, self.log)], proof_checker=proof_checker)
         self.assertIn("## Lean proof checks: **FAILED**", text)
         self.assertLess(text.index("coverage by inference rule"), text.index("### Lean reconstruction tests"))
         self.assertIn("**3 cases** target **2 of 3 inference rules**", text)
@@ -155,8 +155,8 @@ class TestLeanProofSummary(unittest.TestCase):
         self.assertIn("| `rup` | Clause log (sat.smt) | 0/0 | NO CASE | NO CASE |", text)
         self.assertIn("| `rewrite/regression` | regression: expected ACCEPT, got FAIL |", text)
 
-    def test_arena_setup_failure_does_not_report_unmeasured_coverage(self):
-        text = self.summarize([("Lean Arena inference rule tests", "arena", "gate", 1, 1, "")])
+    def test_proof_checker_setup_failure_does_not_report_unmeasured_coverage(self):
+        text = self.summarize([("Lean Proof Checker inference rule tests", "proof_checker", "gate", 1, 1, "")])
         self.assertIn("No per-rule results found (test exit 1)", text)
         self.assertNotIn("| Inference rule |", text)
 
@@ -172,7 +172,7 @@ class TestLeanProofSummary(unittest.TestCase):
         self.assertIn("Each of the other 1 has", html)
         self.assertIn("<code>rewrite &lt;x&gt;</code>", html)
         self.assertIn("Measured 2026-12-17 02:00 UTC", html)
-        self.assertIn('"https://github.com/Z3Prover/z3/blob/abc123/lean/arena/results.json"', html)
+        self.assertIn('"https://github.com/Z3Prover/z3/blob/abc123/lean/proof_checker/results.json"', html)
         self.assertLess(html.index('<figure class="coverage"'), html.index("<h1>"))
         self.assertLess(html.index("</figure>"), html.index("Each disk is one inference rule"))
         self.assertLess(html.index("</figure>"), html.index("<table>"))
@@ -187,7 +187,7 @@ class TestLeanProofSummary(unittest.TestCase):
         self.assertIn("unit tests of 1 of the 3 inference rules", html)
         for group in ("Legacy", "Clause log (sat.smt)", "Theory lemmas"):  # the page has no topics
             self.assertNotIn(group, html)
-        rule = "https://github.com/Z3Prover/z3/tree/abc123/lean/python/data/arena/rules/rewrite-x"
+        rule = "https://github.com/Z3Prover/z3/tree/abc123/lean/python/data/proof_checker/rules/rewrite-x"
         case = "Case 1 (case-name), Lean scripts: FAIL; expectations not met"
         self.assertIn(f'<a href="{rule}/case-name" aria-label="{case}"><g data-case="rewrite-x/case-name" data-route="scripts" data-status="FAIL"><title>{case}</title>', figure)
         self.assertIn(f'<a href="{rule}" aria-label="Tests of rewrite &lt;x&gt;"><path', figure)
@@ -289,7 +289,7 @@ class TestLeanProofSummary(unittest.TestCase):
         data = html.split('id="graph-data">', 1)[1].split("</script>", 1)[0]
         self.assertEqual(json.loads(data)["formats"], benchmarks["formats"])
         self.assertEqual(json.loads(data)["labels"], benchmarks["labels"])
-        self.assertTrue(json.loads(data)["tests"]["log rup"].endswith("/abc123/lean/python/data/arena/rules/log-rup"))
+        self.assertTrue(json.loads(data)["tests"]["log rup"].endswith("/abc123/lean/python/data/proof_checker/rules/log-rup"))
         self.assertNotIn("graph-data", page(results, "abc123"))
 
     def test_public_page_groups_the_gaps_by_their_reason(self):
@@ -317,14 +317,14 @@ class TestLeanProofSummary(unittest.TestCase):
         self.assertLess(html.index("What Lean cannot check yet"), html.index("Results by rule"))
 
     def test_public_page_is_rendered_from_the_recorded_results(self):
-        results = _ROOT / "lean/arena/results.json"
-        run = subprocess.run([sys.executable, str(_ROOT / "scripts/lean_arena_page.py"), str(results), "--revision", "abc123"],
+        results = _ROOT / "lean/proof_checker/results.json"
+        run = subprocess.run([sys.executable, str(_ROOT / "scripts/lean_proof_checker_page.py"), str(results), "--revision", "abc123"],
                              capture_output=True, text=True, check=True)
         for rule in json.loads(results.read_text(encoding="utf-8"))["rows"]:
             for test in rule["tests"]:
                 self.assertIn(f"/{rule['slug']}/{test['name']}\"", run.stdout)
 
-    def test_no_click_target_of_an_arena_dot_covers_another_dot(self):
+    def test_no_click_target_of_a_proof_checker_dot_covers_another_dot(self):
         observed = {route: {"c": "ACCEPT"} for route in ("scripts", "verified")}
         for count in (1, 7, 18, 30):
             rule = {"key": "rewrite", "slug": "rewrite", "group": "Rewriting", "status": "ACCEPT", "verified": "ACCEPT",

@@ -3,7 +3,7 @@
 The verified route is lean/checker/z3cert.py (the normalizer, not trusted), then the executable
 z3check built from lean/Z3Checker. z3cert.py knows Bool, Int, Real and uninterpreted sorts; at the
 first constant of an array sort it stops with "unsupported sort: Array(Int, Int)", so nothing is
-checked. In the Lean Arena that is UNSUPPORTED for `log euf cc / equalities`
+checked. In the Lean Proof Checker that is UNSUPPORTED for `log euf cc / equalities`
 (log-euf-cc/select-index: i = j gives (select A i) = (select A j)), a class the scripts route
 accepts.
 
@@ -66,7 +66,7 @@ import unittest
 
 import z3
 
-import lean_arena
+import lean_proof_checker
 from test_proof_to_lean_checker_applications import clause_log, verified
 from test_proof_to_lean_checker_bool_arguments import asserted_applications, negated
 from test_proof_to_lean_checker_congruence import node_lines, other_function, with_node
@@ -443,9 +443,9 @@ UNREAD = [
 class CheckerArrayTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        lean_arena.build_z3check()
-        if str(lean_arena.CHECKER_DIR) not in sys.path:
-            sys.path.insert(0, str(lean_arena.CHECKER_DIR))
+        lean_proof_checker.build_z3check()
+        if str(lean_proof_checker.CHECKER_DIR) not in sys.path:
+            sys.path.insert(0, str(lean_proof_checker.CHECKER_DIR))
 
     def certified(self, source, log):
         """The certificate of an input that the verified route accepts, with the input's graph."""

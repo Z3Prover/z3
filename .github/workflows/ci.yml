@@ -380,14 +380,14 @@ jobs:
         env:
           PYTHONPATH: ${{ github.workspace }}/build/python
           Z3_EXE: ${{ github.workspace }}/build/z3
-          Z3_LEAN_ARENA_JOBS: '1'
+          Z3_LEAN_PROOF_CHECKER_JOBS: '1'
           Z3_LEAN_SLOW_TESTS: '1'
         run: |
           python -m unittest -v \
-            test_proof_to_lean_arena.TestLeanArena.test_log_tseitin_ite__units_first \
-            test_proof_to_lean_arena.TestLeanArena.test_log_tseitin_ite_term__guard_unit_first \
+            test_proof_to_lean_proof_checker.TestLeanProofChecker.test_log_tseitin_ite__units_first \
+            test_proof_to_lean_proof_checker.TestLeanProofChecker.test_log_tseitin_ite_term__guard_unit_first \
             test_proof_to_lean_checker_unit_tseitin.UnitTseitinTests.test_ite_unit_requires_the_logged_guard \
-            test_proof_to_lean_arena.TseitinCutOutTests
+            test_proof_to_lean_proof_checker.TseitinCutOutTests
 
       - name: Run proof canaries
         if: matrix.name == 'releaseClang'

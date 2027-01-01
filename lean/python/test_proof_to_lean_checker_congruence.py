@@ -14,8 +14,8 @@ Z3's clause log justifies such a lemma with the hint euf and one `cc` term per c
 
 and the normalizer writes it as an `x` step, "euf lemma not justified": the input is rejected.
 On the SMT-LIB sample that is where six QF_UFLIA files stop (EufLaArithmetic medium12, hard5,
-hard16, hard17 among them); the Lean Arena shows it as `log euf cc / with applications` FAIL on
-the verified route (test_proof_to_lean_arena, data/arena/rules/log-euf-cc).
+hard16, hard17 among them); the Lean Proof Checker shows it as `log euf cc / with applications` FAIL on
+the verified route (test_proof_to_lean_proof_checker, data/proof_checker/rules/log-euf-cc).
 
 What the tests assert, on whole inputs:
 - the normalizer justifies every step without an obligation and z3check derives the empty clause
@@ -42,7 +42,7 @@ import sys
 import unittest
 from pathlib import Path
 
-import lean_arena
+import lean_proof_checker
 import proof_certificate
 import proof_clause_log
 from test_proof_to_lean_checker_applications import clause_log, variables, verified
@@ -220,9 +220,9 @@ CHANGED = [
 class CheckerCongruenceTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        lean_arena.build_z3check()
-        if str(lean_arena.CHECKER_DIR) not in sys.path:
-            sys.path.insert(0, str(lean_arena.CHECKER_DIR))
+        lean_proof_checker.build_z3check()
+        if str(lean_proof_checker.CHECKER_DIR) not in sys.path:
+            sys.path.insert(0, str(lean_proof_checker.CHECKER_DIR))
 
     def certified(self, source, trim=False):
         """The certificate of an input whose clause log has a congruence and which the verified
@@ -373,9 +373,9 @@ class CheckerCongruenceStepTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        lean_arena.build_z3check()
-        if str(lean_arena.CHECKER_DIR) not in sys.path:
-            sys.path.insert(0, str(lean_arena.CHECKER_DIR))
+        lean_proof_checker.build_z3check()
+        if str(lean_proof_checker.CHECKER_DIR) not in sys.path:
+            sys.path.insert(0, str(lean_proof_checker.CHECKER_DIR))
 
     def test_step_on_hand_written_certificates(self):
         import refcheck

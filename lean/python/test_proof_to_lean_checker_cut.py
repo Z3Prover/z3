@@ -27,7 +27,7 @@ What the tests assert:
   refcheck.py. A changed certificate keeps its steps, so it is what a checker that rounded a real
   atom, or rounded too far, would accept.
 
-The Lean Arena's unit tests of the rule are data/arena/rules/log-cut/ (test_proof_to_lean_arena).
+The Lean Proof Checker's unit tests of the rule are data/proof_checker/rules/log-cut/ (test_proof_to_lean_proof_checker).
 """
 
 import re
@@ -37,7 +37,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import lean_arena
+import lean_proof_checker
 import proof_certificate
 import proof_clause_log
 from test_proof_to_lean_checker_applications import clause_log, verified
@@ -116,7 +116,7 @@ def z3check(certificate):
     with tempfile.TemporaryDirectory() as directory:
         path = Path(directory) / "changed.cert"
         path.write_text(certificate, encoding="utf-8")
-        result = subprocess.run([str(lean_arena.Z3CHECK), str(path)], capture_output=True, text=True, timeout=120)
+        result = subprocess.run([str(lean_proof_checker.Z3CHECK), str(path)], capture_output=True, text=True, timeout=120)
     lines = result.stdout.strip().splitlines()
     summary = lines[0] if lines else result.stderr.strip()[:300]
     return result.returncode == 0 and summary.startswith("empty clause derived") \
@@ -145,9 +145,9 @@ def changed(certificate, change):
 class CheckerIntegerDivisorTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        lean_arena.build_z3check()
-        if str(lean_arena.CHECKER_DIR) not in sys.path:
-            sys.path.insert(0, str(lean_arena.CHECKER_DIR))
+        lean_proof_checker.build_z3check()
+        if str(lean_proof_checker.CHECKER_DIR) not in sys.path:
+            sys.path.insert(0, str(lean_proof_checker.CHECKER_DIR))
 
     def certified(self, source, with_cut, trim=False):
         """The certificate of an input the verified route accepts (on the trimmed clause log if trim)."""
@@ -253,9 +253,9 @@ class CheckerIntegerDivisorVariantTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        lean_arena.build_z3check()
-        if str(lean_arena.CHECKER_DIR) not in sys.path:
-            sys.path.insert(0, str(lean_arena.CHECKER_DIR))
+        lean_proof_checker.build_z3check()
+        if str(lean_proof_checker.CHECKER_DIR) not in sys.path:
+            sys.path.insert(0, str(lean_proof_checker.CHECKER_DIR))
 
     def certified(self, assertions):
         log = clause_log(MORE_DECLARATIONS + assertions + "\n(check-sat)\n")

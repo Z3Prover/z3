@@ -1,22 +1,8 @@
-# Lean Arena: Z3 inference rules checked one step at a time
+# Lean Proof Checker: Z3 inference rules checked one step at a time
 
 This report tracks which inference rules of Z3's proofs can be checked in Lean,
-one proof step at a time, each rule with unit tests of its own. It complements
-[`ArenaCertified.md`](https://github.com/Z3Prover/z3/blob/arena/ArenaCertified.md)
-on the `arena` branch, which has one row per rewrite of Z3's rewriter (the
-`rewrite` rule below, in detail). Three checkers appear in that report:
-
-- **F\*** (Pulse): the checker of the arena work, written and proved in F\*.
-- **Carcara**: an independent proof checker for the Alethe proof format, the
-  format of the SMT solvers cvc5 and veriT; it is written in Rust at the
-  Federal University of Minas Gerais (UFMG), <https://github.com/ufmg-smite/carcara>.
-  The arena adapter translates Z3's rewrite proofs into Alethe and lets Carcara
-  check them.
-- **sea-arena-lean**: a Lean checker for arena proofs from the SeaHorn project,
-  <https://github.com/seahorn/sea-arena-lean>.
-
-The `ArenaCertified.md` column "Z3 Lean" is the Lean checker of this
-repository. This report has one row per proof rule and checks it on two routes:
+one proof step at a time, each rule with unit tests of its own. This report
+has one row per proof rule and checks it on two routes:
 
 - **Scripts**: `lean/python/proof_to_lean.py` turns a certificate into a Lean
   proof with tactics, and Lean's kernel checks it. It reads both of Z3's proof
@@ -34,7 +20,7 @@ repository. This report has one row per proof rule and checks it on two routes:
 The report is organized by inference rule, not by benchmark: a benchmark
 certifies only the rules its proof happens to use, so counting benchmarks hides
 the rules no benchmark reaches. The rows are a catalog of Z3's inference rules
-(`lean/python/data/arena/catalog.json`): every rule kind of the legacy proof
+(`lean/python/data/proof_checker/catalog.json`): every rule kind of the legacy proof
 object, a `th-lemma` per theory and hint, and every justification of the
 `sat.smt` clause log that Z3's own proof checker knows (`src/sat/smt/*checker*`),
 down to its sub-rule: a Tseitin clause per gate, an equality lemma by whether it
@@ -43,15 +29,14 @@ lemma per hint (`farkas`, `bound`, `implied-eq`, `cut`, `nla`), a bit-vector
 lemma per hint, and so on.
 
 The tests are data, kept apart from the code that runs them
-(`lean/python/lean_arena.py`, `lean/python/test_proof_to_lean_arena.py`). Each
-rule has its own unit tests, as each row of `ArenaCertified.md` has its own
-rewrite fixture, and each unit test is a directory of its own,
-`lean/python/data/arena/rules/SLUG/TEST/`, where `SLUG` is the rule's directory
+(`lean/python/lean_proof_checker.py`, `lean/python/test_proof_to_lean_proof_checker.py`). Each
+rule has its own unit tests, and each unit test is a directory of its own,
+`lean/python/data/proof_checker/rules/SLUG/TEST/`, where `SLUG` is the rule's directory
 (for example `log-tseitin-and` or `trans-star`):
 
 - `input.smt2`: a standalone SMT-LIB script, declarations, assertions and
   `(check-sat)`, written for the rule: Z3 answers unsat with a small proof that
-  uses it (`python3 lean_arena.py probe input.smt2` lists the rules and
+  uses it (`python3 lean_proof_checker.py probe input.smt2` lists the rules and
   classes an input makes Z3 use); `z3 input.smt2` runs it;
 - `test.json`: the rule, what the input exercises, and what the test expects,
   `"expect": {route: {class: status}}`: the status each class of the rule's
@@ -115,18 +100,18 @@ and the z3 executable on `PATH` or in `Z3_EXE`. `run` and the test suite
 build `z3check` before checking:
 
 ```text
-python3 lean_arena.py run --round "<name>" --note "<what changed>"
-python3 lean_arena.py record            # raise test.json expectations to what the run reached
-python3 lean_arena.py probe FILE.smt2   # the rules and classes an input makes Z3 use (no Lean)
-python3 -m unittest test_proof_to_lean_arena
-python3 -m unittest test_proof_to_lean_arena.TestLeanArena.test_log_euf_cc__unary_congruence
+python3 lean_proof_checker.py run --round "<name>" --note "<what changed>"
+python3 lean_proof_checker.py record            # raise test.json expectations to what the run reached
+python3 lean_proof_checker.py probe FILE.smt2   # the rules and classes an input makes Z3 use (no Lean)
+python3 -m unittest test_proof_to_lean_proof_checker
+python3 -m unittest test_proof_to_lean_proof_checker.TestLeanProofChecker.test_log_euf_cc__unary_congruence
 ```
 
-`run` checks every test, writes `lean/arena/results.json` (generated: the
+`run` checks every test, writes `lean/proof_checker/results.json` (generated: the
 report's data), appends the round to
-`lean/arena/rounds.json`, and regenerates the part of this file between the
-`lean-rules` markers, `doc/lean-arena/progress.svg`, and
-`doc/lean-arena/progress.html`. `python3 lean_arena.py
+`lean/proof_checker/rounds.json`, and regenerates the part of this file between the
+`lean-rules` markers, `doc/lean-proof-checker/progress.svg`, and
+`doc/lean-proof-checker/progress.html`. `python3 lean_proof_checker.py
 report` regenerates them from the checked-in results. `record` writes the
 ACCEPT and PARTIAL statuses of the last run into the tests' `test.json`, only
 raising them unless `--lower` is given. The test module has one test per test
@@ -139,11 +124,11 @@ parallel campaign, run by id it checks only that test's input.
 
 Measured 2027-01-01 13:42 UTC on revision `72353d8e4` with Z3 5.5.0 and Lean 4.34.0.
 
-[![Z3 proof rules checked in Lean](doc/lean-arena/progress.svg)](https://z3prover.github.io/coz3/lean-arena.html)
+[![Z3 proof rules checked in Lean](doc/lean-proof-checker/progress.svg)](https://z3prover.github.io/coz3/lean-proof-checker.html)
 
 Click the figure for the public page, where each rule and each dot leads to its unit tests.
 
-Each rule's unit tests are directories of their own, `lean/python/data/arena/rules/SLUG/TEST/` (an input, `input.smt2`, and what the test expects, `test.json`); within a rule, steps are split into classes by their shape: a rewrite by operator and theory, a theory lemma by arithmetic and size, a congruence by function, and so on. One core per class, clustered by group. The left half of a core is the scripts route, the right half the verified checker (dark gray where it does not apply); the small satellites on each side are the class's unit tests on that route; a dashed circle is a rule no test exercises yet. [`doc/lean-arena/progress.html`](doc/lean-arena/progress.html) is the same figure with hover details: a class's unit tests, their inputs and outcomes on both routes, and the reason a step does not check. GitHub shows HTML files as source and SVG files as plain images, so download the HTML file and open it in a browser. It is self-contained and makes no network requests.
+Each rule's unit tests are directories of their own, `lean/python/data/proof_checker/rules/SLUG/TEST/` (an input, `input.smt2`, and what the test expects, `test.json`); within a rule, steps are split into classes by their shape: a rewrite by operator and theory, a theory lemma by arithmetic and size, a congruence by function, and so on. One core per class, clustered by group. The left half of a core is the scripts route, the right half the verified checker (dark gray where it does not apply); the small satellites on each side are the class's unit tests on that route; a dashed circle is a rule no test exercises yet. [`doc/lean-proof-checker/progress.html`](doc/lean-proof-checker/progress.html) is the same figure with hover details: a class's unit tests, their inputs and outcomes on both routes, and the reason a step does not check. GitHub shows HTML files as source and SVG files as plain images, so download the HTML file and open it in a browser. It is self-contained and makes no network requests.
 
 | Status | Scripts | Verified checker |
 |---|---:|---:|
@@ -159,7 +144,7 @@ Status: **ACCEPT**: every unit test of the rule checks and every mutant is rejec
 
 Coverage of the catalog: 57 of 78 inference rules have a unit test (430 tests: 394 aimed at their rule, 36 with an input shared by several rules); the scripts accept 25 of the rules, the verified checker 19 of the 36 applicable rules.
 
-Rules without a unit test (add one to `lean/python/data/arena/rules/SLUG/TEST/`): `goal` (`goal`), `iff-true` (`iff-true`), `iff-false` (`iff-false`), `distributivity` (`distributivity`), `intro-def` (`intro-def`), `apply-def` (`apply-def`), `hyper-res` (`hyper-res`), `rewrite*` (`rewrite-star`), `iff~` (`iff-oeq`), `pull-quant` (`pull-quant`), `push-quant` (`push-quant`), `log tseitin =>` (`log-tseitin-implies`), `log tseitin xor` (`log-tseitin-xor`), `log alldiff` (`log-alldiff`), `log bit2ne` (`log-bit2ne`), `log ne2bit` (`log-ne2bit`), `log bv2int` (`log-bv2int`), `log ff-pac` (`log-ff-pac`), `log smt` (`log-smt`), `log res` (`log-res`), `log cnf` (`log-cnf`).
+Rules without a unit test (add one to `lean/python/data/proof_checker/rules/SLUG/TEST/`): `goal` (`goal`), `iff-true` (`iff-true`), `iff-false` (`iff-false`), `distributivity` (`distributivity`), `intro-def` (`intro-def`), `apply-def` (`apply-def`), `hyper-res` (`hyper-res`), `rewrite*` (`rewrite-star`), `iff~` (`iff-oeq`), `pull-quant` (`pull-quant`), `push-quant` (`push-quant`), `log tseitin =>` (`log-tseitin-implies`), `log tseitin xor` (`log-tseitin-xor`), `log alldiff` (`log-alldiff`), `log bit2ne` (`log-bit2ne`), `log ne2bit` (`log-ne2bit`), `log bv2int` (`log-bv2int`), `log ff-pac` (`log-ff-pac`), `log smt` (`log-smt`), `log res` (`log-res`), `log cnf` (`log-cnf`).
 
 Unit tests that do not meet their `test.json`: none.
 
@@ -297,7 +282,7 @@ Unit tests that do not meet their `test.json`: none.
 
 | Rule | What it proves | Classes accepted | Scripts | Verified checker | Unit tests, scripts | Unit tests, verified | Tests |
 |---|---|---:|---|---|---|---|---|
-| `rewrite` | one rewriter step; ArenaCertified.md breaks it down by rewrite (1,145 rows) | 18/19 | PARTIAL | N/A | 25/26 (mutants rejected 25/25) | - | bool-implication, double-negation, iff-true, int-equation, int-negation, int-product, int-reversed-ge, int-reversed-le, int-strict-bounds, int-sum, nested-and, or-false, quantified-or, real-reversed-ge, real-reversed-le, real-strict-bounds, select-store, xor-self |
+| `rewrite` | one rewriter step, by any of the rewriter's 1,145 rewrites | 18/19 | PARTIAL | N/A | 25/26 (mutants rejected 25/25) | - | bool-implication, double-negation, iff-true, int-equation, int-negation, int-product, int-reversed-ge, int-reversed-le, int-strict-bounds, int-sum, nested-and, or-false, quantified-or, real-reversed-ge, real-reversed-le, real-strict-bounds, select-store, xor-self |
 | `rewrite*` | several rewriter steps at once | - | NO CASE | N/A | - | - | - |
 
 <details>
@@ -1046,7 +1031,7 @@ Rules Z3 used that no row lists: `th-lemma arith lp-integer-lattice` (2), `th-le
 | 2 | 2026-12-14 | `5654d12e0` | 24 | 7 | 0 | 11 | 13 | 2 | 0 | rules split into classes of steps; 44 fixtures; array rows |
 | 168 | 2026-12-15 | `6acb9c759` | 24 | 7 | 0 | 11 | 13 | 4 | 0 | verified checker: applications of uninterpreted functions are terms of the graph (five more classes check) |
 | rule catalog | 2026-12-17 | `ac231ab3b` | 32 | 7 | 1 | 17 | 21 | 9 | 0 | one case directory per inference rule; clause-log rules split to sub-rules (Tseitin gates, euf cc/comm, cut, nla, datatype, inst, bv, fpa) |
-| unit test directories | 2026-12-17 | `2d3be71c2` | 32 | 7 | 1 | 17 | 21 | 9 | 0 | one directory per unit test (input.smt2, test.json); catalog in data/arena/catalog.json; steps chosen per test |
+| unit test directories | 2026-12-17 | `2d3be71c2` | 32 | 7 | 1 | 17 | 21 | 9 | 0 | one directory per unit test (input.smt2, test.json); catalog in data/proof_checker/catalog.json; steps chosen per test |
 | targeted unit tests | 2026-12-17 | `8604daaaa` | 31 | 8 | 1 | 17 | 21 | 9 | 0 | every test's input is written for its rule; the 203 copies of 41 shared fixtures removed once targeted tests held their coverage and failure reasons |
 | 169 | 2026-12-17 | `259f4460b` | 31 | 8 | 1 | 17 | 21 | 9 | 0 | z3check finds the conjunct of an input clause in an index of the conjuncts of its assertion, each answer checked, a key entered once per assertion and the index bounded by the key table; no certificate and no outcome changed |
 | 170 | 2026-12-17 | `d3931a009` | 31 | 8 | 1 | 17 | 21 | 9 | 0 | z3check divides an integer atom by the gcd of its coefficients: log cut lemmas that round each premise, and the atoms Z3 divides; a new log euf test shows what the keys lose, a lemma that concludes an equality without an integer root |
@@ -1061,7 +1046,7 @@ Rules Z3 used that no row lists: `th-lemma arith lp-integer-lattice` (2), `th-le
 | 179 | 2026-12-22 | `53acdbbd1` | 31 | 8 | 1 | 17 | 21 | 15 | 0 | verified route: array variables and select read as a sort of its own and an uninterpreted function (z3cert.py) |
 | 180 | 2026-12-22 | `8f96e6af6` | 31 | 8 | 1 | 17 | 21 | 16 | 0 | z3check checks the read-over-write axioms of arrays (store read on the verified route) |
 | 181 | 2026-12-22 | `a1faf0388` | 31 | 8 | 1 | 17 | 21 | 16 | 0 | the normalizer reads the input by raw z3 handles (from_z3 over z3core); every outcome is that of round 180 |
-| 182 | 2026-12-23 | `bbf0171ee` | 32 | 7 | 1 | 17 | 21 | 17 | 0 | verified route: an input clause that Z3 simplified with a unit is the clause with the left-out literals put back, resolved against the units; the arena cuts such a clause out with assertions that imply it together and have a model |
+| 182 | 2026-12-23 | `bbf0171ee` | 32 | 7 | 1 | 17 | 21 | 17 | 0 | verified route: an input clause that Z3 simplified with a unit is the clause with the left-out literals put back, resolved against the units; the Lean Proof Checker cuts such a clause out with assertions that imply it together and have a model |
 | 183 | 2026-12-23 | `205af137c` | 32 | 7 | 1 | 17 | 21 | 18 | 0 | products of Int terms are nodes of the verified checker (prod), with a step for an equality multiplied by a term (m): log nla / Int, binary |
 | 184 | 2026-12-23 | `9321da5ec` | 32 | 7 | 1 | 17 | 21 | 18 | 0 | The normalizer finds the assertion of an input clause by marking keys upward from the clause's own instead of walking every candidate assertion (scale: sokoban.3.prop1 normalizer 3.35 -> 0.73 s; no outcome of a step or mutant changed) |
 | 185 | 2026-12-23 | `eec8fd6ce` | 31 | 8 | 1 | 17 | 21 | 18 | 0 | The verified route reads array extensionality: ((_ array-ext I) a b) is a builtin function of the array sort, and the normalizer asserts the instance of the lemma for two array terms of the input (log array: Bool unit and Bool binary are new classes) |
@@ -1076,7 +1061,7 @@ Rules Z3 used that no row lists: `th-lemma arith lp-integer-lattice` (2), `th-le
 | 197 | 2026-12-29 | `e18258c7f` | 31 | 8 | 1 | 17 | 21 | 21 | 0 | Verify propositional legacy asserted cut-outs from the proof DAG |
 | 198 | 2026-12-29 | `f3b4c5536` | 31 | 8 | 1 | 17 | 21 | 21 | 0 | Expand legacy nnf-pos, nnf-neg, and sk fixtures; pin native proof shapes without changing checker coverage |
 | 200 | 2026-12-30 | `25db19e48` | 31 | 8 | 1 | 17 | 21 | 22 | 0 | Verify propositional legacy unit resolution to a nonempty clause with one or two units. |
-| 201 | 2026-12-30 | `35219d2ae` | 29 | 10 | 1 | 17 | 21 | 22 | 0 | Expand legacy hypothesis, lemma, and proof-bind Arena suites by ten aimed fixtures each; checker support is unchanged. |
+| 201 | 2026-12-30 | `35219d2ae` | 29 | 10 | 1 | 17 | 21 | 22 | 0 | Expand legacy hypothesis, lemma, and proof-bind Lean Proof Checker suites by ten aimed fixtures each; checker support is unchanged. |
 | 203 | 2026-12-31 | `fc4632348` | 29 | 10 | 1 | 17 | 21 | 22 | 0 | Verify both polarities of legacy Boolean implication and conjunction assertions. |
 | 204 | 2026-12-31 | `260995bfc` | 27 | 12 | 1 | 17 | 21 | 22 | 0 | Expand legacy LP linear, commutativity, and DER fixtures; check native branch shapes without checker changes. |
 | 206 | 2026-12-31 | `a246e7862` | 27 | 12 | 1 | 17 | 21 | 22 | 0 | Verify both polarities of legacy Boolean equivalence and conditional assertions |

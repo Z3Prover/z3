@@ -3,7 +3,7 @@ name: Lean proofs
 # Nightly and on-demand check of Z3's native proofs in Lean; the nightly build (nightly.yml) calls it.
 # One job builds z3 (Release, clang, Python bindings, ccache) from the selected branch; the others
 # share that build and run scripts/ci_lean_proofs.sh in shards: the gated checks in SHARDS jobs
-# (the per-rule Lean Arena runs only in shard 1),
+# (the per-rule Lean Proof Checker runs only in shard 1),
 # and two informational boundary probes (z3test's SMT-LIB sample; the F* corpora, z3test's F*
 # regressions and the F* checker SMT-LIB sample) in PROBE_SHARDS jobs each, which run both Lean
 # cells and record how many inputs are certified and why the others are not. A last job merges the
@@ -179,7 +179,7 @@ jobs:
         with:
           name: lean-shard-checks-${{ matrix.shard }}
           path: |
-            ${{ runner.temp }}/out/lean-arena.jsonl
+            ${{ runner.temp }}/out/lean-proof-checker.jsonl
             ${{ runner.temp }}/out/lean-proof-artifacts/
             ${{ runner.temp }}/out/lean-proof-matrix.jsonl
             ${{ runner.temp }}/out/lean-proof-summary.md

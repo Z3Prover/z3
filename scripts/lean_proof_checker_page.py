@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Render the public Lean Arena page, lean-arena.html, from the recorded lean/arena/results.json."""
+"""Render the public Lean Proof Checker page, lean-proof-checker.html, from the recorded lean/proof_checker/results.json."""
 
 import argparse
 from datetime import datetime, timezone
@@ -9,7 +9,7 @@ from math import cos, pi, sin
 from pathlib import Path
 import re
 
-from lean_proof_summary import ARENA_COLUMNS, arena_results
+from lean_proof_summary import PROOF_CHECKER_COLUMNS, proof_checker_results
 
 
 COLORS = {
@@ -27,7 +27,7 @@ def link(content, revision, rule, test=None, label=None):
     """content as a link to a rule's directory of unit tests, or to one unit test's. label is the
     accessible name of a link without text."""
     path = "/".join([rule["slug"]] + ([test["name"]] if test else []))
-    url = f"https://github.com/Z3Prover/z3/tree/{revision}/lean/python/data/arena/rules/{path}"
+    url = f"https://github.com/Z3Prover/z3/tree/{revision}/lean/python/data/proof_checker/rules/{path}"
     name = f' aria-label="{escape(label)}"' if label else ""
     return f'<a href="{escape(url)}"{name}>{content}</a>'
 
@@ -201,7 +201,7 @@ def stuck_step(rule, test, route):
 def test_details(records):
     """{"SLUG/TEST": what the panel of a unit test shows}: its problem and, for each route, the step
     that stopped it, or None if the route accepts the test."""
-    data = Path(__file__).resolve().parents[1] / "lean/python/data/arena"
+    data = Path(__file__).resolve().parents[1] / "lean/python/data/proof_checker"
     meanings = {rule["key"]: rule["description"]  # newer than the one in the results
                 for group in json.loads((data / "catalog.json").read_text(encoding="utf-8")) for rule in group["rules"]}
     details = {}
@@ -220,7 +220,7 @@ def test_details(records):
 
 def details_panel(records):
     data = json.dumps(test_details(records), ensure_ascii=False).replace("<", "\\u003c")
-    script = (Path(__file__).parent / "lean_arena_details.js").read_text(encoding="utf-8")
+    script = (Path(__file__).parent / "lean_proof_checker_details.js").read_text(encoding="utf-8")
     return f"""<dialog id="case-details" aria-labelledby="case-title"></dialog>
 <script type="application/json" id="case-data">{data}</script>
 <script>
@@ -289,7 +289,7 @@ def benchmark_section(benchmarks, records, revision):
     """The graphs of benchmarks.json: the rules in the verified proofs of whole benchmarks."""
     if not benchmarks:
         return ""
-    tests = {rule["key"]: f"https://github.com/Z3Prover/z3/tree/{revision}/lean/python/data/arena/rules/{rule['slug']}"
+    tests = {rule["key"]: f"https://github.com/Z3Prover/z3/tree/{revision}/lean/python/data/proof_checker/rules/{rule['slug']}"
              for rule in records if rule["tests"]}
     data = json.dumps(dict(formats=benchmarks["formats"], labels=benchmarks.get("labels", {}), tests=tests), ensure_ascii=False).replace("<", "\\u003c")
     graphs = []
@@ -303,7 +303,7 @@ def benchmark_section(benchmarks, records, revision):
     date = datetime.fromisoformat(benchmarks["timestamp"]).astimezone(timezone.utc).strftime("%Y-%m-%d")
     limit = benchmarks.get("lean_limit")
     limit = f", with {limit} seconds for each Lean check" if limit else ""
-    script = (Path(__file__).parent / "lean_arena_graph.js").read_text(encoding="utf-8")
+    script = (Path(__file__).parent / "lean_proof_checker_graph.js").read_text(encoding="utf-8")
     return f"""<h2 id="benchmarks">Whole benchmarks and the rules their verified proofs use</h2>
 <p>Unlike the unit tests, these are complete SMT-LIB and F* problems, checked on {date} with Z3 revision
 <code>{escape(benchmarks["revision"][:12])}</code>{limit}. A box is a family of benchmarks, colored from red (Lean verifies none) to green (all).
@@ -319,18 +319,18 @@ of the families with a dashed border. Click a family for its benchmarks, a rule 
 
 def page(data, revision, benchmarks=None, history=None):
     """The page of data, the contents of results.json at the Z3 commit revision, and of benchmarks,
-    those of benchmarks.json. history is the output of lean_arena_history.py."""
+    those of benchmarks.json. history is the output of lean_proof_checker_history.py."""
     records = data["rows"]
     if not records:
-        raise ValueError("the Lean Arena results have no rules")
+        raise ValueError("the Lean Proof Checker results have no rules")
     # The page shows the unit tests: a rule without one is only named, among the gaps.
     tested = sorted((rule for rule in records if rule["tests"]), key=lambda rule: rule["key"])
-    results = arena_results(tested)
+    results = proof_checker_results(tested)
     graphic = coverage_graphic(tested, revision)
     cases = sum(row[3] for row in results)
     passed = sum(row[2] for row in results)
     accepted = sum(is_accepted(test) for rule in tested for test in rule["tests"])
-    columns = [column for column in ARENA_COLUMNS if column != "Group"]
+    columns = [column for column in PROOF_CHECKER_COLUMNS if column != "Group"]
     columns.insert(1, "Accepted by Lean")
     headings = "".join(f'<th scope="col">{escape(column)}</th>' for column in columns)
     rows = []
@@ -341,7 +341,7 @@ def page(data, revision, benchmarks=None, history=None):
             f"{full}/{total}", link(ratio, revision, rule), escape(scripts), escape(verified)))
         rows.append(f'<tr><th scope="row"><code>{escape(key)}</code></th>{cells}</tr>')
     date = datetime.fromisoformat(data["timestamp"]).astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
-    recorded = f"https://github.com/Z3Prover/z3/blob/{revision}/lean/arena/results.json"
+    recorded = f"https://github.com/Z3Prover/z3/blob/{revision}/lean/proof_checker/results.json"
     legend = " ".join(
         f'<span><i class="swatch" style="background:{color}"></i>{status}</span>'
         for status, color in COLORS.items() if status != "NO CASE"
@@ -350,7 +350,7 @@ def page(data, revision, benchmarks=None, history=None):
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Lean Arena: Z3 inference rules</title>
+<title>Lean Proof Checker: Z3 inference rules</title>
 <style>
   :root {{ color-scheme: light dark; }}
   body {{ font: 1rem system-ui, sans-serif; max-width: 70rem; margin: auto; padding: 1rem; }}
@@ -407,7 +407,7 @@ def page(data, revision, benchmarks=None, history=None):
 </style>
 <main>
 {missed_banner(records, revision)}{graphic}
-<h1>Lean Arena: Z3 inference rules</h1>
+<h1>Lean Proof Checker: Z3 inference rules</h1>
 <p>Measured {date}; <a href="{escape(recorded)}">results</a> recorded in Z3 revision
 <code>{escape(revision[:12])}</code>.</p>
 <p><strong>{accepted} of {cases} cases accepted by Lean</strong>: every step got through each checker
@@ -439,10 +439,10 @@ NO CASE (no observed step), and N/A (verified checker not applicable).</p>
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("results", type=Path, help="lean/arena/results.json")
+    parser.add_argument("results", type=Path, help="lean/proof_checker/results.json")
     parser.add_argument("--revision", required=True, help="the Z3 commit that has these results")
-    parser.add_argument("--history", type=Path, help="output of lean_arena_history.py")
-    parser.add_argument("--benchmarks", type=Path, help="lean/arena/benchmarks.json")
+    parser.add_argument("--history", type=Path, help="output of lean_proof_checker_history.py")
+    parser.add_argument("--benchmarks", type=Path, help="lean/proof_checker/benchmarks.json")
     args = parser.parse_args()
     benchmarks = json.loads(args.benchmarks.read_text(encoding="utf-8")) if args.benchmarks else None
     history = json.loads(args.history.read_text(encoding="utf-8")) if args.history else None

@@ -72,7 +72,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-import lean_arena
+import lean_proof_checker
 import lean_test_support
 from test_proof_to_lean_checker_farkas_cost import checker_modules, trimmed_log, z3check
 
@@ -167,7 +167,7 @@ def normalized(source, log, limit=None):
 class EqualityLemmaCostTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        lean_arena.build_z3check()
+        lean_proof_checker.build_z3check()
 
     def test_euf_lemmas_over_equalities_are_justified_without_a_solver_query_each(self):
         """120 cells, each refuted by one euf lemma over two equalities and a disequality: the

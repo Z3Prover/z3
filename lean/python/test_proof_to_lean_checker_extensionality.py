@@ -35,7 +35,7 @@ What the tests assert:
   indices that may be one);
 - the lemma is extensionality and nothing more. Clause logs written by hand as Z3 writes them:
   those of instances are accepted (the index may be stated in the input too, as in the unit
-  tests the Lean Arena cuts out of a log); those of clauses that are no instance are not, each
+  tests the Lean Proof Checker cuts out of a log); those of clauses that are no instance are not, each
   with a satisfiable input: an index that is a variable of the input, a numeral, the index
   where two other arrays differ, the next index, a read of a third array, an equality of other
   arrays, the reads equal, the arrays' equality negated or missing, the indices of an array of
@@ -94,7 +94,7 @@ from pathlib import Path
 
 import z3
 
-import lean_arena
+import lean_proof_checker
 import proof_certificate
 import proof_clause_log
 from test_proof_to_lean_checker_applications import clause_log, verified
@@ -429,9 +429,9 @@ def reference_accepts(certificate):
 class CheckerExtensionalityTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        lean_arena.build_z3check()
-        if str(lean_arena.CHECKER_DIR) not in sys.path:
-            sys.path.insert(0, str(lean_arena.CHECKER_DIR))
+        lean_proof_checker.build_z3check()
+        if str(lean_proof_checker.CHECKER_DIR) not in sys.path:
+            sys.path.insert(0, str(lean_proof_checker.CHECKER_DIR))
 
     def certified(self, source, log):
         """The certificate of an input that the verified route accepts."""

@@ -31,40 +31,40 @@ example end to end, with the Python reference checker and with the compiled Lean
 ## Tests by inference rule
 
 The [Lean proofs workflow](../.github/workflows/lean-proofs.yml) runs the
-Lean Arena in shard 1. Its cases and rule catalog live in
-[`lean/python/data/arena/`](python/data/arena), separate from `lean/python/lean_arena.py`
-and `lean/python/lean_arena_tests.py`. Each case isolates steps of its target
+Lean Proof Checker in shard 1. Its cases and rule catalog live in
+[`lean/python/data/proof_checker/`](python/data/proof_checker), separate from `lean/python/lean_proof_checker.py`
+and `lean/python/lean_proof_checker_tests.py`. Each case isolates steps of its target
 rule. Missing target steps, accepted mutants, and regressions against
 `test.json` fail the run. The summary shows every catalog rule, including
 rules without cases, and separates script coverage from verified checker
 coverage. Whole-proof regressions and benchmark probes remain separate.
 
-The public page [`lean-arena.html`](https://z3prover.github.io/coz3/lean-arena.html)
-shows the results recorded in `lean/arena/results.json`. The workflow
-`lean-arena-page.yml` renders and publishes it when a change to that file is
-merged into `master`; nothing is measured again, so a change to the Arena or
-the checkers has to include the results of `lean_arena.py run`. The rule
+The public page [`lean-proof-checker.html`](https://z3prover.github.io/coz3/lean-proof-checker.html)
+shows the results recorded in `lean/proof_checker/results.json`. The workflow
+`lean-proof-checker-page.yml` renders and publishes it when a change to that file is
+merged into `master`; nothing is measured again, so a change to the Lean Proof Checker or
+the checkers has to include the results of `lean_proof_checker.py run`. The rule
 graphic comes first, followed by its legend and the results table. Nightly
-runs check the Arena but do not publish the page.
+runs check the Lean Proof Checker but do not publish the page.
 
 The page's progress section shows how each merged pull request changed the unit
-tests. `scripts/lean_arena_history.py` reads it from the versions of
-`lean/arena/results.json` in the Git history when the page is published.
+tests. `scripts/lean_proof_checker_history.py` reads it from the versions of
+`lean/proof_checker/results.json` in the Git history when the page is published.
 
 The page also draws which rules the Lean-verified proofs of whole benchmarks
-use, from `lean/arena/benchmarks.json`. `lean/python/lean_arena_benchmarks.py`
+use, from `lean/proof_checker/benchmarks.json`. `lean/python/lean_proof_checker_benchmarks.py`
 writes that file from the artifacts of a nightly's boundary probe, and
-`scripts/lean_arena_layout.mjs` adds the graphs' layout with msagljs.
+`scripts/lean_proof_checker_layout.mjs` adds the graphs' layout with msagljs.
 
-From the Z3 repository root, with a Release build in `build/`, run the Arena
+From the Z3 repository root, with a Release build in `build/`, run the Lean Proof Checker
 alone with:
 
 ```sh
 PYTHONPATH=build/python Z3_EXE="$PWD/build/z3" \
-  python3 -m unittest discover -s lean/python -p lean_arena_tests.py -v
+  python3 -m unittest discover -s lean/python -p lean_proof_checker_tests.py -v
 ```
 
-Set `Z3_LEAN_ARENA_DIR` to use a different local fixture directory.
+Set `Z3_LEAN_PROOF_CHECKER_DIR` to use a different local fixture directory.
 
 ## Check a native Z3 refutation
 

@@ -3,7 +3,7 @@
 The verified route is lean/checker/z3cert.py (the normalizer, not trusted), then the executable
 z3check built from lean/Z3Checker. Until iteration 183 the normalizer read a product only when
 all its factors but one were numerals and stopped at any other with "nonlinear product", so
-nothing of such an input was checked. In the Lean Arena that was FAIL for `log nla / Int, binary`
+nothing of such an input was checked. In the Lean Proof Checker that was FAIL for `log nla / Int, binary`
 (log-nla/prime-product), the one class of the verified route that failed. Now a product of Int
 terms is a node of the graph (`prod`), and the checker has a step for an equality multiplied by
 a term (`m`).
@@ -79,7 +79,7 @@ import unittest
 
 import z3
 
-import lean_arena
+import lean_proof_checker
 from test_proof_to_lean_checker_applications import clause_log, verified
 from test_proof_to_lean_checker_bool_arguments import negated
 from test_proof_to_lean_checker_congruence import node_lines, with_node
@@ -416,7 +416,7 @@ SHARED = {
 }
 # And the other way round, an unsatisfiable input with a product of two Real terms, one of
 # them of the form of an Int term read before: refused as every product of Real terms is, with
-# the message that says so (the Lean Arena files the input as outside the fragment by it).
+# the message that says so (the Lean Proof Checker files the input as outside the fragment by it).
 SHARED_REALS = {
     "a Real product with a factor an Int term has the form of":
         ["(> (* (ite p 1 2) x) 3)", "(< (* x (ite p 1 2)) 2)", "(> (* (ite p 1.0 2.0) u) 1.0)"],
@@ -442,9 +442,9 @@ def shortened_log(clause, hint):
 class CheckerProductTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        lean_arena.build_z3check()
-        if str(lean_arena.CHECKER_DIR) not in sys.path:
-            sys.path.insert(0, str(lean_arena.CHECKER_DIR))
+        lean_proof_checker.build_z3check()
+        if str(lean_proof_checker.CHECKER_DIR) not in sys.path:
+            sys.path.insert(0, str(lean_proof_checker.CHECKER_DIR))
 
     def certified(self, source, log):
         """The certificate of an input that the verified route accepts."""

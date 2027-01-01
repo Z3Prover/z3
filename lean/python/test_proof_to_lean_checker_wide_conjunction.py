@@ -49,7 +49,7 @@ import threading
 import unittest
 from pathlib import Path
 
-import lean_arena
+import lean_proof_checker
 
 
 def chain_clauses(n):
@@ -267,7 +267,7 @@ def z3check_usage(test, certificate, limit=120):
     with tempfile.TemporaryDirectory() as directory:
         path = Path(directory) / "input.cert"
         path.write_text(certificate, encoding="utf-8")
-        process = subprocess.Popen([str(lean_arena.Z3CHECK), str(path)], stdout=subprocess.PIPE,
+        process = subprocess.Popen([str(lean_proof_checker.Z3CHECK), str(path)], stdout=subprocess.PIPE,
                                    stderr=subprocess.STDOUT, text=True, start_new_session=True)
 
         def kill():
@@ -302,7 +302,7 @@ def z3check(test, certificate, limit=300):
         path = Path(directory) / "input.cert"
         path.write_text(certificate, encoding="utf-8")
         before = resource.getrusage(resource.RUSAGE_CHILDREN)
-        process = subprocess.Popen([str(lean_arena.Z3CHECK), str(path)], stdout=subprocess.PIPE,
+        process = subprocess.Popen([str(lean_proof_checker.Z3CHECK), str(path)], stdout=subprocess.PIPE,
                                    stderr=subprocess.PIPE, text=True, start_new_session=True)
         try:
             stdout, stderr = process.communicate(timeout=limit)
@@ -323,8 +323,8 @@ def reference_memory(certificate):
     """Run the reference checker on a certificate: (accepted, the peak of the memory Python
     allocated for it in bytes, by tracemalloc)."""
     import tracemalloc
-    if str(lean_arena.CHECKER_DIR) not in sys.path:
-        sys.path.insert(0, str(lean_arena.CHECKER_DIR))
+    if str(lean_proof_checker.CHECKER_DIR) not in sys.path:
+        sys.path.insert(0, str(lean_proof_checker.CHECKER_DIR))
     import refcheck
     tracemalloc.start()
     try:
@@ -338,8 +338,8 @@ def reference_memory(certificate):
 def reference(certificate):
     """Run the reference checker lean/checker/refcheck.py on a certificate: (accepted, step
     counts, number of Python-level calls it made). The count does not depend on the machine."""
-    if str(lean_arena.CHECKER_DIR) not in sys.path:
-        sys.path.insert(0, str(lean_arena.CHECKER_DIR))
+    if str(lean_proof_checker.CHECKER_DIR) not in sys.path:
+        sys.path.insert(0, str(lean_proof_checker.CHECKER_DIR))
     import refcheck
     calls = [0]
 
@@ -412,7 +412,7 @@ REFERENCE_ROOTED_GROWTH = 8
 class WideConjunctionCheckerTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        lean_arena.build_z3check()
+        lean_proof_checker.build_z3check()
 
     def seconds(self, n, form):
         accepted, summary, seconds = z3check(self, chain_certificate(n, **FORMS[form]))
@@ -657,8 +657,8 @@ class WideConjunctionCheckerTests(unittest.TestCase):
         conjunct's two literals; z3check accepts it."""
         import proof_certificate
         import proof_clause_log
-        if str(lean_arena.CHECKER_DIR) not in sys.path:
-            sys.path.insert(0, str(lean_arena.CHECKER_DIR))
+        if str(lean_proof_checker.CHECKER_DIR) not in sys.path:
+            sys.path.insert(0, str(lean_proof_checker.CHECKER_DIR))
         import z3cert
         n = 40
         for nested in (False, True):

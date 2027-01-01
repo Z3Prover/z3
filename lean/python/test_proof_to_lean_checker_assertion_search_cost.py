@@ -81,7 +81,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-import lean_arena
+import lean_proof_checker
 import lean_test_support
 from test_proof_to_lean_checker_case_search_cost import normalized as normalized_by_lines
 from test_proof_to_lean_checker_farkas_cost import checker_modules, normalized, trimmed_log, z3check
@@ -328,8 +328,8 @@ def certificate_of(source, log):
     """(the certificate, the step counts, whether the empty clause is derived) of the
     normalizer on an input and a clause log, uncounted."""
     import sys
-    if str(lean_arena.CHECKER_DIR) not in sys.path:
-        sys.path.insert(0, str(lean_arena.CHECKER_DIR))
+    if str(lean_proof_checker.CHECKER_DIR) not in sys.path:
+        sys.path.insert(0, str(lean_proof_checker.CHECKER_DIR))
     import z3cert
     return z3cert.certificate(source, log)
 
@@ -339,7 +339,7 @@ class AssertionSearchTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        lean_arena.build_z3check()
+        lean_proof_checker.build_z3check()
 
     def test_an_assumed_clause_is_found_in_the_assertion_that_implies_it(self):
         """Each assumed clause of a hand-written log is one `a` step that names the one
@@ -392,7 +392,7 @@ class AssertionSearchTests(unittest.TestCase):
 class AssertionSearchCostTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        lean_arena.build_z3check()
+        lean_proof_checker.build_z3check()
 
     def certified(self, result, log, what):
         """The run justified every step with no obligation, every assumed clause is one `a` step
@@ -485,7 +485,7 @@ class AssertionSearchLineTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        lean_arena.build_z3check()
+        lean_proof_checker.build_z3check()
 
     def lines_grow_with_the_assertions(self, make, sizes, what):
         counts = []

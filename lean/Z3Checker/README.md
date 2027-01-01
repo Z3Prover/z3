@@ -20,7 +20,7 @@ obligations. Both depend only on `propext`, `Classical.choice` and `Quot.sound`.
 
 The certificate format is described at the top of `lean/checker/z3cert.py`, the untrusted
 normalizer that writes it from an SMT-LIB input and a Z3 `sat.smt` clause log.
-The Arena also uses `legacy_certificate` to read propositional `asserted` cut-outs
+The Lean Proof Checker also uses `legacy_certificate` to read propositional `asserted` cut-outs
 of a legacy proof DAG, with checked assumptions and RUP for the closing refutation.
 `lean/checker/refcheck.py` is a Python reference checker with the same semantics, for
 differential testing.
@@ -402,7 +402,7 @@ model of the input gives a model of the graph in which it holds: the arrays of t
 functions, two that are not equal differ at an index tuple, and such a tuple is what the
 terms `k..` are by Z3's documentation (`Z3_OP_ARRAY_EXT`: "an index, such that the arrays are
 different if they are different on the index") and to the core that writes the clause log
-(`sat.smt`). An input may state them (the unit tests of the Lean Arena do; no SMT-LIB input
+(`sat.smt`). An input may state them (the unit tests of the Lean Proof Checker do; no SMT-LIB input
 does), and is then read with that meaning: the theorem for such an input is about the models
 in which the function is that. Z3's default solver does not always take a stated term so. It
 leaves it a free function until it decides whether the two arrays differ, and answers `sat`

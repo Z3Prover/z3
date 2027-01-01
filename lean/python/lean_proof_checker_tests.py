@@ -1,4 +1,4 @@
-"""Lean Arena: one unittest per rules/SLUG/TEST directory from the Bench checkout.
+"""Lean Proof Checker: one unittest per rules/SLUG/TEST directory from the Bench checkout.
 
 The tests are data: a directory holds the input, input.smt2 (a standalone unsatisfiable SMT-LIB
 script written to make Z3 use the rule SLUG), and test.json (the rule, what the input exercises,
@@ -12,9 +12,9 @@ must occur even when Lean does not support them. Optional `verified_instances` n
 whose individual verified checks must accept the original and reject the mutant.
 
 Run as a module (or by explicit discovery), every test is checked in one campaign; run by id
-(`python3 -m unittest lean_arena_tests.TestLeanArena.test_log_euf_cc__unary_congruence`),
-only that test's input is checked. CI caps the workers with Z3_LEAN_ARENA_JOBS and writes the
-full campaign's per-rule JSON lines to Z3_LEAN_ARENA_RESULTS.
+(`python3 -m unittest lean_proof_checker_tests.TestLeanProofChecker.test_log_euf_cc__unary_congruence`),
+only that test's input is checked. CI caps the workers with Z3_LEAN_PROOF_CHECKER_JOBS and writes the
+full campaign's per-rule JSON lines to Z3_LEAN_PROOF_CHECKER_RESULTS.
 """
 
 import json
@@ -24,7 +24,7 @@ import unittest
 
 import z3
 
-import lean_arena
+import lean_proof_checker
 
 _SPEC_KEYS = {"rule", "description", "expect"}
 _OPTIONAL_SPEC_LISTS = {"verified_instances", "required_classes"}
@@ -35,12 +35,12 @@ def _name(slug, test):
 
 
 def _all_tests():
-    return [(row, name) for row in lean_arena.ROWS for name in lean_arena.tests(row)]
+    return [(row, name) for row in lean_proof_checker.ROWS for name in lean_proof_checker.tests(row)]
 
 
 def _bound_abstractions(steps):
     for step in steps:
-        for premise in lean_arena._premises(step):
+        for premise in lean_proof_checker._premises(step):
             if premise.decl().kind() == z3.Z3_OP_PR_BIND:
                 yield premise.arg(0)
 
@@ -57,21 +57,21 @@ def _witness_uses(term, *indices):
 
 def _bool_binder(steps):
     for body in _bound_proofs(steps["nnf-pos"]):
-        if body.decl().kind() == z3.Z3_OP_PR_NNF_POS and lean_arena.classify(body) == "ite over Bool":
-            yield [p.decl().kind() for p in lean_arena._premises(body)] == [
+        if body.decl().kind() == z3.Z3_OP_PR_NNF_POS and lean_proof_checker.classify(body) == "ite over Bool":
+            yield [p.decl().kind() for p in lean_proof_checker._premises(body)] == [
                 z3.Z3_OP_PR_REFLEXIVITY, z3.Z3_OP_PR_REFLEXIVITY, z3.Z3_OP_PR_SKOLEMIZE, z3.Z3_OP_PR_SKOLEMIZE]
 
 
 def _mixed_dependencies(steps):
     for body in _bound_proofs(steps["nnf-pos"]):
         if body.decl().kind() == z3.Z3_OP_PR_SKOLEMIZE:
-            result = lean_arena._conclusion(body).arg(1)
+            result = lean_proof_checker._conclusion(body).arg(1)
             yield result.num_args() == 3 and _witness_uses(result.arg(2), 0, 1)
 
 
 def _negative_filtered_trigger(steps):
     for step in steps["nnf-neg"]:
-        left, right = lean_arena._conclusion(step).children()
+        left, right = lean_proof_checker._conclusion(step).children()
         if z3.is_not(left) and z3.is_quantifier(q := left.arg(0)) and q.is_exists() \
                 and z3.is_quantifier(right) and right.is_forall():
             yield q.num_patterns() == 1 and str(q.pattern(0).arg(0).decl().name()) == "sk_hack" \
@@ -80,30 +80,30 @@ def _negative_filtered_trigger(steps):
 
 def _sparse_dependency(steps):
     for step in steps.get("nnf-pos", []):
-        if lean_arena.classify(step) != "ite over Bool":
+        if lean_proof_checker.classify(step) != "ite over Bool":
             continue
-        positive_condition = lean_arena._premises(step)[0]
+        positive_condition = lean_proof_checker._premises(step)[0]
         for body in _bound_proofs([positive_condition]):
-            for premise in lean_arena._premises(body):
+            for premise in lean_proof_checker._premises(body):
                 if premise.decl().kind() == z3.Z3_OP_PR_SKOLEMIZE:
-                    result = lean_arena._conclusion(premise).arg(1)
+                    result = lean_proof_checker._conclusion(premise).arg(1)
                     yield result.num_args() == 2 and _witness_uses(result.arg(1), 1)
 
 
 def _positive_transitive_equality(steps):
     for lemma in steps["lemma"]:
-        equality = lean_arena._conclusion(lemma)
+        equality = lean_proof_checker._conclusion(lemma)
         if not z3.is_eq(equality):
             continue
-        refutation, = lean_arena._premises(lemma)
+        refutation, = lean_proof_checker._premises(lemma)
         if refutation.decl().kind() != z3.Z3_OP_PR_UNIT_RESOLUTION:
             continue
-        premises = lean_arena._premises(refutation)
+        premises = lean_proof_checker._premises(refutation)
         disequality = z3.Not(equality)
         assumed = any(p.decl().kind() == z3.Z3_OP_PR_HYPOTHESIS
-                      and lean_arena._conclusion(p).eq(disequality) for p in premises)
+                      and lean_proof_checker._conclusion(p).eq(disequality) for p in premises)
         derived = any(p.decl().kind() in (z3.Z3_OP_PR_TRANSITIVITY, z3.Z3_OP_PR_TRANSITIVITY_STAR)
-                      and lean_arena._conclusion(p).eq(equality) for p in premises)
+                      and lean_proof_checker._conclusion(p).eq(equality) for p in premises)
         yield assumed and derived
 
 
@@ -124,27 +124,27 @@ def _mixed_sort_binder(steps):
 
 def _commutativity_congruence(steps, changed):
     for step in steps.get("trans", ()):
-        premises = lean_arena._premises(step)
+        premises = lean_proof_checker._premises(step)
         if [p.decl().kind() for p in premises] != [z3.Z3_OP_PR_MONOTONICITY, z3.Z3_OP_PR_COMMUTATIVITY]:
             continue
         congruence, swap = premises
-        before, aligned = lean_arena._conclusion(congruence).children()
+        before, aligned = lean_proof_checker._conclusion(congruence).children()
         if before.num_args() != 2 or aligned.num_args() != 2:
             continue
         pairs = tuple(i for i in range(2) if not before.arg(i).eq(aligned.arg(i)))
-        yield (pairs == changed and len(lean_arena._premises(congruence)) == len(changed)
-               and aligned.eq(lean_arena._conclusion(swap).arg(0)))
+        yield (pairs == changed and len(lean_proof_checker._premises(congruence)) == len(changed)
+               and aligned.eq(lean_proof_checker._conclusion(swap).arg(0)))
 
 
 def _der_cycle(steps):
     for step in steps.get("der", ()):
-        result = lean_arena._conclusion(step).arg(1)
+        result = lean_proof_checker._conclusion(step).arg(1)
         if z3.is_quantifier(result) and z3.is_or(result.body()):
             yield any(z3.is_not(guard) and z3.is_eq(guard.arg(0)) for guard in result.body().children())
 
 
 def _der_retry(steps):
-    sides = [lean_arena._conclusion(step).children() for step in steps.get("der", ())]
+    sides = [lean_proof_checker._conclusion(step).children() for step in steps.get("der", ())]
     for i, (_, middle) in enumerate(sides):
         yield any(i != j and middle.eq(source) and not middle.eq(result)
                   for j, (source, result) in enumerate(sides))
@@ -152,12 +152,12 @@ def _der_retry(steps):
 
 def _lp_row_with_derived_bound(steps, rule):
     for step in steps.get("th-lemma arith lp-linear", ()):
-        if z3.is_false(lean_arena._conclusion(step)):
-            yield sorted(lean_arena.row_of(p) for p in lean_arena._premises(step)) == sorted(
+        if z3.is_false(lean_proof_checker._conclusion(step)):
+            yield sorted(lean_proof_checker.row_of(p) for p in lean_proof_checker._premises(step)) == sorted(
                 ["th-lemma arith lp-input", "th-lemma arith lp-input", rule])
 
 
-# These branches share Arena classes with other steps, or are nested below proof-bind and
+# These branches share Lean Proof Checker classes with other steps, or are nested below proof-bind and
 # not routed to either checker. Check their native shape without using printed witness names.
 _BRANCH_CHECKS = {
     "nnf-pos/forall-bool-binder": _bool_binder,
@@ -179,21 +179,21 @@ _BRANCH_CHECKS = {
 }
 
 
-class TestLeanArena(unittest.TestCase):
+class TestLeanProofChecker(unittest.TestCase):
     whole = False   # set by load_tests: the module runs, so check every test in one campaign
     results = {}    # SLUG/TEST: (row result, test result)
 
     @classmethod
     def setUpClass(cls):
-        lean_arena.build_z3check()
+        lean_proof_checker.build_z3check()
         if cls.whole:
             cls._run(None)
 
     @classmethod
     def _run(cls, selected):
-        jobs = int(os.environ.get("Z3_LEAN_ARENA_JOBS", "1"))
-        rows, _ = lean_arena.campaign(jobs, selected=selected)
-        if selected is None and (output := os.environ.get("Z3_LEAN_ARENA_RESULTS")):
+        jobs = int(os.environ.get("Z3_LEAN_PROOF_CHECKER_JOBS", "1"))
+        rows, _ = lean_proof_checker.campaign(jobs, selected=selected)
+        if selected is None and (output := os.environ.get("Z3_LEAN_PROOF_CHECKER_RESULTS")):
             with open(output, "w", encoding="utf-8") as file:
                 file.writelines(json.dumps(row) + "\n" for row in rows)
         for row in rows:
@@ -207,23 +207,23 @@ class TestLeanArena(unittest.TestCase):
         _, test = self.results[key]
         self.assertEqual(test["problems"], [], "%s does not meet its test.json" % key)
         if check := _BRANCH_CHECKS.get(key):
-            source = (lean_arena.TEST_DIR / key / lean_arena.INPUT).read_text(encoding="utf-8")
-            _, steps = lean_arena.solve(source)
+            source = (lean_proof_checker.TEST_DIR / key / lean_proof_checker.INPUT).read_text(encoding="utf-8")
+            _, steps = lean_proof_checker.solve(source)
             self.assertTrue(any(check(steps)), "%s does not exercise its expected native proof branch" % key)
 
     def test_every_test_directory_is_complete_and_names_its_rule(self):
-        rules = {row["slug"]: row["key"] for row in lean_arena.ROWS}
+        rules = {row["slug"]: row["key"] for row in lean_proof_checker.ROWS}
         wrong = []
-        for directory in sorted(lean_arena.TEST_DIR.iterdir()):
+        for directory in sorted(lean_proof_checker.TEST_DIR.iterdir()):
             if directory.name not in rules:
                 wrong.append("%s: names no rule of catalog.json" % directory.name)
                 continue
             for test in sorted(path for path in directory.iterdir() if path.is_dir()):
                 where = "%s/%s" % (directory.name, test.name)
-                if not (test / lean_arena.INPUT).is_file() or not (test / lean_arena.SPEC).is_file():
-                    wrong.append("%s: needs %s and %s" % (where, lean_arena.INPUT, lean_arena.SPEC))
+                if not (test / lean_proof_checker.INPUT).is_file() or not (test / lean_proof_checker.SPEC).is_file():
+                    wrong.append("%s: needs %s and %s" % (where, lean_proof_checker.INPUT, lean_proof_checker.SPEC))
                     continue
-                spec = lean_arena.spec(test)
+                spec = lean_proof_checker.spec(test)
                 if set(spec) - _OPTIONAL_SPEC_LISTS != _SPEC_KEYS or spec["rule"] != rules[directory.name]:
                     wrong.append("%s: test.json needs %s, with rule %r and optional %s"
                                  % (where, sorted(_SPEC_KEYS), rules[directory.name], sorted(_OPTIONAL_SPEC_LISTS)))
@@ -233,15 +233,15 @@ class TestLeanArena(unittest.TestCase):
                             any(not isinstance(item, str) or not item for item in values):
                         wrong.append("%s: %s must be a nonempty list of strings" % (where, field))
                 for route, by_kind in (spec.get("expect") or {}).items():
-                    if route not in lean_arena.ROUTES or not isinstance(by_kind, dict) \
+                    if route not in lean_proof_checker.ROUTES or not isinstance(by_kind, dict) \
                             or set(by_kind.values()) - {"ACCEPT", "PARTIAL"}:
                         wrong.append("%s: expect must map a route of %s to {class: ACCEPT or PARTIAL}"
-                                     % (where, list(lean_arena.ROUTES)))
+                                     % (where, list(lean_proof_checker.ROUTES)))
             strays = sorted(path.name for path in directory.iterdir() if not path.is_dir())
             if strays:
                 wrong.append("%s: files outside a test directory: %s" % (directory.name, strays))
         self.assertEqual(wrong, [])
-        self.assertTrue(_all_tests(), "the Lean Arena fixture directory contains no cases")
+        self.assertTrue(_all_tests(), "the Lean Proof Checker fixture directory contains no cases")
 
     def test_test_names_are_distinct(self):
         names = [_name(row["slug"], name) for row, name in _all_tests()]
@@ -250,7 +250,7 @@ class TestLeanArena(unittest.TestCase):
 
 def _add_tests():
     for row, name in _all_tests():
-        setattr(TestLeanArena, _name(row["slug"], name),
+        setattr(TestLeanProofChecker, _name(row["slug"], name),
                 lambda self, slug=row["slug"], name=name: self.check_test(slug, name))
 
 
@@ -260,7 +260,7 @@ _add_tests()
 def load_tests(loader, standard_tests, pattern):
     """Called when the module or a discovery runs (not for a single test id): check every test
     in one parallel campaign instead of one input at a time."""
-    TestLeanArena.whole = True
+    TestLeanProofChecker.whole = True
     return standard_tests
 
 

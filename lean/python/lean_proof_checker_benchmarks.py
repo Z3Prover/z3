@@ -1,10 +1,10 @@
-"""Record which rules the Lean-verified proofs of whole benchmarks use, for lean-arena.html.
+"""Record which rules the Lean-verified proofs of whole benchmarks use, for lean-proof-checker.html.
 
-    python3 lean_arena_benchmarks.py ARCHIVE... --revision SHA --timestamp TIME
+    python3 lean_proof_checker_benchmarks.py ARCHIVE... --revision SHA --timestamp TIME
 
 ARCHIVE is a lean-shard-probe-* artifact (.zip) of the nightly's Lean boundary probe, SHA and TIME
-the Z3 commit and the start of that run. It writes lean/arena/benchmarks.json, without the graph's
-layout, which scripts/lean_arena_layout.mjs adds.
+the Z3 commit and the start of that run. It writes lean/proof_checker/benchmarks.json, without the graph's
+layout, which scripts/lean_proof_checker_layout.mjs adds.
 """
 
 import argparse
@@ -15,7 +15,7 @@ from pathlib import Path, PurePosixPath
 import warnings
 import zipfile
 
-import lean_arena
+import lean_proof_checker
 import proof_certificate
 import proof_clause_log
 
@@ -27,7 +27,7 @@ LABELS = {"log nla-unsupported": [
     "A lemma of Z3's nonlinear arithmetic solver that Z3 logs as nla-unsupported, because it has no evidence for it "
     "in a form it can write down. The Lean exporter looks for its own evidence, and rejects a proof that relies on "
     "a lemma without any."]}
-OUTPUT = Path(__file__).resolve().parents[1] / "arena" / "benchmarks.json"
+OUTPUT = Path(__file__).resolve().parents[1] / "proof_checker" / "benchmarks.json"
 
 
 def log_rules(text):
@@ -43,7 +43,7 @@ def log_rules(text):
         if isinstance(entry[-1], str) and isinstance(hints.get(entry[-1]), list) and hints[entry[-1]][0] == "deps":
             entry = entry[:-1]
         if entry[0] == "assume" or entry[-1] == "rup" or entry[-1] in hints:
-            rules[lean_arena._log_row(entry, definitions)] += 1
+            rules[lean_proof_checker._log_row(entry, definitions)] += 1
     return dict(sorted(rules.items()))
 
 

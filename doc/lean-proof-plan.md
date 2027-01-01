@@ -353,7 +353,7 @@ certificate once, with its `#print axioms` report in the same run; build
 the project once per process (`Z3_LEAN_SKIP_BUILD=1` makes the helper skip
 `lake build`); and check the documented inputs of a test in a few
 concatenated files (`prefetch`). The verified checker `z3check` is not among
-the project's default targets: `lean_arena.build_z3check` builds it in each
+the project's default targets: `lean_proof_checker.build_z3check` builds it in each
 test class that runs it, one process at a time under a lock on
 `lean/.lake/z3check.lock`, because two lake builds in one project directory
 overwrite each other's outputs. Five stress tests, whose inputs exercise
@@ -6828,7 +6828,7 @@ rounding, and the atoms themselves, which it divides before it logs an
 input clause (`(> (* 4 x) 5)` is logged as `(not (<= x 1))`). The checker's
 keys divided a linear form by the gcd of its coefficients and its constant
 only, so the atoms of each pair were unrelated: every `log cut` unit test
-of the Lean Arena was rejected ("cut lemma not justified"), and a divided
+of the Lean Proof Checker was rejected ("cut lemma not justified"), and a divided
 input clause was not implied by its assertion. Now `normLe`, and `normLt`
 on an integer-valued form, divide by the gcd `g` of the coefficients alone
 and round the constant up (`Lin.tighten`: `g * s + c <= 0` is
@@ -6859,8 +6859,8 @@ kind the checker has no step for. The route rejects such an input (it does
 not accept anything wrongly). Measured by the review on 5,800 random
 unsatisfiable inputs over these atoms: 530 certified before, 5,010 now, 3
 of the 530 lost this way; none of 30 sample files that certified before is
-lost. The arena test `log-euf/equality-without-integer-root` shows the
-class in each round (verified route: one of its two `euf` steps). Arena round
+lost. The Lean Proof Checker test `log-euf/equality-without-integer-root` shows the
+class in each round (verified route: one of its two `euf` steps). Lean Proof Checker round
 170: `log cut` on the verified route goes from FAIL to PARTIAL (classes
 `Int, binary` and `Int, ternary` ACCEPT, 4 of 5 unit tests; `Int, wide`,
 the sum, FAIL); nothing else changes, no mutant is accepted. Of seven small
@@ -6872,7 +6872,7 @@ pass over the coefficients of every atom; z3check's check on QF_IDL parity
 `test_proof_to_lean_checker_cut.py` (whole inputs with and without a cut
 lemma, the sample file, certificates changed into certificates of
 satisfiable problems, refcheck's keys against their atoms on a box of
-points), four tests of `log-cut` in `test_proof_to_lean_arena.py`.
+points), four tests of `log-cut` in `test_proof_to_lean_proof_checker.py`.
 
 ### The normalizer splits on an atom where a lemma rounds a sum of its premises (2026-12-17)
 
@@ -6916,11 +6916,11 @@ an integer one (the lemma does not hold: mutants); the lemma is then an `x`
 step as before and the route rejects the input. A run that has an `x` step
 already stops searching once 256 atoms went into lemmas it did not refute,
 so an input that stays rejected pays for a bounded number of failed
-searches. Arena round 171, verified route: `log cut` PARTIAL -> ACCEPT
+searches. Lean Proof Checker round 171, verified route: `log cut` PARTIAL -> ACCEPT
 (class `Int, wide`, and the new class `Int, wide, with applications`),
 `log euf / equalities` on `equality-without-integer-root` PARTIAL ->
 ACCEPT; no other unit test changes, no mutant is accepted, and the verified
-route's time over the arena's unit steps and mutants is unchanged (1.4 s).
+route's time over the Lean Proof Checker's unit steps and mutants is unchanged (1.4 s).
 QF_LIA cut_lemma_03_012 now certifies: its two Gomory cuts (26 bounds over
 15 variables each) take 3 and 45 atoms, 50 Farkas leaves together, at most
 15 atoms deep; normalizer 3.4 -> 7.7 s, certificate 120 -> 142 kB, z3check
@@ -6932,7 +6932,7 @@ same certificates: the search runs only where an `x` step was written.
 Tests: `test_proof_to_lean_checker_rounded_sum.py` (36 whole inputs, the
 benchmark, certificates changed into certificates of satisfiable problems,
 `rounded_sum` against Z3 on 300 random systems, the limits, a rejected run
-of 20 lemmas), five arena tests (`log-cut/sum-of-equalities`,
+of 20 lemmas), five Lean Proof Checker tests (`log-cut/sum-of-equalities`,
 `sum-of-strict-bounds`, `even-term-equals-odd-application`,
 `equality-and-loose-bounds`, `log-euf/equality-without-integer-root`).
 
@@ -7055,7 +7055,7 @@ Tests: `lean/python/test_proof_to_lean_checker_respelled_arguments.py`
 in two ways, three `xs` files, satisfiable inputs with the log of an
 unsatisfiable sibling, the input read as spelled; seven inputs whose
 spellings the log keeps apart, which runs `certificate` makes, the clauses
-given to the search of a wide conjunction), three arena tests of `log
+given to the search of a wide conjunction), three Lean Proof Checker tests of `log
 assume` (`respelled-argument`, `argument-spelled-two-ways`,
 `respelled-real-argument`).
 
@@ -7157,7 +7157,7 @@ Z3 logs the lemma without a premise that is true at level 0
 mode; the hint keeps it; 3 of 207 such lemmas in the untrimmed logs of 33
 sample files): for those the clause the hint lists is derived the same way,
 last, after everything else failed, and the logged clause follows from it by
-unit propagation (found in review; without it the Lean Arena's cut-outs of
+unit propagation (found in review; without it the Lean Proof Checker's cut-outs of
 such steps stayed `euf lemma not justified`). On the trimmed logs saved by the
 last sweep of the sample (182
 files with a log, same limits): 112 -> 125 certified, the 13 files, none lost;
@@ -7171,7 +7171,7 @@ sample logs with either atom true, each assertion left out, 8 clauses that are
 no congruence with and without the `cc` term, every such lemma of Z3's log of
 two small inputs with its mutant, two sample files, the lemma read from its
 clause alone, the lemma logged without a premise by hand and by Z3), three
-arena tests under `log-euf-cc`.
+Lean Proof Checker tests under `log-euf-cc`.
 
 ### The verified route reads array extensionality (2026-12-23)
 
@@ -7201,7 +7201,7 @@ asserted a log refutes any input (the test generator's prototype, which took
 any two array nodes, accepted a satisfiable input with such a log;
 `test_an_instance_is_over_arrays_of_the_input`). The two orders of a pair are
 two index terms, and no symmetry is assumed (to Z3 they are one index). An
-input that states an index itself (the arena's unit tests; no SMT-LIB input)
+input that states an index itself (the Lean Proof Checker's unit tests; no SMT-LIB input)
 is read with the term's documented meaning, which is the `sat.smt` core's and
 not always the default solver's: it answers `sat` on `(= (select A 0) 1)`,
 `(= (select B 0) 2)` and equal reads at the index of `A` and `B`, which the
@@ -7218,7 +7218,7 @@ array the input does not have, so it is not justified either), and six with
 assertion left out, 4 sample files, 9 genuine and 14 forged hand-written
 lemmas, a declared function named `(_ array-ext 0)`, indices misread, the
 certificates without the added assertions, the two forged logs over terms of
-the log), two arena tests under `log-array`.
+the log), two Lean Proof Checker tests under `log-array`.
 
 ### The normalizer finds the assertion of an input clause by marking keys upward (2026-12-23)
 
@@ -7298,7 +7298,7 @@ under nested conjunctions, behind assertions over the same variables).
 Breadth of the verified route. `z3cert.py` read a product only when all its
 factors but one were numerals and stopped at any other (`nonlinear product`),
 so nothing of an input with `(* x y)` was checked: `log nla / Int, binary` was
-the one class of the arena that was `z3check FAIL`. Now a product of two or
+the one class of the Lean Proof Checker that was `z3check FAIL`. Now a product of two or
 more Int terms is a node of the graph, `prod A B..` (`Node.prod`, valued by
 the product of its factors' values; `mul_node` in `z3cert.py` writes one node
 for the ways Z3 writes one product), an integer term of its own in the linear
@@ -7322,13 +7322,13 @@ lemmas of the nonlinear solver (`nla` with premises, `nla-unsupported`,
 `nlsat-assumed`, the `cut` lemmas over a product of two bounds), so `(= (* x
 y) 7)` with both factors between 1 and 7 still ends at `cut lemma not
 justified`. Tests: `test_proof_to_lean_checker_products.py` (whole inputs,
-misread products, changed certificates, 20 forged lemmas), the arena tests
+misread products, changed certificates, 20 forged lemmas), the Lean Proof Checker tests
 `log-nla/prime-product`, `square-seven`, `application-factor`.
 
 ### The normalizer puts back the literals that Z3's units removed from an input clause (2026-12-22)
 
 Coverage of the verified route, in the normalizer (`lean/checker/z3cert.py`,
-not trusted) and in the Lean Arena's harness: no change to the checker, its
+not trusted) and in the Lean Proof Checker's harness: no change to the checker, its
 proof, `refcheck.py` or the certificate format, and no limit touched. Z3's
 sat.smt core leaves a literal out of an input clause when a unit it already
 has makes the literal false, and the clause log has the clause as it was
@@ -7396,7 +7396,7 @@ steps back and left their ids in the occurrence lists, where a later unit
 propagation over all clauses found an id that names no clause (KeyError on a
 log with unit lines removed). The ids are taken back with the steps
 (`take_back`).
-The Lean Arena cut an input clause
+The Lean Proof Checker cut an input clause
 out with the one assertion that implies it and had no test for the others
 ("no single assertion implies the input clause"): `isolate_log` now states
 assertions that imply the clause together, none of which can be left out,
@@ -7417,7 +7417,7 @@ files in the slow tier; a log without the unit's line with and without the
 unit's assertion; a disjunct that only a sum of bounds refutes; `farkas`;
 three inputs that are certified only by the second run; the occurrence
 lists after a failed `drop_disjuncts`) and
-`test_proof_to_lean_arena.InputClauseCutOutTests` (six inputs with a
+`test_proof_to_lean_proof_checker.InputClauseCutOutTests` (six inputs with a
 contradiction beside the clause: the stated assertions are satisfiable, the
 step is accepted and its mutant rejected).
 Not closed: a clause with two or more literals to put back is looked for in
@@ -7680,7 +7680,7 @@ over many assertions that hold one).
 
 Breadth of the verified route (`lean/Z3Checker`, `z3check`). Its graph had
 no node for `(f x)`, and `z3cert.py` stopped at the first one with
-"unsupported operator: f", so 7 of the Lean Arena's 31 clause-log classes
+"unsupported operator: f", so 7 of the Lean Proof Checker's 31 clause-log classes
 never reached the checker. `Node.app f isInt xs` is now the application of
 function symbol `f` to the nodes `xs`; `value` gives it `φ f` at the values
 of its arguments, for an interpretation `φ : Funs` that `check_sound` and
@@ -7694,12 +7694,12 @@ a Bool-valued function or an uninterpreted sort is refused ("unsupported
 sort"). There is no congruence rule yet: a `euf` lemma is not justified
 and its certificate is rejected. The value depends on the symbol and the
 argument values only (`value_app`), which is what such a rule will be
-proved against. Arena round 168: the classes with applications of `log
+proved against. Lean Proof Checker round 168: the classes with applications of `log
 assume` (Int), `log rup`, `log farkas` (Int and Real) and `log implied-eq`
 go from UNSUPPORTED to ACCEPT. Tests:
 `test_proof_to_lean_checker_applications.py` (whole inputs, forged logs
 and certificates, the theorem's statement and axioms), four classes in
-`test_proof_to_lean_arena.py`.
+`test_proof_to_lean_proof_checker.py`.
 
 (2026-12-18) The checker has that rule now: the step `congr` (certificate
 line `c ID LIT...`). `congrLit` in `Check.lean` accepts a clause with the
@@ -7721,7 +7721,7 @@ the ones the Farkas sums use; asked of every premise of the lemma, a
 function of 400 arguments, each pair equal through a third term, took 17 s
 and 3.1 MB of certificate (now 0.5 s, 86 kB). Since a step now identifies
 applications by their function number, `Parse.lean` refuses a certificate
-that shows two names for one number. Arena round 173: `log euf cc` on the
+that shows two names for one number. Lean Proof Checker round 173: `log euf cc` on the
 verified route FAIL -> PARTIAL, its class `with applications` ACCEPT (3
 tests; the class `equalities` is select over arrays, an unsupported sort).
 SMT-LIB sample: QF_UFLIA EufLaArithmetic medium12 (169 `euf` lemmas, 1,500
@@ -7730,8 +7730,8 @@ SMT-LIB sample: QF_UFLIA EufLaArithmetic medium12 (169 `euf` lemmas, 1,500
 hard5, hard16 and hard17 have no unjustified step left and keep one
 obligation each (an input clause Z3 simplified). Not covered: Bool
 arguments equal up to commutativity (`comm` terms, `log euf comm`). Tests:
-`test_proof_to_lean_checker_congruence.py`, three arena inputs under
-`data/arena/rules/log-euf-cc`.
+`test_proof_to_lean_checker_congruence.py`, three Lean Proof Checker inputs under
+`data/proof_checker/rules/log-euf-cc`.
 
 (2026-12-19) The congruence step reads Bool arguments. A function may take
 Bool arguments, two formula nodes have no linear form, and the step refused
@@ -7759,7 +7759,7 @@ key, and a false equality atom would be a second disequality: the step is
 tried without such atoms, then with each one), and falls back to the whole
 clause, which may be a tautology by its keys over a literal that is not
 linear (`¬(r ↔ A = B) ∨ r` with the cc equality `A = B`; the step asked this
-before, and only a log written by hand shows it). Arena round
+before, and only a log written by hand shows it). Lean Proof Checker round
 176: `log euf comm` class `with applications` FAIL -> ACCEPT on the verified
 route (the rule stays PARTIAL: its class `equalities` is over an
 uninterpreted sort); new units `log-euf-comm/equality-argument-beside-a-premise`
@@ -7774,7 +7774,7 @@ logs, changed and hand-written certificates).
 Breadth of the verified route. `z3cert.py` read array variables and `select`
 and stopped at the first `store` (`unsupported operator: Store`), so `log
 array / Int, unit`, a class the scripts route accepts, was UNSUPPORTED on the
-verified route: the last parity entry of the arena. Now `(store a i.. v)` is
+verified route: the last parity entry of the Lean Proof Checker. Now `(store a i.. v)` is
 the application of a function `store` of its array sort (`Graph.store`, from
 `Z3_OP_STORE` in the input and from the log, where the builtin is told from
 a declared function `store` by the sorts of its arguments, as `select` is),
@@ -7828,15 +7828,15 @@ removed or changed, the statement of the theorem over `ReadOverWrite`,
 three `arr` nodes holding together, the 60 certificates that the forged
 lemmas become when the normalizer's own test of an instance is switched off,
 each refused by `z3check`, and reads at a Bool index),
-arena inputs `log-array/select-of-stored-array` and
-`log-array/select-at-either-index`. Arena round 180, verified route: `log
+Lean Proof Checker inputs `log-array/select-of-stored-array` and
+`log-array/select-at-either-index`. Lean Proof Checker round 180, verified route: `log
 array` UNSUPPORTED -> ACCEPT (3 of 3 units, 3 of 3 mutants rejected), rules
 accepted 15 -> 16; no parity entry is left.
 
 ### The verified route reads array variables and `select` (2026-12-21)
 
 Breadth of the verified route. `z3cert.py` refused every input with a
-constant of an array sort ("unsupported sort: Array(Int, Int)"), so the arena
+constant of an array sort ("unsupported sort: Array(Int, Int)"), so the Lean Proof Checker
 class `log euf cc / equalities` (`log-euf-cc/select-index`: `i = j` gives
 `(select A i) = (select A j)`) was UNSUPPORTED there while the scripts route
 accepts it. When an input has array variables and `select` and builds no
@@ -7882,7 +7882,7 @@ TypeError). An array sort of the input is taken apart once (`Graph.read`,
 by Z3's id of the sort, not by its printed text: Z3 prints `(Array Int |Int,
 Int|)` and `(Array Int Int Int)` alike): before, every term and parameter of
 the sort took it apart and printed it again (2,000 constants of an array of
-arrays: `from_z3` 0.76 s, now 0.35 s, as over a declared sort). Arena round 179, verified route: `log euf cc` PARTIAL -> ACCEPT
+arrays: `from_z3` 0.76 s, now 0.35 s, as over a declared sort). Lean Proof Checker round 179, verified route: `log euf cc` PARTIAL -> ACCEPT
 (9 of 9 units), rules accepted 14 -> 15; `log array` is still UNSUPPORTED
 (`unsupported operator: Store`). Of 37 small array inputs, 27 certify; the
 others need `store` or a constant array (5), an extensionality lemma (1),
@@ -7895,7 +7895,7 @@ whole inputs with each assertion left out in turn, 26 hand-written lemmas,
 12 changed certificates, array sorts told apart from each other and from
 declared sorts written alike, 6 inputs with a declared function `select`
 over an array sort, 4 inputs with `store` or a constant array against the
-log of the input a reading without the operator would make), arena inputs `log-euf-cc/select-index`,
+log of the input a reading without the operator would make), Lean Proof Checker inputs `log-euf-cc/select-index`,
 `log-euf-cc/select-equal-arrays`, `log-euf/array-equality-chain`.
 
 ### The verified route reads uninterpreted sorts (2026-12-21)
@@ -7936,7 +7936,7 @@ log that declares one constant name at two sorts of which one is
 uninterpreted is refused (`unsupported: the log declares e with the sorts U
 and V`): it writes a constant by its name alone. For Bool, Int and Real the
 later declaration is taken, as before (an input with an Int `e` and a Real
-`e` certified before this change and still does). Arena round 177,
+`e` certified before this change and still does). Lean Proof Checker round 177,
 verified route: `log euf comm` PARTIAL -> ACCEPT,
 `log euf cc` class `equalities` UNSUPPORTED -> PARTIAL (its other input is
 `select` over an array); rules accepted 13 -> 14. SMT-LIB sample: 12 of the
@@ -7950,7 +7950,7 @@ conclusion is an equivalence of two equalities (2 to 11 unjustified steps in
 files); a constant name used at two sorts in one log. Tests:
 `test_proof_to_lean_checker_sorts.py` (31 whole inputs with each assertion
 left out in turn, hand-written logs, changed certificates, one name at
-several sorts, what is refused), three arena inputs
+several sorts, what is refused), three Lean Proof Checker inputs
 (`log-euf-comm/swapped-equalities`, `log-euf-cc/sort-ite-branches`,
 `log-euf-cc/sort-congruence`).
 
@@ -7977,7 +7977,7 @@ two conjuncts of the quotient's definition. The proof is two cases of
 and `check_unsat` keep their three axioms. For `k = 0` SMT-LIB leaves the
 two open and Lean has `x / 0 = 0`: the forward pass derives nothing about
 such a node, `Parse.lean` refuses it, and `z3cert.py` refuses a divisor that
-is 0 or not a numeral ("unsupported divisor of div", so the arena reads it
+is 0 or not a numeral ("unsupported divisor of div", so the Lean Proof Checker reads it
 as UNSUPPORTED). `z3cert.py` (`division_node`,
 `Normalizer.quotient_definition`): the three lemmas Z3 logs per term with
 the hint `arith` become a tautology step and two `d` steps; a bound Z3
@@ -7986,13 +7986,13 @@ a linear lemma with the two bounds, unit clauses by `d` steps emitted when
 the first such lemma asks for them, as further premises; and a quotient in
 the log that is not a node of the input is read as the input's quotient by
 the same divisor whose argument has the same linear form, then as one by
-another divisor (Z3 writes `(mod (+ x 1) 2)` as `(mod (+ 1 x) 2)`). Arena
+another divisor (Z3 writes `(mod (+ x 1) 2)` as `(mod (+ 1 x) 2)`). Lean Proof Checker
 round 174: on the verified route `log arith` UNSUPPORTED -> ACCEPT, `log
 euf` and `log farkas` PARTIAL -> ACCEPT. Not covered: `rem`, `abs`, inputs
 Z3 decides before it logs anything (one obligation), two quotients in the
 input by one divisor whose arguments are equal without being one node.
 Tests: `test_proof_to_lean_checker_divmod.py` (37 whole
-inputs, forged logs, changed and hand-written certificates), four arena
+inputs, forged logs, changed and hand-written certificates), four Lean Proof Checker
 inputs (`log-arith/mod-above-divisor`, `log-arith/negative-divisor`,
 `log-euf/division-equality`, `log-farkas/int-division`).
 
@@ -8457,7 +8457,7 @@ before milestone 3 can claim checked arithmetic. Known defects:
 
 ## 2026-12-29: verified legacy Boolean assumptions
 
-The Lean Arena now sends propositional `asserted / atom over Bool` and `or`
+The Lean Proof Checker now sends propositional `asserted / atom over Bool` and `or`
 cut-outs from the legacy proof DAG to `z3check`. The normalizer matches each
 leaf to the isolated source and emits a checked assumption. The closing
 `unit-resolution` emits checked RUP; a negated disjunction remains one
@@ -8474,7 +8474,7 @@ are unchanged.
 
 ## 2026-12-30: verified legacy Boolean unit resolution
 
-The Lean Arena routes propositional `unit-resolution` cut-outs with one or
+The Lean Proof Checker routes propositional `unit-resolution` cut-outs with one or
 two units and a nonempty conclusion to `z3check`. The normalizer reads the
 stated residual clause and emits a RUP step using only that inference's
 premises, then checks the closing resolution separately. Asserted leaves
@@ -8483,7 +8483,7 @@ unrouted, and no Lean rule or trust assumption was added.
 
 ## 2026-12-30: verified legacy implication and negated conjunction assertions
 
-The Lean Arena also routes propositional `asserted / =>` and `asserted / and`
+The Lean Proof Checker also routes propositional `asserted / =>` and `asserted / and`
 cut-outs to `z3check`. Both polarities of each connective check using the
 existing source-backed assumptions and closing RUP step; all four
 satisfiable mutants are rejected. This does not add support for the
@@ -8505,7 +8505,7 @@ certificate checker are unchanged.
 
 ## 2026-12-30: verified legacy Boolean equivalence and conditional assertions
 
-The Lean Arena routes propositional `asserted / iff` and `asserted / ite`
+The Lean Proof Checker routes propositional `asserted / iff` and `asserted / ite`
 cut-outs to `z3check` using the existing source-backed assumptions and
 closing RUP step. This does not add support for equivalence or conditional
 rewrite steps in whole legacy proofs.
@@ -8539,7 +8539,7 @@ certificate format are unchanged.
 
 ## 2026-12-31: verified closing Boolean unit resolutions
 
-The Lean Arena now also sends propositional legacy `unit-resolution`
+The Lean Proof Checker now also sends propositional legacy `unit-resolution`
 cut-outs with one or two units and conclusion `false` to `z3check`.
 The existing normalizer matches each premise to the isolated source
 and emits a checked RUP step for the empty clause. Nonpropositional
@@ -8574,7 +8574,7 @@ gadgets, the counts dropped from 17,114 / 595,930 (34.82x growth) to
 ## 2027-01-01: verified unit-reduced ITE Tseitin clauses
 
 The compiled route proves the full clause listed in a Tseitin hint, then
-checks the logged residual by reverse unit propagation. Arena cut-outs
+checks the logged residual by reverse unit propagation. Lean Proof Checker cut-outs
 keep earlier units that refute omitted disjuncts and add the negated
 target only after the inference. The Boolean and integer ITE unit cases
 now pass `z3check`; the checker rules are unchanged.

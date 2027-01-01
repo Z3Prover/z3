@@ -4,13 +4,13 @@ import unittest
 
 import z3
 
-import lean_arena as arena
+import lean_proof_checker as proof_checker
 
 
 class CheckerBit2eqTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        arena.build_z3check()
+        proof_checker.build_z3check()
 
     def test_two_bit_equality_and_its_single_bit_mutant(self):
         self._check_two_bit_equality(mutant_bit=1)
@@ -19,12 +19,12 @@ class CheckerBit2eqTests(unittest.TestCase):
         self._check_two_bit_equality(mutant_bit=0)
 
     def _check_two_bit_equality(self, mutant_bit):
-        fixture = arena.TEST_DIR / "log-bit2eq" / "bitwise-equal-pair" / "input.smt2"
+        fixture = proof_checker.TEST_DIR / "log-bit2eq" / "bitwise-equal-pair" / "input.smt2"
         source = fixture.read_text(encoding="utf-8")
-        entries, definitions, by_rule, _ = arena._log_steps(source)
+        entries, definitions, by_rule, _ = proof_checker._log_steps(source)
         _, index = next(step for step in by_rule["log bit2eq"] if step[0] == "Bool, wide")
-        unit, log, _ = arena.isolate_log(source, entries, definitions, index)
-        declarations = arena._declarations_of(unit)
+        unit, log, _ = proof_checker.isolate_log(source, entries, definitions, index)
+        declarations = proof_checker._declarations_of(unit)
         header = [line for line in log.splitlines() if line.startswith(("(declare-", "(define-"))]
         _, *literals, hint = entries[index]
 
@@ -45,17 +45,17 @@ class CheckerBit2eqTests(unittest.TestCase):
             with self.subTest(mutant=mutant):
                 clause = list(literals)
                 if mutant:
-                    clause[mutant_literal] = arena._negate(clause[mutant_literal])
-                assumptions = [arena._negate(literal) for literal in clause]
+                    clause[mutant_literal] = proof_checker._negate(clause[mutant_literal])
+                assumptions = [proof_checker._negate(literal) for literal in clause]
                 unit_source = "\n".join([
                     declarations,
-                    *["(assert %s)" % arena._sexpr_text(expand(term)) for term in assumptions],
+                    *["(assert %s)" % proof_checker._sexpr_text(expand(term)) for term in assumptions],
                     "(check-sat)",
                 ])
                 unit_log = "\n".join([
                     *header,
-                    *[arena._sexpr_text(["assume", term]) for term in assumptions],
-                    arena._sexpr_text(["infer", *clause, hint]),
+                    *[proof_checker._sexpr_text(["assume", term]) for term in assumptions],
+                    proof_checker._sexpr_text(["infer", *clause, hint]),
                     "(infer rup)",
                 ])
                 context = z3.Context()
@@ -63,5 +63,5 @@ class CheckerBit2eqTests(unittest.TestCase):
                 solver.set("timeout", 10000)
                 solver.from_string(unit_source)
                 self.assertEqual(solver.check(), satisfiability, unit_source)
-                result = arena.check(("log-verified", unit_source, unit_log, mutant))
+                result = proof_checker.check(("log-verified", unit_source, unit_log, mutant))
                 self.assertEqual(result["outcome"], outcome, result)

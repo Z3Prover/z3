@@ -5,7 +5,7 @@ import sys
 import unittest
 from unittest import mock
 
-import lean_arena
+import lean_proof_checker
 from test_proof_to_lean_checker_farkas_cost import checker_modules, z3check
 from test_proof_to_lean_checker_rup_cost import chain_with_dependencies
 
@@ -53,7 +53,7 @@ def normalize_counting_tokenizer(z3cert, source, log):
 class LogTokenizationCostTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        lean_arena.build_z3check()
+        lean_proof_checker.build_z3check()
 
     def test_long_symbols_do_not_multiply_python_lexer_work(self):
         z3cert, _ = checker_modules()

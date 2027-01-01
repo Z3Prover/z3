@@ -4,7 +4,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-import lean_arena
+import lean_proof_checker
 import proof_certificate
 import proof_clause_log
 from test_proof_to_lean_checker_farkas_cost import checker_modules, z3check
@@ -13,7 +13,7 @@ from test_proof_to_lean_checker_farkas_cost import checker_modules, z3check
 class NativeTrimCostTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        lean_arena.build_z3check()
+        lean_proof_checker.build_z3check()
 
     def test_duplicate_euf_lemmas_do_not_inflate_native_trim_output(self):
         declarations = """\

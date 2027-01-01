@@ -1,19 +1,19 @@
-"""Lean Arena in the reconstruction suite: the tests of lean_arena_tests.py under a module name
+"""Lean Proof Checker in the reconstruction suite: the tests of lean_proof_checker_tests.py under a module name
 that `python3 -m unittest discover -s lean/python -p 'test_proof_*.py'` finds.
 
-lean_arena_tests.py holds the tests: one unittest per unit test directory rules/SLUG/TEST of
-lean_arena.DATA_DIR (here data/arena/, unless Z3_LEAN_ARENA_DIR names another directory). CI runs
+lean_proof_checker_tests.py holds the tests: one unittest per unit test directory rules/SLUG/TEST of
+lean_proof_checker.DATA_DIR (here data/proof_checker/, unless Z3_LEAN_PROOF_CHECKER_DIR names another directory). CI runs
 that module once, by name; this one makes the same tests part of the local suite, with the test
-ids test_proof_to_lean_arena.TestLeanArena.test_SLUG__TEST, and checks the inputs in parallel
-unless Z3_LEAN_ARENA_JOBS says otherwise.
+ids test_proof_to_lean_proof_checker.TestLeanProofChecker.test_SLUG__TEST, and checks the inputs in parallel
+unless Z3_LEAN_PROOF_CHECKER_JOBS says otherwise.
 
 A gap is pinned with data alone: a new directory SLUG/TEST with its input.smt2 and a test.json
 that expects ACCEPT for the class to close, or ACCEPT for a class added to an existing test.json.
-After an intended change, `python3 lean_arena.py run --round <name> --note <what changed>`
-regenerates the report and `python3 lean_arena.py record` raises the expectations it reached.
+After an intended change, `python3 lean_proof_checker.py run --round <name> --note <what changed>`
+regenerates the report and `python3 lean_proof_checker.py record` raises the expectations it reached.
 
 Run as a module (or by discovery), every test is checked in one parallel campaign; run by id
-(`python3 -m unittest test_proof_to_lean_arena.TestLeanArena.test_log_euf_cc__unary_congruence`),
+(`python3 -m unittest test_proof_to_lean_proof_checker.TestLeanProofChecker.test_log_euf_cc__unary_congruence`),
 only that test's input is checked.
 """
 
@@ -28,11 +28,11 @@ from xml.etree import ElementTree
 
 import z3
 
-import lean_arena
-import lean_arena_tests
+import lean_proof_checker
+import lean_proof_checker_tests
 from proof_certificate import DagBuilder
 
-os.environ.setdefault("Z3_LEAN_ARENA_JOBS", str(max(1, (os.cpu_count() or 2) // 2)))
+os.environ.setdefault("Z3_LEAN_PROOF_CHECKER_JOBS", str(max(1, (os.cpu_count() or 2) // 2)))
 
 # A stand-in for `elan run TOOLCHAIN lake build TARGET`, run in the project directory: it holds
 # the directory `building` for a moment, notes in `overlap` any build that finds it already held,
@@ -60,13 +60,13 @@ class BuildZ3checkTests(unittest.TestCase):
 
             def build(target):
                 try:
-                    lean_arena.build_z3check(target)
+                    lean_proof_checker.build_z3check(target)
                 except Exception as error:  # reported below, from the main thread
                     errors.append(error)
 
             path = str(bin_dir) + os.pathsep + os.environ.get("PATH", "")
-            with mock.patch.object(lean_arena, "ROOT", root), \
-                    mock.patch.object(lean_arena, "Z3CHECK", lean_dir / ".lake" / "build" / "bin" / "z3check"), \
+            with mock.patch.object(lean_proof_checker, "ROOT", root), \
+                    mock.patch.object(lean_proof_checker, "Z3CHECK", lean_dir / ".lake" / "build" / "bin" / "z3check"), \
                     mock.patch.dict(os.environ, {"PATH": path}):
                 threads = [threading.Thread(target=build, args=(target,))
                            for target in ("z3check", "Z3Checker.Proof", "z3check")]
@@ -83,8 +83,8 @@ class BuildZ3checkTests(unittest.TestCase):
 class SerialCampaignTests(unittest.TestCase):
     def test_one_job_checks_originals_and_mutants_without_a_process_pool(self):
         with mock.patch.dict(os.environ), \
-                mock.patch.object(lean_arena, "ProcessPoolExecutor", side_effect=AssertionError("started a pool")):
-            rows, _ = lean_arena.campaign(jobs=1, selected={"log-assume/bool-or"})
+                mock.patch.object(lean_proof_checker, "ProcessPoolExecutor", side_effect=AssertionError("started a pool")):
+            rows, _ = lean_proof_checker.campaign(jobs=1, selected={"log-assume/bool-or"})
         row, = rows
         self.assertEqual(row["verified"], "ACCEPT")
         outcomes = {(item["verified"]["outcome"], item["verified"]["mutant"]["outcome"])
@@ -109,7 +109,7 @@ class TseitinCutOutTests(unittest.TestCase):
             log_entries = prefix + [inference, ["assume", "c"]]
             for mutant in (False, True):
                 with self.subTest(deleted=deleted, mutant=mutant):
-                    _, log, _ = lean_arena.isolate_log("", log_entries, definitions, len(prefix), mutant)
+                    _, log, _ = lean_proof_checker.isolate_log("", log_entries, definitions, len(prefix), mutant)
                     steps = [line for line in log.splitlines() if line.startswith(("(assume ", "(infer "))]
                     units = ["(assume (not t))"] + ([] if deleted else ["(assume c)"])
                     residual, claim = ("gate", "(not gate)") if mutant else ("(not gate)", "gate")
@@ -122,7 +122,7 @@ class TseitinCutOutTests(unittest.TestCase):
 class LegacyCutOutTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        lean_arena.build_z3check()
+        lean_proof_checker.build_z3check()
 
     def test_verified_route_checks_the_given_resolution_premises(self):
         source = """(declare-const p Bool) (declare-const q Bool) (declare-const r Bool)
@@ -146,14 +146,14 @@ class LegacyCutOutTests(unittest.TestCase):
                 resolve = builder.rule(z3.Z3_OP_PR_UNIT_RESOLUTION, "unit-resolution", len(units) + 1)
                 root = builder.node(resolve, [main, *units, false])
                 proof = builder.certificate(source, "propositional", assertions, root, compact=True)
-                result = lean_arena.check(("proof-verified", source, proof, False))
+                result = lean_proof_checker.check(("proof-verified", source, proof, False))
                 if error:
                     self.assertEqual((result["by"], result["outcome"]), ("normalizer", "REJECTED"), result)
                     self.assertIn(error, result["detail"])
                 else:
                     self.assertEqual((result["by"], result["outcome"]), ("z3check", "ACCEPTED"), result)
                     proof["assertions"].pop()  # The dropped assertion was not used by the proof.
-                    result = lean_arena.check(("proof-verified", source, proof, False))
+                    result = lean_proof_checker.check(("proof-verified", source, proof, False))
                     self.assertEqual((result["by"], result["outcome"]), ("normalizer", "REJECTED"), result)
                     self.assertIn("assertion table does not match", result["detail"])
 
@@ -182,7 +182,7 @@ class LegacyCutOutTests(unittest.TestCase):
                 root = (builder.node(close, [inner, not_p, not_q, false]) if valid
                         else builder.node(resolve, [inner, not_p, false]))
                 proof = builder.certificate(source, "propositional", assertions, root, compact=True)
-                result = lean_arena.check(("proof-verified", source, proof, False))
+                result = lean_proof_checker.check(("proof-verified", source, proof, False))
                 if valid:
                     self.assertEqual((result["by"], result["outcome"]), ("z3check", "ACCEPTED"), result)
                 else:
@@ -196,13 +196,13 @@ class LegacyCutOutTests(unittest.TestCase):
         negated = dict(positive, conclusion=negative)
         row = dict(group="Legacy", instances=[positive, negated])
         expect = {"verified": {"or": "ACCEPT"}}
-        self.assertEqual(lean_arena.problems(row, name, expect, [negative]), [])
+        self.assertEqual(lean_proof_checker.problems(row, name, expect, [negative]), [])
         for instances in ([positive], [positive, dict(negated, verified=None)],
                           [positive, dict(negated, verified=dict(checked, mutant={"outcome": "SKIPPED"}))]):
             with self.subTest(instances=instances):
                 row["instances"] = instances
-                self.assertEqual(lean_arena.problems(row, name, expect), [])
-                self.assertIn(negative, lean_arena.problems(row, name, expect, [negative])[0])
+                self.assertEqual(lean_proof_checker.problems(row, name, expect), [])
+                self.assertIn(negative, lean_proof_checker.problems(row, name, expect, [negative])[0])
 
     def test_long_conclusions_are_kept_whole_for_verified_instances(self):
         names = ["a_long_variable_name_%d" % i for i in range(30)]
@@ -210,27 +210,27 @@ class LegacyCutOutTests(unittest.TestCase):
         source = "\n".join(["(declare-const %s Bool)" % n for n in names] + ["(assert %s)" % clause]
                            + ["(assert (not %s))" % n for n in names] + ["(check-sat)"])
         for slug in ("asserted", "log-assume"):
-            row = next(row for row in lean_arena.ROWS if row["slug"] == slug)
+            row = next(row for row in lean_proof_checker.ROWS if row["slug"] == slug)
             with self.subTest(slug), tempfile.TemporaryDirectory() as directory, \
-                    mock.patch.object(lean_arena, "tests", lambda row: {"long": Path(directory)}):
-                (Path(directory) / lean_arena.INPUT).write_text(source, encoding="utf-8")
-                candidates, _, _ = lean_arena.collect([row])
-                entries = lean_arena.plan(row, candidates[row["key"]])
+                    mock.patch.object(lean_proof_checker, "tests", lambda row: {"long": Path(directory)}):
+                (Path(directory) / lean_proof_checker.INPUT).write_text(source, encoding="utf-8")
+                candidates, _, _ = lean_proof_checker.collect([row])
+                entries = lean_proof_checker.plan(row, candidates[row["key"]])
                 conclusion = max((entry["conclusion"] for entry in entries), key=len)
                 for name in names:
                     self.assertIn(name, conclusion)
 
     def test_fixture_cannot_substitute_an_unrelated_unsupported_step_of_its_rule(self):
         slug, name = "nnf-neg", "double-negation-in-iff"
-        target = lean_arena.TEST_DIR / slug / name / lean_arena.INPUT
-        replacement = target.parents[1] / "negated-exists" / lean_arena.INPUT
+        target = lean_proof_checker.TEST_DIR / slug / name / lean_proof_checker.INPUT
+        replacement = target.parents[1] / "negated-exists" / lean_proof_checker.INPUT
         source, read_text = replacement.read_text(encoding="utf-8"), Path.read_text
 
         def substitute(path, *args, **kwargs):
             return source if path == target else read_text(path, *args, **kwargs)
 
         with mock.patch.object(Path, "read_text", substitute):
-            rows, _ = lean_arena.campaign(jobs=1, selected={slug + "/" + name})
+            rows, _ = lean_proof_checker.campaign(jobs=1, selected={slug + "/" + name})
         test, = rows[0]["tests"]
         self.assertEqual(test["problems"], [name + ": expected a proof step of class not"])
 
@@ -240,10 +240,10 @@ class FigureLinkTests(unittest.TestCase):
         row = dict(key="nnf-pos", slug="nnf-pos", group="Quantifiers", description="d", status="ACCEPT", verified="N/A",
                    instances=[], classes=[], tests=[dict(name="forall", observed=dict(scripts={"c": "ACCEPT"}))])
         untested = dict(row, key="goal", slug="goal", status="NO CASE", tests=[])
-        figure = ElementTree.fromstring(lean_arena.picture(dict(rows=[row, untested], round="r")))
+        figure = ElementTree.fromstring(lean_proof_checker.picture(dict(rows=[row, untested], round="r")))
         svg = "{http://www.w3.org/2000/svg}"
         links = [(link.get("href"), link.find(svg + "g").get("data-rule")) for link in figure.iter(svg + "a")]
-        rule = lean_arena.TESTS_URL + "/nnf-pos"
+        rule = lean_proof_checker.TESTS_URL + "/nnf-pos"
         self.assertEqual(links, [(rule, "nnf-pos"), (rule + "/forall", "nnf-pos/forall scripts")])
         # The page's script removes every <title>, and an "img" hides the links in it from screen readers.
         core, dot = figure.iter(svg + "a")
@@ -261,7 +261,7 @@ class FigureLinkTests(unittest.TestCase):
             row = dict(key="rewrite", slug="rewrite", group="Rewriting", description="d", status="ACCEPT",
                        verified="ACCEPT", instances=[], classes=[], tests=tests)
             figure = ElementTree.fromstring("<svg xmlns='http://www.w3.org/2000/svg'>%s</svg>"
-                                            % "".join(lean_arena._rule_core(50, 50, row)))
+                                            % "".join(lean_proof_checker._rule_core(50, 50, row)))
             targets = [[float(circle.get(name)) for name in ("cx", "cy", "r")]
                        for circle in figure.iter(svg + "circle") if circle.get("fill-opacity") == "0"]
             with self.subTest(scripts=scripts, verified=verified):
@@ -290,7 +290,7 @@ class InputClauseCutOutTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        lean_arena.build_z3check()
+        lean_proof_checker.build_z3check()
 
     def test_the_assertions_stated_for_an_input_clause_have_a_model(self):
         """A set of assertions that refutes itself implies every clause: stated for an input
@@ -301,12 +301,12 @@ class InputClauseCutOutTests(unittest.TestCase):
         for name, assertions in self.CASES.items():
             with self.subTest(case=name):
                 source = self.DECLARATIONS + "".join("(assert %s)\n" % a for a in assertions) + "(check-sat)\n"
-                entries, definitions = lean_arena._clause_log(source)[1:]
+                entries, definitions = lean_proof_checker._clause_log(source)[1:]
                 several = 0
                 for index, entry in enumerate(entries):
                     if entry[0] != "assume" or len(entry) == 1:
                         continue
-                    unit, log, _ = lean_arena.isolate_log(source, entries, definitions, index)
+                    unit, log, _ = lean_proof_checker.isolate_log(source, entries, definitions, index)
                     stated = [line for line in unit.splitlines() if line.startswith("(assert ")]
                     given = stated[:len(stated) - (len(entry) - 1)]
                     several += len(given) > 1
@@ -314,23 +314,23 @@ class InputClauseCutOutTests(unittest.TestCase):
                     solver.from_string(self.DECLARATIONS + "\n".join(given))
                     self.assertEqual(str(solver.check()), "sat",
                                      "%s is cut out with assertions that refute themselves: %s" % (entry, given))
-                    self.assertEqual(lean_arena.check(("log-verified", unit, log, False))["outcome"], "ACCEPTED",
+                    self.assertEqual(lean_proof_checker.check(("log-verified", unit, log, False))["outcome"], "ACCEPTED",
                                      "%s with %s" % (entry, given))
-                    mutant, log, _ = lean_arena.isolate_log(source, entries, definitions, index, True)
-                    self.assertFalse(lean_arena._follows(mutant), "the mutant of %s follows from %s" % (entry, given))
-                    self.assertEqual(lean_arena.check(("log-verified", mutant, log, True))["outcome"], "REJECTED",
+                    mutant, log, _ = lean_proof_checker.isolate_log(source, entries, definitions, index, True)
+                    self.assertFalse(lean_proof_checker._follows(mutant), "the mutant of %s follows from %s" % (entry, given))
+                    self.assertEqual(lean_proof_checker.check(("log-verified", mutant, log, True))["outcome"], "REJECTED",
                                      "the mutant of %s with %s" % (entry, given))
                 self.assertTrue(several, "no input clause of the log needs more than one assertion")
 
 
-class TestLeanArena(lean_arena_tests.TestLeanArena):
-    """lean_arena_tests.TestLeanArena, with its test per directory, under this module's name."""
+class TestLeanProofChecker(lean_proof_checker_tests.TestLeanProofChecker):
+    """lean_proof_checker_tests.TestLeanProofChecker, with its test per directory, under this module's name."""
 
 
 def load_tests(loader, standard_tests, pattern):
     """Called when the module or a discovery runs (not for a single test id): check every test
     in one parallel campaign instead of one input at a time."""
-    TestLeanArena.whole = True
+    TestLeanProofChecker.whole = True
     return standard_tests
 
 

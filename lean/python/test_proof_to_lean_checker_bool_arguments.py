@@ -34,8 +34,8 @@ holds for every formula kind but `ite`, which takes the value of a branch: the g
 sorts, so (ite p x q) with a term x and a formula q is a node, with the key of a formula and
 the value of x when p holds. The last test has two such nodes.
 
-The Lean Arena shows the gap as `log euf comm / with applications` FAIL on the verified route
-(test_proof_to_lean_arena, data/arena/rules/log-euf-comm/equality-argument).
+The Lean Proof Checker shows the gap as `log euf comm / with applications` FAIL on the verified route
+(test_proof_to_lean_proof_checker, data/proof_checker/rules/log-euf-comm/equality-argument).
 
 What the tests assert:
 - on whole inputs, the normalizer justifies every step without an obligation, z3check derives
@@ -69,7 +69,7 @@ import unittest
 
 import z3
 
-import lean_arena
+import lean_proof_checker
 from test_proof_to_lean_checker_applications import clause_log, variables, verified
 from test_proof_to_lean_checker_congruence import node_lines, step_certificate, with_node
 from test_proof_to_lean_checker_cut import asserted_nodes, reference, z3check
@@ -333,9 +333,9 @@ STEPS_REFUSED = [
 class CheckerBoolArgumentTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        lean_arena.build_z3check()
-        if str(lean_arena.CHECKER_DIR) not in sys.path:
-            sys.path.insert(0, str(lean_arena.CHECKER_DIR))
+        lean_proof_checker.build_z3check()
+        if str(lean_proof_checker.CHECKER_DIR) not in sys.path:
+            sys.path.insert(0, str(lean_proof_checker.CHECKER_DIR))
 
     def certified(self, source, commuted):
         """The certificate of an input whose clause log has a congruence (with a `comm` term if

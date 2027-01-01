@@ -5,7 +5,7 @@
  "revision": "72353d8e499bc0349c04033752a159d3636db433",
  "z3_version": "Z3 5.5.0",
  "lean_version": "Lean 4.34.0",
- "test_dir": "lean/python/data/arena/rules",
+ "test_dir": "lean/python/data/proof_checker/rules",
  "unlisted": {
   "th-lemma bv": 3,
   "th-lemma datatype": 14,
@@ -6496,7 +6496,7 @@
   {
    "key": "rewrite",
    "group": "Rewriting",
-   "description": "one rewriter step; ArenaCertified.md breaks it down by rewrite (1,145 rows)",
+   "description": "one rewriter step, by any of the rewriter's 1,145 rewrites",
    "slug": "rewrite",
    "missed": {},
    "instances": [
@@ -6506,7 +6506,7 @@
      "conclusion": "(= (=> p q) (or q (not p)))",
      "explanation": {
       "claim": "Implies(p, q) == Or(q, Not(p))",
-      "why": "Z3 rule rewrite: one rewriter step; ArenaCertified.md breaks it down by rewrite (1,145 rows)",
+      "why": "Z3 rule rewrite: one rewriter step, by any of the rewriter's 1,145 rewrites",
       "given": []
      },
      "outcome": "ACCEPTED",
@@ -6525,7 +6525,7 @@
      "conclusion": "(= (not (not p)) p)",
      "explanation": {
       "claim": "Not(Not(p)) == p",
-      "why": "Z3 rule rewrite: one rewriter step; ArenaCertified.md breaks it down by rewrite (1,145 rows)",
+      "why": "Z3 rule rewrite: one rewriter step, by any of the rewriter's 1,145 rewrites",
       "given": []
      },
      "outcome": "ACCEPTED",
@@ -6544,7 +6544,7 @@
      "conclusion": "(= (= p true) p)",
      "explanation": {
       "claim": "(p == True) == p",
-      "why": "Z3 rule rewrite: one rewriter step; ArenaCertified.md breaks it down by rewrite (1,145 rows)",
+      "why": "Z3 rule rewrite: one rewriter step, by any of the rewriter's 1,145 rewrites",
       "given": []
      },
      "outcome": "ACCEPTED",
@@ -6563,7 +6563,7 @@
      "conclusion": "(= (+ x 1) (+ 1 x))",
      "explanation": {
       "claim": "x + 1 == 1 + x",
-      "why": "Z3 rule rewrite: one rewriter step; ArenaCertified.md breaks it down by rewrite (1,145 rows)",
+      "why": "Z3 rule rewrite: one rewriter step, by any of the rewriter's 1,145 rewrites",
       "given": []
      },
      "outcome": "ACCEPTED",
@@ -6582,7 +6582,7 @@
      "conclusion": "(= (= (+ 1 x) 2) (= x 1))",
      "explanation": {
       "claim": "(1 + x == 2) == (x == 1)",
-      "why": "Z3 rule rewrite: one rewriter step; ArenaCertified.md breaks it down by rewrite (1,145 rows)",
+      "why": "Z3 rule rewrite: one rewriter step, by any of the rewriter's 1,145 rewrites",
       "given": []
      },
      "outcome": "ACCEPTED",
@@ -6601,7 +6601,7 @@
      "conclusion": "(= (- 1) (- 1))",
      "explanation": {
       "claim": "-1 == -1",
-      "why": "Z3 rule rewrite: one rewriter step; ArenaCertified.md breaks it down by rewrite (1,145 rows)",
+      "why": "Z3 rule rewrite: one rewriter step, by any of the rewriter's 1,145 rewrites",
       "given": []
      },
      "outcome": "ACCEPTED",
@@ -6620,7 +6620,7 @@
      "conclusion": "(= (- x) (* (- 1) x))",
      "explanation": {
       "claim": "-x == -1*x",
-      "why": "Z3 rule rewrite: one rewriter step; ArenaCertified.md breaks it down by rewrite (1,145 rows)",
+      "why": "Z3 rule rewrite: one rewriter step, by any of the rewriter's 1,145 rewrites",
       "given": []
      },
      "outcome": "ACCEPTED",
@@ -6639,7 +6639,7 @@
      "conclusion": "(= (* 2 3 x) (* 6 x))",
      "explanation": {
       "claim": "2*3*x == 6*x",
-      "why": "Z3 rule rewrite: one rewriter step; ArenaCertified.md breaks it down by rewrite (1,145 rows)",
+      "why": "Z3 rule rewrite: one rewriter step, by any of the rewriter's 1,145 rewrites",
       "given": []
      },
      "outcome": "ACCEPTED",
@@ -6658,7 +6658,7 @@
      "conclusion": "(= (>= 0 x) (<= x 0))",
      "explanation": {
       "claim": "(0 >= x) == (x <= 0)",
-      "why": "Z3 rule rewrite: one rewriter step; ArenaCertified.md breaks it down by rewrite (1,145 rows)",
+      "why": "Z3 rule rewrite: one rewriter step, by any of the rewriter's 1,145 rewrites",
       "given": []
      },
      "outcome": "ACCEPTED",
@@ -6677,7 +6677,7 @@
      "conclusion": "(= (<= 1 x) (>= x 1))",
      "explanation": {
       "claim": "(1 <= x) == (x >= 1)",
-      "why": "Z3 rule rewrite: one rewriter step; ArenaCertified.md breaks it down by rewrite (1,145 rows)",
+      "why": "Z3 rule rewrite: one rewriter step, by any of the rewriter's 1,145 rewrites",
       "given": []
      },
      "outcome": "ACCEPTED",
@@ -6696,7 +6696,7 @@
      "conclusion": "(= (< x 0) (not (<= 0 x)))",
      "explanation": {
       "claim": "(x < 0) == Not(0 <= x)",
-      "why": "Z3 rule rewrite: one rewriter step; ArenaCertified.md breaks it down by rewrite (1,145 rows)",
+      "why": "Z3 rule rewrite: one rewriter step, by any of the rewriter's 1,145 rewrites",
       "given": []
      },
      "outcome": "ACCEPTED",
@@ -6715,7 +6715,7 @@
      "conclusion": "(= (<= 0 x) (>= x 0))",
      "explanation": {
       "claim": "(0 <= x) == (x >= 0)",
-      "why": "Z3 rule rewrite: one rewriter step; ArenaCertified.md breaks it down by rewrite (1,145 rows)",
+      "why": "Z3 rule rewrite: one rewriter step, by any of the rewriter's 1,145 rewrites",
       "given": []
      },
      "outcome": "ACCEPTED",
@@ -6734,7 +6734,7 @@
      "conclusion": "(= (> x 0) (not (<= x 0)))",
      "explanation": {
       "claim": "(x > 0) == Not(x <= 0)",
-      "why": "Z3 rule rewrite: one rewriter step; ArenaCertified.md breaks it down by rewrite (1,145 rows)",
+      "why": "Z3 rule rewrite: one rewriter step, by any of the rewriter's 1,145 rewrites",
       "given": []
      },
      "outcome": "ACCEPTED",
@@ -6753,7 +6753,7 @@
      "conclusion": "(= (+ x 1 2) (+ 3 x))",
      "explanation": {
       "claim": "x + 1 + 2 == 3 + x",
-      "why": "Z3 rule rewrite: one rewriter step; ArenaCertified.md breaks it down by rewrite (1,145 rows)",
+      "why": "Z3 rule rewrite: one rewriter step, by any of the rewriter's 1,145 rewrites",
       "given": []
      },
      "outcome": "ACCEPTED",
@@ -6772,7 +6772,7 @@
      "conclusion": "(= (and q true) q)",
      "explanation": {
       "claim": "And(q, True) == q",
-      "why": "Z3 rule rewrite: one rewriter step; ArenaCertified.md breaks it down by rewrite (1,145 rows)",
+      "why": "Z3 rule rewrite: one rewriter step, by any of the rewriter's 1,145 rewrites",
       "given": []
      },
      "outcome": "ACCEPTED",
@@ -6791,7 +6791,7 @@
      "conclusion": "(= (or p false q) (or p q))",
      "explanation": {
       "claim": "Or(p, False, q) == Or(p, q)",
-      "why": "Z3 rule rewrite: one rewriter step; ArenaCertified.md breaks it down by rewrite (1,145 rows)",
+      "why": "Z3 rule rewrite: one rewriter step, by any of the rewriter's 1,145 rewrites",
       "given": []
      },
      "outcome": "ACCEPTED",
@@ -6810,7 +6810,7 @@
      "conclusion": "(= (or p (forall ((x Int)) (P x))) (or p (forall ((x Int)) (P x))))",
      "explanation": {
       "claim": "Or(p, ForAll(x, P(x))) == Or(p, ForAll(x, P(x)))",
-      "why": "Z3 rule rewrite: one rewriter step; ArenaCertified.md breaks it down by rewrite (1,145 rows)",
+      "why": "Z3 rule rewrite: one rewriter step, by any of the rewriter's 1,145 rewrites",
       "given": []
      },
      "outcome": "UNSUPPORTED",
@@ -6828,7 +6828,7 @@
      "conclusion": "(= (>= 0.0 x) (<= x 0.0))",
      "explanation": {
       "claim": "(0 >= x) == (x <= 0)",
-      "why": "Z3 rule rewrite: one rewriter step; ArenaCertified.md breaks it down by rewrite (1,145 rows)",
+      "why": "Z3 rule rewrite: one rewriter step, by any of the rewriter's 1,145 rewrites",
       "given": []
      },
      "outcome": "ACCEPTED",
@@ -6847,7 +6847,7 @@
      "conclusion": "(= (<= 1.0 x) (>= x 1.0))",
      "explanation": {
       "claim": "(1 <= x) == (x >= 1)",
-      "why": "Z3 rule rewrite: one rewriter step; ArenaCertified.md breaks it down by rewrite (1,145 rows)",
+      "why": "Z3 rule rewrite: one rewriter step, by any of the rewriter's 1,145 rewrites",
       "given": []
      },
      "outcome": "ACCEPTED",
@@ -6866,7 +6866,7 @@
      "conclusion": "(= (< x 0.0) (not (<= 0.0 x)))",
      "explanation": {
       "claim": "(x < 0) == Not(0 <= x)",
-      "why": "Z3 rule rewrite: one rewriter step; ArenaCertified.md breaks it down by rewrite (1,145 rows)",
+      "why": "Z3 rule rewrite: one rewriter step, by any of the rewriter's 1,145 rewrites",
       "given": []
      },
      "outcome": "ACCEPTED",
@@ -6885,7 +6885,7 @@
      "conclusion": "(= (<= 0.0 x) (>= x 0.0))",
      "explanation": {
       "claim": "(0 <= x) == (x >= 0)",
-      "why": "Z3 rule rewrite: one rewriter step; ArenaCertified.md breaks it down by rewrite (1,145 rows)",
+      "why": "Z3 rule rewrite: one rewriter step, by any of the rewriter's 1,145 rewrites",
       "given": []
      },
      "outcome": "ACCEPTED",
@@ -6904,7 +6904,7 @@
      "conclusion": "(= (> x 0.0) (not (<= x 0.0)))",
      "explanation": {
       "claim": "(x > 0) == Not(x <= 0)",
-      "why": "Z3 rule rewrite: one rewriter step; ArenaCertified.md breaks it down by rewrite (1,145 rows)",
+      "why": "Z3 rule rewrite: one rewriter step, by any of the rewriter's 1,145 rewrites",
       "given": []
      },
      "outcome": "ACCEPTED",
@@ -6923,7 +6923,7 @@
      "conclusion": "(= (= x x) true)",
      "explanation": {
       "claim": "(x == x) == True",
-      "why": "Z3 rule rewrite: one rewriter step; ArenaCertified.md breaks it down by rewrite (1,145 rows)",
+      "why": "Z3 rule rewrite: one rewriter step, by any of the rewriter's 1,145 rewrites",
       "given": []
      },
      "outcome": "ACCEPTED",
@@ -6942,7 +6942,7 @@
      "conclusion": "(= (not true) false)",
      "explanation": {
       "claim": "Not(True) == False",
-      "why": "Z3 rule rewrite: one rewriter step; ArenaCertified.md breaks it down by rewrite (1,145 rows)",
+      "why": "Z3 rule rewrite: one rewriter step, by any of the rewriter's 1,145 rewrites",
       "given": []
      },
      "outcome": "ACCEPTED",
@@ -6961,7 +6961,7 @@
      "conclusion": "(= (select (store a 0 x) 0) x)",
      "explanation": {
       "claim": "Store(a, 0, x)[0] == x",
-      "why": "Z3 rule rewrite: one rewriter step; ArenaCertified.md breaks it down by rewrite (1,145 rows)",
+      "why": "Z3 rule rewrite: one rewriter step, by any of the rewriter's 1,145 rewrites",
       "given": []
      },
      "outcome": "ACCEPTED",
@@ -6980,7 +6980,7 @@
      "conclusion": "(= (xor p p) false)",
      "explanation": {
       "claim": "Xor(p, p) == False",
-      "why": "Z3 rule rewrite: one rewriter step; ArenaCertified.md breaks it down by rewrite (1,145 rows)",
+      "why": "Z3 rule rewrite: one rewriter step, by any of the rewriter's 1,145 rewrites",
       "given": []
      },
      "outcome": "ACCEPTED",

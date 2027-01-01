@@ -5,9 +5,9 @@ z3check built from lean/Z3Checker. Its graph has Bool, Int and Real variables an
 of functions over them. An input that declares a sort (`(declare-sort U 0)`) is refused before
 anything is checked: z3cert.py stops at the first constant of the sort with "unsupported sort:
 U", at a function over it with "unsupported sort of the function f: U", and at the log's own
-declaration with "unsupported sort in the log: U". In the Lean Arena that is UNSUPPORTED for
+declaration with "unsupported sort in the log: U". In the Lean Proof Checker that is UNSUPPORTED for
 `log euf comm / equalities` and `log euf cc / equalities`, two classes the scripts route accepts
-(test_proof_to_lean_arena: log-euf-comm/swapped-equalities, log-euf-cc/sort-ite-branches,
+(test_proof_to_lean_proof_checker: log-euf-comm/swapped-equalities, log-euf-cc/sort-ite-branches,
 log-euf-cc/sort-congruence).
 
 What Z3 logs for such inputs is what it logs over Int: lemmas with the hint euf, with `cc` terms
@@ -60,7 +60,7 @@ from unittest import mock
 
 import z3
 
-import lean_arena
+import lean_proof_checker
 from test_proof_to_lean_checker_applications import clause_log, verified
 from test_proof_to_lean_checker_bool_arguments import applications, asserted_applications, negated
 from test_proof_to_lean_checker_congruence import node_lines, other_function, with_node
@@ -420,8 +420,8 @@ BROKEN_NAMES = [
 class QualifiedConstantLogTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        if str(lean_arena.CHECKER_DIR) not in sys.path:
-            sys.path.insert(0, str(lean_arena.CHECKER_DIR))
+        if str(lean_proof_checker.CHECKER_DIR) not in sys.path:
+            sys.path.insert(0, str(lean_proof_checker.CHECKER_DIR))
 
     def test_qualified_constants_use_the_declared_sort(self):
         from z3cert import Graph, Log
@@ -555,9 +555,9 @@ class CheckerSortTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        lean_arena.build_z3check()
-        if str(lean_arena.CHECKER_DIR) not in sys.path:
-            sys.path.insert(0, str(lean_arena.CHECKER_DIR))
+        lean_proof_checker.build_z3check()
+        if str(lean_proof_checker.CHECKER_DIR) not in sys.path:
+            sys.path.insert(0, str(lean_proof_checker.CHECKER_DIR))
 
     def certified(self, source, log):
         """The certificate of an input that the verified route accepts, with the input's graph."""

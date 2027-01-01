@@ -1,7 +1,7 @@
-"""Lean Arena: Z3's inference rules, each targeted by its own unit tests and checked in Lean.
+"""Lean Proof Checker: Z3's inference rules, each targeted by its own unit tests and checked in Lean.
 
-Data and execution are separate. The data is under DATA_DIR: the directory Z3_LEAN_ARENA_DIR names
-if it is set; else data/arena/ next to this file. It holds:
+Data and execution are separate. The data is under DATA_DIR: the directory Z3_LEAN_PROOF_CHECKER_DIR names
+if it is set; else data/proof_checker/ next to this file. It holds:
 
     catalog.json                  the inference rules of Z3's two proof formats, by group
     rules/SLUG/TEST/input.smt2    a unit test's input: a standalone, unsatisfiable SMT-LIB script
@@ -36,17 +36,17 @@ Each instance also has a mutant: the same step claiming the negation of its conc
 step that concludes false, missing its last premise), kept only when Z3 confirms the claim does not
 follow. The checker must reject every mutant; an accepted mutant marks its row UNSOUND.
 
-Run lean_arena_tests.py to check the cases (test_proof_to_lean_arena.py runs the same tests in
+Run lean_proof_checker_tests.py to check the cases (test_proof_to_lean_proof_checker.py runs the same tests in
 the reconstruction suite).
 
-    python3 lean_arena.py run [--jobs N] [--round NAME] [--note TEXT]
-    python3 lean_arena.py record [--lower] [TEST ...]
-    python3 lean_arena.py probe FILE...
-    python3 lean_arena.py report
+    python3 lean_proof_checker.py run [--jobs N] [--round NAME] [--note TEXT]
+    python3 lean_proof_checker.py record [--lower] [TEST ...]
+    python3 lean_proof_checker.py probe FILE...
+    python3 lean_proof_checker.py report
 
-`run` checks every test, writes lean/arena/results.json (the report's data, generated), appends
-the round to lean/arena/rounds.json, and regenerates the generated part of LeanArena.md (between
-its lean-rules markers), doc/lean-arena/progress.svg, and progress.html. `record` writes the
+`run` checks every test, writes lean/proof_checker/results.json (the report's data, generated), appends
+the round to lean/proof_checker/rounds.json, and regenerates the generated part of LeanProofChecker.md (between
+its lean-rules markers), doc/lean-proof-checker/progress.svg, and progress.html. `record` writes the
 statuses of results.json into the tests' test.json (all tests, or those named SLUG/TEST), raising
 expectations only unless --lower is given. `probe` lists the rules and classes an input makes Z3
 use, to aim a new test at one. `report` regenerates the report from results.json.
@@ -81,12 +81,12 @@ import proof_to_lean
 
 
 ROOT = Path(__file__).resolve().parents[2]
-REPORT = ROOT / "LeanArena.md"
-DATA = ROOT / "lean" / "arena"
+REPORT = ROOT / "LeanProofChecker.md"
+DATA = ROOT / "lean" / "proof_checker"
 RESULTS = DATA / "results.json"
 ROUNDS = DATA / "rounds.json"
-PICTURE = ROOT / "doc" / "lean-arena" / "progress.svg"
-PAGE = ROOT / "doc" / "lean-arena" / "progress.html"
+PICTURE = ROOT / "doc" / "lean-proof-checker" / "progress.svg"
+PAGE = ROOT / "doc" / "lean-proof-checker" / "progress.html"
 START, END = "<!-- lean-rules:start -->", "<!-- lean-rules:end -->"
 
 INSTANCES = 2          # sampled steps per class in one test's input
@@ -94,11 +94,11 @@ TIMEOUT = 120          # seconds for one Lean check
 
 
 def _data_dir():
-    """The directory of the catalog and the unit tests: Z3_LEAN_ARENA_DIR if set; else data/arena/
+    """The directory of the catalog and the unit tests: Z3_LEAN_PROOF_CHECKER_DIR if set; else data/proof_checker/
     next to this file."""
-    if os.environ.get("Z3_LEAN_ARENA_DIR"):
-        return Path(os.environ["Z3_LEAN_ARENA_DIR"])
-    return Path(__file__).resolve().parent / "data" / "arena"
+    if os.environ.get("Z3_LEAN_PROOF_CHECKER_DIR"):
+        return Path(os.environ["Z3_LEAN_PROOF_CHECKER_DIR"])
+    return Path(__file__).resolve().parent / "data" / "proof_checker"
 
 
 DATA_DIR = _data_dir()
@@ -142,9 +142,9 @@ def spec(directory):
 
 
 CLAUSE_GROUP = "Clause log (sat.smt)"
-PUBLIC_PAGE = "https://z3prover.github.io/coz3/lean-arena.html"
+PUBLIC_PAGE = "https://z3prover.github.io/coz3/lean-proof-checker.html"
 # Where the figure's rules and dots lead: the unit tests' directories on GitHub.
-TESTS_URL = "https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules"
+TESTS_URL = "https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules"
 CHECKER_DIR = ROOT / "lean" / "checker"
 Z3CHECK = ROOT / "lean" / ".lake" / "build" / "bin" / "z3check"
 
@@ -185,7 +185,7 @@ def _catalog():
 
 ROWS = _catalog()
 if not ROWS:
-    raise ValueError("the Lean Arena rule catalog is empty: %s" % CATALOG)
+    raise ValueError("the Lean Proof Checker rule catalog is empty: %s" % CATALOG)
 if len({row["slug"] for row in ROWS}) != len(ROWS):
     raise ValueError("two rules share a test directory")
 ROUTES = ("scripts", "verified")
@@ -1353,7 +1353,7 @@ def summarize(rows, route="scripts"):
 
 # ---------------------------------------------------------------- report
 
-# The colors of ArenaCertified.md's figure, so that the two reports read alike.
+# The colors of the rule figure.
 _BACKGROUND, _TEXT, _MUTED, _RING = "#111827", "#e5e7eb", "#94a3b8", "#64748b"
 _CORE = {"ACCEPT": "#34d399", "PARTIAL": "#fb923c", "FAIL": "#f87171", "UNSOUND": "#f87171",
          "UNSUPPORTED": "#c084fc", "NO CASE": None, "N/A": "#374151"}
@@ -1534,7 +1534,7 @@ def _legend(y):
 
 
 def picture(data):
-    """A static SVG in the style of ArenaCertified.md's figure: one core per inference rule, labeled
+    """A static SVG figure: one core per inference rule, labeled
     and clustered by group. The left half of a core is the scripts route, the right half the
     verified checker; the dots beside each half are the rule's unit tests on that route."""
     rows = data["rows"]
@@ -1588,14 +1588,14 @@ def picture(data):
     head = [
         '<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d" role="group" '
         'aria-labelledby="title description">' % (width, height, width, height),
-        '<title id="title">Lean Arena: Z3 inference rules checked in Lean</title>',
+        '<title id="title">Lean Proof Checker: Z3 inference rules checked in Lean</title>',
         '<desc id="description">One core per inference rule, labeled and clustered by group. Left half: the '
         'scripts route; right half: the verified checker. Green ACCEPT, orange PARTIAL, purple UNSUPPORTED, '
         'red FAIL, dark gray not applicable, dashed: no unit test yet. Dots: the rule\'s unit tests, beside '
         'the half of their route.</desc>',
         '<rect width="100%%" height="100%%" fill="%s"/>' % _BACKGROUND,
         '<g font-family="sans-serif">',
-        '<text x="24" y="34" font-size="24" fill="%s">Lean Arena: Z3 inference rules checked in Lean</text>' % _TEXT,
+        '<text x="24" y="34" font-size="24" fill="%s">Lean Proof Checker: Z3 inference rules checked in Lean</text>' % _TEXT,
         '<text x="24" y="62" font-size="15" fill="%s">Round %s: %d inference rules, %d with a unit test; %d unit '
         'tests, %d aimed at their rule, %d with an input shared by several rules.</text>'
         % (_TEXT, html.escape(data["round"]), len(rows), sum(bool(row.get("tests")) for row in rows),
@@ -1690,7 +1690,7 @@ def page(data):
     hover, followed by a searchable table with one row per inference rule."""
     return "\n".join([
         "<!DOCTYPE html>", '<html lang="en">', "<head>", '<meta charset="utf-8">',
-        "<title>Lean Arena: Z3 inference rules checked in Lean</title>",
+        "<title>Lean Proof Checker: Z3 inference rules checked in Lean</title>",
         "<style>body{margin:0;background:%s;color:%s;font:14px/1.45 sans-serif}#tip{position:fixed;display:none;"
         "max-width:680px;padding:8px 10px;border-radius:6px;background:#1f2937;color:%s;border:1px solid %s;"
         "font:13px/1.4 ui-monospace,Menlo,monospace;white-space:pre-wrap;pointer-events:none}"
@@ -1733,7 +1733,7 @@ def section(data, rounds):
                  data["timestamp"][:16].replace("T", " ") + " UTC", (data["revision"] or "unknown")[:9],
                  data["z3_version"], data["lean_version"]),
              "",
-             "[![Z3 proof rules checked in Lean](doc/lean-arena/progress.svg)](%s)" % PUBLIC_PAGE,
+             "[![Z3 proof rules checked in Lean](doc/lean-proof-checker/progress.svg)](%s)" % PUBLIC_PAGE,
              "",
              "Click the figure for the public page, where each rule and each dot leads to its unit tests.",
              "",
@@ -1745,11 +1745,11 @@ def section(data, rounds):
              "scripts route, the right half the verified checker (dark gray where it does not apply); the small "
              "satellites on each side are the class's unit tests on that route; a dashed circle is a rule no "
              "test exercises yet. "
-             "[`doc/lean-arena/progress.html`](doc/lean-arena/progress.html) is the same figure with hover "
+             "[`doc/lean-proof-checker/progress.html`](doc/lean-proof-checker/progress.html) is the same figure with hover "
              "details: a class's unit tests, their inputs and outcomes on both routes, and the reason a step "
              "does not check. GitHub shows HTML files as source and SVG files as plain images, so download "
              "the HTML file and open it in a browser. It is self-contained and makes no network requests."
-             % data.get("test_dir", "lean/python/data/arena/rules"),
+             % data.get("test_dir", "lean/python/data/proof_checker/rules"),
              "",
              "| Status | Scripts | Verified checker |", "|---|---:|---:|"]
     lines += ["| %s | %d | %d |" % (status, scripts[status], verified[status]) for status in STATUS_ORDER]
@@ -1772,7 +1772,7 @@ def section(data, rounds):
                   scripts["ACCEPT"], verified["ACCEPT"], len(rows) - not_applicable), ""]
     if gaps:
         lines += ["Rules without a unit test (add one to `%s/SLUG/TEST/`): %s." % (
-            data.get("test_dir", "lean/python/data/arena/rules"),
+            data.get("test_dir", "lean/python/data/proof_checker/rules"),
             ", ".join("`%s` (`%s`)" % (row["key"], row.get("slug", slug(row["key"]))) for row in gaps)), ""]
     failing = [(row["slug"], problem) for row in rows for test in row.get("tests") or []
                for problem in test.get("problems") or []]
@@ -1867,7 +1867,7 @@ def report():
     PAGE.write_text(page(data), encoding="utf-8")
     text = REPORT.read_text(encoding="utf-8")
     if text.count(START) != 1 or text.count(END) != 1:
-        raise ValueError("LeanArena.md must contain one %s and one %s marker" % (START, END))
+        raise ValueError("LeanProofChecker.md must contain one %s and one %s marker" % (START, END))
     before, rest = text.split(START, 1)
     after = rest.split(END, 1)[1]
     REPORT.write_text(before + section(data, rounds) + after, encoding="utf-8")
@@ -1893,7 +1893,7 @@ def main(argv=None):
     keep = commands.add_parser("record", help="write the statuses of results.json into the tests' test.json")
     keep.add_argument("--lower", action="store_true", help="also lower expectations (default: only raise)")
     keep.add_argument("tests", nargs="*", help="SLUG/TEST (default: every test)")
-    commands.add_parser("report", help="regenerate LeanArena.md and the picture from results.json")
+    commands.add_parser("report", help="regenerate LeanProofChecker.md and the picture from results.json")
     args = parser.parse_args(argv)
     if args.command == "run":
         build_z3check()

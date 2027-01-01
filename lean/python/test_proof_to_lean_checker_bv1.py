@@ -6,13 +6,13 @@ from unittest.mock import patch
 
 import z3
 
-import lean_arena
+import lean_proof_checker
 
 
 class CheckerBitVectorTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        with patch.object(sys, "path", [str(lean_arena.CHECKER_DIR), *sys.path]):
+        with patch.object(sys, "path", [str(lean_proof_checker.CHECKER_DIR), *sys.path]):
             import z3cert
         cls.reader = z3cert
 

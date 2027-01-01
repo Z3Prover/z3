@@ -1,0 +1,77 @@
+name: Lean Proof Checker page
+
+# Publishes https://z3prover.github.io/coz3/lean-proof-checker.html from the results recorded in
+# lean/proof_checker/results.json and benchmarks.json, after a merge that changes them or the page's renderer. The results come
+# with the merged change (lean/python/lean_proof_checker.py run); nothing is built or measured here.
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - 'lean/proof_checker/results.json'
+      - 'lean/proof_checker/benchmarks.json'
+      - 'scripts/lean_proof_checker_page.py'
+      - 'scripts/lean_proof_checker_details.js'
+      - 'scripts/lean_proof_checker_graph.js'
+      - 'scripts/lean_proof_checker_history.py'
+      - 'scripts/lean_proof_summary.py'
+      - '.github/workflows/lean-proof-checker-page.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # One at a time, so that an older merge cannot overwrite the page of a newer one.
+  group: lean-proof-checker-page
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: "Publish lean-proof-checker.html"
+    if: ${{ github.repository == 'Z3Prover/z3' && github.ref == 'refs/heads/master' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: master  # a rerun of an old run also publishes the current results
+          fetch-depth: 0  # the progress section reads the history of results.json
+          filter: blob:none
+
+      - name: Setup Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.x'
+
+      - name: Render the page
+        run: |
+          python3 scripts/lean_proof_checker_history.py > "$RUNNER_TEMP/history.json"
+          python3 scripts/lean_proof_checker_page.py lean/proof_checker/results.json --history "$RUNNER_TEMP/history.json" \
+            --benchmarks lean/proof_checker/benchmarks.json --revision "$(git rev-parse HEAD)" > "$RUNNER_TEMP/lean-proof-checker.html"
+
+      - name: Mint CoZ3 Pages token
+        id: pages-token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.Z3_CI_APP_CLIENT_ID }}
+          private-key: ${{ secrets.Z3_CI_APP_PRIVATE_KEY }}
+          owner: Z3Prover
+          repositories: coz3
+          permission-contents: write
+
+      - name: Update the CoZ3 Pages report
+        env:
+          GH_TOKEN: ${{ steps.pages-token.outputs.token }}
+        run: |
+          sha=$(gh api repos/Z3Prover/coz3/git/trees/main --jq '.tree[] | select(.path == "lean-proof-checker.html") | .sha')
+          args=()
+          if [[ -n "$sha" ]]; then
+            args+=(-f "sha=$sha")
+          fi
+          base64 < "$RUNNER_TEMP/lean-proof-checker.html" | tr -d '\n' > "$RUNNER_TEMP/lean-proof-checker.b64"
+          gh api --method PUT repos/Z3Prover/coz3/contents/lean-proof-checker.html \
+            -f branch=main -f "message=Update Lean Proof Checker from Z3 $(git rev-parse --short=12 HEAD)" \
+            -F "content=@$RUNNER_TEMP/lean-proof-checker.b64" "${args[@]}" --jq '.commit.sha'
+          printf '[lean-proof-checker.html](https://z3prover.github.io/coz3/lean-proof-checker.html)\n' >> "$GITHUB_STEP_SUMMARY"

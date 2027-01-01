@@ -6,7 +6,7 @@ import tracemalloc
 import unittest
 from unittest import mock
 
-import lean_arena
+import lean_proof_checker
 import proof_certificate
 import proof_clause_log
 from test_proof_to_lean_checker_farkas_cost import checker_modules, z3check
@@ -75,7 +75,7 @@ def extract_measuring_peak(log):
 class DependencyExtractionCostTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        lean_arena.build_z3check()
+        lean_proof_checker.build_z3check()
 
     def test_retained_term_and_hint_aliases_have_one_parse_budget(self):
         source = """\

@@ -2,7 +2,7 @@
 
 Direct tests of the verified route (lean/checker/z3cert.py, which is not trusted, then the
 executable z3check built from lean/Z3Checker) on whole inputs, next to the per-step tests of the
-Lean Arena (test_proof_to_lean_arena.py: `log assume`, the tests or-of-and,
+Lean Proof Checker (test_proof_to_lean_proof_checker.py: `log assume`, the tests or-of-and,
 unit-resolved-disjunct and application-unit-resolved-disjunct).
 
 What Z3 does. The sat.smt core adds the clauses of the input one after the other. A unit is
@@ -59,7 +59,7 @@ an `a` step for the clause with the complements of the units, which one assertio
 an `r` step that resolves them away; a unit is a unit clause of the certificate or a conjunct
 of an assertion), and `refute` and `farkas` give a disequality no multiplier. Three tests added
 with that fix are at the end of the class: a unit that the log does not assume (a trimmed log,
-a step cut out by the Lean Arena), a disjunct that only a sum of bounds refutes, and `farkas`
+a step cut out by the Lean Proof Checker), a disjunct that only a sum of bounds refutes, and `farkas`
 itself.
 
 Two more tests come from the review of that fix. A clause that the new step justifies is three
@@ -79,7 +79,7 @@ from unittest import mock
 
 import z3
 
-import lean_arena
+import lean_proof_checker
 import lean_test_support
 import proof_clause_log
 from test_proof_to_lean_checker_applications import clause_log, verified
@@ -208,7 +208,7 @@ def restated_clauses(source, log):
 
     context = z3.Context()
     assertions = z3.parse_smt2_string(source, ctx=context)
-    declarations = lean_arena._declarations_of(source)
+    declarations = lean_proof_checker._declarations_of(source)
     restated = []
     for entry in entries:
         if entry[0] != "assume" or len(entry) == 1:
@@ -235,7 +235,7 @@ def answer(source):
 class SimplifiedInputClauseTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        lean_arena.build_z3check()
+        lean_proof_checker.build_z3check()
 
     def assert_certified(self, table):
         for name, assertions in table.items():
@@ -267,8 +267,8 @@ class SimplifiedInputClauseTests(unittest.TestCase):
         every step of the trimmed log and leaves no obligation, and z3check checks every step.
         Today five input clauses of each are obligations: disjunctions over the quasigroup
         table without the diagonal members that an asserted disequality refutes."""
-        if str(lean_arena.CHECKER_DIR) not in sys.path:
-            sys.path.insert(0, str(lean_arena.CHECKER_DIR))
+        if str(lean_proof_checker.CHECKER_DIR) not in sys.path:
+            sys.path.insert(0, str(lean_proof_checker.CHECKER_DIR))
         import z3cert
         for name in SAMPLE_FILES:
             with self.subTest(file=name):
@@ -314,7 +314,7 @@ class SimplifiedInputClauseTests(unittest.TestCase):
 
     def test_a_unit_that_the_log_does_not_assume_is_taken_from_its_assertion(self):
         """The log of the whole input less the line that assumes the unit, with the input as it
-        is: a trimmed log need not keep the unit, and a step that the Lean Arena cuts out comes
+        is: a trimmed log need not keep the unit, and a step that the Lean Proof Checker cuts out comes
         without the clauses before it. The unit is an assertion, so the normalizer assumes it
         (an `a` step) and the input is certified. (The test above takes the unit away from the
         input too, and nothing certifies that.)"""
@@ -356,8 +356,8 @@ class SimplifiedInputClauseTests(unittest.TestCase):
         """`farkas` on premises with disequalities: y != 1 and y != 2 do not sum to 1 = 0 (as
         the equalities y = 1 and y = 2 do), and a contradiction of the bounds beside them is
         found with multiplier 0 on each disequality."""
-        if str(lean_arena.CHECKER_DIR) not in sys.path:
-            sys.path.insert(0, str(lean_arena.CHECKER_DIR))
+        if str(lean_proof_checker.CHECKER_DIR) not in sys.path:
+            sys.path.insert(0, str(lean_proof_checker.CHECKER_DIR))
         import z3cert
         x, y = 2, 4
         apart = [("eq", (((y, 1),), -1), False), ("eq", (((y, 1),), -2), False)]
@@ -379,8 +379,8 @@ class SimplifiedInputClauseTests(unittest.TestCase):
         left in the certificate, and the new step, which takes that clause over, leaves none.
         `certificate` normalizes such a log once more without the step, so the input is
         certified as it was. The step is used on each input (the table stays about this)."""
-        if str(lean_arena.CHECKER_DIR) not in sys.path:
-            sys.path.insert(0, str(lean_arena.CHECKER_DIR))
+        if str(lean_proof_checker.CHECKER_DIR) not in sys.path:
+            sys.path.insert(0, str(lean_proof_checker.CHECKER_DIR))
         import z3cert
         for name, assertions in RESTED_ON_THE_SEARCH.items():
             with self.subTest(input=name):
@@ -399,8 +399,8 @@ class SimplifiedInputClauseTests(unittest.TestCase):
         left there, an id names no clause (KeyError in a later unit propagation over all
         clauses) or a later clause that lacks the literal. Here the log lacks x <= 0, which
         x >= 5 refutes by a sum, and q, which no sum refutes."""
-        if str(lean_arena.CHECKER_DIR) not in sys.path:
-            sys.path.insert(0, str(lean_arena.CHECKER_DIR))
+        if str(lean_proof_checker.CHECKER_DIR) not in sys.path:
+            sys.path.insert(0, str(lean_proof_checker.CHECKER_DIR))
         import z3cert
         emit, drop_disjuncts = z3cert.Normalizer.emit, z3cert.Normalizer.drop_disjuncts
         emitted, given_up = [0], []

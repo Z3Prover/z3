@@ -2,7 +2,7 @@
 
 Direct tests of the verified route (lean/checker/z3cert.py, which is not trusted, then the
 executable z3check built from lean/Z3Checker) on whole small inputs, next to the per-step tests
-of the Lean Arena (test_proof_to_lean_arena.py).
+of the Lean Proof Checker (test_proof_to_lean_proof_checker.py).
 
 The inputs are chosen so that their refutations need nothing about the functions: Z3's clause
 logs hold input clauses, unit propagation and linear-arithmetic lemmas (farkas, bound,
@@ -31,7 +31,7 @@ from pathlib import Path
 
 import z3
 
-import lean_arena
+import lean_proof_checker
 import proof_certificate
 import proof_clause_log
 
@@ -78,7 +78,7 @@ def source_of(assertions):
 
 
 def clause_log(source):
-    """Z3's sat.smt clause log of an input, as the Lean Arena takes it."""
+    """Z3's sat.smt clause log of an input, as the Lean Proof Checker takes it."""
     commands, _, _ = proof_certificate.query_snapshot(source, None)
     return proof_clause_log.run_clause_log(proof_certificate.default_z3_executable(), commands, 60, 4096)
 
@@ -87,8 +87,8 @@ def verified(source, log):
     """The verified route on an input and a clause log: dict(accepted, detail, certificate).
     Accepted means that the normalizer justified every step without an obligation and that
     z3check derived the empty clause from its certificate."""
-    if str(lean_arena.CHECKER_DIR) not in sys.path:
-        sys.path.insert(0, str(lean_arena.CHECKER_DIR))
+    if str(lean_proof_checker.CHECKER_DIR) not in sys.path:
+        sys.path.insert(0, str(lean_proof_checker.CHECKER_DIR))
     import z3cert
     try:
         text, stats, done = z3cert.certificate(source, log)
@@ -100,7 +100,7 @@ def verified(source, log):
     with tempfile.TemporaryDirectory() as directory:
         path = Path(directory) / "input.cert"
         path.write_text(text, encoding="utf-8")
-        result = subprocess.run([str(lean_arena.Z3CHECK), str(path)], capture_output=True, text=True, timeout=120)
+        result = subprocess.run([str(lean_proof_checker.Z3CHECK), str(path)], capture_output=True, text=True, timeout=120)
     lines = result.stdout.strip().splitlines()
     summary = lines[0] if lines else result.stderr.strip()[:300]
     accepted = result.returncode == 0 and summary.startswith("empty clause derived") \
@@ -116,7 +116,7 @@ def variables(certificate):
 class CheckerApplicationTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        lean_arena.build_z3check()
+        lean_proof_checker.build_z3check()
 
     def test_tseitin_equivalence_over_a_predicate(self):
         declarations = "(declare-fun R (Int) Bool)\n(declare-fun x () Int)\n(declare-fun a () Bool)\n"
@@ -137,7 +137,7 @@ class CheckerApplicationTests(unittest.TestCase):
                     solver = z3.Solver(ctx=z3.Context())
                     solver.from_string(source)
                     self.assertEqual(solver.check(), z3.sat)
-                result = lean_arena.check(("log-verified", source, log, not valid))
+                result = lean_proof_checker.check(("log-verified", source, log, not valid))
                 if valid:
                     self.assertEqual((result["outcome"], result["by"]), ("ACCEPTED", "z3check"), result)
                 else:
@@ -284,9 +284,9 @@ class CheckerApplicationSemanticsTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        lean_arena.build_z3check()
-        if str(lean_arena.CHECKER_DIR) not in sys.path:
-            sys.path.insert(0, str(lean_arena.CHECKER_DIR))
+        lean_proof_checker.build_z3check()
+        if str(lean_proof_checker.CHECKER_DIR) not in sys.path:
+            sys.path.insert(0, str(lean_proof_checker.CHECKER_DIR))
 
     def run_verified(self, declarations_and_assertions, log=None):
         source = declarations_and_assertions + "\n(check-sat)\n"
@@ -345,7 +345,7 @@ class CheckerApplicationSemanticsTests(unittest.TestCase):
             with tempfile.TemporaryDirectory() as directory:
                 path = Path(directory) / "forged.cert"
                 path.write_text(certificate, encoding="utf-8")
-                result = subprocess.run([str(lean_arena.Z3CHECK), str(path)], capture_output=True, text=True,
+                result = subprocess.run([str(lean_proof_checker.Z3CHECK), str(path)], capture_output=True, text=True,
                                         timeout=120)
             accepted = result.returncode == 0 and result.stdout.startswith("empty clause derived")
             self.assertEqual(accepted, refcheck.check(certificate)[0], result.stdout + result.stderr)
@@ -373,7 +373,7 @@ class CheckerApplicationSemanticsTests(unittest.TestCase):
 
     def test_soundness_theorem_covers_function_interpretations(self):
         import lean_test_support
-        lean_arena.build_z3check("Z3Checker.Proof")
+        lean_proof_checker.build_z3check("Z3Checker.Proof")
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "Semantics.lean"
             path.write_text(SEMANTICS, encoding="utf-8")

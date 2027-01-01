@@ -57,7 +57,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import lean_arena
+import lean_proof_checker
 import lean_test_support
 import proof_certificate
 import proof_clause_log
@@ -141,8 +141,8 @@ def normalized(source, log, limit=None):
     dict(certificate, stats, done, calls, over). With a limit the run is stopped at the first
     call past it: `over` is true, and there is no certificate. The count does not depend on the
     machine."""
-    if str(lean_arena.CHECKER_DIR) not in sys.path:
-        sys.path.insert(0, str(lean_arena.CHECKER_DIR))
+    if str(lean_proof_checker.CHECKER_DIR) not in sys.path:
+        sys.path.insert(0, str(lean_proof_checker.CHECKER_DIR))
     import z3cert
     calls = [0]
 
@@ -174,7 +174,7 @@ def z3check(certificate):
     with tempfile.TemporaryDirectory() as directory:
         path = Path(directory) / "input.cert"
         path.write_text(certificate, encoding="utf-8")
-        result = subprocess.run([str(lean_arena.Z3CHECK), str(path)], capture_output=True, text=True, timeout=120)
+        result = subprocess.run([str(lean_proof_checker.Z3CHECK), str(path)], capture_output=True, text=True, timeout=120)
     lines = result.stdout.strip().splitlines()
     summary = lines[0] if lines else result.stderr.strip()[:300]
     derived = result.returncode == 0 and summary.startswith("empty clause derived")
@@ -189,7 +189,7 @@ def z3check(certificate):
 class FarkasCostTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        lean_arena.build_z3check()
+        lean_proof_checker.build_z3check()
 
     def certified(self, result, what):
         """The run justified every step with no obligation, and z3check accepts its certificate."""
@@ -262,8 +262,8 @@ class FarkasCostTests(unittest.TestCase):
 
 def checker_modules():
     """(z3cert, refcheck) of lean/checker."""
-    if str(lean_arena.CHECKER_DIR) not in sys.path:
-        sys.path.insert(0, str(lean_arena.CHECKER_DIR))
+    if str(lean_proof_checker.CHECKER_DIR) not in sys.path:
+        sys.path.insert(0, str(lean_proof_checker.CHECKER_DIR))
     import refcheck
     import z3cert
     return z3cert, refcheck

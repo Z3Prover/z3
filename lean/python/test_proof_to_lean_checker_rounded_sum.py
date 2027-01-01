@@ -32,9 +32,9 @@ What the tests assert:
   would accept; with a constant of the assertions moved by one the sum has an integer root
   (`2x = 6`), and the steps that excluded both sides of the atom must not check any more.
 
-The Lean Arena's unit tests of these steps are data/arena/rules/log-cut/sum-of-equalities,
+The Lean Proof Checker's unit tests of these steps are data/proof_checker/rules/log-cut/sum-of-equalities,
 sum-of-strict-bounds, even-term-equals-odd-application, equality-and-loose-bounds and
-data/arena/rules/log-euf/equality-without-integer-root (test_proof_to_lean_arena).
+data/proof_checker/rules/log-euf/equality-without-integer-root (test_proof_to_lean_proof_checker).
 """
 
 import contextlib
@@ -44,7 +44,7 @@ import sys
 import unittest
 from pathlib import Path
 
-import lean_arena
+import lean_proof_checker
 import proof_certificate
 import proof_clause_log
 from test_proof_to_lean_checker_applications import clause_log, verified
@@ -140,9 +140,9 @@ def satisfiable(source):
 class CheckerRoundedSumTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        lean_arena.build_z3check()
-        if str(lean_arena.CHECKER_DIR) not in sys.path:
-            sys.path.insert(0, str(lean_arena.CHECKER_DIR))
+        lean_proof_checker.build_z3check()
+        if str(lean_proof_checker.CHECKER_DIR) not in sys.path:
+            sys.path.insert(0, str(lean_proof_checker.CHECKER_DIR))
 
     def certified(self, source):
         """The certificate of an input the verified route accepts."""
@@ -303,9 +303,9 @@ class RoundedSumSearchTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        lean_arena.build_z3check()
-        if str(lean_arena.CHECKER_DIR) not in sys.path:
-            sys.path.insert(0, str(lean_arena.CHECKER_DIR))
+        lean_proof_checker.build_z3check()
+        if str(lean_proof_checker.CHECKER_DIR) not in sys.path:
+            sys.path.insert(0, str(lean_proof_checker.CHECKER_DIR))
 
     def test_more_inputs_that_round_a_sum_certify(self):
         for name, assertions in MORE_ROUNDED_SUMS.items():

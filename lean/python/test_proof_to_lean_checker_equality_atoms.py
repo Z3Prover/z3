@@ -18,7 +18,7 @@ is rejected: the empty clause rests on a step nobody checked.
 
 Of the 225 files of z3test's smtlib-sample, 13 are rejected for this lemma alone (2 to 11 of
 them among thousands of justified steps): 8 of the 12 QF_UF qg5 files, 4 QF_AUFLIA swap files and
-one QF_AX swap file. The frozen scripts route accepts the lemma (the two arena tests below: its
+one QF_AX swap file. The frozen scripts route accepts the lemma (the two Lean Proof Checker tests below: its
 steps are accepted by Lean). With the lemma derived by a scratch prototype (state/iter-186: a case
 split over the two atoms with linear lemmas, the steps z3check has today) all 13 certify.
 
@@ -46,11 +46,11 @@ What the tests assert:
   certify on their trimmed clause logs, each of which has the lemma; each with one assertion
   left out is satisfiable and is not accepted with the same log;
 - every such lemma of Z3's own clause log of two small inputs certifies when it is cut out as
-  the Lean Arena cuts a step (the input asserts the complements of its literals), and its
+  the Lean Proof Checker cuts a step (the input asserts the complements of its literals), and its
   mutant, the clause with its first literal negated, is not accepted. The inputs are those of
-  the arena tests data/arena/rules/log-euf-cc/equality-atoms and equality-atoms-over-int (six
+  the Lean Proof Checker tests data/proof_checker/rules/log-euf-cc/equality-atoms and equality-atoms-over-int (six
   cells cannot take seven distinct values; Z3's clause log of each, 0.55 MB, has 14 of the
-  lemma). The arena samples the two shortest steps of a class, which are two of these today;
+  lemma). The Lean Proof Checker samples the two shortest steps of a class, which are two of these today;
   this test does not depend on which steps it samples, and fails if Z3 stops logging the lemma
   on these inputs. The trimmed logs of these inputs do not have the lemma (Z3's trimmer finds a
   refutation without it), so the whole inputs certify already.
@@ -61,9 +61,9 @@ What the tests assert:
   the same steps and the logged clause from it by unit propagation; nothing the hint says is
   taken on trust. Each genuine lemma with a premise left out of its clause certifies; the same
   log over the input with one assertion left out (the premise among them) is not accepted, nor
-  is a clause that is no congruence logged this way. The third arena input (data/arena/rules/
+  is a clause that is no congruence logged this way. The third Lean Proof Checker input (data/proof_checker/rules/
   log-euf-cc/equality-atoms-without-premise: two of eight applications are asserted equal to a
-  third) makes Z3 log 10 of its 21 such lemmas this way; they are the shortest, so the arena
+  third) makes Z3 log 10 of its 21 such lemmas this way; they are the shortest, so the Lean Proof Checker
   test samples two of them, and every one of the 21 certifies with its mutant refused. Only
   untrimmed logs have the form: in trim mode Z3 keeps the clause whole.
 """
@@ -73,7 +73,7 @@ import sys
 import unittest
 from pathlib import Path
 
-import lean_arena
+import lean_proof_checker
 import proof_certificate
 import proof_clause_log
 from test_proof_to_lean_checker_applications import clause_log, verified
@@ -161,7 +161,7 @@ FORGED = [
 # elements (QF_UF, qg5). Their trimmed logs have 8 and 5 of the lemma among 1,588 and 3,206 `euf`
 # lemmas.
 DATA = Path(__file__).resolve().parent / "data"
-ARENA_INPUTS = ["equality-atoms", "equality-atoms-over-int"]
+PROOF_CHECKER_INPUTS = ["equality-atoms", "equality-atoms-over-int"]
 WITHOUT_PREMISE = "equality-atoms-without-premise"
 BENCHMARKS = [
     ("QF_AX_swap_t2_np_sf_ai_00009_002.cvc.smt2", "(assert (= e_997 (select a_994 i5)))",
@@ -216,7 +216,7 @@ def equality_atom_lemmas(log):
 
 
 def equality_atom_steps(entries, definitions):
-    """The positions of the steps of a parsed clause log (lean_arena._clause_log) that are `euf`
+    """The positions of the steps of a parsed clause log (lean_proof_checker._clause_log) that are `euf`
     lemmas with a literal that is an equality of two equality atoms."""
     def body(term):
         return definitions.get(term, term) if isinstance(term, str) else term
@@ -241,9 +241,9 @@ def asserted(certificate):
 class CheckerEqualityAtomTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        lean_arena.build_z3check()
-        if str(lean_arena.CHECKER_DIR) not in sys.path:
-            sys.path.insert(0, str(lean_arena.CHECKER_DIR))
+        lean_proof_checker.build_z3check()
+        if str(lean_proof_checker.CHECKER_DIR) not in sys.path:
+            sys.path.insert(0, str(lean_proof_checker.CHECKER_DIR))
 
     def certified(self, source, log):
         """The certificate of an input that the verified route accepts."""
@@ -335,20 +335,20 @@ class CheckerEqualityAtomTests(unittest.TestCase):
                                          "linear lemmas, tautologies and unit propagation:\n" + certificate)
 
     def test_the_lemmas_of_z3_on_a_small_input_certify(self):
-        for name in ARENA_INPUTS:
-            source = (DATA / "arena" / "rules" / "log-euf-cc" / name / "input.smt2").read_text(encoding="utf-8")
-            entries, definitions = lean_arena._clause_log(source)[1:]
+        for name in PROOF_CHECKER_INPUTS:
+            source = (DATA / "proof_checker" / "rules" / "log-euf-cc" / name / "input.smt2").read_text(encoding="utf-8")
+            entries, definitions = lean_proof_checker._clause_log(source)[1:]
             steps = equality_atom_steps(entries, definitions)
             self.assertGreaterEqual(len(steps), 2, "Z3's clause log of %s has fewer than two congruences of "
                                     "two equality atoms: the input no longer tests the lemma" % name)
             for position in steps:
-                entry = lean_arena._sexpr_text(entries[position])
+                entry = lean_proof_checker._sexpr_text(entries[position])
                 with self.subTest(name, step=entry):
-                    unit, log, _ = lean_arena.isolate_log(source, entries, definitions, position)
+                    unit, log, _ = lean_proof_checker.isolate_log(source, entries, definitions, position)
                     self.assertFalse(satisfiable(unit), "the cut-out step is to be an unsatisfiable input")
                     self.certified(unit, log)
                 with self.subTest(name, mutant=entry):
-                    mutant, log, _ = lean_arena.isolate_log(source, entries, definitions, position, True)
+                    mutant, log, _ = lean_proof_checker.isolate_log(source, entries, definitions, position, True)
                     self.not_accepted(mutant, log, "the clause with its first literal negated does not hold")
 
     def test_the_lemma_logged_without_a_premise_certifies(self):
@@ -392,26 +392,26 @@ class CheckerEqualityAtomTests(unittest.TestCase):
     def test_the_lemmas_of_z3_logged_without_a_premise_certify(self):
         """Z3's own log of an input whose assertions make argument equalities units: at least
         two of its congruences of two equality atoms have fewer literals than their hints list
-        (10 of 21 today). Every one of them, cut out as the Lean Arena cuts a step (the
+        (10 of 21 today). Every one of them, cut out as the Lean Proof Checker cuts a step (the
         premise the clause lacks becomes an assertion of the cut-out input), certifies, and its
         mutant is not accepted."""
-        source = (DATA / "arena" / "rules" / "log-euf-cc" / WITHOUT_PREMISE / "input.smt2").read_text(encoding="utf-8")
-        entries, definitions = lean_arena._clause_log(source)[1:]
+        source = (DATA / "proof_checker" / "rules" / "log-euf-cc" / WITHOUT_PREMISE / "input.smt2").read_text(encoding="utf-8")
+        entries, definitions = lean_proof_checker._clause_log(source)[1:]
         steps = equality_atom_steps(entries, definitions)
         shortened = [position for position in steps
-                     if len(entries[position]) - 2 < sum(lean_arena._is_literal(argument, definitions, entries)
+                     if len(entries[position]) - 2 < sum(lean_proof_checker._is_literal(argument, definitions, entries)
                                                          for argument in definitions[entries[position][-1]][1:])]
         self.assertGreaterEqual(len(shortened), 2, "Z3's clause log of %s has fewer than two congruences of two "
                                 "equality atoms logged without a premise: the input no longer tests the form"
                                 % WITHOUT_PREMISE)
         for position in steps:
-            entry = lean_arena._sexpr_text(entries[position])
+            entry = lean_proof_checker._sexpr_text(entries[position])
             with self.subTest(step=entry, shortened=position in shortened):
-                unit, log, _ = lean_arena.isolate_log(source, entries, definitions, position)
+                unit, log, _ = lean_proof_checker.isolate_log(source, entries, definitions, position)
                 self.assertFalse(satisfiable(unit), "the cut-out step is to be an unsatisfiable input")
                 self.certified(unit, log)
             with self.subTest(mutant=entry, shortened=position in shortened):
-                mutant, log, _ = lean_arena.isolate_log(source, entries, definitions, position, True)
+                mutant, log, _ = lean_proof_checker.isolate_log(source, entries, definitions, position, True)
                 self.not_accepted(mutant, log, "the clause with its first literal negated does not hold")
 
     def test_benchmarks_with_the_lemma_certify(self):

@@ -67,7 +67,7 @@ import random
 import unittest
 from pathlib import Path
 
-import lean_arena
+import lean_proof_checker
 import lean_test_support
 from test_proof_to_lean_checker_equality_lemma_cost import lines_of, normalized, solver_checks
 from test_proof_to_lean_checker_farkas_cost import checker_modules, trimmed_log, z3check
@@ -131,7 +131,7 @@ def bound(head, tail, constant, kind="le"):
 class DifferenceLemmaCostTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        lean_arena.build_z3check()
+        lean_proof_checker.build_z3check()
 
     def cells(self, real):
         source = difference_cells_source(CELLS, real)

@@ -107,7 +107,7 @@
    "NO CASE": 10,
    "UNSOUND": 0
   },
-  "note": "one directory per unit test (input.smt2, test.json); catalog in data/arena/catalog.json; steps chosen per test"
+  "note": "one directory per unit test (input.smt2, test.json); catalog in data/proof_checker/catalog.json; steps chosen per test"
  },
  {
   "round": "targeted unit tests",
@@ -437,7 +437,7 @@
    "NO CASE": 10,
    "UNSOUND": 0
   },
-  "note": "verified route: an input clause that Z3 simplified with a unit is the clause with the left-out literals put back, resolved against the units; the arena cuts such a clause out with assertions that imply it together and have a model"
+  "note": "verified route: an input clause that Z3 simplified with a unit is the clause with the left-out literals put back, resolved against the units; the Lean Proof Checker cuts such a clause out with assertions that imply it together and have a model"
  },
  {
   "round": "183",
@@ -767,7 +767,7 @@
    "NO CASE": 10,
    "UNSOUND": 0
   },
-  "note": "Expand legacy hypothesis, lemma, and proof-bind Arena suites by ten aimed fixtures each; checker support is unchanged."
+  "note": "Expand legacy hypothesis, lemma, and proof-bind Lean Proof Checker suites by ten aimed fixtures each; checker support is unchanged."
  },
  {
   "round": "203",

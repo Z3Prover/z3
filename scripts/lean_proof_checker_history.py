@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Print, as JSON, how each merged pull request changed the Lean Arena's results, oldest first.
+"""Print, as JSON, how each merged pull request changed the Lean Proof Checker's results, oldest first.
 
-It reads every version of lean/arena/results.json on the first-parent history of HEAD, which must be
-complete (a blobless clone will do). lean_arena_page.py --history shows the output.
+It reads every version of lean/proof_checker/results.json on the first-parent history of HEAD, which must be
+complete (a blobless clone will do). lean_proof_checker_page.py --history shows the output.
 """
 
 import json
@@ -10,9 +10,9 @@ from pathlib import Path
 import re
 import subprocess
 
-from lean_arena_page import is_accepted
+from lean_proof_checker_page import is_accepted
 
-RESULTS = "lean/arena/results.json"
+RESULTS = "lean/proof_checker/results.json"
 
 
 def git(*args):
@@ -47,9 +47,15 @@ def changes(versions):
 
 
 def main():
-    log = git("log", "--first-parent", "--reverse", "--format=%H%x09%cs%x09%s", "HEAD", "--", RESULTS)
-    commits = [line.split("\t", 2) for line in log.splitlines()]
-    versions = [(subject, date, json.loads(git("show", f"{sha}:{RESULTS}"))) for sha, date, subject in commits]
+    # --follow keeps the versions from before results.json was moved; each commit names its path.
+    log = git("log", "--first-parent", "--follow", "--name-only", "--format=%x00%H%x09%cs%x09%s", "HEAD", "--", RESULTS)
+    commits = []
+    for entry in log.split("\0")[1:]:
+        header, *paths = [line for line in entry.splitlines() if line]
+        sha, date, subject = header.split("\t", 2)
+        commits.append((sha, date, subject, paths[-1] if paths else RESULTS))
+    commits.reverse()
+    versions = [(subject, date, json.loads(git("show", f"{sha}:{path}"))) for sha, date, subject, path in commits]
     print(json.dumps(changes(versions), indent=1))
 
 

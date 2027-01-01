@@ -3,7 +3,7 @@ another way: by Z3's clause log, or by the input itself in another assertion.
 
 Direct tests of the verified route (lean/checker/z3cert.py, which is not trusted, then the
 executable z3check built from lean/Z3Checker) on whole inputs, next to the per-step tests of the
-Lean Arena (test_proof_to_lean_arena.py: `log assume`, the tests respelled-argument,
+Lean Proof Checker (test_proof_to_lean_proof_checker.py: `log assume`, the tests respelled-argument,
 argument-spelled-two-ways and respelled-real-argument).
 
 What Z3 does. It rewrites the terms of the input before its sat.smt core sees them: a sum is
@@ -25,7 +25,7 @@ What the route does with it today (measured 2026-12-27 on 2faa93fae):
   searches relates the two applications (the search with linear lemmas has no equality between
   them). The clause is left as an obligation (`o`, "input clause not structurally implied") and
   the input is not certified: LOG_RESPELLED below, 11 of 11. The scripts route accepts each
-  such step (Lean Arena, `log assume`), so this is a gap of the verified route alone.
+  such step (Lean Proof Checker, `log assume`), so this is a gap of the verified route alone.
 - The same when the input itself spells one application in two ways, (f (- x y)) in one
   assertion and (f (+ (- y) x)) in another: the two are two nodes of the input, and nothing in
   the certificate says that they are equal. INPUT_RESPELLED, 11 of 11.
@@ -85,7 +85,7 @@ from unittest import mock
 
 import z3
 
-import lean_arena
+import lean_proof_checker
 import proof_clause_log
 from test_proof_to_lean_checker_applications import clause_log, verified
 from test_proof_to_lean_checker_cut import reference
@@ -324,9 +324,9 @@ def recorded_runs(z3cert, source, log):
 class RespelledArgumentTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        lean_arena.build_z3check()
-        if str(lean_arena.CHECKER_DIR) not in sys.path:
-            sys.path.insert(0, str(lean_arena.CHECKER_DIR))
+        lean_proof_checker.build_z3check()
+        if str(lean_proof_checker.CHECKER_DIR) not in sys.path:
+            sys.path.insert(0, str(lean_proof_checker.CHECKER_DIR))
 
     def certified(self, name, assertions):
         """The certificate of an input that the verified route certifies (the test fails when

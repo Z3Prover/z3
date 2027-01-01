@@ -64,7 +64,7 @@ pinned is the cost of reading a node, not how many are read.
 import unittest
 from pathlib import Path
 
-import lean_arena
+import lean_proof_checker
 import lean_test_support
 from test_proof_to_lean_checker_farkas_cost import normalized, trimmed_log, z3check
 
@@ -267,8 +267,8 @@ def reading(source):
     """The graph that the normalizer's reading makes of the assertions of an input, and their
     nodes."""
     import sys
-    if str(lean_arena.CHECKER_DIR) not in sys.path:
-        sys.path.insert(0, str(lean_arena.CHECKER_DIR))
+    if str(lean_proof_checker.CHECKER_DIR) not in sys.path:
+        sys.path.insert(0, str(lean_proof_checker.CHECKER_DIR))
     import z3
     import z3cert
     graph, memo = z3cert.Graph(), {}
@@ -309,8 +309,8 @@ class InputReadingTests(unittest.TestCase):
         real that is a whole number, each a node `k` of its value and sort."""
         import sys
         from fractions import Fraction
-        if str(lean_arena.CHECKER_DIR) not in sys.path:
-            sys.path.insert(0, str(lean_arena.CHECKER_DIR))
+        if str(lean_proof_checker.CHECKER_DIR) not in sys.path:
+            sys.path.insert(0, str(lean_proof_checker.CHECKER_DIR))
         import z3
         import z3cert
         context = z3.Context()
@@ -362,7 +362,7 @@ class InputReadingTests(unittest.TestCase):
 class InputReadingCostTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        lean_arena.build_z3check()
+        lean_proof_checker.build_z3check()
 
     def certified(self, result, what):
         """The run justified every step with no obligation, and z3check accepts its certificate."""
