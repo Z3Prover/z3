@@ -4983,6 +4983,11 @@ br_status seq_rewriter::mk_re_loop(func_decl* f, unsigned num_args, expr* const*
             result = args[0];
             return BR_DONE;
         }
+        // The outer interval is nonempty and allows a positive count.
+        if (re().is_star(args[0]) || re().is_full_seq(args[0])) {
+            result = args[0];
+            return BR_DONE;
+        }
         // (R+){lo,hi} = R{lo,} when hi > 0.
         if ((np == 1 || np == 2) &&
             (re().is_plus(args[0], a) ||
@@ -4990,17 +4995,25 @@ br_status seq_rewriter::mk_re_loop(func_decl* f, unsigned num_args, expr* const*
             result = mk_loop(a, lo2);
             return BR_DONE;
         }
-        // (loop (loop a lo) lo2) = (loop lo*lo2)
-        if (re().is_loop(args[0], a, lo) && np == 1 &&
+        // (R{lo,}){lo2,hi2} = R{lo2*lo,} unless zero is isolated.
+        if (re().is_loop(args[0], a, lo) && (lo2 > 0 || lo <= 1) &&
             (lo == 0 || lo2 <= UINT_MAX / lo)) {
             result = mk_loop(a, lo2 * lo);
             return BR_DONE;
         }
-        // (loop (loop a l l) h h) = (loop a l*h l*h)
-        if (re().is_loop(args[0], a, lo, hi) && np == 2 && lo == hi && lo2 == hi2 &&
-            (lo == 0 || lo2 <= UINT_MAX / lo)) {
-            result = mk_loop(a, lo2 * lo, hi2 * hi);
-            return BR_DONE;
+        if (re().is_loop(args[0], a, lo, hi) && lo <= hi) {
+            // Count j covers [j*lo, j*hi]. If the first two intervals
+            // touch or overlap, so do all later ones. Widen before adding.
+            bool contiguous = (uint64_t(lo2) + 1) * lo <= uint64_t(lo2) * hi + 1;
+            if (np == 2 && (lo2 == hi2 || contiguous) && (hi == 0 || hi2 <= UINT_MAX / hi)) {
+                // The upper product also bounds the lower product.
+                result = mk_loop(a, lo2 * lo, hi2 * hi);
+                return BR_DONE;
+            }
+            if (np == 1 && hi > 0 && contiguous && (lo == 0 || lo2 <= UINT_MAX / lo)) {
+                result = mk_loop(a, lo2 * lo);
+                return BR_DONE;
+            }
         }
         break;
     case 2:
