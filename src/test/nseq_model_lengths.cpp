@@ -65,6 +65,15 @@ namespace {
         check_model(decls, "(< " + a + " " + b + ")");
         check_model(decls, "(= " + a + " (+ n 1))");
     }
+
+    // With an objective, the fields take the lengths that arithmetic has found.
+    void check_lengths_with_objective(std::string const& sort, std::string const& len) {
+        std::string decls = "(declare-datatype User ((user (name " + sort + ") (mail " + sort + ") (age Int))))(declare-const u User)";
+        std::string name = "(" + len + " (name u))", mail = "(" + len + " (mail u))";
+        for (std::string fml : { "(= " + name + " 5)", "(= " + name + " (+ (age u) 1))", "(and (= " + name + " 2) (< " + name + " " + mail + "))" })
+            check(decls + "(assert " + fml + ")(assert (<= 18 (age u) 99))(minimize (age u))(check-sat)(eval (and (= (age u) 18) " + fml + "))",
+                  "sat\ntrue\n");
+    }
 }
 
 void tst_nseq_model_lengths() {
@@ -98,6 +107,8 @@ void tst_nseq_model_lengths() {
           "sat\n(objectives\n ((str.len (a p)) 32)\n ((str.len (b p)) 1)\n)\n");
     check_fields("String", "str.len");
     check_fields("(Seq Int)", "seq.len");
+    check_lengths_with_objective("String", "str.len");
+    check_lengths_with_objective("(Seq Int)", "seq.len");
     // the last elements of two sequences of records
     check_model("(declare-datatype P ((mk (nm String) (id Int))))(declare-const s (Seq P))(declare-const t (Seq P))"
                 "(define-fun last ((u (Seq P))) String (seq.foldl (lambda ((acc String) (x P)) (nm x)) \"\" u))",
