@@ -1,0 +1,5 @@
+{
+ "rule": "th-lemma arith bound",
+ "description": "A non-strict Real lower LP bound makes an existing lower-bound atom true at the same threshold.",
+ "expect": {"scripts": {"Real, unit": "ACCEPT"}}
+}

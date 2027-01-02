@@ -1,0 +1,6 @@
+{
+ "rule": "th-lemma arith lp-input",
+ "description": "An LP input binds to a Real inequality obtained by unit resolution on an equality triangle.",
+ "sample_all": true,
+ "expect": {"scripts": {"Real, unit": "ACCEPT"}}
+}

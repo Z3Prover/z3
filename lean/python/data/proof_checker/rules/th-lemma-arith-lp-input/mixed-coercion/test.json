@@ -1,0 +1,5 @@
+{
+ "rule": "th-lemma arith lp-input",
+ "description": "A mixed LP evidence context binds both a Real row containing to_real and a separate Int bound.",
+ "expect": {"scripts": {"Int, unit": "ACCEPT", "Real, unit": "ACCEPT"}}
+}

@@ -89,7 +89,9 @@ out, and which have a model (a contradiction among the assertions would
 imply any clause). Both routes read the same small input and clause log.
 
 Within a rule, steps are split into classes by their shape. Each test checks
-up to two steps per class of its own input, so that it stands alone. The steps
+up to two steps per class of its own input by default, so that it stands alone.
+Small fixtures can set `sample_all` in `test.json` to check every distinct step
+of the aimed rule. The steps
 are real output of Z3, not hand-written proofs. A rule is only as well tested
 as its tests: one ACCEPT does not mean that every instance of the rule checks.
 For a specific conclusion, `verified_instances` in `test.json` can require
@@ -124,7 +126,7 @@ parallel campaign, run by id it checks only that test's input.
 
 <!-- lean-rules:start -->
 
-Measured 2027-01-01 22:47 UTC on revision `2920dfa41` with Z3 5.5.0 and Lean 4.34.0.
+Measured 2027-01-02 01:25 UTC on revision `e485e38cc` with Z3 5.5.0 and Lean 4.34.0.
 
 [![Z3 proof rules checked in Lean](doc/lean-proof-checker/progress.svg)](https://z3prover.github.io/coz3/lean-proof-checker.html)
 
@@ -144,7 +146,7 @@ Each rule's unit tests are directories of their own, `lean/python/data/proof_che
 
 Status: **ACCEPT**: every unit test of the rule checks and every mutant is rejected. **PARTIAL**: some unit tests check. **FAIL**: the route rejects them. **UNSUPPORTED**: the route does not handle the formulas or the rule yet (for example quantifiers, or bit-vectors and constant arrays in the verified checker). **NO CASE**: no test makes Z3 use the rule yet, a gap of the catalog. **UNSOUND**: a mutant was accepted. The verified checker reads clause logs and selected legacy proof steps. Verified statuses count only the instances sent to that route.
 
-Coverage of the catalog: 57 of 78 inference rules have a unit test (459 tests: 423 aimed at their rule, 36 with an input shared by several rules); the scripts accept 24 of the rules, the verified checker 19 of the 36 applicable rules.
+Coverage of the catalog: 57 of 78 inference rules have a unit test (488 tests: 452 aimed at their rule, 36 with an input shared by several rules); the scripts accept 24 of the rules, the verified checker 19 of the 36 applicable rules.
 
 Rules without a unit test (add one to `lean/python/data/proof_checker/rules/SLUG/TEST/`): `goal` (`goal`), `iff-true` (`iff-true`), `iff-false` (`iff-false`), `distributivity` (`distributivity`), `intro-def` (`intro-def`), `apply-def` (`apply-def`), `hyper-res` (`hyper-res`), `rewrite*` (`rewrite-star`), `iff~` (`iff-oeq`), `pull-quant` (`pull-quant`), `push-quant` (`push-quant`), `log tseitin =>` (`log-tseitin-implies`), `log tseitin xor` (`log-tseitin-xor`), `log alldiff` (`log-alldiff`), `log bit2ne` (`log-bit2ne`), `log ne2bit` (`log-ne2bit`), `log bv2int` (`log-bv2int`), `log ff-pac` (`log-ff-pac`), `log smt` (`log-smt`), `log res` (`log-res`), `log cnf` (`log-cnf`).
 
@@ -319,16 +321,16 @@ Unit tests that do not meet their `test.json`: none.
 | Rule | What it proves | Classes accepted | Scripts | Verified checker | Unit tests, scripts | Unit tests, verified | Tests |
 |---|---|---:|---|---|---|---|---|
 | `th-lemma arith farkas` | linear arithmetic conflict with Farkas coefficients | 4/4 | ACCEPT | N/A | 5/5 (mutants rejected 5/5) | - | int-opposite-bounds, int-sum-bounds, real-strict-cycle, real-sum-bounds |
-| `th-lemma arith bound` | a bound implied by other bounds | 1/1 | ACCEPT | N/A | 2/2 (mutants rejected 2/2) | - | int-fixed-distinct |
+| `th-lemma arith bound` | a bound implied by other bounds | 2/2 | ACCEPT | N/A | 11/11 (mutants rejected 11/11) | - | int-fixed-distinct, int-upper-refutes-lower, real-lower-positive, real-lower-refutes-upper, real-strict-lower-positive, real-strict-lower-refutes-upper, real-strict-upper-positive, real-strict-upper-refutes-lower, real-upper-positive, real-upper-refutes-lower |
 | `th-lemma arith triangle-eq` | x = y from x <= y and x >= y | 3/3 | ACCEPT | N/A | 3/3 (mutants rejected 3/3) | - | int-bounds-disequal, int-uf-equal, real-uf-equal |
-| `th-lemma arith implied-eq` | an equality implied by arithmetic, for congruence | 1/1 | ACCEPT | N/A | 1/1 (mutants rejected 1/1) | - | int-bounds-congruence |
+| `th-lemma arith implied-eq` | an equality implied by arithmetic, for congruence | 2/2 | ACCEPT | N/A | 11/11 (mutants rejected 11/11) | - | int-bounds-congruence, int-fix-one-upper, int-fix-registered-upper, int-fix-zero-lower, int-offset-quotient, int-unit-factor, int-zero-factor, real-fix-fraction-lower, real-fix-one-lower, real-fix-zero-upper, real-offset |
 | `th-lemma arith` | an arithmetic lemma without a hint | 0/2 | PARTIAL | N/A | 4/11 (mutants rejected 4/4) | - | floor-lower, floor-upper, int-div-bound, real-div-nonzero, rem-negative-divisor, rem-nonnegative-divisor, symbolic-div-product-bound, symbolic-mod-lower, symbolic-mod-negative-upper, symbolic-mod-positive-upper |
-| `th-lemma arith lp-input` | an input bound of the LP solver's explanation | 2/2 | ACCEPT | N/A | 4/4 (mutants rejected 4/4) | - | int-sum-bounds, real-sum-bounds |
+| `th-lemma arith lp-input` | an input bound of the LP solver's explanation | 2/2 | ACCEPT | N/A | 32/32 (mutants rejected 32/32) | - | division-axiom-inputs, int-resolved-bound-bridge, int-split-inputs, int-sum-bounds, int-tightening-inputs, mixed-coercion, monomial-interval-inputs, monomial-substitute-inputs, real-equality-side, real-propagated-disjunct, real-sum-bounds, term-ite-hypothesis |
 | `th-lemma arith lp-linear` | a linear combination of the LP solver's explanation | 2/3 | PARTIAL | N/A | 14/16 (mutants rejected 14/14) | - | affine-monomial-bound, euf-equality-in-row, four-bound-row, fractional-row-weight, int-sum-bounds, integer-row-parity, mixed-int-real-row, monomial-interval-premise, opposite-row-coefficients, proportional-row-bounds, row-with-integer-tightening, row-with-monomial-upper-bound, strict-weighted-real |
 | `th-lemma array` | an array axiom: read over write, extensionality | 0/1 | UNSUPPORTED | N/A | 0/1 (mutants rejected 1/1) | - | store-read |
 
 <details>
-<summary>17 classes of steps in Theory lemmas</summary>
+<summary>19 classes of steps in Theory lemmas</summary>
 
 | Rule | Class | Scripts | Verified checker | Steps | Tests |
 |---|---|---|---|---:|---|
@@ -336,15 +338,17 @@ Unit tests that do not meet their `test.json`: none.
 | `th-lemma arith farkas` | Int, binary | ACCEPT | N/A | 1 | int-opposite-bounds |
 | `th-lemma arith farkas` | Int, unit | ACCEPT | N/A | 2 | int-sum-bounds |
 | `th-lemma arith farkas` | Real, binary | ACCEPT | N/A | 1 | real-strict-cycle |
-| `th-lemma arith bound` | Int, unit | ACCEPT | N/A | 2 | int-fixed-distinct |
+| `th-lemma arith bound` | Int, unit | ACCEPT | N/A | 3 | int-fixed-distinct, int-upper-refutes-lower |
+| `th-lemma arith bound` | Real, unit | ACCEPT | N/A | 8 | real-lower-positive, real-lower-refutes-upper, real-strict-lower-positive, real-strict-lower-refutes-upper, real-strict-upper-positive, real-strict-upper-refutes-lower, real-upper-positive, real-upper-refutes-lower |
 | `th-lemma arith triangle-eq` | Int, binary | ACCEPT | N/A | 1 | int-uf-equal |
 | `th-lemma arith triangle-eq` | Int, ternary | ACCEPT | N/A | 1 | int-bounds-disequal |
 | `th-lemma arith triangle-eq` | Real, binary | ACCEPT | N/A | 1 | real-uf-equal |
-| `th-lemma arith implied-eq` | Int, unit | ACCEPT | N/A | 1 | int-bounds-congruence |
+| `th-lemma arith implied-eq` | Int, unit | ACCEPT | N/A | 7 | int-bounds-congruence, int-fix-one-upper, int-fix-registered-upper, int-fix-zero-lower, int-offset-quotient, int-unit-factor, int-zero-factor |
+| `th-lemma arith implied-eq` | Real, unit | ACCEPT | N/A | 4 | real-fix-fraction-lower, real-fix-one-lower, real-fix-zero-upper, real-offset |
 | `th-lemma arith` | Int, binary | PARTIAL | N/A | 8 | int-div-bound, rem-negative-divisor, rem-nonnegative-divisor, symbolic-div-product-bound, symbolic-mod-lower, symbolic-mod-negative-upper, symbolic-mod-positive-upper |
 | `th-lemma arith` | Real, binary | PARTIAL | N/A | 3 | floor-lower, floor-upper, real-div-nonzero |
-| `th-lemma arith lp-input` | Int, unit | ACCEPT | N/A | 2 | int-sum-bounds |
-| `th-lemma arith lp-input` | Real, unit | ACCEPT | N/A | 2 | real-sum-bounds |
+| `th-lemma arith lp-input` | Int, unit | ACCEPT | N/A | 18 | division-axiom-inputs, int-resolved-bound-bridge, int-split-inputs, int-sum-bounds, int-tightening-inputs, mixed-coercion, term-ite-hypothesis |
+| `th-lemma arith lp-input` | Real, unit | ACCEPT | N/A | 14 | mixed-coercion, monomial-interval-inputs, monomial-substitute-inputs, real-equality-side, real-propagated-disjunct, real-sum-bounds |
 | `th-lemma arith lp-linear` | Bool, empty | PARTIAL | N/A | 13 | affine-monomial-bound, euf-equality-in-row, four-bound-row, fractional-row-weight, int-sum-bounds, integer-row-parity, mixed-int-real-row, monomial-interval-premise, opposite-row-coefficients, proportional-row-bounds, row-with-integer-tightening, row-with-monomial-upper-bound, strict-weighted-real |
 | `th-lemma arith lp-linear` | Int, unit | ACCEPT | N/A | 2 | integer-row-parity |
 | `th-lemma arith lp-linear` | Real, unit | ACCEPT | N/A | 1 | affine-monomial-bound |
@@ -538,7 +542,7 @@ Unit tests that do not meet their `test.json`: none.
 </details>
 
 <details>
-<summary>459 unit tests</summary>
+<summary>488 unit tests</summary>
 
 One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of the rule's steps in the test's input that reach ACCEPT, of those observed. `test.json`: the classes it expects, and whether the test meets them.
 
@@ -683,10 +687,29 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 | `th-lemma-arith-farkas/real-strict-cycle` | `th-lemma arith farkas` | Two Real constants each strictly less than the other. | aimed | 1/1 | - | 1 classes, meets |
 | `th-lemma-arith-farkas/real-sum-bounds` | `th-lemma arith farkas` | A lower bound on a Real sum contradicts upper bounds on its summands. | aimed | 1/1 | - | 1 classes, meets |
 | `th-lemma-arith-bound/int-fixed-distinct` | `th-lemma arith bound` | Two Int constants pinned to 1 by bounds are asserted different. | aimed | 1/1 | - | 1 classes, meets |
+| `th-lemma-arith-bound/int-upper-refutes-lower` | `th-lemma arith bound` | An Int upper LP bound refutes an existing lower-bound atom at the next integer. | aimed | 1/1 | - | 1 classes, meets |
+| `th-lemma-arith-bound/real-lower-positive` | `th-lemma arith bound` | A non-strict Real lower LP bound makes an existing lower-bound atom true at the same threshold. | aimed | 1/1 | - | 1 classes, meets |
+| `th-lemma-arith-bound/real-lower-refutes-upper` | `th-lemma arith bound` | A non-strict Real lower LP bound makes an upper-bound atom false across a strict gap. | aimed | 1/1 | - | 1 classes, meets |
+| `th-lemma-arith-bound/real-strict-lower-positive` | `th-lemma arith bound` | A strict Real lower LP bound makes the non-strict lower-bound atom true at the same threshold. | aimed | 1/1 | - | 1 classes, meets |
+| `th-lemma-arith-bound/real-strict-lower-refutes-upper` | `th-lemma arith bound` | A strict Real lower LP bound makes an upper-bound atom false even at the same threshold. | aimed | 1/1 | - | 1 classes, meets |
+| `th-lemma-arith-bound/real-strict-upper-positive` | `th-lemma arith bound` | A strict Real upper LP bound makes the non-strict upper-bound atom true at the same threshold. | aimed | 1/1 | - | 1 classes, meets |
+| `th-lemma-arith-bound/real-strict-upper-refutes-lower` | `th-lemma arith bound` | A strict Real upper LP bound makes a lower-bound atom false even at the same threshold. | aimed | 1/1 | - | 1 classes, meets |
+| `th-lemma-arith-bound/real-upper-positive` | `th-lemma arith bound` | A non-strict Real upper LP bound makes an existing upper-bound atom true at the same threshold. | aimed | 1/1 | - | 1 classes, meets |
+| `th-lemma-arith-bound/real-upper-refutes-lower` | `th-lemma arith bound` | A non-strict Real upper LP bound makes a lower-bound atom false across a strict gap. | aimed | 1/1 | - | 1 classes, meets |
 | `th-lemma-arith-triangle-eq/int-bounds-disequal` | `th-lemma arith triangle-eq` | Two Int constants bounded both ways by each other are asserted different. | aimed | 1/1 | - | 1 classes, meets |
 | `th-lemma-arith-triangle-eq/int-uf-equal` | `th-lemma arith triangle-eq` | Equal Int arguments give an uninterpreted function ordered results. | aimed | 1/1 | - | 1 classes, meets |
 | `th-lemma-arith-triangle-eq/real-uf-equal` | `th-lemma arith triangle-eq` | Equal Real arguments give an uninterpreted function ordered results. | aimed | 1/1 | - | 1 classes, meets |
 | `th-lemma-arith-implied-eq/int-bounds-congruence` | `th-lemma arith implied-eq` | Opposite Int bounds imply an equality that congruence needs. | aimed | 1/1 | - | 1 classes, meets |
+| `th-lemma-arith-implied-eq/int-fix-one-upper` | `th-lemma arith implied-eq` | The incoming Int upper bound fixes a column to the distinguished Int one. | aimed | 1/1 | - | 1 classes, meets |
+| `th-lemma-arith-implied-eq/int-fix-registered-upper` | `th-lemma arith implied-eq` | The incoming upper bound fixes an Int column to a registered numeral other than zero or one. | aimed | 1/1 | - | 1 classes, meets |
+| `th-lemma-arith-implied-eq/int-fix-zero-lower` | `th-lemma arith implied-eq` | The incoming Int lower bound meets the upper bound at zero and equates the column to Int zero. | aimed | 1/1 | - | 1 classes, meets |
+| `th-lemma-arith-implied-eq/int-offset-quotient` | `th-lemma arith implied-eq` | The ordinary Int zero-offset equality path also works with an internalized quotient operand. | aimed | 1/1 | - | 1 classes, meets |
+| `th-lemma-arith-implied-eq/int-unit-factor` | `th-lemma arith implied-eq` | Fixing an Int factor to one lets NLA equate the product and the other, nonconstant factor. | aimed | 1/1 | - | 1 classes, meets |
+| `th-lemma-arith-implied-eq/int-zero-factor` | `th-lemma arith implied-eq` | Nonlinear propagation equates an Int product to zero using bounds fixing one factor. | aimed | 1/1 | - | 1 classes, meets |
+| `th-lemma-arith-implied-eq/real-fix-fraction-lower` | `th-lemma arith implied-eq` | The incoming lower bound fixes a Real column to a registered fractional numeral. | aimed | 1/1 | - | 1 classes, meets |
+| `th-lemma-arith-implied-eq/real-fix-one-lower` | `th-lemma arith implied-eq` | The incoming Real lower bound fixes a column to the distinguished Real one. | aimed | 1/1 | - | 1 classes, meets |
+| `th-lemma-arith-implied-eq/real-fix-zero-upper` | `th-lemma arith implied-eq` | The incoming Real upper bound meets the lower bound at zero and equates the column to Real zero. | aimed | 1/1 | - | 1 classes, meets |
+| `th-lemma-arith-implied-eq/real-offset` | `th-lemma arith implied-eq` | A Real difference fixed to zero propagates equality to a predicate application. | aimed | 1/1 | - | 1 classes, meets |
 | `th-lemma-arith/floor-lower` | `th-lemma arith` | The floor's real coercion cannot exceed the original real. | aimed | 1/1 | - | 1 classes, meets |
 | `th-lemma-arith/floor-upper` | `th-lemma arith` | The gap from the floor's real coercion to the original real is strictly below one. | aimed | 1/1 | - | 1 classes, meets |
 | `th-lemma-arith/int-div-bound` | `th-lemma arith` | An Int division by 2 is at least 1 while its dividend is at most 1. | aimed | 1/1 | - | 1 classes, meets |
@@ -697,8 +720,18 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 | `th-lemma-arith/symbolic-mod-lower` | `th-lemma arith` | The remainder has a nonnegative lower bound guarded by a symbolic divisor's nonzeroness. | aimed | 0/1 | - | meets |
 | `th-lemma-arith/symbolic-mod-negative-upper` | `th-lemma arith` | For a negative symbolic divisor, the remainder is strictly below the negated divisor. | aimed | 0/1 | - | meets |
 | `th-lemma-arith/symbolic-mod-positive-upper` | `th-lemma arith` | For a positive symbolic divisor, the remainder is strictly below the divisor. | aimed | 0/1 | - | meets |
+| `th-lemma-arith-lp-input/division-axiom-inputs` | `th-lemma arith lp-input` | LP inputs bind to theory-derived bounds from the quotient/remainder identity and nonnegative remainder. | aimed | 1/1 | - | 1 classes, meets |
+| `th-lemma-arith-lp-input/int-resolved-bound-bridge` | `th-lemma arith lp-input` | An LP input binds a unit-resolved negated Int bound through the integer-bound bridge. | aimed | 1/1 | - | 1 classes, meets |
+| `th-lemma-arith-lp-input/int-split-inputs` | `th-lemma arith lp-input` | LP conflict inputs bind to a learned Int split bound and to theory-propagated integral bounds. | aimed | 1/1 | - | 1 classes, meets |
 | `th-lemma-arith-lp-input/int-sum-bounds` | `th-lemma arith lp-input` | A lower bound on an Int sum contradicts upper bounds on its summands. | shared with 2 | 1/1 | - | 1 classes, meets |
+| `th-lemma-arith-lp-input/int-tightening-inputs` | `th-lemma arith lp-input` | Asserted integral bounds feed LP linear steps whose results are consumed by integer tightenings. | aimed | 1/1 | - | 1 classes, meets |
+| `th-lemma-arith-lp-input/mixed-coercion` | `th-lemma arith lp-input` | A mixed LP evidence context binds both a Real row containing to_real and a separate Int bound. | aimed | 2/2 | - | 2 classes, meets |
+| `th-lemma-arith-lp-input/monomial-interval-inputs` | `th-lemma arith lp-input` | The two Real factor bounds are LP inputs for monomial interval propagation. | aimed | 1/1 | - | 1 classes, meets |
+| `th-lemma-arith-lp-input/monomial-substitute-inputs` | `th-lemma arith lp-input` | Lean checks the fixed-factor inputs to monomial substitution; the separate strict Real product hypothesis is unsupported by the exporter. | aimed | 1/1 | - | 1 classes, meets |
+| `th-lemma-arith-lp-input/real-equality-side` | `th-lemma arith lp-input` | An LP input binds to a Real inequality obtained by unit resolution on an equality triangle. | aimed | 1/1 | - | 1 classes, meets |
+| `th-lemma-arith-lp-input/real-propagated-disjunct` | `th-lemma arith lp-input` | An LP input binds to the surviving Real bound in a Boolean disjunction after arithmetic refutes the other arm. | aimed | 1/1 | - | 1 classes, meets |
 | `th-lemma-arith-lp-input/real-sum-bounds` | `th-lemma arith lp-input` | An upper bound on a Real sum contradicts lower bounds on its summands. | aimed | 1/1 | - | 1 classes, meets |
+| `th-lemma-arith-lp-input/term-ite-hypothesis` | `th-lemma arith lp-input` | A term-ite arm inequality is an LP input backed by a local hypothesis in one branch and a resolved axiom in the other. | aimed | 1/1 | - | 1 classes, meets |
 | `th-lemma-arith-lp-linear/affine-monomial-bound` | `th-lemma arith lp-linear` | An LP-derived Real bound combines with monomial interval evidence in the final conflict. | aimed | 2/2 | - | 2 classes, meets |
 | `th-lemma-arith-lp-linear/euf-equality-in-row` | `th-lemma arith lp-linear` | Real row variant: triangle-eq first orients the EUF equality into an ordinary lp-input inequality. | aimed | 1/1 | - | 1 classes, meets |
 | `th-lemma-arith-lp-linear/four-bound-row` | `th-lemma arith lp-linear` | A three-column sum and three individual lower bounds produce a four-premise conflict. | aimed | 1/1 | - | 1 classes, meets |
@@ -1054,7 +1087,7 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 
 </details>
 
-Rules Z3 used that no row lists: `th-lemma arith lp-integer-lattice` (2), `th-lemma arith lp-integer-tighten` (7), `th-lemma arith lp-monomial-interval` (6), `th-lemma arith nla` (1), `th-lemma arith unsupported` (1), `th-lemma bv` (3), `th-lemma datatype` (14), `th-lemma fpa` (2).
+Rules Z3 used that no row lists: `th-lemma arith lp-integer-lattice` (2), `th-lemma arith lp-integer-tighten` (9), `th-lemma arith lp-monomial-interval` (7), `th-lemma arith lp-monomial-substitute` (1), `th-lemma arith nla` (1), `th-lemma arith unsupported` (2), `th-lemma bv` (3), `th-lemma datatype` (14), `th-lemma fpa` (2).
 
 ### Rounds
 
@@ -1110,5 +1143,6 @@ Rules Z3 used that no row lists: `th-lemma arith lp-integer-lattice` (2), `th-le
 | 221 | 2027-01-01 | `aad9652b8` | 25 | 14 | 2 | 16 | 21 | 19 | 0 | Verify positive and negated legacy Boolean XOR assertions |
 | 222 | 2027-01-01 | `34e31c3a9` | 24 | 15 | 2 | 16 | 21 | 19 | 0 | Expand quant-intro, refl, and unhinted arithmetic emitter suites |
 | 224 | 2027-01-01 | `2920dfa41` | 24 | 15 | 2 | 16 | 21 | 19 | 0 | Verify legacy Int and Real equality assertions using checked assumptions and RUP |
+| 225 | 2027-01-02 | `e485e38cc` | 24 | 15 | 2 | 16 | 21 | 19 | 0 | Expand and check distinct legacy arithmetic proof paths |
 
 <!-- lean-rules:end -->

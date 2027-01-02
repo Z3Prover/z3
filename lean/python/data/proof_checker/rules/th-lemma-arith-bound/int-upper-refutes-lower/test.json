@@ -1,0 +1,5 @@
+{
+ "rule": "th-lemma arith bound",
+ "description": "An Int upper LP bound refutes an existing lower-bound atom at the next integer.",
+ "expect": {"scripts": {"Int, unit": "ACCEPT"}}
+}

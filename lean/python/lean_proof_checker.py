@@ -22,7 +22,7 @@ and no mutant is accepted) or PARTIAL (some step checks). `record` writes the ob
 PARTIAL statuses there; a gap is pinned by adding a class with ACCEPT. Whatever "expect" says, a
 test fails when its input misses its rule or a mutant is accepted.
 
-A test cuts the steps of its rule out of its input's proof, up to INSTANCES per class: a step's
+A test cuts the steps of its rule out of its input's proof, normally up to INSTANCES per class: a step's
 premises become assertions of a new SMT input, the input also asserts the negation of the step's
 conclusion, and the certificate is the step followed by one unit-resolution with that negation (a
 step that concludes false is the root itself). proof_to_lean reconstructs the certificate and Lean
@@ -1014,14 +1014,15 @@ def _log_steps(source):
     return entries, definitions, by_row, unlisted
 
 
-def _choose(candidates):
+def _choose(candidates, exhaustive=()):
     """The steps to test, chosen per test so that each test stands alone: up to INSTANCES per
-    class, the smallest, without repeating a step. candidates: (class, test, step, size)."""
+    class, the smallest, unless the fixture opts in to every distinct step.
+    candidates: (class, test, step, size)."""
     chosen, seen, picked = [], set(), Counter()
     for kind, test, step, size in sorted(candidates, key=lambda item: (item[1], item[0], item[3])):
         # step: (context, proof step) or (source, entries, definitions, index)
         text = step[1].sexpr() if hasattr(step[1], "sexpr") else step[-1]
-        if picked[test, kind] < INSTANCES and (test, text) not in seen:
+        if (test in exhaustive or picked[test, kind] < INSTANCES) and (test, text) not in seen:
             seen.add((test, text))
             picked[test, kind] += 1
             chosen.append((kind, test, step))
@@ -1070,11 +1071,11 @@ def collect(rows, selected=None):
     return candidates, missed, unlisted
 
 
-def plan(row, candidates):
+def plan(row, candidates, exhaustive=()):
     """The unit tests of a row: one entry per chosen step, mutant, and route."""
     jobs = []
     keep = row["kind"] in (z3.Z3_OP_PR_LEMMA, z3.Z3_OP_PR_HYPOTHESIS)
-    for index, (kind, case, step) in enumerate(_choose(candidates)):
+    for index, (kind, case, step) in enumerate(_choose(candidates, exhaustive)):
         if row["group"] == CLAUSE_GROUP:
             source, entries, definitions, position = step
             explained = None
@@ -1186,7 +1187,14 @@ def campaign(jobs=4, keys=None, selected=None):
             and (selected is None or any(name.split("/")[0] == row["slug"] for name in selected))]
     candidates, missed, unlisted = collect(rows, selected)
     shared = shared_inputs()
-    entries = [entry for row in rows for entry in plan(row, candidates[row["key"]])]
+    fixtures = {
+        row["key"]: {name: spec(path) for name, path in tests(row).items()
+                     if selected is None or "%s/%s" % (row["slug"], name) in selected}
+        for row in rows
+    }
+    entries = [entry for row in rows
+               for entry in plan(row, candidates[row["key"]],
+                                 {name for name, test in fixtures[row["key"]].items() if test.get("sample_all")})]
     work = [entry for entry in entries if "job" in entry]
     # The first Lean check builds the Lean project; the workers then skip the build.
     first = next((entry for entry in work if entry["job"][0] == "proof"), None)
@@ -1227,9 +1235,7 @@ def campaign(jobs=4, keys=None, selected=None):
                                                   test.get("verified_instances", ()),
                                                   test.get("required_classes", ())),
                                 shared_with=shared.get("%s/%s" % (row["slug"], name), []))
-                           for name, path in tests(row).items()
-                           if selected is None or "%s/%s" % (row["slug"], name) in selected
-                           for test in [spec(path)]]
+                           for name, test in fixtures[row["key"]].items()]
         result["status"] = route_status(result, "scripts")
         result["verified"] = route_status(result, "verified")
         result["classes"] = classes(result)

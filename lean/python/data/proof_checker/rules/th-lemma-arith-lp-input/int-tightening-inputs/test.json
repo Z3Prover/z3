@@ -1,0 +1,5 @@
+{
+ "rule": "th-lemma arith lp-input",
+ "description": "Asserted integral bounds feed LP linear steps whose results are consumed by integer tightenings.",
+ "expect": {"scripts": {"Int, unit": "ACCEPT"}}
+}

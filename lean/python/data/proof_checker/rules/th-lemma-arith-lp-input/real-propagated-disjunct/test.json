@@ -1,0 +1,6 @@
+{
+ "rule": "th-lemma arith lp-input",
+ "description": "An LP input binds to the surviving Real bound in a Boolean disjunction after arithmetic refutes the other arm.",
+ "sample_all": true,
+ "expect": {"scripts": {"Real, unit": "ACCEPT"}}
+}

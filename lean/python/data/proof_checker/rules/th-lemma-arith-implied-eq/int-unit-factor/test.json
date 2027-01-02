@@ -1,0 +1,5 @@
+{
+ "rule": "th-lemma arith implied-eq",
+ "description": "Fixing an Int factor to one lets NLA equate the product and the other, nonconstant factor.",
+ "expect": {"scripts": {"Int, unit": "ACCEPT"}}
+}

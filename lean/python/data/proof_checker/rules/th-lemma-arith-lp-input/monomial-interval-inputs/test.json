@@ -1,0 +1,5 @@
+{
+ "rule": "th-lemma arith lp-input",
+ "description": "The two Real factor bounds are LP inputs for monomial interval propagation.",
+ "expect": {"scripts": {"Real, unit": "ACCEPT"}}
+}

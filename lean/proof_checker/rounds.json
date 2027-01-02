@@ -1098,5 +1098,27 @@
    "UNSOUND": 0
   },
   "note": "Verify legacy Int and Real equality assertions using checked assumptions and RUP"
+ },
+ {
+  "round": "225",
+  "timestamp": "2027-01-02T01:25:49.973193+00:00",
+  "revision": "e485e38cc70484097ee0cc031e44ed37f60a277d",
+  "counts": {
+   "ACCEPT": 24,
+   "PARTIAL": 15,
+   "FAIL": 2,
+   "UNSUPPORTED": 16,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 19,
+   "PARTIAL": 3,
+   "FAIL": 0,
+   "UNSUPPORTED": 4,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "Expand and check distinct legacy arithmetic proof paths"
  }
 ]

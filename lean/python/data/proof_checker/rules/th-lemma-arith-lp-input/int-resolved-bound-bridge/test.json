@@ -1,0 +1,6 @@
+{
+ "rule": "th-lemma arith lp-input",
+ "description": "An LP input binds a unit-resolved negated Int bound through the integer-bound bridge.",
+ "sample_all": true,
+ "expect": {"scripts": {"Int, unit": "ACCEPT"}}
+}

@@ -10,6 +10,7 @@ here by `lake build z3check`), and fails when the input does not make Z3 use its
 accepted, or a class falls below its expectation. Optional `required_classes` names classes that
 must occur even when Lean does not support them. Optional `verified_instances` names conclusions
 whose individual verified checks must accept the original and reject the mutant.
+Small fixtures can set `sample_all` to check every distinct step instead of the shortest ones.
 
 Run as a module (or by explicit discovery), every test is checked in one campaign; run by id
 (`python3 -m unittest lean_proof_checker_tests.TestLeanProofChecker.test_log_euf_cc__unary_congruence`),
@@ -17,6 +18,7 @@ only that test's input is checked. CI caps the workers with Z3_LEAN_PROOF_CHECKE
 full campaign's per-rule JSON lines to Z3_LEAN_PROOF_CHECKER_RESULTS.
 """
 
+from collections import Counter
 import json
 import os
 import re
@@ -28,6 +30,7 @@ import lean_proof_checker
 
 _SPEC_KEYS = {"rule", "description", "expect"}
 _OPTIONAL_SPEC_LISTS = {"verified_instances", "required_classes"}
+_OPTIONAL_SPEC_KEYS = _OPTIONAL_SPEC_LISTS | {"sample_all"}
 
 
 def _name(slug, test):
@@ -157,6 +160,35 @@ def _lp_row_with_derived_bound(steps, rule):
                 ["th-lemma arith lp-input", "th-lemma arith lp-input", rule])
 
 
+def _lp_inputs_from(steps, premise, *antecedents):
+    for step in steps.get("th-lemma arith lp-input", ()):
+        for proof in lean_proof_checker._premises(step):
+            if lean_proof_checker.row_of(proof) == premise:
+                yield set(antecedents) <= {
+                    lean_proof_checker.row_of(p) for p in lean_proof_checker._premises(proof)
+                }
+
+
+def _term_ite_inputs(steps):
+    yield (any(_lp_inputs_from(steps, "hypothesis"))
+           and any(_lp_inputs_from(steps, "unit-resolution", "th-lemma arith triangle-eq", "unit-resolution")))
+
+
+def _monomial_substitute_inputs(steps):
+    for step in steps.get("th-lemma arith lp-monomial-substitute", ()):
+        yield (sum(lean_proof_checker.row_of(p) == "th-lemma arith lp-input"
+                   for p in lean_proof_checker._premises(step)) == 2
+               and any(_lp_inputs_from(steps, "hypothesis")))
+
+
+def _nonconstant_product_equality(steps):
+    for step in steps.get("th-lemma arith implied-eq", ()):
+        left, right = lean_proof_checker._conclusion(step).children()
+        yield ((z3.is_mul(left) or z3.is_mul(right))
+               and not (z3.is_int_value(left) or z3.is_int_value(right))
+               and len(lean_proof_checker._premises(step)) == 3)
+
+
 # These branches share Lean Proof Checker classes with other steps, or are nested below proof-bind and
 # not routed to either checker. Check their native shape without using printed witness names.
 _BRANCH_CHECKS = {
@@ -176,6 +208,15 @@ _BRANCH_CHECKS = {
         lambda steps: _lp_row_with_derived_bound(steps, "th-lemma arith lp-integer-tighten"),
     "th-lemma-arith-lp-linear/row-with-monomial-upper-bound":
         lambda steps: _lp_row_with_derived_bound(steps, "th-lemma arith lp-monomial-interval"),
+    "th-lemma-arith-implied-eq/int-unit-factor": _nonconstant_product_equality,
+    "th-lemma-arith-lp-input/int-resolved-bound-bridge":
+        lambda steps: _lp_inputs_from(steps, "th-lemma arith farkas", "unit-resolution"),
+    "th-lemma-arith-lp-input/monomial-substitute-inputs": _monomial_substitute_inputs,
+    "th-lemma-arith-lp-input/real-equality-side":
+        lambda steps: _lp_inputs_from(steps, "unit-resolution", "th-lemma arith triangle-eq", "asserted"),
+    "th-lemma-arith-lp-input/real-propagated-disjunct":
+        lambda steps: _lp_inputs_from(steps, "unit-resolution", "th-lemma arith bound"),
+    "th-lemma-arith-lp-input/term-ite-hypothesis": _term_ite_inputs,
 }
 
 
@@ -204,11 +245,29 @@ class TestLeanProofChecker(unittest.TestCase):
         key = "%s/%s" % (slug, name)
         if key not in self.results:
             self._run({key})
-        _, test = self.results[key]
+        row, test = self.results[key]
         self.assertEqual(test["problems"], [], "%s does not meet its test.json" % key)
-        if check := _BRANCH_CHECKS.get(key):
-            source = (lean_proof_checker.TEST_DIR / key / lean_proof_checker.INPUT).read_text(encoding="utf-8")
+        path = lean_proof_checker.TEST_DIR / key
+        sample_all = lean_proof_checker.spec(path).get("sample_all")
+        check = _BRANCH_CHECKS.get(key)
+        if not (check or sample_all):
+            return
+        source = (path / lean_proof_checker.INPUT).read_text(encoding="utf-8")
+        if sample_all and row["group"] == lean_proof_checker.CLAUSE_GROUP:
+            entries, _, by_rule, _ = lean_proof_checker._log_steps(source)
+            expected = Counter(lean_proof_checker._sexpr_text(entries[index])
+                               for _, index in by_rule[row["key"]])
+        else:
             _, steps = lean_proof_checker.solve(source)
+            if sample_all:
+                catalog_row = next(item for item in lean_proof_checker.ROWS if item["key"] == row["key"])
+                distinct = {step.sexpr(): lean_proof_checker._conclusion(step).sexpr()
+                            for step in lean_proof_checker._legacy_steps(catalog_row, steps)}
+                expected = Counter(distinct.values())
+        if sample_all:
+            self.assertEqual(Counter(item["conclusion"] for item in row["instances"] if item["test"] == name),
+                             expected, "%s did not check all its rule steps" % key)
+        if check:
             self.assertTrue(any(check(steps)), "%s does not exercise its expected native proof branch" % key)
 
     def test_every_test_directory_is_complete_and_names_its_rule(self):
@@ -224,9 +283,11 @@ class TestLeanProofChecker(unittest.TestCase):
                     wrong.append("%s: needs %s and %s" % (where, lean_proof_checker.INPUT, lean_proof_checker.SPEC))
                     continue
                 spec = lean_proof_checker.spec(test)
-                if set(spec) - _OPTIONAL_SPEC_LISTS != _SPEC_KEYS or spec["rule"] != rules[directory.name]:
+                if set(spec) - _OPTIONAL_SPEC_KEYS != _SPEC_KEYS or spec["rule"] != rules[directory.name]:
                     wrong.append("%s: test.json needs %s, with rule %r and optional %s"
-                                 % (where, sorted(_SPEC_KEYS), rules[directory.name], sorted(_OPTIONAL_SPEC_LISTS)))
+                                 % (where, sorted(_SPEC_KEYS), rules[directory.name], sorted(_OPTIONAL_SPEC_KEYS)))
+                if "sample_all" in spec and not isinstance(spec["sample_all"], bool):
+                    wrong.append("%s: sample_all must be a boolean" % where)
                 for field in sorted(_OPTIONAL_SPEC_LISTS & spec.keys()):
                     values = spec[field]
                     if not isinstance(values, list) or not values or \

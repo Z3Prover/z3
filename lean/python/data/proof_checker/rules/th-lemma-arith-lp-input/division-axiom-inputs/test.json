@@ -1,0 +1,5 @@
+{
+ "rule": "th-lemma arith lp-input",
+ "description": "LP inputs bind to theory-derived bounds from the quotient/remainder identity and nonnegative remainder.",
+ "expect": {"scripts": {"Int, unit": "ACCEPT"}}
+}

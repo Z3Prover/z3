@@ -1,0 +1,5 @@
+{
+ "rule": "th-lemma arith bound",
+ "description": "A strict Real upper LP bound makes the non-strict upper-bound atom true at the same threshold.",
+ "expect": {"scripts": {"Real, unit": "ACCEPT"}}
+}
