@@ -4485,6 +4485,42 @@ static void check_pb_euf_pure_literal() {
     ENSURE(out.str() == "sat\n");
 }
 
+// Regression for #12260: disequality propagation must explain the class equalities.
+static void check_bv_ne2bit_antecedents() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    cmd_context cmd(false, &m);
+    cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+    std::ostringstream out;
+    cmd.set_regular_stream(out);
+    std::istringstream is(R"(
+(set-option :sat.euf true)
+(set-option :tactic.default_tactic smt)
+(declare-const g1 Bool)
+(declare-const r2 Bool)
+(declare-const a Bool)
+(declare-const g2 Bool)
+(declare-const d Bool)
+(declare-const k0 Bool)
+(declare-const r1 Bool)
+(declare-const x (_ BitVec 2))
+(declare-const y (_ BitVec 2))
+(declare-const A (Array (_ BitVec 2) (_ BitVec 2)))
+(assert (or (not a) (= (select A x) y)))
+(assert (or (not (= ((_ extract 1 1) y) #b1)) (not d)))
+(assert (or (not d) (not (= (select A x) #b00))))
+(assert (or (not (= ((_ extract 0 0) y) #b1)) r1))
+(assert (or (not (= ((_ extract 0 0) y) #b1)) r2))
+(assert (or (not r1) (not r2) (not d)))
+(assert (or d (not k0)))
+(assert (or d k0))
+(assert (or a g2 g1))
+(check-sat)
+)");
+    ENSURE(parse_smt2_commands(cmd, is));
+    ENSURE(out.str() == "sat\n");
+}
+
 void tst_smt_context_long() {
     check_ematching_parent_rlimit();
     check_intblast_signed_mod();
@@ -4636,6 +4672,7 @@ static void check_bounded_string_preprocessing() {
 
 void tst_smt_context()
 {
+    check_bv_ne2bit_antecedents();
     check_pb_euf_pure_literal();
     check_pb2bv_regressions();
     check_pb_resolve_rounding();
