@@ -872,29 +872,23 @@ namespace smt {
         theory_finite_set &th;        
         app_ref m_unique_value;
         enode *n = nullptr;
+        enode *m_range = nullptr;
         obj_map<enode, bool>* m_elements = nullptr;
 
-        // use range interpretations if there is a range constraint and the base sort is integer
-        bool use_range() {
-            auto &m = th.m;
-            sort *base_s = nullptr;
-            VERIFY(th.u.is_finite_set(n->get_expr()->get_sort(), base_s));
-            arith_util a(m);
-            if (!a.is_int(base_s))
-                return false;
-            func_decl_ref range_fn(th.u.mk_range_decl(), m);
-            return th.ctx.get_num_enodes_of(range_fn.get()) > 0;
-        }
+        finite_set_value_proc(theory_finite_set &th, enode *n, enode *range, obj_map<enode, bool> *elements)
+            : th(th), m_unique_value(th.m), n(n), m_range(range), m_elements(elements) {}
 
-        finite_set_value_proc(theory_finite_set &th, enode *n, obj_map<enode, bool> *elements)
-            : th(th), m_unique_value(th.m), n(n), m_elements(elements) {}
-
-                finite_set_value_proc(theory_finite_set &th, app* value)
+        finite_set_value_proc(theory_finite_set &th, app* value)
             : th(th), m_unique_value(value, th.m) {}
 
         void get_dependencies(buffer<model_value_dependency> &result) override {
             if (m_unique_value)
                 return;
+            if (m_range) {
+                result.push_back(model_value_dependency(m_range->get_arg(0)));
+                result.push_back(model_value_dependency(m_range->get_arg(1)));
+                return;
+            }
             if (!m_elements)
                 return;
             for (auto [n, b] : *m_elements)
@@ -902,50 +896,12 @@ namespace smt {
                     result.push_back(model_value_dependency(n));
         }
 
-        app *mk_value(model_generator &mg, expr_ref_vector const &values) override {   
+        app *mk_value(model_generator &, expr_ref_vector const &values) override {
             if (m_unique_value)
                 return m_unique_value;
-            auto s = n->get_sort();
-            if (values.empty())
-                return th.u.mk_empty(s);
-
-            SASSERT(m_elements);            
-            if (use_range())
-                return mk_range_value(mg, values);
-            else 
-                return th.mk_union(values.size(), values.data(), s);
-        }
-
-        app *mk_range_value(model_generator &mg, expr_ref_vector const &values) {
-            arith_value av(th.m);
-            av.init(&th.ctx);
-            vector<std::tuple<rational, enode *, bool>> elems;
-            for (auto [n, b] : *m_elements) {
-                rational r;
-                av.get_value(n->get_expr(), r);               
-                elems.push_back({r, n, b});
-            }
-            std::stable_sort(elems.begin(), elems.end(),
-                             [](auto const &a, auto const &b) { return std::get<0>(a) < std::get<0>(b); });
-            app *range = nullptr;
-            arith_util a(th.m);
-
-            for (unsigned j = 0; j < elems.size(); ++j) {
-                auto [r, n, b] = elems[j];
-                if (!b)
-                    continue;
-                rational lo = r;
-                rational hi = j + 1 < elems.size() ? std::get<0>(elems[j + 1]) - rational(1) : r;
-                while (j + 1 < elems.size() && std::get<0>(elems[j + 1]) == hi + rational(1) && std::get<2>(elems[j + 1])) {
-                    hi = std::get<0>(elems[j + 1]);
-                    ++j;
-                }
-                expr_ref lhs(a.mk_int(lo), th.get_manager());
-                expr_ref rhs(a.mk_int(hi), th.get_manager());
-                auto new_range = th.u.mk_range(lhs, rhs);
-                range = range ? th.u.mk_union(range, new_range) : new_range;
-            }
-            return range ? range : th.u.mk_empty(n->get_sort());        
+            if (m_range)
+                return th.u.mk_range(values[0], values[1]);
+            return th.mk_union(values.size(), values.data(), n->get_sort());
         }
     };
 
@@ -956,8 +912,15 @@ namespace smt {
             return alloc(finite_set_value_proc, *this, value);
         obj_map<enode, bool>*elements = nullptr;
         n = n->get_root();
+        // Only an actual range in this equality class can supply unobserved members.
+        auto range = n;
+        do {
+            if (ctx.is_relevant(range) && u.is_range(range->get_expr()))
+                return alloc(finite_set_value_proc, *this, n, range, nullptr);
+            range = range->get_next();
+        } while (range != n);
         m_set_members.find(n, elements); 
-        return alloc(finite_set_value_proc, *this, n, elements);
+        return alloc(finite_set_value_proc, *this, n, nullptr, elements);
     }
 
 

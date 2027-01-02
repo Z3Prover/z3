@@ -344,6 +344,30 @@ static void tst_finite_set_range_interval() {
     }
 }
 
+static void tst_finite_set_range_model() {
+    Z3_context ctx = Z3_mk_context(nullptr);
+    Z3_solver solver = Z3_mk_simple_solver(ctx);
+    Z3_solver_inc_ref(ctx, solver);
+    Z3_solver_from_string(ctx, solver, R"(
+        (declare-const c (FiniteSet Int))
+        (assert (set.subset c (set.union (set.singleton 0) (set.singleton 2))))
+        (assert (not (set.in 6 c)))
+        (assert (distinct c (set.range 0 0)))
+    )");
+    ENSURE(Z3_solver_check(ctx, solver) == Z3_L_TRUE);
+    Z3_model model = Z3_solver_get_model(ctx, solver);
+    Z3_model_inc_ref(ctx, model);
+    Z3_sort sets = Z3_mk_finite_set_sort(ctx, Z3_mk_int_sort(ctx));
+    Z3_ast c = Z3_mk_const(ctx, Z3_mk_string_symbol(ctx, "c"), sets);
+    Z3_ast value = nullptr;
+    ENSURE(Z3_model_eval(ctx, model, c, true, &value));
+    Z3_solver_assert(ctx, solver, Z3_mk_eq(ctx, c, value));
+    ENSURE(Z3_solver_check(ctx, solver) == Z3_L_TRUE);
+    Z3_model_dec_ref(ctx, model);
+    Z3_solver_dec_ref(ctx, solver);
+    Z3_del_context(ctx);
+}
+
 // Extensionality witnesses range over a two-element sort, so at most four sets are distinct.
 // The witness memberships must be relevant for their congruences to be checked.
 static void tst_finite_set_distinct_finite_domain() {
@@ -1329,6 +1353,7 @@ void tst_finite_set() {
     tst_finite_set_sort_size();
     tst_finite_set_merged_members();
     tst_finite_set_range_interval();
+    tst_finite_set_range_model();
     tst_finite_set_distinct_finite_domain();
     tst_finite_set_size_domain_bound();
     tst_finite_set_size_combined_domain_bound();
