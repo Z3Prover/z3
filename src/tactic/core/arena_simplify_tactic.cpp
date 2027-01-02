@@ -54,6 +54,35 @@ class arena_simplify_tactic : public tactic {
         return count;
     }
 
+    // The no-expand guard exists for bit-level goals, whose bit-blasting cost grows with the
+    // DAG. Arithmetic normalization (flattened sums of shared subterms) grows the DAG too,
+    // but the arithmetic solver needs it: keeping originals made QF_LIA rings/slack files
+    // 10x slower than legacy simplify (CoZ3 run-1595). Whether g has a bit-vector or
+    // floating-point term.
+    bool bit_level(goal const& g) {
+        family_id bv = m.mk_family_id("bv"), fpa = m.mk_family_id("fpa");
+        expr_fast_mark1 visited;
+        ptr_buffer<expr, 64> todo;
+        unsigned steps = 0;
+        for (unsigned i = 0; i < g.size(); ++i) todo.push_back(g.form(i));
+        while (!todo.empty()) {
+            if (++steps % 4096 == 0) checkpoint(m);
+            expr* n = todo.back();
+            todo.pop_back();
+            if (visited.is_marked(n)) continue;
+            visited.mark(n);
+            family_id f = n->get_sort()->get_family_id();
+            if (f == bv || f == fpa) return true;
+            if (is_app(n))
+                for (expr* arg : *to_app(n)) todo.push_back(arg);
+            else if (is_quantifier(n)) {
+                quantifier* q = to_quantifier(n);
+                for (unsigned k = 0; k < q->get_num_children(); ++k) todo.push_back(q->get_child(k));
+            }
+        }
+        return false;
+    }
+
     // The bit-blaster does not support bvudiv, bvsdiv, bvurem, bvsrem or bvsmod; simplify lowers
     // them to their _i forms, and callers such as the QF_BV tactic rely on that. The no-expand
     // guard must not keep an original formula that contains them (float/div2.c.3: unknown,
@@ -239,7 +268,8 @@ public:
             bool decided = false;
             // Under the no-expand guard, a root whose rewrite only adds a node is kept as is
             // anyway (choose_non_expanding) unless the whole goal shrinks; skip rewriting it.
-            bool skip_expanding = arena_params(params).no_expand();
+            bool no_expand = arena_params(params).no_expand() && bit_level(*input);
+            bool skip_expanding = no_expand;
             bool any_lowering = false;
             svector<bool> lowering = skip_expanding ? needs_lowering(*input, any_lowering) : svector<bool>(size, false);
             for (unsigned i = 0; i < size && !decided; ++i) {
@@ -277,7 +307,7 @@ public:
             // complementary literals) even when single rewrites add nodes. Otherwise each
             // formula keeps its rewrite only if that does not add nodes, and if the goal still
             // grows, the input is returned unchanged. A decided goal collapses to false.
-            bool guard = !decided && arena_params(params).no_expand();
+            bool guard = !decided && no_expand;
             goal_ref saved;
             unsigned before = 0;
             if (guard) {

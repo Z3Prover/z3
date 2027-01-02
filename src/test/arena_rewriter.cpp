@@ -947,7 +947,7 @@ static void arithmetic_rules() {
     check(m, arith.mk_add(sum, negx), y);
     check(m, arith.mk_sub(sum, y), x);
     check(m, arith.mk_mul(zero, sum), zero);
-    check(m, arith.mk_lt(twice, five), arith.mk_le(x, two));
+    check(m, arith.mk_lt(twice, five), m.mk_not(arith.mk_ge(x, three)));
     check(m, m.mk_eq(twice, five), m.mk_false());
     check(m, arith.mk_idiv(minus_seven, three), minus_three);
     check(m, arith.mk_mod(minus_seven, minus_three), two);
@@ -6220,7 +6220,7 @@ static void test_arena_tactics_no_expand() {
     for (unsigned k = 0; k < 3; ++k) growing.push_back(bv.mk_slt(bv.mk_numeral(10 + k, 32), a));
     expr_ref shrinks(m.mk_eq(bv.mk_bv_add(x, bv.mk_numeral(0, 32)), y), m), shrunk(m.mk_eq(x, y), m);
     expr_ref n(m.mk_const("no_expand_n", arith.mk_int()), m), d(m.mk_const("no_expand_d", arith.mk_int()), m);
-    expr_ref lt(arith.mk_lt(n, d), m), not_succ_le(m.mk_not(arith.mk_le(arith.mk_add(n, arith.mk_int(1)), d)), m);
+    expr_ref lt(arith.mk_lt(n, d), m), d_le_n(arith.mk_le(d, n), m);
     for (bool guard : {true, false}) {
         params_ref p;
         p.set_bool("arena_no_expand", guard);
@@ -6238,7 +6238,7 @@ static void test_arena_tactics_no_expand() {
 
         goal_ref decided = alloc(goal, m);
         decided->assert_expr(lt);
-        decided->assert_expr(not_succ_le);
+        decided->assert_expr(d_le_n);
         result.reset();
         (*simp)(decided, result);
         ENSURE(result.size() == 1 && result[0]->inconsistent());
@@ -6252,6 +6252,28 @@ static void test_arena_tactics_no_expand() {
         ENSURE(result.size() == 1);
         ENSURE((result[0]->num_exprs() <= before) == guard);
         ENSURE(!guard || (result[0]->size() == 1 && result[0]->form(0) == grows));
+    }
+
+    // Pure arithmetic goals are not guarded: flattening a shared nested sum grows the DAG but
+    // is the form the arithmetic solver needs (QF_LIA rings: 0.4 s legacy, timeout guarded).
+    {
+        params_ref p;
+        p.set_bool("arena_no_expand", true);
+        expr_ref_vector vs(m);
+        for (unsigned k = 0; k < 4; ++k)
+            vs.push_back(m.mk_const(symbol(("no_expand_v" + std::to_string(k)).c_str()), arith.mk_int()));
+        expr_ref inner(arith.mk_sub(arith.mk_add(vs.get(0), vs.get(1)), vs.get(2)), m);
+        expr_ref outer(arith.mk_sub(arith.mk_add(inner, vs.get(3)), arith.mk_int(1)), m);
+        goal_ref g = alloc(goal, m);
+        g->assert_expr(arith.mk_le(outer, arith.mk_int(7)));
+        g->assert_expr(arith.mk_ge(arith.mk_add(inner, inner), arith.mk_int(3)));
+        expr_ref_vector inputs(m);
+        for (unsigned i = 0; i < g->size(); ++i) inputs.push_back(g->form(i));
+        goal_ref_buffer result;
+        tactic_ref simp = mk_arena_simplify_tactic(m, p);
+        (*simp)(g, result);
+        ENSURE(result.size() == 1 && result[0]->size() == 2);
+        for (unsigned i = 0; i < 2; ++i) ENSURE(result[0]->form(i) != inputs.get(i));
     }
 
     // The bit-blaster needs the _i division forms: the guard must not keep any formula that

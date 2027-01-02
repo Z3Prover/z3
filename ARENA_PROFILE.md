@@ -23742,3 +23742,42 @@ All 20 results agree with legacy (model_validate=true). 40 QF_BV samples: no mis
 **Remaining hotspots:** arena rewriting is still ~0.5 s/file slower than legacy simplify on nec-smt (~30k rewrite steps). convert-jpg2gif/slack differences are solver-search sensitivity to arena normal forms (arena rewrite 3–20 ms), not rewrite cost.
 
 **Validation:** test-arena arena_rewriter (new rena_ite_value_tree_distinct), rewrite_arena, arena_bv_sharing, arena_seq_rewriter, arena_theory_plugins, solve_context_eqs_arena, elim_unconstrained_arena, arena_fpa_rewriter; test-z3 qfbv_default_params, tactic_unused_params — all pass.
+## 2027-01-01 — QF_LIA: no-expand guard only for bit-level goals; legacy strict comparisons
+
+Source: arena @ 0d4b4f9ae + this change. Host: local Windows ARM64, Ninja Release. CoZ3 baseline: run-1595 (arena-simplify, e7c8b3d4) vs run-1605 (legacy, 0d4b4f9a); legacy-vs-legacy noise -3 (run-1605 vs run-1594).
+
+**Observed (CoZ3):** besides nec-smt, arena lost rings -35/+0 (0.4 s -> timeout), convert -33/+19, rings_preprocessed -4/+3, Bromberger more_slacked -7/+28.
+
+**Root causes:**
+1. arena-simplify's no-expand guard reverted rewrites whose DAG grew. Flattening shared nested sums grows the DAG, but it is the form the arithmetic solver needs; legacy always flattens. rings: 9 formulas and 3 whole goals reverted, 3.3 s vs 0.26 s legacy; with rewriter.arena_no_expand=false, 0.28 s. The guard was calibrated for QF_BV, where bit-blasting cost grows with the DAG.
+2. Arena's arithmetic adapter enabled arith_keep_strict: Int (< a b) became (<= (+ 1 a) b), adding a fresh b - 1 term per atom (Dartagnan: ~10k + and - terms, 352k vs 280k exprs after the first simplify). It also stopped (< a b) sharing the atom of (<= b a).
+
+**Change:**
+- arena_simplify_tactic: the no-expand guard (and skipping of expanding roots) applies only to goals containing a bit-vector or floating-point term.
+- Removed arith_keep_strict and arith_rewriter::mk_strict: arena uses legacy (< a b) = (not (>= a b)) for Int and Real.
+- arena_certified: the native bvashr expansion check opts into arena_bv_ashr_expand; arena keeps (bvashr x k) like legacy since 404022691, and this check was not updated then.
+
+**Measurements (local, -st total-time, arena / legacy):**
+
+| file | before | after | legacy |
+|---|---|---|---|
+| ring_2exp8_8vars_4ite | 3.31 s | 0.26 s | 0.26 s |
+| ring_2exp12_8vars_4ite | 3.17 s | 0.33 s | 0.28 s |
+| ring_2exp12_7vars_5ite | timeout (20 s) | 2.29 s | 1.13 s |
+| c40_problem__006.slack | 1.27 s | 0.05 s | 0.03 s |
+| 40-34.slack | 1.59 s | 0.27 s | 0.24 s |
+| convert-jpg2gif-query-1485 | 11.3 s | 11.4 s | 0.19 s |
+
+```
+ring_2exp8   before |#########################| 3.31 s
+ring_2exp8   after  |##                       | 0.26 s
+ring_2exp8   legacy |##                       | 0.26 s
+```
+
+80 random QF_LIA files (legacy 0.1-4 s, nec-smt excluded, 6 parallel): solved 80/80 in both configurations, 0 mismatches under model_validate; arena 17.0 s vs legacy 14.2 s. 40 QF_BV samples: 0 mismatches or errors (the guard is unchanged for bit-level goals).
+
+**Remaining hotspots:**
+- convert-jpg2gif: QF_LIA's bounded tactic (no-cut SMT, auto_config false, fixed seeds) is fragile on these goals. Even the all-legacy preamble takes 3.4 s when run manually with the same solver settings, against 0.15 s in the real pipeline. Arena's goal differs only in normal-form detail; no missed rule was found.
+- Dartagnan *-O0 / RF files: the first arena-simplify pass on 8 MB inputs costs 0.45-0.5 s vs 0.07 s legacy (530k steps, +74 MB), about 2x total.
+
+**Validation:** test-arena arena_rewriter (new pure-arithmetic guard case; updated strict expectation (< (* 2 x) 5) -> (not (>= x 3)); decided-goal pair changed to (< n d), (<= d n)), rewrite_arena, arena_bv_sharing, arena_seq_rewriter, arena_theory_plugins, solve_context_eqs_arena, elim_unconstrained_arena, arena_fpa_rewriter, arena_certified, arena_factor_rewriter, arena_rewrite_records, propagate_values_arena, arena_table, arena_proofs; test-z3 arith_rewriter, simplifier, arith_simplifier_plugin, qfbv_default_params, tactic_unused_params: all pass.

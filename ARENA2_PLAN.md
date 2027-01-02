@@ -3625,7 +3625,10 @@ milliseconds. That is the class A target.
 **N3b.3 (2026-12-27): strict comparisons kept (done).**
 
 *Change.* New parameter `arith_keep_strict`, default false; the arena2 legacy
-adapter enables it (with `arith_split_sign`).
+adapter enabled it (with `arith_split_sign`). Removed 2027-01-01: arena returned
+to legacy strict handling (`(< a b)` is `(not (>= a b))`): the Int offset form
+`1 + x <= y` added a fresh `y - 1` term per atom and kept `(< a b)` from sharing
+the atom of `(<= b a)` (QF_LIA Dartagnan, ARENA_PROFILE.md 2027-01-01).
 - Real `x < y` is rewritten as the negation of `x >= y` (and `x > y` of
   `x <= y`), so the side order is preserved. When that dual normalizes (`BR_DONE`)
   to an atom `(<= A B)` or `(>= A B)`, the result is `(> A B)` or `(< A B)`;
@@ -3921,7 +3924,7 @@ adapter (`arena2_legacy_rewriter.cpp` L52-55) turns them on unless the caller se
 | Parameter | Effect when on |
 |---|---|
 | `arith_split_sign` | `split_sign` writes `positive terms op negated negative terms + constant`; no `-1` multipliers are added |
-| `arith_keep_strict` | `mk_strict` keeps `<`/`>`: Int `a < b` becomes `a + 1 <= b`; for Real the result is the opposite strict atom instead of `not (<=)` |
+| `arith_keep_strict` | `mk_strict` keeps `<`/`>`: Int `a < b` becomes `a + 1 <= b`; for Real the result is the opposite strict atom instead of `not (<=)`. Removed 2027-01-01; arena uses legacy `(not (>= a b))` |
 | `arith_numeral_right` | moves a numeral to the right-hand side of an inequality |
 | `arith_arena_rules` | enables the rules below |
 

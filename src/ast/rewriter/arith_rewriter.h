@@ -63,7 +63,6 @@ class arith_rewriter : public poly_rewriter<arith_rewriter_core> {
     bool m_elim_rem;
     bool m_eq2ineq;
     bool m_split_sign;
-    bool m_keep_strict;
     bool m_numeral_right;
     bool m_arena_rules;
     unsigned m_max_degree;
@@ -89,7 +88,6 @@ class arith_rewriter : public poly_rewriter<arith_rewriter_core> {
     br_status factor_le_ge_eq(expr * arg1, expr * arg2, op_kind kind, expr_ref & result);
     br_status split_sign(expr * arg1, expr * arg2, op_kind kind, expr_ref & result);
     bool is_unit_linear_comparison(expr * arg1, expr * arg2) const;
-    br_status mk_strict(expr * arg1, expr * arg2, bool is_lt, expr_ref & result);
 
     bool elim_to_real_var(expr * var, expr_ref & new_var);
     bool elim_to_real_mon(expr * monomial, expr_ref & new_monomial);

@@ -44,7 +44,6 @@ void arith_rewriter::updt_local_params(params_ref const & _p) {
     m_expand_tan      = p.expand_tan();
     m_eq2ineq         = p.eq2ineq();
     m_split_sign      = p.arith_split_sign();
-    m_keep_strict     = p.arith_keep_strict();
     m_numeral_right   = p.arith_numeral_right();
     m_arena_rules     = p.arith_arena_rules();
     set_sort_sums(p.sort_sums());
@@ -1357,51 +1356,7 @@ br_status arith_rewriter::mk_le_core(expr * arg1, expr * arg2, expr_ref & result
     return mk_le_ge_eq_core(arg1, arg2, LE, result);
 }
 
-/**
-   \brief arg1 < arg2 (is_lt) or arg1 > arg2 under arith_keep_strict. An integer comparison
-   becomes non-strict: arg1 + 1 <= arg2, or arg1 >= arg2 + 1. A real comparison is the negation
-   of arg1 >= arg2 (or arg1 <= arg2), which keeps the sides' orientation: when that normalizes
-   to an atom (op A B), the result is the opposite strict atom over A and B.
-*/
-br_status arith_rewriter::mk_strict(expr * arg1, expr * arg2, bool is_lt, expr_ref & result) {
-    if (m_util.is_int(arg1)) {
-        expr* one = m_util.mk_numeral(rational(1), true);
-        if (is_lt) {
-            expr* args[2] = { one, arg1 };
-            result = m_util.mk_le(m_util.mk_add(2, args), arg2);
-        }
-        else {
-            expr* args[2] = { one, arg2 };
-            result = m_util.mk_ge(arg1, m_util.mk_add(2, args));
-        }
-        return BR_REWRITE2;
-    }
-    expr_ref dual(m);
-    br_status st = is_lt ? mk_ge_core(arg1, arg2, dual) : mk_le_core(arg1, arg2, dual);
-    if (st == BR_FAILED)
-        return BR_FAILED;
-    expr *a = nullptr, *b = nullptr;
-    if (st == BR_DONE) {
-        if (m.is_true(dual) || m.is_false(dual)) {
-            result = m.mk_bool_val(m.is_false(dual));
-            return BR_DONE;
-        }
-        if (m_util.is_le(dual, a, b)) {
-            result = m_util.mk_gt(a, b);
-            return BR_DONE;
-        }
-        if (m_util.is_ge(dual, a, b)) {
-            result = m_util.mk_lt(a, b);
-            return BR_DONE;
-        }
-    }
-    result = m.mk_not(dual);
-    return st == BR_DONE ? BR_REWRITE1 : BR_REWRITE_FULL;
-}
-
 br_status arith_rewriter::mk_lt_core(expr * arg1, expr * arg2, expr_ref & result) {
-    if (m_keep_strict)
-        return mk_strict(arg1, arg2, true, result);
     result = m.mk_not(m_util.mk_le(arg2, arg1));
     return BR_REWRITE2;
 }
@@ -1411,8 +1366,6 @@ br_status arith_rewriter::mk_ge_core(expr * arg1, expr * arg2, expr_ref & result
 }
 
 br_status arith_rewriter::mk_gt_core(expr * arg1, expr * arg2, expr_ref & result) {
-    if (m_keep_strict)
-        return mk_strict(arg1, arg2, false, result);
     result = m.mk_not(m_util.mk_le(arg1, arg2));
     return BR_REWRITE2;
 }

@@ -1635,7 +1635,11 @@ void bv_groups() {
             run(bv(OP_BASHR, {x, amount}));
             run(bv(OP_BASHR, {x, b.bv_number(rational(w - 1), w)}));
             run(bv(OP_BASHR, {x, y}), false);
-            arena::bv_rewriter native(b, params);
+            // Arena keeps (bvashr x k) like legacy unless its sign bit is known; this check
+            // exercises the opt-in expansion into a concatenation.
+            params_ref expand(params);
+            expand.set_bool("arena_bv_ashr_expand", true);
+            arena::bv_rewriter native(b, expand);
             for (unsigned shift : {1u, w - 1}) {
                 auto source = bv(OP_BASHR, {x, b.bv_number(rational(shift), w)});
                 arena::node_id result;

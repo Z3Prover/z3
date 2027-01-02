@@ -50,7 +50,6 @@ class legacy_plugin : public rewriter_plugin {
         params_ref p(*m_params);
         if constexpr (std::is_same_v<R, ::arith_rewriter>) {
             if (!p.contains("arith_split_sign")) p.set_bool("arith_split_sign", true);
-            if (!p.contains("arith_keep_strict")) p.set_bool("arith_keep_strict", true);
             if (!p.contains("arith_numeral_right")) p.set_bool("arith_numeral_right", true);
             if (!p.contains("arith_arena_rules")) p.set_bool("arith_arena_rules", true);
         }

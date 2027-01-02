@@ -3574,7 +3574,8 @@ r2 rewrite time, legacy against arena2: IDL 1.330, LIA 0.959, LRA 1.030,
 RDL 1.575.
 ### a2n3b.3: legacy arith keeps strict comparisons (2026-12-27)
 
-`arith_keep_strict` (default off; on in the arena2 legacy adapter). Binary
+`arith_keep_strict` (default off; on in the arena2 legacy adapter until
+2027-01-01, when the option was removed: arena uses legacy `(not (>= a b))`). Binary
 `z3-arena2-t36.exe` (SHA F4A0E060); same command as a2n3b r2 with `--out
 a2n3b_r3.jsonl`; 3,504 runs, 24 s, 0 failures.
 

@@ -28,7 +28,6 @@ Abstract:
   BOOL_(elim_to_real,                "elim_to_real",                false,  "eliminate to_real from arithmetic predicates that contain only integers.") \
   BOOL_(push_to_real,                "push_to_real",                true,   "distribute to_real over * and +.") \
   BOOL_(arith_split_sign,            "arith_split_sign",            false,  "write comparisons of sums as (positive terms) op (negated negative terms + constant), without -1 multipliers.") \
-  BOOL_(arith_keep_strict,           "arith_keep_strict",           false,  "keep real strict comparisons as normalized < and > instead of (not (<= ...)); tighten integer strict comparisons to non-strict ones.") \
   BOOL_(arith_numeral_right,         "arith_numeral_right",         false,  "write inequalities with a numeral on the left-hand side as (op t k), with the numeral on the right.") \
   BOOL_(arith_arena_rules,           "arith_arena_rules",           false,  "rules from the arena rewriter (ARENA2_PLAN.md 19.4, N6.a): sums of nonnegative terms against a constant, modular inverses in mod equalities, div/mod coefficient splitting for any nonzero numeral divisor, rem by a numeral; N6.b: cosh 0, acosh 1, exp 0, log 1 and log(exp t).") \
   BOOL_(eq2ineq,                     "eq2ineq",                     false,  "expand equalities into two inequalities") \
