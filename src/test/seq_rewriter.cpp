@@ -784,6 +784,51 @@ static void tst_epsilon_intersection() {
     }
 }
 
+static void tst_class_repetition_intersection() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    seq_util su(m);
+    seq_rewriter smart(m);
+    th_rewriter rw(m);
+    sort_ref re_sort(su.re.mk_re(su.str.mk_string_sort()), m);
+    expr_ref af(su.re.mk_range(re_sort, 'a', 'f'), m);
+    expr_ref dz(su.re.mk_range(re_sort, 'd', 'z'), m);
+    expr_ref df(su.re.mk_range(re_sort, 'd', 'f'), m);
+    expr_ref gz(su.re.mk_range(re_sort, 'g', 'z'), m);
+    expr_ref empty(su.re.mk_empty(re_sort), m);
+    expr_ref eps(su.re.mk_epsilon(su.str.mk_string_sort()), m);
+    auto check = [&](expr* x, expr* y, expr* merged) {
+        expr_ref expected(merged, m);
+        ENSURE(smart.mk_inter(x, y) == expected);
+        ENSURE(smart.mk_inter(y, x) == expected);
+        expr_ref actual(su.re.mk_inter(x, y), m);
+        rw(actual);
+        ENSURE(actual == expected);
+    };
+
+    expr_ref af14(su.re.mk_loop(af, 1, 4), m);
+    check(af14, su.re.mk_loop(dz, 2, 5), su.re.mk_loop(df, 2, 4));
+    check(af14, su.re.mk_loop(dz, 5, 6), empty);
+    check(af14, su.re.mk_loop(gz, 1, 4), empty);
+    check(su.re.mk_loop(af, 0u, 2), su.re.mk_loop(gz, 0u, 3), eps);
+    check(af14, dz, df);
+    expr_ref fz(su.re.mk_range(re_sort, 'f', 'z'), m);
+    expr_ref f(su.re.mk_to_re(su.str.mk_string("f")), m);
+    check(af14, su.re.mk_loop(fz, 2, 3), su.re.mk_loop(f, 2, 3));
+    check(af14, su.re.mk_star(dz), su.re.mk_loop(df, 1, 4));
+    check(su.re.mk_star(af), su.re.mk_star(dz), su.re.mk_star(df));
+    check(su.re.mk_loop(af, 2), su.re.mk_loop(dz, 3), su.re.mk_loop(df, 3));
+    check(su.re.mk_loop(af, 2), su.re.mk_loop(dz, 1, UINT_MAX), su.re.mk_loop(df, 2, UINT_MAX));
+
+    // Two copies of "ab" have length four despite the disjoint count intervals.
+    expr_ref ab(su.re.mk_to_re(su.str.mk_string("ab")), m);
+    expr_ref both = smart.mk_inter(su.re.mk_loop(ab, 2, 3), su.re.mk_loop(af, 4, 5));
+    ENSURE(su.re.is_intersection(both));
+    expr_ref member(su.re.mk_in_re(su.str.mk_string("abab"), both), m);
+    rw(member);
+    ENSURE(m.is_true(member));
+}
+
 static void tst_negated_complement_membership() {
     ast_manager m;
     reg_decl_plugins(m);
@@ -1299,6 +1344,7 @@ void tst_seq_rewriter() {
     tst_positive_closure_repetition();
     tst_epsilon_intersection();
     tst_negated_complement_membership();
+    tst_class_repetition_intersection();
     tst_non_ground_membership();
     tst_seq_replace_prefix_suffix();
     tst_seq_index_empty_pattern();
