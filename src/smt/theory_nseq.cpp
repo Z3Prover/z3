@@ -1196,9 +1196,7 @@ namespace smt {
     // length to other values, which the leaf does not know.
     bool theory_nseq::propose_leaf_lengths() {
         unsigned const max_proposals = 8;
-        // The lengths of a leaf would pull arithmetic back from the value that
-        // it has found for an objective.
-        if (!m_tree.sat_snapshot() || m.proofs_enabled() || ctx.clause_proof_active() || ctx.get_fparams().m_has_objective)
+        if (!m_tree.sat_snapshot() || m.proofs_enabled() || ctx.clause_proof_active())
             return false;
         auto& sf = m_ambient->solver_facet(const_cast<seq::eq_tree::node&>(*m_tree.sat_snapshot()));
         auto const* lengths = sf.leaf_lengths();
@@ -1214,8 +1212,9 @@ namespace smt {
             agree &= get_num_value(t, val) && val == len;
             proposal.push_back({ t, len });
         }
-        // Folds and maps are unfolded for the lengths that arithmetic has.
-        if (!agree && (m_num_length_proposals >= max_proposals || !m_ambient->ho_facet(*m_root).terms().empty()))
+        // Folds and maps are unfolded for the lengths that arithmetic has. With an objective,
+        // the lengths of a leaf would pull arithmetic back from the value that it has found.
+        if (!agree && (ctx.get_fparams().m_has_objective || m_num_length_proposals >= max_proposals || !m_ambient->ho_facet(*m_root).terms().empty()))
             return false;
         expr_ref_vector open(m);
         ptr_vector<enode> classes;
