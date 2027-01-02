@@ -33,7 +33,8 @@ that this regex denotes the language of the raw node.
 * `mk_re_complement` distributes over unions and intersections with
   `mk_inter` and `mk_union`, so `complR` calls `interR` and `unionR`.
 * `mk_re_concat` calls `mk_re_append` again for `r*·r → r·r*` and
-  `(a1·a2)·b → a1·(a2·b)`, and `mk_re_star` calls `mk_star(mk_union(..))`.
+  `(a1·a2)·b → a1·(a2·b)`, and `mk_re_star` calls `mk_star` on a union or
+  the body of a loop.
   `appendR` recurses structurally. `starR` uses fuel `a.size`, and
   `starRAux_correct` holds for every fuel.
 * Between these two rules, `mk_re_concat` merges two repetitions of one
@@ -1082,11 +1083,29 @@ theorem L_star_dotPlus (w : List σ) : L (.star (RE.dotPlus : RE α)) w := by
   · subst hw; exact starL.nil
   · exact starL_single ((L_dotPlus w).mpr hw)
 
+/-- The body of a loop whose bounds allow one repetition, including `r{a,}`.
+The caller builds its star with the remaining fuel. -/
+def starLoopBody : RE α → Option (RE α)
+  | .loop r a hi =>
+    if a ≤ 1 ∧ hi.all (fun n => decide (1 ≤ n)) = true then some r else none
+  | _ => none
+
+theorem starLoopBody_eq_some {x r : RE α} (h : starLoopBody x = some r) :
+    ∃ a hi, x = .loop r a hi ∧ a ≤ 1 ∧ hi.all (fun n => decide (1 ≤ n)) = true := by
+  cases x <;> simp [starLoopBody] at h
+  obtain ⟨hg, rfl⟩ := h
+  exact ⟨_, _, rfl, hg⟩
+
+theorem starLoopBody_sound {x r : RE α} (h : starLoopBody x = some r) (w : List σ) :
+    L (.star r) w ↔ L (.star x) w := by
+  obtain ⟨a, hi, rfl, ha, h1⟩ := starLoopBody_eq_some h
+  exact (starL_loopL ha (by intro n hn; subst hn; exact of_decide_eq_true h1) w).symm
+
 section Star
 variable [DecidableEq α] [TotalOrder (RE α)]
 
 /-- `mk_star`: `mk_re_star`'s rules, then the raw star on `BR_FAILED`. The
-recursive calls are Z3's `mk_star(mk_union(..))`. The fuel only makes the
+recursive calls are Z3's `mk_star`. The fuel only makes the
 recursion structural: `starRAux_correct` holds for every fuel, and an
 exhausted fuel returns the raw star. -/
 def starRAux : Nat → RE α → RE α
@@ -1097,6 +1116,7 @@ def starRAux : Nat → RE α → RE α
     else if a.isEmpty then .eps
     else if a.isEpsilon then .eps
     else if a == RE.dotPlus then RE.fullSeq
+    else if let some r := starLoopBody a then starRAux n r
     else match a.asUnion with
       | some (b, c) =>
         match b.asStarZ with
@@ -1142,6 +1162,9 @@ theorem starRAux_correct (n : Nat) (a : RE α) (w : List σ) :
     · rename_i h
       obtain rfl := beq_iff_eq.mp h
       exact ⟨fun _ => L_star_dotPlus w, fun _ => L_fullSeq w⟩
+    split
+    · rename_i r hr
+      exact (ih r w).trans (starLoopBody_sound hr w)
     split
     · rename_i b c hu
       obtain rfl := RE.asUnion_eq_some_iff.mp hu
@@ -1189,6 +1212,21 @@ def starR (a : RE α) : RE α := starRAux a.size a
 /-- `mk_star` builds the star. -/
 theorem starR_correct (a : RE α) (w : List σ) : L (starR a) w ↔ L (.star a) w :=
   starRAux_correct _ a w
+
+/-- `(r{a,hi})* → r*` for `a ≤ 1 ≤ hi`, using the same test as `starRAux`. -/
+def starLoop (x : RE α) : Option (RE α) := (starLoopBody x).map starR
+
+/-- Peeling the loop leaves exactly the fuel that `starR` uses for its body. -/
+theorem starR_of_starLoop {x z : RE α} (h : starLoop x = some z) : starR x = z := by
+  obtain ⟨r, hr, rfl⟩ := Option.map_eq_some_iff.mp h
+  obtain ⟨a, hi, rfl, _⟩ := starLoopBody_eq_some hr
+  unfold starR
+  rw [RE.size, starRAux]
+  simp [RE.isStar, RE.isFullChar, RE.isEmpty, RE.isEpsilon, RE.dotPlus, hr]
+
+theorem starLoop_sound {x z : RE α} (h : starLoop x = some z) (w : List σ) :
+    L z w ↔ L (.star x) w := by
+  rw [← starR_of_starLoop h, starR_correct]
 
 end Star
 

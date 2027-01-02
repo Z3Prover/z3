@@ -755,6 +755,10 @@ theorem starRAux_P {P : RE α → Prop} (hP : NodeClosed P) :
     split
     · exact hP.fullSeq
     split
+    · rename_i r hr
+      obtain ⟨lo, hi, rfl, _⟩ := starLoopBody_eq_some hr
+      exact absurd ha (hP.loop _ _ _)
+    split
     · rename_i b c hu
       obtain rfl := RE.asUnion_eq_some_iff.mp hu
       obtain ⟨hb, hc⟩ := hP.union b c ha
