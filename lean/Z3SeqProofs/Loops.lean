@@ -17,9 +17,10 @@ are sound by the facts proved here.
 * `powL_loopL_none`: `(P{l,})ᵏ = P{kl,}` for `k ≥ 1`.
 
 The rules of `mk_re_loop` follow: `P·P* = P{1,}` (`concat_starL_iff`),
-`(P{1,}){lo,hi} = P{lo,}` (`loopL_loopL_one_none`), `(P{l,}){lo,} =
-P{lo·l,}` for `lo ≥ 1` (`loopL_loopL_none`), and `(P{l,l}){n,n} =
-P{n·l,n·l}` (`loopL_loopL_exact`).
+`(P{1,}){lo,hi} = P{lo,}` (`loopL_loopL_one_none`), flattening nested
+loops when the count intervals have no gaps (`loopL_loopL_some`,
+`loopL_loopL_some_none`, `loopL_loopL_none_any`), and repeating a star
+(`loopL_starL`).
 -/
 namespace Z3SeqProofs
 
@@ -339,6 +340,152 @@ theorem loopL_loopL_exact {P : List σ → Prop} (l n : Nat) (w : List σ) :
   loopL_exact.trans <|
     (powL_congr (fun v => (loopL_exact : loopL P l (some l) v ↔ powL P l v)) n w).trans <|
       (powL_mul l n w).trans loopL_exact.symm
+
+/-! ## Flattening nested loops -/
+
+/-- Padding with empty pieces: with `ε ∈ Q`, `Qʲ ⊆ Qᵏ` for `j ≤ k`. -/
+theorem powL_pad {Q : List σ → Prop} (h0 : Q []) {j : Nat} :
+    ∀ {k : Nat}, j ≤ k → ∀ {w : List σ}, powL Q j w → powL Q k w
+  | 0, hjk, _, hw => by
+    obtain rfl : j = 0 := Nat.le_zero.mp hjk
+    exact hw
+  | k + 1, hjk, w, hw => by
+    by_cases hj : j = k + 1
+    · subst hj
+      exact hw
+    · exact ⟨[], w, rfl, h0, powL_pad h0 (by omega) hw⟩
+
+/-- `(P{a,b})ʲ = P{j·a,j·b}` for `a ≤ b`. -/
+theorem powL_loopL_some {P : List σ → Prop} {a b : Nat} (hab : a ≤ b) :
+    ∀ (j : Nat) (w : List σ),
+      powL (loopL P a (some b)) j w ↔ loopL P (j * a) (some (j * b)) w
+  | 0, _ => by
+    simp only [Nat.zero_mul]
+    exact loopL_zero_zero.symm
+  | j + 1, w => by
+    rw [Nat.add_one_mul j a, Nat.add_one_mul j b, Nat.add_comm (j * a) a,
+      Nat.add_comm (j * b) b]
+    show (∃ w1 w2, w = w1 ++ w2 ∧ loopL P a (some b) w1 ∧
+      powL (loopL P a (some b)) j w2) ↔ _
+    exact (concatL_congr (fun _ => Iff.rfl) (powL_loopL_some hab j) w).trans
+      (loopL_append (some_bound hab) (some_bound (Nat.mul_le_mul_left j hab)) w)
+
+/-- The no-gap condition propagates: if `[lo·a, lo·b]` and
+`[(lo+1)·a, (lo+1)·b]` touch, so do `[j·a, j·b]` and `[(j+1)·a, (j+1)·b]`
+for every `j ≥ lo`, as `a ≤ b`. -/
+theorem loop_contig {a b lo : Nat} (hab : a ≤ b) (hg : (lo + 1) * a ≤ lo * b + 1) :
+    ∀ j, lo ≤ j → (j + 1) * a ≤ j * b + 1
+  | 0, hj => by
+    obtain rfl : lo = 0 := Nat.le_zero.mp hj
+    exact hg
+  | j + 1, hj => by
+    by_cases he : lo = j + 1
+    · rw [he] at hg
+      exact hg
+    · have ih := loop_contig hab hg j (by omega)
+      have e1 := Nat.add_one_mul (j + 1) a
+      have e2 := Nat.add_one_mul j b
+      omega
+
+/-- Without gaps, the intervals `[j·a, j·b]` for `lo ≤ j ≤ n` cover
+`[lo·a, n·b]`. -/
+theorem loop_cover {a b lo : Nat} (hab : a ≤ b) (hg : (lo + 1) * a ≤ lo * b + 1) :
+    ∀ n k, lo ≤ n → lo * a ≤ k → k ≤ n * b →
+      ∃ j, lo ≤ j ∧ j ≤ n ∧ j * a ≤ k ∧ k ≤ j * b
+  | 0, k, hn, hk1, hk2 => by
+    obtain rfl : lo = 0 := Nat.le_zero.mp hn
+    exact ⟨0, Nat.le_refl 0, Nat.le_refl 0, hk1, hk2⟩
+  | n + 1, k, hn, hk1, hk2 => by
+    by_cases he : lo = n + 1
+    · rw [he] at hk1
+      exact ⟨n + 1, Nat.le_of_eq he, Nat.le_refl _, hk1, hk2⟩
+    · by_cases hk : k ≤ n * b
+      · obtain ⟨j, h1, h2, h3, h4⟩ := loop_cover hab hg n k (by omega) hk1 hk
+        exact ⟨j, h1, by omega, h3, h4⟩
+      · have hc := loop_contig hab hg n (by omega)
+        exact ⟨n + 1, hn, Nat.le_refl _, by omega, hk2⟩
+
+/-- `(P{a,b}){lo,h} = P{lo·a,h·b}` for `a ≤ b` when the intervals
+`[j·a, j·b]` for `lo ≤ j ≤ h` leave no gap: `h = lo`, or
+`(lo+1)·a ≤ lo·b + 1`. -/
+theorem loopL_loopL_some {P : List σ → Prop} {a b lo h : Nat} (hab : a ≤ b) (hlh : lo ≤ h)
+    (hg : h = lo ∨ (lo + 1) * a ≤ lo * b + 1) (w : List σ) :
+    loopL (loopL P a (some b)) lo (some h) w ↔ loopL P (lo * a) (some (h * b)) w := by
+  constructor
+  · rintro ⟨j, hj1, hj2, hp⟩
+    obtain ⟨k, hk1, hk2, hk⟩ := (powL_loopL_some hab j w).mp hp
+    have e1 := Nat.mul_le_mul_right a hj1
+    have e2 := Nat.mul_le_mul_right b (hj2 h rfl)
+    have e3 := hk2 (j * b) rfl
+    exact ⟨k, by omega, fun n hn => by cases hn; omega, hk⟩
+  · rintro ⟨k, hk1, hk2, hk⟩
+    have hkb := hk2 (h * b) rfl
+    obtain ⟨j, hj1, hj2, hj3, hj4⟩ : ∃ j, lo ≤ j ∧ j ≤ h ∧ j * a ≤ k ∧ k ≤ j * b := by
+      rcases hg with he | hg
+      · exact ⟨lo, Nat.le_refl lo, hlh, hk1, by rw [← he]; exact hkb⟩
+      · exact loop_cover hab hg h k hlh hk1 hkb
+    exact ⟨j, hj1, some_bound hj2, (powL_loopL_some hab j w).mpr ⟨k, hj3, some_bound hj4, hk⟩⟩
+
+/-- `(P{a,b}){lo,} = P{lo·a,}` for `a ≤ b` and `1 ≤ b` when
+`(lo+1)·a ≤ lo·b + 1`. -/
+theorem loopL_loopL_some_none {P : List σ → Prop} {a b lo : Nat} (hab : a ≤ b) (hb : 1 ≤ b)
+    (hg : (lo + 1) * a ≤ lo * b + 1) (w : List σ) :
+    loopL (loopL P a (some b)) lo none w ↔ loopL P (lo * a) none w := by
+  constructor
+  · rintro ⟨j, hj1, -, hp⟩
+    obtain ⟨k, hk1, -, hk⟩ := (powL_loopL_some hab j w).mp hp
+    have e1 := Nat.mul_le_mul_right a hj1
+    exact ⟨k, by omega, none_bound, hk⟩
+  · rintro ⟨k, hk1, -, hk⟩
+    have e : k ≤ (lo + k) * b := by
+      have := Nat.mul_le_mul_left (lo + k) hb
+      rw [Nat.mul_one] at this
+      omega
+    obtain ⟨j, hj1, -, hj3, hj4⟩ := loop_cover hab hg (lo + k) k (Nat.le_add_right lo k) hk1 e
+    exact ⟨j, hj1, none_bound, (powL_loopL_some hab j w).mpr ⟨k, hj3, some_bound hj4, hk⟩⟩
+
+/-- `(P{a,}){lo,hi} = P{lo·a,}` for consistent bounds with `hi ≠ 0`, when
+`lo ≥ 1` or `a ≤ 1`. -/
+theorem loopL_loopL_none_any {P : List σ → Prop} {a lo : Nat} {hi : Option Nat}
+    (hc : ∀ n, hi = some n → lo ≤ n) (h0 : hi ≠ some 0) (hlo : 1 ≤ lo ∨ a ≤ 1)
+    (w : List σ) : loopL (loopL P a none) lo hi w ↔ loopL P (lo * a) none w := by
+  constructor
+  · rintro ⟨k, hk, -, hp⟩
+    cases k with
+    | zero =>
+      obtain rfl : w = [] := hp
+      obtain rfl : lo = 0 := Nat.le_zero.mp hk
+      exact ⟨0, Nat.le_of_eq (Nat.zero_mul a), none_bound, rfl⟩
+    | succ j =>
+      obtain ⟨m, hm, -, hpm⟩ := (powL_loopL_none a j w).mp hp
+      have e := Nat.mul_le_mul_right a hk
+      exact ⟨m, by omega, none_bound, hpm⟩
+  · rintro ⟨m, hm, -, hpm⟩
+    by_cases hl : lo = 0
+    · subst hl
+      cases m with
+      | zero => exact ⟨0, Nat.le_refl 0, fun n _ => Nat.zero_le n, hpm⟩
+      | succ m =>
+        have h1 : a ≤ m + 1 := by omega
+        refine ⟨1, Nat.zero_le 1, fun n hn => ?_, powL_one.mpr ⟨m + 1, h1, none_bound, hpm⟩⟩
+        subst hn
+        exact Nat.pos_of_ne_zero fun e => h0 (by rw [e])
+    · obtain ⟨j, rfl⟩ : ∃ j, lo = j + 1 := ⟨lo - 1, by omega⟩
+      exact ⟨j + 1, Nat.le_refl _, hc, (powL_loopL_none a j w).mpr ⟨m, hm, none_bound, hpm⟩⟩
+
+/-- `(P*){lo,hi} = P*` for consistent bounds with `hi ≠ 0`. -/
+theorem loopL_starL {P : List σ → Prop} {lo : Nat} {hi : Option Nat}
+    (hc : ∀ n, hi = some n → lo ≤ n) (h0 : hi ≠ some 0) (w : List σ) :
+    loopL (starL P) lo hi w ↔ starL P w := by
+  constructor
+  · rintro ⟨k, -, -, hk⟩
+    exact starL_flatten (starL_iff_powL.mpr ⟨k, hk⟩)
+  · intro h
+    refine ⟨max lo 1, Nat.le_max_left lo 1, fun n hn => ?_,
+      powL_pad starL.nil (Nat.le_max_right lo 1) (powL_one.mpr h)⟩
+    have := hc n hn
+    have : n ≠ 0 := fun e => h0 (by rw [hn, e])
+    omega
 
 /-! ## Regexes -/
 

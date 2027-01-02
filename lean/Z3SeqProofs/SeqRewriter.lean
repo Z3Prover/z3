@@ -42,8 +42,8 @@ that this regex denotes the language of the raw node.
   with `R*` or with `R` (`loopIter`). The merged loop is built by `mk_loop`.
 * `RE.loop r lo (some hi)` is `((_ re.loop lo hi) r)` and `RE.loop r lo none`
   is the one-parameter `((_ re.loop lo) r)`, i.e. `r{lo,}`. `mk_re_loop`
-  applies five rules for empty bounds, an empty body, `{0,0}`, `{0,}` and
-  `{1,1}` (`loopHead`), then flattens a nested loop or `R⁺` by calling
+  handles empty bounds, an empty body, `{0,0}`, `{0,}`, `{1,1}` and loops of a
+  star (`loopHead`), then flattens a nested loop or `R⁺` by calling
   `mk_loop` again, which `loopR` does by structural recursion.
   `mk_re_power` turns `((_ re.^ k) r)` into `mk_loop(r, k, k)`. Z3's bounds
   are `unsigned`; under its overflow guards against `UINT_MAX` (`uintMax`),
@@ -1199,11 +1199,73 @@ compare against it. Under the guards, `Nat` arithmetic agrees with Z3's
 `unsigned` arithmetic. -/
 def uintMax : Nat := 4294967295
 
+/-- Bounds for flattening `(r{a,b}){lo,hi}`. For a bounded result the upper
+product bounds the lower one. An unbounded result only stores the lower
+product. The gap test uses `Nat`, corresponding to widened arithmetic in Z3. -/
+def loopFlatBounds (a : Nat) (b : Option Nat) (lo : Nat) (hi : Option Nat) :
+    Option (Nat × Option Nat) :=
+  match b, hi with
+  | some u, some h =>
+    if a ≤ u ∧ lo ≤ h ∧ (h = lo ∨ (lo + 1) * a ≤ lo * u + 1) ∧ (u = 0 ∨ h ≤ uintMax / u)
+    then some (lo * a, some (h * u)) else none
+  | some u, none =>
+    if a ≤ u ∧ 1 ≤ u ∧ (lo + 1) * a ≤ lo * u + 1 ∧ (a = 0 ∨ lo ≤ uintMax / a)
+    then some (lo * a, none) else none
+  | none, _ =>
+    if hi.all (fun n => decide (lo ≤ n)) = true ∧ hi ≠ some 0 ∧ (1 ≤ lo ∨ a ≤ 1) ∧
+        (a = 0 ∨ lo ≤ uintMax / a)
+    then some (lo * a, none) else none
+
+theorem loopFlatBounds_sound {P : List σ → Prop} {a lo l : Nat} {b hi u : Option Nat}
+    (h : loopFlatBounds a b lo hi = some (l, u)) (w : List σ) :
+    loopL P l u w ↔ loopL (loopL P a b) lo hi w := by
+  unfold loopFlatBounds at h
+  split at h
+  · split at h
+    · rename_i hg
+      cases h
+      obtain ⟨hab, hlh, hg, -⟩ := hg
+      exact (loopL_loopL_some hab hlh hg w).symm
+    · cases h
+  · split at h
+    · rename_i hg
+      cases h
+      obtain ⟨hab, hb, hg, -⟩ := hg
+      exact (loopL_loopL_some_none hab hb hg w).symm
+    · cases h
+  · split at h
+    · rename_i hg
+      cases h
+      obtain ⟨hc, h0, hg, -⟩ := hg
+      exact (loopL_loopL_none_any (by intro n hn; subst hn; exact of_decide_eq_true hc)
+        h0 hg w).symm
+    · cases h
+
+/-- A consistent loop of a star is the star when a positive count is allowed. -/
+def loopFlatStar : RE α → Nat → Option Nat → Option (RE α)
+  | .star r, lo, some h => if lo ≤ h ∧ h ≠ 0 then some (.star r) else none
+  | .star r, _, none => some (.star r)
+  | _, _, _ => none
+
+theorem loopFlatStar_sound {x z : RE α} {lo : Nat} {hi : Option Nat}
+    (h : loopFlatStar x lo hi = some z) (w : List σ) : L z w ↔ L (.loop x lo hi) w := by
+  unfold loopFlatStar at h
+  split at h
+  · split at h
+    · rename_i hg
+      cases h
+      obtain ⟨hlh, h0⟩ := hg
+      exact (loopL_starL (some_bound hlh) (fun e => h0 (Option.some.inj e)) w).symm
+    · cases h
+  · cases h
+    exact (loopL_starL none_bound (fun e => nomatch e) w).symm
+  · cases h
+
 section Loop
 variable [DecidableEq α] [TotalOrder (RE α)]
 
-/-- The first five rules of `mk_re_loop` for `(loop body lo hi)`, as a
-partial rewrite: empty bounds, an empty body, `{0,0}`, `{0,}` and `{1,1}`.
+/-- The initial rules of `mk_re_loop` for `(loop body lo hi)`: empty bounds,
+an empty body, `{0,0}`, `{0,}`, `{1,1}` and a loop of a star.
 `hi = none` is the one-parameter loop `body{lo,}`. The parameters are read
 as `unsigned`, so the tests `hi2 < 0` and `lo2 < 0` are false. -/
 def loopHead (body : RE α) (lo : Nat) (hi : Option Nat) : Option (RE α) :=
@@ -1212,7 +1274,7 @@ def loopHead (body : RE α) (lo : Nat) (hi : Option Nat) : Option (RE α) :=
   else if lo = 0 ∧ hi = some 0 then some .eps
   else if lo = 0 ∧ hi = none then some (starR body)
   else if lo = 1 ∧ hi = some 1 then some body
-  else none
+  else loopFlatStar body lo hi
 
 theorem loopHead_sound {b r : RE α} {lo : Nat} {hi : Option Nat}
     (h : loopHead b lo hi = some r) (w : List σ) : L r w ↔ L (.loop b lo hi) w := by
@@ -1249,7 +1311,7 @@ theorem loopHead_sound {b r : RE α} {lo : Nat} {hi : Option Nat}
     cases h
     obtain ⟨rfl, rfl⟩ := h11
     exact loopL_one_one.symm
-  · cases h
+  · exact loopFlatStar_sound h w
 
 /-- When no rule of `loopHead` applies, the bounds are consistent, and
 `lo = 0` only with a finite `hi ≥ 1`. -/
@@ -1293,22 +1355,16 @@ theorem loopHead_getD {b d : RE α} {lo : Nat} {hi : Option Nat}
   which is `RE.dotPlus`, as `mk_re_plus` turns every other `re.+ a` into
   `a·a*`. Its other test matches `a·a*`. On `RE`, both are
   `.concat a (.star a)`;
-* `(R{l,}){lo,} → R{lo·l,}`;
-* `(R{l,l}){n,n} → R{n·l,n·l}`.
-
-The last two have overflow guards. `is_loop` with one `unsigned` matches
-only one-parameter loops, and with two only two-parameter loops. The
-recursive calls are `mk_loop`'s. -/
+* `(R{a,b}){lo,hi}` flattens when the intervals `[j·a, j·b]` for
+  `lo ≤ j ≤ hi` leave no gap and the resulting bounds fit in `unsigned`
+  (`loopFlatBounds`). -/
 def loopR : RE α → Nat → Option Nat → RE α
   | .concat a (.star c), lo, hi => (loopHead (.concat a (.star c)) lo hi).getD
       (if a = c then loopR a lo none else .loop (.concat a (.star c)) lo hi)
-  | .loop a l none, lo, hi => (loopHead (.loop a l none) lo hi).getD
-      (if hi = none ∧ (l = 0 ∨ lo ≤ uintMax / l) then loopR a (lo * l) none
-       else .loop (.loop a l none) lo hi)
-  | .loop a l (some u), lo, hi => (loopHead (.loop a l (some u)) lo hi).getD
-      (if l = u ∧ hi = some lo ∧ (l = 0 ∨ lo ≤ uintMax / l)
-       then loopR a (lo * l) (some (lo * l))
-       else .loop (.loop a l (some u)) lo hi)
+  | .loop a l u, lo, hi => (loopHead (.loop a l u) lo hi).getD
+      (match loopFlatBounds l u lo hi with
+       | some (l', u') => loopR a l' u'
+       | none => .loop (.loop a l u) lo hi)
   | b, lo, hi => (loopHead b lo hi).getD (.loop b lo hi)
 termination_by structural b _ _ => b
 
@@ -1344,33 +1400,30 @@ theorem loopR_correct (b : RE α) (lo : Nat) (hi : Option Nat) (w : List σ) :
       rw [loopR_eq_getD (fun _ _ h => by cases h) (fun _ _ _ h => by cases h)]
       exact loopHead_getD (fun _ _ => Iff.rfl) w
   | loop a l u iha =>
-    cases u with
-    | none =>
-      rw [loopR]
-      refine loopHead_getD (fun hn w => ?_) w
-      split
-      · rename_i hg
-        obtain ⟨rfl, -⟩ := hg
-        obtain ⟨-, h0⟩ := loopHead_eq_none hn
-        have hlo : 1 ≤ lo := by
-          refine Nat.pos_of_ne_zero fun h => ?_
-          obtain ⟨n, hn', -⟩ := h0 h
-          cases hn'
-        rw [iha]
-        exact (loopL_loopL_none hlo w).symm
-      · exact Iff.rfl
-    | some u =>
-      rw [loopR]
-      refine loopHead_getD (fun _ w => ?_) w
-      split
-      · rename_i hg
-        obtain ⟨rfl, rfl, -⟩ := hg
-        rw [iha]
-        exact (loopL_loopL_exact _ _ w).symm
-      · exact Iff.rfl
+    rw [loopR]
+    refine loopHead_getD (fun _ w => ?_) w
+    split
+    · rename_i l' u' hb
+      rw [iha]
+      exact loopFlatBounds_sound hb w
+    · exact Iff.rfl
   | _ =>
     rw [loopR_eq_getD (fun _ _ h => by cases h) (fun _ _ _ h => by cases h)]
     exact loopHead_getD (fun _ _ => Iff.rfl) w
+
+/-- The standalone flattening rule uses the same guards as `loopR`. -/
+def loopFlat : RE α → Nat → Option Nat → Option (RE α)
+  | .loop r a b, lo, hi => (loopFlatBounds a b lo hi).map fun (l, u) => loopR r l u
+  | x, lo, hi => loopFlatStar x lo hi
+
+theorem loopFlat_sound {x z : RE α} {lo : Nat} {hi : Option Nat}
+    (h : loopFlat x lo hi = some z) (w : List σ) : L z w ↔ L (.loop x lo hi) w := by
+  unfold loopFlat at h
+  split at h
+  · obtain ⟨⟨l, u⟩, hb, rfl⟩ := Option.map_eq_some_iff.mp h
+    rw [loopR_correct]
+    exact loopFlatBounds_sound hb w
+  · exact loopFlatStar_sound h w
 
 /-- `mk_re_power`: `((_ re.^ k) a)` is `mk_loop(a, k, k)`. -/
 def powerR (a : RE α) (k : Nat) : RE α := loopR a k (some k)

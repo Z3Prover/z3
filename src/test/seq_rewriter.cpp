@@ -696,6 +696,60 @@ static void tst_positive_closure_repetition() {
     member(repeated, "", false);
 }
 
+static void tst_nested_repetition() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    seq_util su(m);
+    seq_rewriter rw(m);
+    expr_ref a(su.re.mk_to_re(su.str.mk_string("a")), m);
+    expr_ref two_three = rw.mk_loop(a, 2, 3);
+    // [2,3] and [4,6] are adjacent. With an exact outer count there
+    // is only one interval, even if the next one would leave a gap.
+    ENSURE(rw.mk_loop(two_three, 1, 2) == su.re.mk_loop(a, 2, 6));
+    ENSURE(rw.mk_loop(two_three, 2, 4) == su.re.mk_loop(a, 4, 12));
+    ENSURE(rw.mk_loop(rw.mk_loop(a, 4, 5), 2, 2) == su.re.mk_loop(a, 8, 10));
+    ENSURE(rw.mk_loop(two_three, 1) == su.re.mk_loop(a, 2));
+    expr_ref three_four = rw.mk_loop(a, 3, 4);
+    ENSURE(rw.mk_loop(three_four, 1, 2) == su.re.mk_loop(three_four, 1, 2));
+    ENSURE(rw.mk_loop(three_four, 2, 3) == su.re.mk_loop(a, 6, 12));
+    ENSURE(rw.mk_loop(rw.mk_loop(a, 1, 3), 0, 2) == su.re.mk_loop(a, 0u, 6));
+    expr_ref two_up = rw.mk_loop(a, 2);
+    ENSURE(rw.mk_loop(two_up, 3, 5) == su.re.mk_loop(a, 6));
+    ENSURE(rw.mk_loop(rw.mk_loop(a, 1), 0, 3) == rw.mk_star(a));
+    expr_ref star = rw.mk_star(a);
+    ENSURE(rw.mk_loop(star, 0, 3) == star);
+    ENSURE(rw.mk_loop(star, 2) == star);
+    expr_ref full(su.re.mk_full_seq(a->get_sort()), m);
+    ENSURE(rw.mk_loop(full, 2, 3) == full);
+    ENSURE(su.re.is_epsilon(rw.mk_loop(star, 0, 0)));
+    ENSURE(su.re.is_empty(rw.mk_loop(star, 3, 2)));
+
+    // A gap must survive the rewrite. (a{3}){1,2} accepts 3 or 6 copies.
+    expr_ref three = rw.mk_loop(a, 3, 3);
+    expr_ref gap = rw.mk_loop(three, 1, 2);
+    ENSURE(gap == su.re.mk_loop(three, 1, 2));
+    ENSURE(rw.mk_loop(three, 1) == su.re.mk_loop(three, 1));
+    ENSURE(rw.mk_loop(two_up, 0, 3) == su.re.mk_loop(two_up, 0u, 3));
+    th_rewriter simplify(m);
+    auto check = [&](char const* word, bool expected) {
+        expr_ref member(su.re.mk_in_re(su.str.mk_string(word), gap), m);
+        simplify(member);
+        ENSURE(expected ? m.is_true(member) : m.is_false(member));
+    };
+    check("aaa", true);
+    check("aaaa", false);
+    check("aaaaa", false);
+    check("aaaaaa", true);
+
+    // Check both products and the arithmetic in the gap test itself.
+    expr_ref wide = rw.mk_loop(a, 1, UINT_MAX);
+    ENSURE(rw.mk_loop(wide, 1, 2) == su.re.mk_loop(wide, 1, 2));
+    ENSURE(rw.mk_loop(wide, 1) == su.re.mk_loop(a, 1));
+    ENSURE(rw.mk_loop(two_up, UINT_MAX, UINT_MAX) == su.re.mk_loop(two_up, UINT_MAX, UINT_MAX));
+    expr_ref twice = rw.mk_loop(a, 2, 2);
+    ENSURE(rw.mk_loop(twice, UINT_MAX / 2) == su.re.mk_loop(twice, UINT_MAX / 2));
+}
+
 static void tst_empty_language_repetition() {
     ast_manager m;
     reg_decl_plugins(m);
@@ -1297,6 +1351,7 @@ void tst_seq_rewriter() {
     tst_empty_language_repetition();
     tst_invalid_repetition_bounds();
     tst_positive_closure_repetition();
+    tst_nested_repetition();
     tst_epsilon_intersection();
     tst_negated_complement_membership();
     tst_non_ground_membership();
