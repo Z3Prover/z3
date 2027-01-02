@@ -16,6 +16,7 @@ Abstract:
 #include "util/debug.h"
 #include "ast/reg_decl_plugins.h"
 #include "cmd_context/cmd_context.h"
+#include "params/smt_params.h"
 #include "parsers/smt2/smt2parser.h"
 #include "api/z3.h"
 #include <cstring>
@@ -233,6 +234,21 @@ static void tst_cmd_context_restores_gparams() {
     gparams::reset();
 }
 
+static void tst_macro_finder_stays_enabled() {
+    params_ref p;
+    p.set_bool("macro_finder", false);
+    smt_params params(p);
+    ENSURE(!params.m_macro_finder);
+
+    p.set_bool("macro_finder", true);
+    params.updt_params(p);
+    ENSURE(params.m_macro_finder);
+
+    p.set_bool("macro_finder", false);
+    params.updt_params(p);
+    ENSURE(params.m_macro_finder);
+}
+
 void tst_params() {
     tst_set_default();
     tst_append();
@@ -240,4 +256,5 @@ void tst_params() {
     tst_copy_entry();
     tst_gparams_reset_keeps_modules();
     tst_cmd_context_restores_gparams();
+    tst_macro_finder_stays_enabled();
 }
