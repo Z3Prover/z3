@@ -126,6 +126,8 @@ namespace euf {
     }
 
     void solver::attach_node(euf::enode* n) {
+        // n counts as visited from here on and is not attached again, see visit_rec.
+        scoped_suspend_rlimit _suspend_cancel(m.limit());
         expr* e = n->get_expr();
         if (m.is_bool(e))
             attach_lit(literal(si.add_bool_var(e), false), e);

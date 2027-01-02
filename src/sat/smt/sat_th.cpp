@@ -39,11 +39,18 @@ namespace euf {
             unsigned num = is_app(e) ? to_app(e)->get_num_args() : 0;
 
             while (m_stack[fsz - 1].m_idx < num) {
+                // visit attaches an argument without arguments of its own right away.
+                if (m.limit().is_canceled())
+                    throw tactic_exception(m.limit().get_cancel_msg());
                 expr* arg = to_app(e)->get_arg(m_stack[fsz - 1].m_idx);
                 m_stack[fsz - 1].m_idx++;
                 if (!visit(arg))
                     goto loop;
             }
+            // The bits, clauses and axioms of e are created once: e counts as visited as soon as it has
+            // an e-node or a theory variable. A resource limit that has run out must not cut them short.
+            // The limit is checked again before the next term.
+            scoped_suspend_rlimit _suspend_cancel(m.limit());
             if (!visited(e) && !post_visit(e, sign, root && a == e))
                 return false;
             m_stack.pop_back();
