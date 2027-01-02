@@ -46,6 +46,8 @@ The operations of this module are those `range_predicate` operations:
 * `empty`, `top`, `singleton`, `range` are `botV`, `topV`,
   `RangePred.singleton`, `RangePred.range` (including the clipping of
   `hi` to `max_char`).
+* `is_singleton` is `RangePred.singleton?`. It returns `some c` exactly
+  when `c` is the only character in the set (`RangePred.singleton?_iff`).
 * `operator|`, `operator&`, `operator~` are `supV`, `infV`, `complV`,
   which model the C++ linear sweeps step by step (`unionAux`,
   `interAux`, `complAux`) and are proven to preserve canonical form.
@@ -78,7 +80,7 @@ The operations of this module are those `range_predicate` operations:
 
 * `contains` is a binary search; `modelsB` is a linear `List.any`. They
   agree on canonical vectors, but the binary search is not modeled.
-* `hash`, `cardinality`, `is_singleton` and `display` are not modeled.
+* `hash`, `cardinality` and `display` are not modeled.
 * `equals` and `operator<` first compare `max_char`; here `maxChar` is a
   type index, so both operands always share it.
 * `unionAux` and `interAux` are well-founded recursive and `complAux` is
@@ -228,6 +230,40 @@ theorem RangePred.range_correct (maxChar lo hi : Nat) (a : Alphabet maxChar) :
       exact Bool.noConfusion hf
     · rintro ⟨h1, h2⟩
       exact absurd ⟨Nat.le_trans h1 h2, by omega⟩ h
+
+/-! ## Singleton recognition -/
+
+/-- `range_predicate::is_singleton` succeeds when the only range has equal
+endpoints. On success the output character is its lower endpoint. -/
+def RangePred.singleton? {maxChar : Nat} : RangePred maxChar → Option (Alphabet maxChar)
+  | ⟨[(lo, hi)], h⟩ =>
+    if lo = hi then some ⟨lo, Nat.lt_succ_of_le (Nat.le_trans h.1 h.2)⟩ else none
+  | _ => none
+
+/-- A canonical predicate accepts just `c` iff its range list is `[(c, c)]`. -/
+theorem RangePred.singleton?_iff {maxChar : Nat} (p : RangePred maxChar) (c : Alphabet maxChar) :
+    p.singleton? = some c ↔ ∀ a, p.modelsB a = true ↔ a = c := by
+  have hc : c.val ≤ maxChar := Nat.le_of_lt_succ c.isLt
+  have hs (a : Alphabet maxChar) :
+      (RangePred.singleton maxChar c.val hc).modelsB a = true ↔ a = c := by
+    rw [RangePred.singleton_correct, Fin.ext_iff]
+  constructor
+  · intro h
+    match p with
+    | ⟨[], _⟩ | ⟨_ :: _ :: _, _⟩ => contradiction
+    | ⟨[(lo, hi)], _⟩ =>
+      simp only [RangePred.singleton?] at h
+      split at h
+      · rename_i heq
+        subst hi
+        obtain rfl := Option.some.inj h
+        exact hs
+      · contradiction
+  · intro h
+    have hp := RangePred.ext' p (RangePred.singleton maxChar c.val hc) fun a =>
+      bool_ext ((h a).trans (hs a).symm)
+    rw [hp]
+    simp [RangePred.singleton, RangePred.singleton?]
 
 /-! ## Difference and symmetric difference -/
 
