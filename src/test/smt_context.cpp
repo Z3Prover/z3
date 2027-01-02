@@ -4363,6 +4363,7 @@ static void check_pb_rounding_theory_explanations() {
     scoped_set_gparam euf("sat.euf", "true");
     scoped_set_gparam resolve("sat.pb.resolve", "rounding");
     scoped_set_gparam tactic("tactic.default_tactic", "smt");
+    scoped_set_gparam pre_simplify("sat.enable_pre_simplify", "false");
     ENSURE(run_pb2bv_commands(
         "(declare-const b0 Bool)\n"
         "(declare-const x0 Int)\n"
