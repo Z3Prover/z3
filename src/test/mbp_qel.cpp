@@ -450,6 +450,26 @@ static void test_spacer_qel_fallback_recursion() {
     ENSURE(output.str() == "unsat\n");
 }
 
+// #12323: QEL projected the arrays of set operations (array maps) as if
+// they were unconstrained. Taking x empty satisfies the formula for every y,
+// so it is satisfiable. Without QEL the projection may be incomplete, but it
+// must not answer unsat.
+static void test_qsat_set_maps() {
+    for (char const* fml : {
+        "(assert (forall ((y (Set Int))) (= (intersection y x) (setminus x y))))",
+        "(assert (forall ((y (Array Int Bool))) (= ((_ map and) y x) ((_ map and) x ((_ map not) y)))))" }) {
+        cmd_context commands;
+        std::ostringstream output;
+        commands.set_regular_stream(output);
+        commands.set_solver_factory(mk_smt_strategic_solver_factory());
+        std::istringstream script(std::string("(declare-fun x () (Array Int Bool))\n") + fml +
+                                  "\n(check-sat-using (then qe2 smt))\n(check-sat-using qsat)\n");
+        ENSURE(parse_smt2_commands(commands, script));
+        ENSURE(output.str().find("unsat") == std::string::npos);
+        ENSURE(output.str().rfind("sat\n", 0) == 0);
+    }
+}
+
 static void test_array_partial_equality() {
     ast_manager m;
     reg_decl_plugins(m);
@@ -516,6 +536,7 @@ static void test_user_function_named_partial_eq() {
 }
 
 void tst_mbp_qel() {
+    test_qsat_set_maps();
     test_array_partial_equality();
     test_user_function_named_partial_eq();
     test_spacer_qel_fallback_recursion();
