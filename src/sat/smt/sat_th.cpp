@@ -44,6 +44,10 @@ namespace euf {
                 if (!visit(arg))
                     goto loop;
             }
+            // The bits, clauses and axioms of e are created once: e counts as visited as soon as it has
+            // an e-node or a theory variable. A resource limit that has run out must not cut them short.
+            // The limit is checked again before the next term.
+            scoped_suspend_rlimit _suspend_cancel(m.limit());
             if (!visited(e) && !post_visit(e, sign, root && a == e))
                 return false;
             m_stack.pop_back();

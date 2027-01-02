@@ -10,16 +10,21 @@ Abstract:
     Checks of the incremental SAT solver after a check that stopped at its
     resource limit while it preprocessed new assertions. The bits of the
     bit-vector constants in the earlier assertions are still in use.
+    With sat.euf the check stops while the terms of the assertions are
+    internalized, and the next check continues with these terms.
 
 --*/
 
 #include "ast/reg_decl_plugins.h"
 #include "ast/bv_decl_plugin.h"
+#include "cmd_context/cmd_context.h"
 #include "model/model.h"
+#include "parsers/smt2/smt2parser.h"
 #include "sat/sat_solver/inc_sat_solver.h"
 #include "solver/solver.h"
 #include "util/rlimit.h"
 #include "util/util.h"
+#include <sstream>
 
 static lbool check_limited(solver& s, unsigned limit) {
     scoped_rlimit _limit(s.get_manager().limit(), limit);
@@ -129,6 +134,73 @@ static void tst_pending_formulas(unsigned limit, bool stop_push, unsigned& num_s
     ENSURE(s->check_sat(1, assumptions) == l_true);
 }
 
+// Issue #12131. The first check stops while a term is internalized. The next check must not
+// use a term without its bits, its definition or its axioms: that crashes, or answers sat
+// for an unsatisfiable input.
+static bool tst_euf(char const* input, lbool expected, unsigned limit) {
+    ast_manager m;
+    reg_decl_plugins(m);
+    cmd_context ctx(false, &m);
+    std::istringstream is(input);
+    ENSURE(parse_smt2_commands(ctx, is));
+    params_ref p;
+    p.set_bool("euf", true);
+    ref<solver> s = mk_inc_sat_solver(m, p);
+    s->push();
+    for (expr* f : ctx.assertions())
+        s->assert_expr(f);
+    lbool r = check_limited(*s, limit);
+    ENSURE(r == l_undef || r == expected);
+    ENSURE(s->check_sat(0, nullptr) == expected);
+    if (expected == l_true) {
+        model_ref mdl;
+        s->get_model(mdl);
+        ENSURE(mdl);
+        for (expr* f : ctx.assertions())
+            ENSURE(mdl->is_true(f));
+    }
+    s->pop(1);
+    ENSURE(s->check_sat(0, nullptr) == l_true);
+    return r == l_undef;
+}
+
+static void tst_euf() {
+    std::pair<char const*, lbool> inputs[] = {
+        // the inputs of the issue
+        { "(declare-const x (_ BitVec 8))"
+          "(assert (= x #x11))", l_true },
+        { "(declare-const x (_ FloatingPoint 2 3))"
+          "(assert (fp.isNegative x))", l_true },
+        { "(declare-const x (_ BitVec 8))"
+          "(declare-fun f ((_ BitVec 8)) (_ BitVec 8))"
+          "(assert (= (f x) (bvadd x #x01)))", l_true },
+        // the definition of a predicate
+        { "(declare-const x (_ BitVec 4))"
+          "(declare-const y (_ BitVec 4))"
+          "(assert (bvult x y))"
+          "(assert (bvult y x))", l_false },
+        // the axioms of if-then-else
+        { "(declare-const c Bool)"
+          "(declare-const x (_ BitVec 4))"
+          "(declare-const y (_ BitVec 4))"
+          "(declare-fun f ((_ BitVec 4)) (_ BitVec 4))"
+          "(assert (= (f (ite c x y)) #x1))"
+          "(assert (= (f x) #x2))"
+          "(assert (= (f y) #x3))", l_false },
+        // other theories use the bits, too
+        { "(declare-const a (Array (_ BitVec 4) (_ BitVec 4)))"
+          "(declare-const i (_ BitVec 4))"
+          "(declare-const j (_ BitVec 4))"
+          "(assert (not (= (select (store a i #x1) j) (ite (= i j) #x1 (select a j)))))", l_false }
+    };
+    for (auto const& [input, expected] : inputs) {
+        unsigned limit = 1;
+        while (tst_euf(input, expected, limit))
+            ++limit;
+        ENSURE(limit > 1);
+    }
+}
+
 void tst_inc_sat_solver_interrupt() {
     for (scope sc : { scope::none, scope::push, scope::pop_after_stop }) {
         unsigned limit = 1;
@@ -147,4 +219,5 @@ void tst_inc_sat_solver_interrupt() {
             tst_pending_formulas(limit, stop_push, num_stopped);
         ENSURE(num_stopped > 0);
     }
+    tst_euf();
 }
