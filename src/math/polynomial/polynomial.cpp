@@ -2588,6 +2588,7 @@ namespace polynomial {
             m_polynomials.reset();
             SASSERT(m_polynomials.empty());
             m_iccp_ZpX_buffers.clear();
+            m_translate_buffers.clear();
             m_monomial_manager->dec_ref();
         }
 

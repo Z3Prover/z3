@@ -477,6 +477,33 @@ static void test_factorization_multivariate_canceled() {
     ENSURE(num_canceled > 0);
 }
 
+static void test_translate_canceled() {
+    std::cout << "test_translate_canceled\n";
+
+    // translate() stopped by the resource limit leaves its buffers filled.
+    // Destroying the manager must release them before the monomials they use.
+    unsigned num_canceled = 0;
+    for (unsigned limit = 1; limit <= 8; ++limit) {
+        reslimit rl;
+        numeral_manager nm;
+        manager m(rl, nm);
+        polynomial_ref x(m), y(m), p(m), r(m);
+        x = m.mk_polynomial(m.mk_var());
+        y = m.mk_polynomial(m.mk_var());
+        p = (x^8)*(y^3) + (x^5)*(y^7) + (x^2)*y + 1;
+        var xs[1] = { 0 };
+        numeral vs[1] = { numeral(3) };
+        scoped_rlimit _limit(rl, limit);
+        try {
+            m.translate(p, 1, xs, vs, r);
+        }
+        catch (polynomial_exception const&) {
+            ++num_canceled;
+        }
+    }
+    ENSURE(num_canceled > 0);
+}
+
 void test_polynomial_factorization() {
     test_factorization_large_multivariate_missing_factors();
     test_factorization_multivariate_missing_factors();
@@ -494,5 +521,6 @@ void test_polynomial_factorization() {
 
 void tst_polynomial_factorization() {
     polynomial::test_pseudo_division_resource_cost();
+    polynomial::test_translate_canceled();
     polynomial::test_polynomial_factorization();
 }
