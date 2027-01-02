@@ -414,6 +414,15 @@ public:
         return true;
     }
 
+    // Set operations are array maps over Booleans.
+    bool has_array_map(expr* fml) {
+        array_util au(m);
+        return any_of(subterms::all(expr_ref(fml, m)), [&](expr* t) {
+            return au.is_map(t) || au.is_union(t) || au.is_intersect(t) ||
+                au.is_difference(t) || au.is_complement(t) || au.is_subset(t);
+        });
+    }
+
     bool has_unsupported_th(const expr_ref_vector fmls) {
         seq_util seq(m);
         expr_ref e(m);
@@ -602,6 +611,15 @@ public:
         // classic model-based projection in that case (issues #7259, #7036).
         if (has_array_var_in_index(vars, fml)) {
             TRACE(qe, tout << "array var in index: using model-based projection\n";);
+            spacer_qe_lite(vars, mdl, fml);
+            return;
+        }
+
+        // The term graph does not capture the pointwise relation between the
+        // inputs and the result of an array map, so it can drop mapped arrays
+        // as redundant (issue #12323).
+        if (has_array_map(fml)) {
+            TRACE(qe, tout << "array map: using model-based projection\n";);
             spacer_qe_lite(vars, mdl, fml);
             return;
         }
