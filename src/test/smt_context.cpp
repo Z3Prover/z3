@@ -4487,8 +4487,6 @@ static void check_pb_euf_pure_literal() {
 
 // Regression for #12260: disequality propagation must explain the class equalities.
 static void check_bv_ne2bit_antecedents() {
-    scoped_set_gparam euf("sat.euf", "true");
-    scoped_set_gparam tactic("tactic.default_tactic", "smt");
     ast_manager m;
     reg_decl_plugins(m);
     cmd_context cmd(false, &m);
@@ -4496,6 +4494,8 @@ static void check_bv_ne2bit_antecedents() {
     std::ostringstream out;
     cmd.set_regular_stream(out);
     std::istringstream is(R"(
+(set-option :sat.euf true)
+(set-option :tactic.default_tactic smt)
 (declare-const g1 Bool)
 (declare-const r2 Bool)
 (declare-const a Bool)
