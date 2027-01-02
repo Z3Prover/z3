@@ -423,7 +423,7 @@ theorem loopMerge_eq_none {a b : RE α} (ha : ∀ x lo hi, a ≠ .loop x lo hi)
   rw [loopMerge, loopPair_eq_none ha, loopIter_eq_none ha, loopIter_eq_none hb, Option.none_or,
     Option.none_or]
 
-/-! ### Union and intersection -/
+/-! ### Union and intersection normalization -/
 
 /-- `merge_regex_sets` preserves a property that `test` passes to the parts,
 `compose` builds, and `unit` has. -/
@@ -576,14 +576,96 @@ theorem unionR_P {P : RE α → Prop} (hP : NodeClosed P) {a b : RE α} (ha : P 
     exact ofPred_P hP p
   | none => exact unionNorm_P hP ha hb
 
+/-! ### Star -/
+
+theorem starRAux_P {P : RE α → Prop} (hP : NodeClosed P) :
+    ∀ n a, P a → P (starRAux n a) := by
+  intro n
+  induction n with
+  | zero =>
+    intro a ha
+    exact (hP.star a).mpr ha
+  | succ n ih =>
+    intro a ha
+    rw [starRAux]
+    split
+    · exact ha
+    split
+    · exact hP.fullSeq
+    split
+    · exact hP.eps
+    split
+    · exact hP.eps
+    split
+    · exact hP.fullSeq
+    split
+    · rename_i b c hu
+      obtain rfl := RE.asUnion_eq_some_iff.mp hu
+      obtain ⟨hb, hc⟩ := hP.union b c ha
+      split
+      · rename_i b1 hb1
+        obtain rfl := RE.asStarZ_eq_some hb1
+        exact ih _ (unionR_P hP ((hP.star b1).mp hb) hc)
+      · split
+        · rename_i c1 hc1
+          obtain rfl := RE.asStarZ_eq_some hc1
+          exact ih _ (unionR_P hP hb ((hP.star c1).mp hc))
+        · split
+          · exact ih _ hc
+          · split
+            · exact ih _ hb
+            · exact (hP.star _).mpr ha
+    · split
+      · rename_i b c hcat
+        obtain rfl := RE.asConcat_eq_some hcat
+        obtain ⟨hb, hc⟩ := hP.concat b c ha
+        split
+        · rename_i b1 c1 hb1 hc1
+          obtain rfl := RE.asStarZ_eq_some hb1
+          obtain rfl := RE.asStarZ_eq_some hc1
+          exact ih _ (unionR_P hP ((hP.star b1).mp hb) ((hP.star c1).mp hc))
+        · split
+          · exact unionR_P hP hP.eps ha
+          · exact (hP.star _).mpr ha
+      · exact (hP.star _).mpr ha
+
+theorem starR_P {P : RE α → Prop} (hP : NodeClosed P) {a : RE α} (ha : P a) : P (starR a) :=
+  starRAux_P hP _ a ha
+
+/-! ### Intersection and complement -/
+
+/-- Without loops a class repetition is a star or a bare class. -/
+theorem classRep_bounds {P : RE α → Prop} (hP : NodeClosed P) {r : RE α} (hr : P r)
+    {p : α} {lo : Nat} {hi : Option Nat} (h : r.classRep? = some (p, lo, hi)) :
+    (lo = 0 ∧ hi = none) ∨ (lo = 1 ∧ hi = some 1) := by
+  unfold RE.classRep? at h
+  split at h
+  · exact absurd hr (hP.loop _ _ _)
+  · obtain ⟨_, _, he⟩ := Option.map_eq_some_iff.mp h
+    cases he
+    exact .inl ⟨rfl, rfl⟩
+  · obtain ⟨_, _, he⟩ := Option.map_eq_some_iff.mp h
+    cases he
+    exact .inr ⟨rfl, rfl⟩
+
 theorem interR_P {P : RE α → Prop} (hP : NodeClosed P) {a b : RE α} (ha : P a) (hb : P b) :
     P (interR a b) := by
-  unfold interR
-  cases h : tryCollapseI a b with
-  | some r =>
-    obtain ⟨p, -, rfl⟩ := Option.map_eq_some_iff.mp h
-    exact ofPred_P hP p
-  | none => exact interNorm_P hP ha hb
+  unfold interR loopInter
+  split
+  · rename_i p l h q k u hx hy
+    -- Two stars give a star. A bare class on either side fixes the length at one.
+    rcases classRep_bounds hP ha hx with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;>
+      rcases classRep_bounds hP hb hy with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+    · unfold ofPred
+      split
+      · exact hP.eps
+      · exact starR_P hP (hP.pred _)
+    all_goals
+      unfold ofPred
+      split
+      · exact hP.bot
+      · exact hP.pred _
+  · exact interNorm_P hP ha hb
 
 theorem complR_P {P : RE α → Prop} (hP : NodeClosed P) : ∀ r, P r → P (complR r) := by
   intro r
@@ -731,62 +813,6 @@ theorem smartXor0_P {P : RE α → Prop} (hP : NodeClosed P) {a b : RE α} (ha :
   split
   · exact ha
   · exact (hP.xor a b).mpr ⟨ha, hb⟩
-
-/-! ### Star -/
-
-theorem starRAux_P {P : RE α → Prop} (hP : NodeClosed P) :
-    ∀ n a, P a → P (starRAux n a) := by
-  intro n
-  induction n with
-  | zero =>
-    intro a ha
-    exact (hP.star a).mpr ha
-  | succ n ih =>
-    intro a ha
-    rw [starRAux]
-    split
-    · exact ha
-    split
-    · exact hP.fullSeq
-    split
-    · exact hP.eps
-    split
-    · exact hP.eps
-    split
-    · exact hP.fullSeq
-    split
-    · rename_i b c hu
-      obtain rfl := RE.asUnion_eq_some_iff.mp hu
-      obtain ⟨hb, hc⟩ := hP.union b c ha
-      split
-      · rename_i b1 hb1
-        obtain rfl := RE.asStarZ_eq_some hb1
-        exact ih _ (unionR_P hP ((hP.star b1).mp hb) hc)
-      · split
-        · rename_i c1 hc1
-          obtain rfl := RE.asStarZ_eq_some hc1
-          exact ih _ (unionR_P hP hb ((hP.star c1).mp hc))
-        · split
-          · exact ih _ hc
-          · split
-            · exact ih _ hb
-            · exact (hP.star _).mpr ha
-    · split
-      · rename_i b c hcat
-        obtain rfl := RE.asConcat_eq_some hcat
-        obtain ⟨hb, hc⟩ := hP.concat b c ha
-        split
-        · rename_i b1 c1 hb1 hc1
-          obtain rfl := RE.asStarZ_eq_some hb1
-          obtain rfl := RE.asStarZ_eq_some hc1
-          exact ih _ (unionR_P hP ((hP.star b1).mp hb) ((hP.star c1).mp hc))
-        · split
-          · exact unionR_P hP hP.eps ha
-          · exact (hP.star _).mpr ha
-      · exact (hP.star _).mpr ha
-
-theorem starR_P {P : RE α → Prop} (hP : NodeClosed P) {a : RE α} (ha : P a) : P (starR a) :=
-  starRAux_P hP _ a ha
 
 /-! ### Concatenation -/
 

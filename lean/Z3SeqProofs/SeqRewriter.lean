@@ -25,7 +25,9 @@ that Z3 builds, up to the differences listed below. Each theorem proves
 that this regex denotes the language of the raw node.
 
 * `mk_re_union` is `try_collapse_re_union`, else `mk_regex_union_normalize`,
-  and `mk_re_inter` is analogous. Both normalizers end in
+  and `mk_re_inter` tries `loopInter` before `mk_regex_inter_normalize`.
+  It applies `try_collapse_re_inter` to the bodies of two repetitions,
+  counting a bare class as one repetition. Both normalizers end in
   `merge_regex_sets` (`mergeAux`), whose `compose` consults `is_subset`
   (`isSubset`, `SeqSubset.lean`). Z3 orders the merged sets by expression
   id, comparing a complement by the id of its argument; `cmpRE` takes any
@@ -687,65 +689,12 @@ theorem interNorm_correct (r1 r2 : RE α) (w : List σ) :
 `mk_regex_union_normalize`. `mk_re_union` never fails. -/
 def unionR (a b : RE α) : RE α := (tryCollapseU a b).getD (unionNorm a b)
 
-/-- `mk_inter`, i.e. `mk_re_inter`: `try_collapse_re_inter`, else
-`mk_regex_inter_normalize`. -/
-def interR (a b : RE α) : RE α := (tryCollapseI a b).getD (interNorm a b)
-
 /-- `mk_union` builds the union. -/
 theorem unionR_correct (a b : RE α) (w : List σ) : L (unionR a b) w ↔ L (.union a b) w := by
   unfold unionR
   cases h : tryCollapseU a b with
   | some r => exact tryCollapseU_sound h w
   | none => exact unionNorm_correct a b w
-
-/-- `mk_inter` builds the intersection. -/
-theorem interR_correct (a b : RE α) (w : List σ) : L (interR a b) w ↔ L (.inter a b) w := by
-  unfold interR
-  cases h : tryCollapseI a b with
-  | some r => exact tryCollapseI_sound h w
-  | none => exact interNorm_correct a b w
-
-/-- `mk_complement`: `mk_re_complement`, else the raw complement. The
-complement of `ε` is `mk_plus(re.allchar)`, which stays `re.+ re.allchar`,
-i.e. `RE.dotPlus`. -/
-def complR : RE α → RE α
-  | .inter e1 e2 => unionR (complR e1) (complR e2)
-  | .union e1 e2 => interR (complR e1) (complR e2)
-  | .bot => RE.fullSeq
-  | .compl e => e
-  | .eps => RE.dotPlus
-  | .star r => if (RE.star r).isFullSeq then .bot else .compl (.star r)
-  | .pred p => .compl (.pred p)
-  | .concat a b => .compl (.concat a b)
-  | .xor a b => .compl (.xor a b)
-  | .loop a lo hi => .compl (.loop a lo hi)
-
-/-- `mk_complement` builds the complement. -/
-theorem complR_correct (r : RE α) (w : List σ) : L (complR r) w ↔ ¬ L r w := by
-  induction r generalizing w with
-  | inter e1 e2 ih1 ih2 =>
-    rw [complR, unionR_correct]
-    show (L (complR e1) w ∨ L (complR e2) w) ↔ ¬ (L e1 w ∧ L e2 w)
-    rw [ih1, ih2]
-    exact ⟨fun h ⟨h1, h2⟩ => h.elim (· h1) (· h2),
-      fun h => (Classical.em (L e1 w)).elim (fun h1 => .inr fun h2 => h ⟨h1, h2⟩) .inl⟩
-  | union e1 e2 ih1 ih2 =>
-    rw [complR, interR_correct]
-    show (L (complR e1) w ∧ L (complR e2) w) ↔ ¬ (L e1 w ∨ L e2 w)
-    rw [ih1, ih2]
-    exact not_or.symm
-  | bot => rw [complR]; exact ⟨fun _ h => h, fun _ => L_fullSeq w⟩
-  | compl e _ => rw [complR]; exact Classical.not_not.symm
-  | eps => rw [complR]; exact L_dotPlus w
-  | star r _ =>
-    rw [complR]
-    split
-    · rename_i h; exact ⟨False.elim, fun h' => h' (L_of_isFullSeq h w)⟩
-    · exact Iff.rfl
-  | pred _ => rw [complR]; exact Iff.rfl
-  | concat _ _ _ _ => rw [complR]; exact Iff.rfl
-  | xor _ _ _ _ => rw [complR]; exact Iff.rfl
-  | loop _ _ _ _ => rw [complR]; exact Iff.rfl
 
 end Normalize
 
@@ -1499,6 +1448,107 @@ theorem loopMerge_sound {a b r : RE α} (h : loopMerge a b = some r) (w : List �
         ((loopL_append_swap hc1 hc2 w).symm.trans (concatL_congr hy hx w).symm)
 
 end Loop
+
+/-! ## Intersections of class repetitions and complement -/
+
+/-- `x` as a repetition `(pred p){lo,hi}` of a class (see `RE.rangeOf?`), with
+`r* = r{0,}` and `r = r{1,1}`. -/
+def RE.classRep? : RE α → Option (α × Nat × Option Nat)
+  | .loop r lo hi => r.rangeOf?.map fun p => (p, lo, hi)
+  | .star r => r.rangeOf?.map fun p => (p, 0, none)
+  | x => x.rangeOf?.map fun p => (p, 1, some 1)
+
+theorem RE.classRep?_sound {x : RE α} {p : α} {lo : Nat} {hi : Option Nat}
+    (h : x.classRep? = some (p, lo, hi)) (w : List σ) :
+    L x w ↔ loopL (L (.pred p : RE α)) lo hi w := by
+  unfold RE.classRep? at h
+  split at h
+  · obtain ⟨q, hq, he⟩ := Option.map_eq_some_iff.mp h
+    cases he
+    exact loopL_congr (RE.rangeOf?_sound hq) _ _ w
+  · obtain ⟨q, hq, he⟩ := Option.map_eq_some_iff.mp h
+    cases he
+    exact (L_star_congr (RE.rangeOf?_sound hq) w).trans loopL_zero_none.symm
+  · obtain ⟨q, hq, he⟩ := Option.map_eq_some_iff.mp h
+    cases he
+    exact (RE.rangeOf?_sound hq w).trans loopL_one_one.symm
+
+section Inter
+variable [DecidableEq α] [TotalOrder (RE α)]
+
+/-- `x ∩ y → (pred (p ⊓ q)){max a c, min ha hc}` for class repetitions
+`x = (pred p){a,ha}` and `y = (pred q){c,hc}` (see `RE.classRep?`). `ofPred`
+turns an empty class into `bot` before `mk_loop` handles the bounds. -/
+def loopInter (x y : RE α) : Option (RE α) :=
+  match x.classRep?, y.classRep? with
+  | some (p, a, ha), some (q, c, hc) =>
+    some (loopR (ofPred (EBA.inf p q)) (max a c) (optMin ha hc))
+  | _, _ => none
+
+theorem loopInter_sound {x y z : RE α} (h : loopInter x y = some z) (w : List σ) :
+    L z w ↔ L (.inter x y) w := by
+  unfold loopInter at h
+  rcases hx : x.classRep? with _ | ⟨p, a, ha⟩ <;> rcases hy : y.classRep? with _ | ⟨q, c, hc⟩ <;>
+    simp only [hx, hy, reduceCtorEq, Option.some.injEq] at h
+  subst h
+  rw [loopR_correct]
+  refine (loopL_congr (L_ofPred (EBA.inf p q)) _ _ w).trans ?_
+  exact (loopL_pred_inter p q a c ha hc w).symm.trans
+    (and_congr (RE.classRep?_sound hx w).symm (RE.classRep?_sound hy w).symm)
+
+/-- `mk_inter` tries `loopInter` before `mk_regex_inter_normalize`. -/
+def interR (a b : RE α) : RE α := (loopInter a b).getD (interNorm a b)
+
+/-- `mk_inter` builds the intersection. -/
+theorem interR_correct (a b : RE α) (w : List σ) : L (interR a b) w ↔ L (.inter a b) w := by
+  unfold interR
+  cases h : loopInter a b with
+  | some r => exact loopInter_sound h w
+  | none => exact interNorm_correct a b w
+
+/-- `mk_complement`: `mk_re_complement`, else the raw complement. The
+complement of `ε` is `mk_plus(re.allchar)`, which stays `re.+ re.allchar`,
+i.e. `RE.dotPlus`. -/
+def complR : RE α → RE α
+  | .inter e1 e2 => unionR (complR e1) (complR e2)
+  | .union e1 e2 => interR (complR e1) (complR e2)
+  | .bot => RE.fullSeq
+  | .compl e => e
+  | .eps => RE.dotPlus
+  | .star r => if (RE.star r).isFullSeq then .bot else .compl (.star r)
+  | .pred p => .compl (.pred p)
+  | .concat a b => .compl (.concat a b)
+  | .xor a b => .compl (.xor a b)
+  | .loop a lo hi => .compl (.loop a lo hi)
+
+/-- `mk_complement` builds the complement. -/
+theorem complR_correct (r : RE α) (w : List σ) : L (complR r) w ↔ ¬ L r w := by
+  induction r generalizing w with
+  | inter e1 e2 ih1 ih2 =>
+    rw [complR, unionR_correct]
+    show (L (complR e1) w ∨ L (complR e2) w) ↔ ¬ (L e1 w ∧ L e2 w)
+    rw [ih1, ih2]
+    exact ⟨fun h ⟨h1, h2⟩ => h.elim (· h1) (· h2),
+      fun h => (Classical.em (L e1 w)).elim (fun h1 => .inr fun h2 => h ⟨h1, h2⟩) .inl⟩
+  | union e1 e2 ih1 ih2 =>
+    rw [complR, interR_correct]
+    show (L (complR e1) w ∧ L (complR e2) w) ↔ ¬ (L e1 w ∨ L e2 w)
+    rw [ih1, ih2]
+    exact not_or.symm
+  | bot => rw [complR]; exact ⟨fun _ h => h, fun _ => L_fullSeq w⟩
+  | compl e _ => rw [complR]; exact Classical.not_not.symm
+  | eps => rw [complR]; exact L_dotPlus w
+  | star r _ =>
+    rw [complR]
+    split
+    · rename_i h; exact ⟨False.elim, fun h' => h' (L_of_isFullSeq h w)⟩
+    · exact Iff.rfl
+  | pred _ => rw [complR]; exact Iff.rfl
+  | concat _ _ _ _ => rw [complR]; exact Iff.rfl
+  | xor _ _ _ _ => rw [complR]; exact Iff.rfl
+  | loop _ _ _ _ => rw [complR]; exact Iff.rfl
+
+end Inter
 
 section Append
 variable [DecidableEq α] [TotalOrder (RE α)]

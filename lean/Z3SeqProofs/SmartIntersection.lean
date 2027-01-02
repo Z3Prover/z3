@@ -8,7 +8,8 @@ and `mk_regex_inter_normalize`'s n-ary normalization are out of scope for
 this pass.
 
 `mk_re_inter0` has no callers in Z3. The intersection that Z3 builds,
-`mk_re_inter` (`try_collapse_re_inter`, then `mk_regex_inter_normalize`),
+`mk_re_inter` (collapse repeated character classes, then fall back to
+`mk_regex_inter_normalize`),
 is modeled rule by rule by `interR` (`SeqRewriter.lean`).
 -/
 namespace Z3SeqProofs

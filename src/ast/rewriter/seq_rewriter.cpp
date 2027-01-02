@@ -35,6 +35,7 @@ Authors:
 #include "ast/rewriter/expr_safe_replace.h"
 #include "params/seq_rewriter_params.hpp"
 #include <functional>
+#include <optional>
 
 
 void seq_rewriter::updt_params(params_ref const & p) {
@@ -4842,8 +4843,35 @@ br_status seq_rewriter::mk_re_inter0(expr* a, expr* b, expr_ref& result) {
 
 /* Creates a normalized intersection. */
 br_status seq_rewriter::mk_re_inter(expr* a, expr* b, expr_ref& result) {
-    if (try_collapse_re_inter(a, b, result))
+    // loopInter in SeqRewriter.lean. Counts are lengths only for character
+    // classes, so require try_collapse_re_inter to recognize both bodies.
+    struct repetition {
+        expr* body;
+        unsigned lo;
+        std::optional<unsigned> hi;
+    };
+    auto parse = [&](expr* e) -> repetition {
+        expr* body;
+        unsigned lo, hi;
+        if (re().is_loop(e, body, lo, hi))
+            return {body, lo, hi};
+        if (re().is_loop(e, body, lo))
+            return {body, lo, std::nullopt};
+        if (re().is_star(e, body))
+            return {body, 0, std::nullopt};
+        return {e, 1, 1};
+    };
+
+    auto x = parse(a), y = parse(b);
+    if (try_collapse_re_inter(x.body, y.body, result)) {
+        unsigned lo = std::max(x.lo, y.lo);
+        auto hi = x.hi;
+        if (y.hi && (!hi || *y.hi < *hi))
+            hi = y.hi;
+        if (lo != 1 || hi != 1)
+            result = hi ? mk_loop(result, lo, *hi) : mk_loop(result, lo);
         return BR_DONE;
+    }
     result = mk_regex_inter_normalize(a, b);
     return m().is_ite(result) ? BR_REWRITE_FULL : BR_DONE;
 }

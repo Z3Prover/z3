@@ -14,6 +14,7 @@ are sound by the facts proved here.
 * `starL_iff_powL`: `P* = ⋃ₖ Pᵏ`, hence `P{0,} = P*` (`loopL_zero_none`);
 * `loopL_append`: `P{l1,h1}·P{l2,h2} = P{l1+l2,h1+h2}` when `l1 ≤ h1` and
   `l2 ≤ h2`, where `optAdd` adds upper bounds and `none` is infinite;
+* `loopL_pred_inter` intersects both classes and both count intervals in `mk_re_inter`.
 * `powL_loopL_none`: `(P{l,})ᵏ = P{kl,}` for `k ≥ 1`.
 
 The rules of `mk_re_loop` follow: `P·P* = P{1,}` (`concat_starL_iff`),
@@ -273,6 +274,72 @@ theorem powL_loopL_none {P : List σ → Prop} (l j : Nat) (w : List σ) :
     show (∃ w1 w2, w = w1 ++ w2 ∧ loopL P l none w1 ∧ powL (loopL P l none) (j + 1) w2) ↔ _
     exact (concatL_congr (fun _ => Iff.rfl) ih w).trans
       (loopL_append (h1 := none) (h2 := none) (none_bound) (none_bound) w)
+
+/-! ## Intersections of class repetitions -/
+
+/-- The smaller of two upper bounds, where `none` is infinite. -/
+def optMin : Option Nat → Option Nat → Option Nat
+  | some x, some y => some (min x y)
+  | some x, none => some x
+  | none, y => y
+
+theorem optMin_bound {k : Nat} (ha hc : Option Nat) :
+    (∀ n, optMin ha hc = some n → k ≤ n) ↔
+      (∀ n, ha = some n → k ≤ n) ∧ (∀ n, hc = some n → k ≤ n) := by
+  cases ha <;> cases hc <;> simp [optMin, Nat.le_min]
+
+/-- `(pred p)ᵏ` is the words of length `k` over `p`. -/
+theorem powL_pred (p : α) : ∀ (k : Nat) (w : List σ),
+    powL (L (.pred p : RE α)) k w ↔ w.length = k ∧ ∀ c ∈ w, EBA.models p c = true
+  | 0, w => by
+    constructor
+    · intro h
+      obtain rfl : w = [] := h
+      exact ⟨rfl, fun c hc => nomatch hc⟩
+    · rintro ⟨hl, -⟩
+      exact List.eq_nil_of_length_eq_zero hl
+  | k + 1, w => by
+    constructor
+    · rintro ⟨w1, w2, rfl, ⟨c, rfl, hc⟩, h2⟩
+      obtain ⟨hl, hall⟩ := (powL_pred p k w2).mp h2
+      show (c :: w2).length = k + 1 ∧ ∀ d ∈ c :: w2, EBA.models p d = true
+      refine ⟨by rw [List.length_cons, hl], fun d hd => ?_⟩
+      rcases List.mem_cons.mp hd with rfl | hd
+      · exact hc
+      · exact hall d hd
+    · rintro ⟨hl, hall⟩
+      cases w with
+      | nil => cases hl
+      | cons c v =>
+        have hv : v.length = k := by simpa using hl
+        exact ⟨[c], v, rfl, ⟨c, rfl, hall c (List.mem_cons.mpr (.inl rfl))⟩,
+          (powL_pred p k v).mpr ⟨hv, fun d hd => hall d (List.mem_cons.mpr (.inr hd))⟩⟩
+
+/-- `(pred p){lo,hi}` is the words over `p` with length in `[lo, hi]`. -/
+theorem loopL_pred (p : α) (lo : Nat) (hi : Option Nat) (w : List σ) :
+    loopL (L (.pred p : RE α)) lo hi w ↔
+      lo ≤ w.length ∧ (∀ n, hi = some n → w.length ≤ n) ∧ ∀ c ∈ w, EBA.models p c = true := by
+  constructor
+  · rintro ⟨k, hk1, hk2, hp⟩
+    obtain ⟨rfl, hall⟩ := (powL_pred p k w).mp hp
+    exact ⟨hk1, hk2, hall⟩
+  · rintro ⟨h1, h2, hall⟩
+    exact ⟨w.length, h1, h2, (powL_pred p _ w).mpr ⟨rfl, hall⟩⟩
+
+/-- `(pred p){l1,h1} ∩ (pred q){l2,h2} = (pred (p ⊓ q)){max l1 l2, min h1 h2}`. -/
+theorem loopL_pred_inter (p q : α) (l1 l2 : Nat) (h1 h2 : Option Nat) (w : List σ) :
+    (loopL (L (.pred p : RE α)) l1 h1 w ∧ loopL (L (.pred q : RE α)) l2 h2 w) ↔
+      loopL (L (.pred (EBA.inf p q) : RE α)) (max l1 l2) (optMin h1 h2) w := by
+  rw [loopL_pred, loopL_pred, loopL_pred]
+  constructor
+  · rintro ⟨⟨a1, b1, c1⟩, a2, b2, c2⟩
+    refine ⟨by omega, (optMin_bound h1 h2).mpr ⟨b1, b2⟩, fun c hc => ?_⟩
+    simp [EBA.models_inf, c1 c hc, c2 c hc]
+  · rintro ⟨a, b, hall⟩
+    obtain ⟨b1, b2⟩ := (optMin_bound h1 h2).mp b
+    have hpq : ∀ c ∈ w, EBA.models p c = true ∧ EBA.models q c = true := fun c hc => by
+      simpa [EBA.models_inf] using hall c hc
+    exact ⟨⟨by omega, b1, fun c hc => (hpq c hc).1⟩, by omega, b2, fun c hc => (hpq c hc).2⟩
 
 /-! ## The rules of `mk_re_loop` -/
 
