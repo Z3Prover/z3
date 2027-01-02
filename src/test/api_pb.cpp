@@ -206,6 +206,34 @@ void tst_api_pb() {
     }
 
     {
+        char const* options[] = {
+            "(set-option :tactic.default_tactic sat)",
+            "(set-option :sat.euf true)(set-option :tactic.default_tactic smt)",
+        };
+        char const* cases[][2] = {
+            { "(assert a)(assert (not ((_ pbge 5 1 2) a b)))", "sat\n" },
+            { "(assert (not ((_ pbge 5 1 2) a b)))", "sat\n" },
+            { "(assert (not ((_ pbge 4294967295 1 2) a b)))", "sat\n" },
+            { "(assert (not ((_ pbge 4 1 2) a b)))", "sat\n" },
+            { "(assert a)(assert b)(assert (not ((_ pbge 3 1 2) a b)))", "unsat\n" },
+            { "(assert a)(assert (not b))(assert (not ((_ pbge 3 1 2) a b)))", "sat\n" },
+            { "(assert a)(assert (not ((_ pbge 1 1 2) a b)))", "unsat\n" },
+            { "(assert ((_ pbge 5 1 2) a b))", "unsat\n" },
+        };
+        for (auto option : options) {
+            for (auto const& c : cases) {
+                Z3_config cfg2 = Z3_mk_config();
+                Z3_context ctx2 = Z3_mk_context(cfg2);
+                Z3_del_config(cfg2);
+                std::string input = std::string(option) +
+                    "(declare-const a Bool)(declare-const b Bool)" + c[0] + "(check-sat)";
+                ENSURE(std::string(Z3_eval_smtlib2_string(ctx2, input.c_str())) == c[1]);
+                Z3_del_context(ctx2);
+            }
+        }
+    }
+
+    {
         // SMT-LIB indices above INT_MAX must keep their value.
         char const* cases[][2] = {
             { "(declare-const a Bool)(assert ((_ pbge 2147483648 1) a))(check-sat)", "unsat\n" },

@@ -137,15 +137,17 @@ namespace pb {
         svector<wliteral> wlits;
         convert_pb_args(t, wlits);
         if (root && s().num_user_scopes() == 0) {
-            unsigned k1 = k.get_unsigned();
             if (sign) {
-                k1 = 1 - k1;
+                k = rational::one() - k;
                 for (wliteral& wl : wlits) {
                     wl.second.neg();
-                    k1 += wl.first;
+                    k += rational(wl.first);
                 }
+                if (k.is_neg())
+                    k = rational::zero();
+                check_unsigned(k);
             }
-            add_pb_ge(sat::null_bool_var, sign, wlits, k1);
+            add_pb_ge(sat::null_bool_var, sign, wlits, k.get_unsigned());
             return sat::null_literal;
         }
         else {
