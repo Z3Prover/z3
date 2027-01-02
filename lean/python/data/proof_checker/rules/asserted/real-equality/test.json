@@ -4,6 +4,9 @@
  "expect": {
   "scripts": {
    "atom over Real": "ACCEPT"
+  },
+  "verified": {
+   "atom over Real": "ACCEPT"
   }
  }
 }

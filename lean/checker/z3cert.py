@@ -3411,7 +3411,7 @@ def certificate_header(graph, assertions):
 
 
 def legacy_certificate(source, proof):
-    """Lower propositional assertions and a chain of unit resolutions to a/r steps.
+    """Lower propositional or linear arithmetic assertions and unit resolutions to a/r steps.
 
     Only the source contributes assertions. Intern the proof's term DAG alongside
     an independently encoded source so that an asserted leaf must name the exact
@@ -3422,7 +3422,9 @@ def legacy_certificate(source, proof):
         raise ValueError("unsupported legacy proof format")
     try:
         context = z3.Context()
-        parsed = proof_certificate.parse_propositional_assertions(source, context)
+        parsed, fragment = proof_certificate.parse_legacy_assertions(source, context, integer=True)
+        if fragment not in ("propositional", "qf_lia", "qf_lra"):
+            raise ValueError("unsupported legacy source fragment: %s" % fragment)
         builder = proof_certificate.DagBuilder()
         source_terms = [builder.expression(a) for a in parsed]
         false = builder.expression(z3.BoolVal(False, ctx=context))
@@ -3447,7 +3449,7 @@ def legacy_certificate(source, proof):
     terms = {}
     for i in range(len(nodes)):
         decl, args = read(i)
-        if decl["range"] == "Bool" and all(arg in terms for arg in args):
+        if decl["range"] in ("Bool", "Int", "Real") and all(arg in terms for arg in args):
             d = builder.declaration(decl["kind"], decl["name"], decl["domain"],
                                     decl["range"], decl["parameters"])
             terms[i] = builder.node(d, [terms[arg] for arg in args])

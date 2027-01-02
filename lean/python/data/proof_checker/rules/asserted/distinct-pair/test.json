@@ -5,6 +5,9 @@
   "scripts": {
    "atom over Int": "ACCEPT",
    "distinct": "ACCEPT"
+  },
+  "verified": {
+   "atom over Int": "ACCEPT"
   }
  }
 }

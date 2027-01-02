@@ -11,10 +11,11 @@ has one row per proof rule and checks it on two routes:
   in Lean and compiled; `lean/checker/z3cert.py` (not trusted) turns clause
   logs and selected legacy proof cut-outs into its certificate. On the legacy
   route it checks propositional `asserted` steps in the `atom over Bool`,
-  `or`, `=>`, `and`, `iff`, `ite`, and `xor` classes, and propositional
-  `unit-resolution` steps with one or two units, whether they conclude a
-  nonempty clause or `false`. The resolution steps, including the closing
-  refutation, are checked by RUP.
+  `or`, `=>`, `and`, `iff`, `ite`, and `xor` classes, as well as `asserted`
+  steps in the `atom over Int` and `atom over Real` classes for supported
+  arithmetic inputs. It also checks propositional `unit-resolution` steps
+  with one or two units, whether they conclude a nonempty clause or `false`.
+  The resolution steps, including the closing refutation, are checked by RUP.
 
 ## How a rule is tested
 
@@ -123,7 +124,7 @@ parallel campaign, run by id it checks only that test's input.
 
 <!-- lean-rules:start -->
 
-Measured 2027-01-01 20:09 UTC on revision `34e31c3a9` with Z3 5.5.0 and Lean 4.34.0.
+Measured 2027-01-01 22:47 UTC on revision `2920dfa41` with Z3 5.5.0 and Lean 4.34.0.
 
 [![Z3 proof rules checked in Lean](doc/lean-proof-checker/progress.svg)](https://z3prover.github.io/coz3/lean-proof-checker.html)
 
@@ -153,7 +154,7 @@ Unit tests that do not meet their `test.json`: none.
 
 | Rule | What it proves | Classes accepted | Scripts | Verified checker | Unit tests, scripts | Unit tests, verified | Tests |
 |---|---|---:|---|---|---|---|---|
-| `asserted` | an assertion of the input | 10/12 | PARTIAL | ACCEPT | 40/42 (mutants rejected 40/40) | 34/34 (mutants rejected 34/34) | bool-iff, bool-ite, bool-or, bool-xor, distinct-pair, exists-forall, implication, int-equality, negated-and, negated-iff, negated-implication, negated-ite, negated-xor, or-against-negated-prefix, positive-and, real-equality |
+| `asserted` | an assertion of the input | 10/12 | PARTIAL | ACCEPT | 40/42 (mutants rejected 40/40) | 39/39 (mutants rejected 39/39) | bool-iff, bool-ite, bool-or, bool-xor, distinct-pair, exists-forall, implication, int-equality, negated-and, negated-iff, negated-implication, negated-ite, negated-xor, or-against-negated-prefix, positive-and, real-equality |
 | `hypothesis` | a local hypothesis; checked inside the subproofs of the lemma row | 0/3 | PARTIAL | N/A | 10/24 (mutants rejected 11/11) | - | binary-clauses, bit-vector-comparator-gates, bit-vector-integer-conversion, congruence-equality-and-disequality, datatype-negative-testers, integer-parity-assumptions, negated-integer-bound, predicate-truth-under-equality, quantifier-and-negated-instance, read-at-equal-index, ternary-clauses, transitive-equality-decision |
 | `lemma` | discharges the hypotheses of a refutation; the unit test keeps its subproof | 2/3 | PARTIAL | N/A | 8/15 (mutants rejected 9/9) | - | array-extensionality-finite-index, array-read-at-other-index, binary-clauses, datatype-disjoint-constructors, datatype-injective-constructor, datatype-recursive-cycle, integer-tightening-discharge, negated-existential-guard, nonlinear-product-discharge, positive-transitive-equality, real-bounds-force-equality, ternary-clauses |
 | `true-axiom` | proves true | 1/1 | ACCEPT | N/A | 1/1 (mutants rejected 1/1) | - | div-pinned |
@@ -167,8 +168,8 @@ Unit tests that do not meet their `test.json`: none.
 | `asserted` | => | ACCEPT | ACCEPT | 2 | implication, negated-implication |
 | `asserted` | and | ACCEPT | ACCEPT | 2 | negated-and, positive-and |
 | `asserted` | atom over Bool | ACCEPT | ACCEPT | 20 | bool-iff, bool-ite, bool-or, bool-xor, implication, negated-and, negated-iff, negated-ite, negated-xor, or-against-negated-prefix, positive-and |
-| `asserted` | atom over Int | ACCEPT | N/A | 3 | distinct-pair, int-equality |
-| `asserted` | atom over Real | ACCEPT | N/A | 2 | real-equality |
+| `asserted` | atom over Int | ACCEPT | ACCEPT | 3 | distinct-pair, int-equality |
+| `asserted` | atom over Real | ACCEPT | ACCEPT | 2 | real-equality |
 | `asserted` | distinct | ACCEPT | N/A | 1 | distinct-pair |
 | `asserted` | exists | UNSUPPORTED | N/A | 1 | exists-forall |
 | `asserted` | forall | UNSUPPORTED | N/A | 1 | exists-forall |
@@ -547,10 +548,10 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 | `asserted/bool-ite` | `asserted` | a Boolean ite asserted with both branches false | shared with 1 | 2/2 | 2/2 | 4 classes, meets |
 | `asserted/bool-or` | `asserted` | a binary disjunction asserted with both disjuncts false | shared with 1 | 2/2 | 2/2 | 4 classes, meets |
 | `asserted/bool-xor` | `asserted` | an exclusive or asserted with both sides true | shared with 1 | 2/2 | 2/2 | 4 classes, meets |
-| `asserted/distinct-pair` | `asserted` | a distinct of two Int constants asserted with their equality | aimed | 2/2 | - | 2 classes, meets |
+| `asserted/distinct-pair` | `asserted` | a distinct of two Int constants asserted with their equality | aimed | 2/2 | 1/1 | 3 classes, meets |
 | `asserted/exists-forall` | `asserted` | an existential witness contradicting a universal negation | aimed | 0/2 | - | meets |
 | `asserted/implication` | `asserted` | an implication asserted with its premise and the negated conclusion | shared with 2 | 2/2 | 2/2 | 4 classes, meets |
-| `asserted/int-equality` | `asserted` | an equality and its negation over Int | shared with 1 | 1/1 | - | 1 classes, meets |
+| `asserted/int-equality` | `asserted` | an equality and its negation over Int | shared with 1 | 1/1 | 1/1 | 2 classes, meets |
 | `asserted/negated-and` | `asserted` | a negated conjunction refuted by both conjuncts | aimed | 2/2 | 2/2 | 4 classes, meets |
 | `asserted/negated-iff` | `asserted` | a negated Boolean equivalence refuted by both sides being true | aimed | 2/2 | 2/2 | 4 classes, meets |
 | `asserted/negated-implication` | `asserted` | a negated implication refuted by its equivalent positive disjunction | aimed | 2/2 | 2/2 | 4 classes, meets |
@@ -558,7 +559,7 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 | `asserted/negated-xor` | `asserted` | a negated exclusive or refuted by opposite truth values | aimed | 2/2 | 2/2 | 4 classes, meets |
 | `asserted/or-against-negated-prefix` | `asserted` | a ternary disjunction refuted by a negated binary prefix and a negative Boolean unit | aimed | 2/2 | 2/2 | 4 classes, meets |
 | `asserted/positive-and` | `asserted` | a conjunction refuted by the negation of one conjunct | aimed | 2/2 | 2/2 | 4 classes, meets |
-| `asserted/real-equality` | `asserted` | an equality and its negation over Real | aimed | 1/1 | - | 1 classes, meets |
+| `asserted/real-equality` | `asserted` | an equality and its negation over Real | aimed | 1/1 | 1/1 | 2 classes, meets |
 | `hypothesis/binary-clauses` | `hypothesis` | all four binary clauses over two atoms | shared with 1 | 1/1 | - | 1 classes, meets |
 | `hypothesis/bit-vector-comparator-gates` | `hypothesis` | Assume internal bit-blasted comparator gates alongside an unsigned comparison literal. | aimed | 0/2 | - | meets |
 | `hypothesis/bit-vector-integer-conversion` | `hypothesis` | Assume arithmetic bounds on integer-valued bit weights after unsigned bit-vector conversion. | aimed | 0/2 | - | meets |
@@ -1108,5 +1109,6 @@ Rules Z3 used that no row lists: `th-lemma arith lp-integer-lattice` (2), `th-le
 | 219 | 2027-01-01 | `72353d8e4` | 25 | 14 | 2 | 16 | 21 | 19 | 0 | Expand OR Tseitin, negated-OR elimination, and quantifier-instantiation fixture suites; no checker changes |
 | 221 | 2027-01-01 | `aad9652b8` | 25 | 14 | 2 | 16 | 21 | 19 | 0 | Verify positive and negated legacy Boolean XOR assertions |
 | 222 | 2027-01-01 | `34e31c3a9` | 24 | 15 | 2 | 16 | 21 | 19 | 0 | Expand quant-intro, refl, and unhinted arithmetic emitter suites |
+| 224 | 2027-01-01 | `2920dfa41` | 24 | 15 | 2 | 16 | 21 | 19 | 0 | Verify legacy Int and Real equality assertions using checked assumptions and RUP |
 
 <!-- lean-rules:end -->

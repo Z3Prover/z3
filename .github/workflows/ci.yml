@@ -378,7 +378,7 @@ jobs:
             test_proof_to_lean_checker_case_search_cost.CaseSearchCostTests.test_theory_search_does_not_reclassify_boolean_units_per_conflict \
             test_proof_to_lean_checker_lp_model_cost
 
-      - name: Run the unit-reduced Tseitin proof tests
+      - name: Run the unit-reduced Tseitin and legacy arithmetic assertion proof tests
         if: matrix.name == 'releaseClang'
         working-directory: lean/python
         env:
@@ -390,6 +390,9 @@ jobs:
           python -m unittest -v \
             test_proof_to_lean_proof_checker.TestLeanProofChecker.test_log_tseitin_ite__units_first \
             test_proof_to_lean_proof_checker.TestLeanProofChecker.test_log_tseitin_ite_term__guard_unit_first \
+            test_proof_to_lean_proof_checker.TestLeanProofChecker.test_asserted__int_equality \
+            test_proof_to_lean_proof_checker.TestLeanProofChecker.test_asserted__real_equality \
+            test_proof_to_lean_proof_checker.LegacyCutOutTests.test_verified_arithmetic_assertions_match_exact_source_terms \
             test_proof_to_lean_checker_unit_tseitin.UnitTseitinTests.test_ite_unit_requires_the_logged_guard \
             test_proof_to_lean_proof_checker.TseitinCutOutTests
 

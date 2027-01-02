@@ -1076,5 +1076,27 @@
    "UNSOUND": 0
   },
   "note": "Expand quant-intro, refl, and unhinted arithmetic emitter suites"
+ },
+ {
+  "round": "224",
+  "timestamp": "2027-01-01T22:47:22.456651+00:00",
+  "revision": "2920dfa41e62bc0c8e84b214a05a96f635aa2a25",
+  "counts": {
+   "ACCEPT": 24,
+   "PARTIAL": 15,
+   "FAIL": 2,
+   "UNSUPPORTED": 16,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 19,
+   "PARTIAL": 3,
+   "FAIL": 0,
+   "UNSUPPORTED": 4,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "Verify legacy Int and Real equality assertions using checked assumptions and RUP"
  }
 ]
