@@ -17,7 +17,7 @@ separate, list-processing concern, structurally more like the
 `range_predicate` union/intersection work than a case analysis).
 
 `mk_re_union0` has no callers in Z3. The union that Z3 builds,
-`mk_re_union` (`try_collapse_re_union`, then `mk_regex_union_normalize`),
+`mk_re_union` (`try_merge_re_loops`, then `mk_union_base`),
 is modeled rule by rule by `unionR` (`SeqRewriter.lean`).
 -/
 namespace Z3SeqProofs

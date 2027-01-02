@@ -745,6 +745,49 @@ static void tst_invalid_repetition_bounds() {
     }
 }
 
+static void tst_repetition_union() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    seq_util su(m);
+    seq_rewriter smart(m);
+    th_rewriter rw(m);
+    expr_ref a(su.re.mk_to_re(su.str.mk_string("a")), m);
+    expr_ref b(su.re.mk_to_re(su.str.mk_string("b")), m);
+    expr_ref eps(su.re.mk_to_re(su.str.mk_string("")), m);
+    auto check = [&](expr* x, expr* y, expr* merged) {
+        expr_ref expected(merged, m);
+        ENSURE(smart.mk_union(x, y) == expected);
+        ENSURE(smart.mk_union(y, x) == expected);
+        expr_ref u(su.re.mk_union(x, y), m);
+        rw(u);
+        ENSURE(u == expected);
+    };
+
+    expr_ref a13(su.re.mk_loop(a, 1, 3), m);
+    expr_ref a46(su.re.mk_loop(a, 4, 6), m);
+    check(a13, a46, su.re.mk_loop(a, 1, 6));
+    check(a13, su.re.mk_loop(a, 3, 5), su.re.mk_loop(a, 1, 5));
+    check(a13, eps, su.re.mk_loop(a, 0u, 3));
+    check(a, su.re.mk_loop(a, 2, 3), a13);
+    check(a13, su.re.mk_loop(a, 4), su.re.mk_loop(a, 1));
+    check(su.re.mk_loop(a, 0u, 3), su.re.mk_loop(a, 4), su.re.mk_star(a));
+    check(a46, su.re.mk_star(a), su.re.mk_star(a));
+    check(su.re.mk_loop(a, 1, UINT_MAX - 1), su.re.mk_loop(a, UINT_MAX, UINT_MAX),
+          su.re.mk_loop(a, 1, UINT_MAX));
+
+    expr_ref gap = smart.mk_union(a13, su.re.mk_loop(a, 5, 6));
+    ENSURE(su.re.is_union(gap));
+    expr_ref member(su.re.mk_in_re(su.str.mk_string("aaaa"), gap), m);
+    rw(member);
+    ENSURE(m.is_false(member));
+    ENSURE(su.re.is_union(smart.mk_union(a13, su.re.mk_loop(b, 4, 6))));
+
+    // The derivative fold must retain the two original union atoms.
+    expr_ref input(su.re.mk_union(su.re.mk_loop(a, 2, 4), su.re.mk_loop(a, 5, 7)), m);
+    expr_ref derivative = smart.mk_derivative(su.mk_char('a'), input);
+    ENSURE(su.re.is_union(derivative));
+}
+
 static void tst_epsilon_intersection() {
     ast_manager m;
     reg_decl_plugins(m);
@@ -1298,6 +1341,7 @@ void tst_seq_rewriter() {
     tst_invalid_repetition_bounds();
     tst_positive_closure_repetition();
     tst_epsilon_intersection();
+    tst_repetition_union();
     tst_negated_complement_membership();
     tst_non_ground_membership();
     tst_seq_replace_prefix_suffix();

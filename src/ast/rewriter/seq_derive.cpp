@@ -857,7 +857,7 @@ namespace seq {
         // recursive union/inter/complement/hoist_ite family gets too deep,
         // rather than risking a stack overflow. See m_op_depth's comment.
         if (m_op_depth >= m_max_op_depth)
-            return expr_ref(m_re.mk_union(a, b), m);
+            return m_re.mk_union_base(a, b);
         flet<unsigned> _scoped_op_depth(m_op_depth, m_op_depth + 1);
         return mk_core(OP_RE_UNION, a, b);
     }
@@ -922,9 +922,11 @@ namespace seq {
 
         if (set.empty())
             return expr_ref(re().mk_empty(a->get_sort()), m);
+        // Keep the derivative's union atoms intact except for class collapse.
+        // Merging repetition intervals could introduce a new loop atom.
         expr_ref r(set.get(0), m);
         for (unsigned i = 1; i < set.size(); ++i)
-            r = m_re.mk_union(r, set.get(i));
+            r = m_re.mk_union_base(r, set.get(i));
         return r;
     }
 

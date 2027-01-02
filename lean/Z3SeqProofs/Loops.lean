@@ -12,6 +12,7 @@ are sound by the facts proved here.
 
 * `powL_add` and `powL_mul`: `Pᵐ⁺ⁿ = Pᵐ·Pⁿ` and `(Pˡ)ᵐ = Pᵐˡ`;
 * `starL_iff_powL`: `P* = ⋃ₖ Pᵏ`, hence `P{0,} = P*` (`loopL_zero_none`);
+* `loopL_union` merges touching or overlapping intervals in `mk_re_union`.
 * `loopL_append`: `P{l1,h1}·P{l2,h2} = P{l1+l2,h1+h2}` when `l1 ≤ h1` and
   `l2 ≤ h2`, where `optAdd` adds upper bounds and `none` is infinite;
 * `powL_loopL_none`: `(P{l,})ᵏ = P{kl,}` for `k ≥ 1`.
@@ -197,6 +198,61 @@ theorem loopL_empty_iff {P : List σ → Prop} {lo : Nat} {hi : Option Nat} (hlo
     exact h w ⟨lo, Nat.le_refl lo, hb, hw⟩
   · intro hP w hw
     exact hlo ((loopL_of_empty hP).mp hw).1
+
+/-! ## Unions of repetitions -/
+
+/-- The larger of two upper bounds, where `none` is infinite. -/
+def optMax : Option Nat → Option Nat → Option Nat
+  | some x, some y => some (max x y)
+  | _, _ => none
+
+theorem optMax_eq_some {a b : Option Nat} {n : Nat} (h : optMax a b = some n) :
+    ∃ x y, a = some x ∧ b = some y ∧ n = max x y := by
+  cases a <;> cases b <;> simp only [optMax, reduceCtorEq, Option.some.injEq] at h
+  exact ⟨_, _, rfl, rfl, h.symm⟩
+
+/-- `P{a,ha} ∪ P{c,hc} = P{min a c, max ha hc}` when neither interval leaves a
+gap before the other: `c ≤ ha + 1` and `a ≤ hc + 1`. The bounds need not be
+consistent. -/
+theorem loopL_union {P : List σ → Prop} {a c : Nat} {ha hc : Option Nat}
+    (t1 : ∀ n, ha = some n → c ≤ n + 1) (t2 : ∀ n, hc = some n → a ≤ n + 1) (w : List σ) :
+    (loopL P a ha w ∨ loopL P c hc w) ↔ loopL P (min a c) (optMax ha hc) w := by
+  constructor
+  · rintro (⟨k, hk1, hk2, hp⟩ | ⟨k, hk1, hk2, hp⟩)
+    · refine ⟨k, by omega, fun n hn => ?_, hp⟩
+      obtain ⟨x, y, rfl, rfl, rfl⟩ := optMax_eq_some hn
+      have := hk2 x rfl
+      omega
+    · refine ⟨k, by omega, fun n hn => ?_, hp⟩
+      obtain ⟨x, y, rfl, rfl, rfl⟩ := optMax_eq_some hn
+      have := hk2 y rfl
+      omega
+  · rintro ⟨k, hk1, hk2, hp⟩
+    cases ha with
+    | none =>
+      cases hc with
+      | none =>
+        by_cases h : a ≤ k
+        · exact .inl ⟨k, h, none_bound, hp⟩
+        · exact .inr ⟨k, by omega, none_bound, hp⟩
+      | some y =>
+        have := t2 y rfl
+        by_cases h : a ≤ k
+        · exact .inl ⟨k, h, none_bound, hp⟩
+        · exact .inr ⟨k, by omega, some_bound (by omega), hp⟩
+    | some x =>
+      have := t1 x rfl
+      cases hc with
+      | none =>
+        by_cases h : c ≤ k
+        · exact .inr ⟨k, h, none_bound, hp⟩
+        · exact .inl ⟨k, by omega, some_bound (by omega), hp⟩
+      | some y =>
+        have := t2 y rfl
+        have := hk2 (max x y) rfl
+        by_cases h : a ≤ k ∧ k ≤ x
+        · exact .inl ⟨k, h.1, some_bound h.2, hp⟩
+        · exact .inr ⟨k, by omega, some_bound (by omega), hp⟩
 
 /-! ## Concatenation of repetitions -/
 

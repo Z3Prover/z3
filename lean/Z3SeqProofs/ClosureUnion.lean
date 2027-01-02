@@ -5,7 +5,7 @@ Finiteness of the cofactor closure, part 5: the union constructors on classes of
 
 The derivative combines the leaves of the operands of a union with `unionD` (`mk_union_core`):
 it flattens both operands, drops `∅` and the atoms that another atom contains (`unionSet`), and
-folds the rest with `unionR` (`mk_union`), which collapses two character classes into one
+folds the rest with `unionBase` (`mk_union_base`), which collapses two character classes into one
 (`tryCollapseU`, `try_collapse_re_union`) or else merges the sorted chains (`unionNorm`,
 `mk_regex_union_normalize`). Cleaning a leaf rebuilds every union of it with `unionD` again.
 
@@ -13,7 +13,7 @@ So the union atoms of a target come from the union atoms of the leaves, together
 `∅` and the classes `ofPred p` built by the collapse. A class `A` of atoms is *union closed*
 over a list of predicates `Q` (`UnionClosed`) if it contains `Σ*`, `∅` and `ofPred p` for every
 `p ∈ Q`, the class of each of its atoms is in `Q`, and `Q` is closed under `sup`. Then every
-union constructor keeps all union atoms in `A` (`GR`): `GR_unionNorm`, `GR_unionR`,
+derivative union constructor keeps all union atoms in `A` (`GR`): `GR_unionNorm`, `GR_unionBase`,
 `GR_foldUnion`, `GR_unionD` and `GR_pairs`, the last for the leaves of a union.
 
 The atoms whose cleaned forms have all their union atoms in `A`, with their classes in `Q`
@@ -188,10 +188,10 @@ theorem GR_unionNorm (hfs : A RE.fullSeq) {r1 r2 : RE α} (h1 : GR A r1) (h2 : G
   · exact h2
   · exact GR_mergeU hfs h1 h2
 
-/-- `mk_union`: a collapsed class is in `Q`, since the classes of both operands are. -/
-theorem UnionClosed.GR_unionR (hA : UnionClosed A Q) {a b : RE α} (ha : GR A a)
-    (hb : GR A b) : GR A (unionR a b) := by
-  unfold unionR
+/-- `mk_union_base`: a collapsed class is in `Q`, since the classes of both operands are. -/
+theorem UnionClosed.GR_unionBase (hA : UnionClosed A Q) {a b : RE α} (ha : GR A a)
+    (hb : GR A b) : GR A (unionBase a b) := by
+  unfold unionBase
   cases h : tryCollapseU a b with
   | some r =>
     obtain ⟨p, hp, rfl⟩ := Option.map_eq_some_iff.mp h
@@ -201,7 +201,7 @@ theorem UnionClosed.GR_unionR (hA : UnionClosed A Q) {a b : RE α} (ha : GR A a)
 
 theorem UnionClosed.GR_foldl (hA : UnionClosed A Q) :
     ∀ (rs : List (RE α)) (acc : RE α), GR A acc → (∀ x ∈ rs, GR A x) →
-      GR A (rs.foldl unionR acc) := by
+      GR A (rs.foldl unionBase acc) := by
   intro rs
   induction rs with
   | nil =>
@@ -210,7 +210,7 @@ theorem UnionClosed.GR_foldl (hA : UnionClosed A Q) :
   | cons r rs ih =>
     intro acc hacc hrs
     rw [List.foldl_cons]
-    exact ih _ (hA.GR_unionR hacc (hrs r List.mem_cons_self))
+    exact ih _ (hA.GR_unionBase hacc (hrs r List.mem_cons_self))
       fun x hx => hrs x (List.mem_cons_of_mem _ hx)
 
 theorem UnionClosed.GR_foldUnion (hA : UnionClosed A Q) :

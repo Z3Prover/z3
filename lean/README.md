@@ -278,6 +278,10 @@ shape of the regexes they build.
 `Loops.lean` proves the algebra of loop languages, by which the models of
 `mk_re_loop`, `mk_re_power`, the loop merges of `mk_re_concat`,
 `reduce_re_is_empty`, `is_subset` and the derivative are sound.
+`mk_re_union` (`unionR`) merges two repetitions of the same body when their
+intervals touch or overlap (`loopUnion`). For example, `r{1,3} ∪ r{4,6}`
+becomes `r{1,6}`. The derivative uses `mk_union_base` to preserve union atoms.
+
 `LoopRules.lean` relates loops to the loop-free operators: `RE.unloop`
 rewrites `r{m,n}` to `rᵐ·(ε ∪ r)ⁿ⁻ᵐ`, `r{m,}` to `rᵐ·r*` and `r{m,n}` with
 `n < m` to `∅`, so loops add succinctness, not expressiveness. It also
@@ -288,7 +292,7 @@ proves the loop rules below, which Z3 does not apply yet.
 Each rule is a partial function on `RE` that checks its own side conditions,
 with a soundness theorem (`loopFlat_sound` and so on). To adopt a rule, add
 it to the C++ site and call it at the same position in the Lean model of
-that constructor (`loopR`, `starR`, `unionR` or `interR` in
+that constructor (`loopR`, `starR` or `interR` in
 `SeqRewriter.lean`), so that the constructor's `_correct` theorem covers it.
 
 | C++ site | Lean rule | Rewrite |
@@ -296,11 +300,10 @@ that constructor (`loopR`, `starR`, `unionR` or `interR` in
 | `mk_re_loop` | `loopFlat` | `(r{a,b}){lo,h} → r{lo·a,h·b}` and `(r{a,b}){lo,} → r{lo·a,}` when the intervals `[j·a, j·b]`, `lo ≤ j`, leave no gap; `(r{a,}){lo,hi} → r{lo·a,}` for `hi ≠ 0` when `lo ≥ 1` or `a ≤ 1`; `(r*){lo,hi} → r*` for `hi ≠ 0` |
 | `mk_re_loop` | `loopNull` | `ε{lo,hi} → ε`; `(ε ∪ s){lo,hi} → s{0,hi}`; `r{lo,hi} → r{0,hi}` for nullable `r` |
 | `mk_re_star` | `starLoop` | `(r{a,hi})* → r*` for `a ≤ 1 ≤ hi` |
-| `mk_re_union` | `loopUnion` | `r{a,ha} ∪ r{c,hc} → r{min a c, max ha hc}` when the intervals touch or overlap, reading `r*`, `ε` and `r` as `r{0,}`, `r{0,0}` and `r{1,1}` |
 | `mk_re_inter` | `loopInter` | `p{a,ha} ∩ q{c,hc} → (p ⊓ q){max a c, min ha hc}` for character classes `p` and `q` |
 
 Today `mk_re_loop` flattens only `(r·r*){lo,hi}`, `(r{l,}){lo,}` and
-`(r{l,l}){n,n}`, and `mk_re_union` and `mk_re_inter` merge two loops only
+`(r{l,l}){n,n}`, and `mk_re_inter` merges two loops only
 when `is_subset` includes one in the other. `merge_regex_sets` has a TODO
 for a related case, `A{0,l}·B` against `A*·B`. Z3's bounds are `unsigned`,
 so the products and sums in these rules need the `UINT_MAX` guards of the

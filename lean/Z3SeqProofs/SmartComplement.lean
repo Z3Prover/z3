@@ -16,7 +16,7 @@ reasoning (via `by_cases` on the undecidable `L _ w` propositions) for
 the De Morgan / double-negation steps themselves.
 
 `complR` (`SeqRewriter.lean`) models `mk_re_complement` rule by rule, in
-Z3's order, with `interR` and `unionR` in the De Morgan cases.
+Z3's order, with `interR` and `unionBase` in the De Morgan cases.
 -/
 namespace Z3SeqProofs
 
