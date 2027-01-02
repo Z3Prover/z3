@@ -339,6 +339,15 @@ namespace bv {
             SASSERT(s().value(c.m_antecedent) == l_true);
             SASSERT(c.m_consequent == l);
             unsigned idx = c.m_idx;
+            euf::enode* eq = expr2enode(bool_var2expr(c.m_antecedent.var()));
+            euf::enode* n1 = var2enode(c.m_v1), * n2 = var2enode(c.m_v2);
+            euf::enode* a0 = eq->get_arg(0), * a1 = eq->get_arg(1);
+            if (a0->get_root() != n1->get_root())
+                std::swap(a0, a1);
+            SASSERT(a0->get_root() == n1->get_root());
+            SASSERT(a1->get_root() == n2->get_root());
+            ctx.add_eq_antecedent(probing, n1, a0);
+            ctx.add_eq_antecedent(probing, n2, a1);
             for (unsigned i = m_bits[c.m_v1].size(); i-- > 0; ) {
                 sat::literal a = m_bits[c.m_v1][i];
                 sat::literal b = m_bits[c.m_v2][i];
