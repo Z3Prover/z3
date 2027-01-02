@@ -340,6 +340,77 @@ theorem loopL_loopL_exact {P : List σ → Prop} (l n : Nat) (w : List σ) :
     (powL_congr (fun v => (loopL_exact : loopL P l (some l) v ↔ powL P l v)) n w).trans <|
       (powL_mul l n w).trans loopL_exact.symm
 
+/-! ## Nullable bodies -/
+
+/-- Padding with empty pieces: with `ε ∈ Q`, `Qʲ ⊆ Qᵏ` for `j ≤ k`. -/
+theorem powL_pad {Q : List σ → Prop} (h0 : Q []) {j : Nat} :
+    ∀ {k : Nat}, j ≤ k → ∀ {w : List σ}, powL Q j w → powL Q k w
+  | 0, hjk, _, hw => by
+    obtain rfl : j = 0 := Nat.le_zero.mp hjk
+    exact hw
+  | k + 1, hjk, w, hw => by
+    by_cases hj : j = k + 1
+    · subst hj
+      exact hw
+    · exact ⟨[], w, rfl, h0, powL_pad h0 (by omega) hw⟩
+
+/-- `(ε ∪ P)ᵏ = P{0,k}`. -/
+theorem powL_opt {P : List σ → Prop} :
+    ∀ (k : Nat) (w : List σ), powL (fun v => v = [] ∨ P v) k w ↔ loopL P 0 (some k) w
+  | 0, _ => loopL_zero_zero.symm
+  | k + 1, w => by
+    constructor
+    · rintro ⟨w1, w2, rfl, h1 | h1, h2⟩
+      · obtain ⟨j, -, hj, hp⟩ := (powL_opt k w2).mp h2
+        subst h1
+        exact ⟨j, Nat.zero_le j, some_bound (Nat.le_succ_of_le (hj k rfl)), hp⟩
+      · obtain ⟨j, -, hj, hp⟩ := (powL_opt k w2).mp h2
+        exact ⟨j + 1, Nat.zero_le _, some_bound (Nat.succ_le_succ (hj k rfl)),
+          w1, w2, rfl, h1, hp⟩
+    · rintro ⟨j, -, hj, hp⟩
+      exact powL_pad (Or.inl rfl) (hj (k + 1) rfl) (powL_mono (fun _ h => Or.inr h) hp)
+
+/-- With `ε ∈ P`, `P{lo,hi} = P{0,hi}` for consistent bounds. -/
+theorem loopL_of_nil {P : List σ → Prop} (h0 : P []) {lo : Nat} {hi : Option Nat}
+    (hc : ∀ n, hi = some n → lo ≤ n) (w : List σ) : loopL P lo hi w ↔ loopL P 0 hi w := by
+  constructor
+  · rintro ⟨k, -, hk2, hp⟩
+    exact ⟨k, Nat.zero_le k, hk2, hp⟩
+  · rintro ⟨k, -, hk2, hp⟩
+    refine ⟨max k lo, Nat.le_max_right k lo, fun n hn => ?_,
+      powL_pad h0 (Nat.le_max_left k lo) hp⟩
+    have := hk2 n hn
+    have := hc n hn
+    omega
+
+/-- `εᵏ = ε`. -/
+theorem powL_eps : ∀ {k : Nat} {w : List σ}, powL (fun v => v = []) k w → w = []
+  | 0, _, h => h
+  | _ + 1, _, h => by
+    obtain ⟨w1, w2, rfl, h1, h2⟩ := h
+    obtain rfl : w1 = [] := h1
+    exact powL_eps h2
+
+/-- `ε{lo,hi} = ε` for consistent bounds. -/
+theorem loopL_eps {lo : Nat} {hi : Option Nat} (hc : ∀ n, hi = some n → lo ≤ n) (w : List σ) :
+    loopL (fun v : List σ => v = []) lo hi w ↔ w = [] := by
+  constructor
+  · rintro ⟨k, -, -, hp⟩
+    exact powL_eps hp
+  · rintro rfl
+    exact ⟨lo, Nat.le_refl lo, hc, (powL_nil_iff _ lo).mpr (.inr rfl)⟩
+
+/-- `(ε ∪ P){lo,hi} = P{0,hi}` for consistent bounds. -/
+theorem loopL_opt {P : List σ → Prop} {lo : Nat} {hi : Option Nat}
+    (hc : ∀ n, hi = some n → lo ≤ n) (w : List σ) :
+    loopL (fun v => v = [] ∨ P v) lo hi w ↔ loopL P 0 hi w := by
+  refine (loopL_of_nil (P := fun v => v = [] ∨ P v) (.inl rfl) hc w).trans ⟨?_, ?_⟩
+  · rintro ⟨k, -, hk2, hp⟩
+    obtain ⟨j, -, hj, hpj⟩ := (powL_opt k w).mp hp
+    exact ⟨j, Nat.zero_le j, fun n hn => Nat.le_trans (hj k rfl) (hk2 n hn), hpj⟩
+  · rintro ⟨j, -, hj2, hpj⟩
+    exact ⟨j, Nat.zero_le j, hj2, powL_mono (fun _ h => .inr h) hpj⟩
+
 /-! ## Regexes -/
 
 /-- `r·r* = r{1,}`. -/

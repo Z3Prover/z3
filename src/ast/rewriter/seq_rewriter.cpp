@@ -4983,6 +4983,25 @@ br_status seq_rewriter::mk_re_loop(func_decl* f, unsigned num_args, expr* const*
             result = args[0];
             return BR_DONE;
         }
+        if (re().is_epsilon(args[0])) {
+            result = args[0];
+            return BR_DONE;
+        }
+        // Empty repetitions can pad the count up to lo2. Strip explicit
+        // epsilon alternatives even when the lower bound is already zero.
+        a = args[0];
+        while (re().is_union(a, b, c)) {
+            if (re().is_epsilon(b))
+                a = c;
+            else if (re().is_epsilon(c))
+                a = b;
+            else
+                break;
+        }
+        if (a != args[0] || (lo2 != 0 && re().get_info(a).nullable == l_true)) {
+            result = np == 1 ? mk_star(a) : mk_loop(a, 0, hi2);
+            return BR_DONE;
+        }
         // (R+){lo,hi} = R{lo,} when hi > 0.
         if ((np == 1 || np == 2) &&
             (re().is_plus(args[0], a) ||
