@@ -1,0 +1,5 @@
+{
+ "rule": "th-lemma array",
+ "description": "With unknown index cardinality the generated default read is available without assuming an off-store index.",
+ "expect": {}
+}

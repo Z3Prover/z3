@@ -1,0 +1,5 @@
+{
+ "rule": "th-lemma array",
+ "description": "The map default axiom uses the source default instead of a select.",
+ "expect": {}
+}

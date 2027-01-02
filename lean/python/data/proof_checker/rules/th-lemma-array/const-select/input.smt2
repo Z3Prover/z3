@@ -1,0 +1,6 @@
+(declare-const A (Array Int Int))
+(declare-const i Int)
+(declare-const j Int)
+(assert (= A ((as const (Array Int Int)) i)))
+(assert (distinct (select A j) i))
+(check-sat)

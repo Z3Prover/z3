@@ -1,0 +1,5 @@
+(declare-const A (Array Int Int))
+(declare-const B (Array Int Int))
+(assert (= B (store A 1 7)))
+(assert (distinct (select A 2) (select B 2)))
+(check-sat)

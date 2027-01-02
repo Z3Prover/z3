@@ -1,0 +1,8 @@
+(declare-datatype D ((nil) (box (get Int))))
+(declare-const u D)
+(declare-const x Int)
+(declare-const y Int)
+(assert (= u (box x)))
+(assert (= u (box y)))
+(assert (distinct x y))
+(check-sat)

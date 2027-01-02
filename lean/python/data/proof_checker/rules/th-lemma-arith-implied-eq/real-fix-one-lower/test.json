@@ -1,0 +1,5 @@
+{
+ "rule": "th-lemma arith implied-eq",
+ "description": "The incoming Real lower bound fixes a column to the distinguished Real one.",
+ "expect": {"scripts": {"Real, unit": "ACCEPT"}}
+}

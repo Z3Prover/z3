@@ -1,0 +1,6 @@
+(declare-const a (_ BitVec 4))
+(declare-const b (_ BitVec 4))
+(assert (= a #x0))
+(assert (= b #x1))
+(assert (= a b))
+(check-sat)

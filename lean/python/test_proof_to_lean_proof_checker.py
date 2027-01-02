@@ -124,6 +124,35 @@ class LegacyCutOutTests(unittest.TestCase):
     def setUpClass(cls):
         lean_proof_checker.build_z3check()
 
+    def test_verified_arithmetic_assertions_match_exact_source_terms(self):
+        for sort, numeral, fragment in (("Int", "1", "qf_lia"), ("Real", "1.5", "qf_lra")):
+            with self.subTest(sort=sort):
+                source = ("(declare-const x %s) (assert (= x %s)) (assert (not (= x %s))) (check-sat)"
+                          % (sort, numeral, numeral))
+                context = z3.Context()
+                builder = DagBuilder()
+                eq, neg = z3.parse_smt2_string(source, ctx=context)
+                assertions = [builder.expression(eq), builder.expression(neg)]
+                reversed_eq = builder.expression(eq.arg(1) == eq.arg(0))
+                asserted = builder.rule(z3.Z3_OP_PR_ASSERTED, "asserted", 0)
+                unit = builder.node(asserted, [assertions[1]])
+                resolve = builder.rule(z3.Z3_OP_PR_UNIT_RESOLUTION, "unit-resolution", 2)
+                false = builder.expression(z3.BoolVal(False, ctx=context))
+                for table_term, leaf_term, error in (
+                    (assertions[0], assertions[0], None),
+                    (reversed_eq, reversed_eq, "assertion table does not match"),
+                    (assertions[0], reversed_eq, "not an original assertion"),
+                ):
+                    leaf = builder.node(asserted, [leaf_term])
+                    root = builder.node(resolve, [leaf, unit, false])
+                    proof = builder.certificate(source, fragment, [table_term, assertions[1]], root, compact=True)
+                    result = lean_proof_checker.check(("proof-verified", source, proof, False))
+                    if error:
+                        self.assertEqual((result["by"], result["outcome"]), ("normalizer", "REJECTED"), result)
+                        self.assertIn(error, result["detail"])
+                    else:
+                        self.assertEqual((result["by"], result["outcome"]), ("z3check", "ACCEPTED"), result)
+
     def test_verified_route_checks_the_given_resolution_premises(self):
         source = """(declare-const p Bool) (declare-const q Bool) (declare-const r Bool)
 (assert (or p q)) (assert (not p)) (assert (not q)) (assert r) (assert (not r)) (check-sat)

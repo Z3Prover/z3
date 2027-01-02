@@ -1,0 +1,5 @@
+{
+ "rule": "th-lemma array",
+ "description": "The same-index unit includes both coordinates of an Int/Bool index.",
+ "expect": {}
+}

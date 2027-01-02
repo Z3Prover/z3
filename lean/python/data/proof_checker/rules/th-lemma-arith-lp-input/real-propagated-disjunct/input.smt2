@@ -1,0 +1,7 @@
+(declare-const x Real)
+(declare-const y Real)
+(assert (or (<= x 0) (>= x 4)))
+(assert (<= (+ x y) 4))
+(assert (>= y 1))
+(assert (>= (- x y) 0))
+(check-sat)

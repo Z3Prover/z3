@@ -1,0 +1,5 @@
+(declare-const A (Array Int Bool))
+(declare-const i Int)
+(assert (= A ((as const (Array Int Bool)) false)))
+(assert (select A i))
+(check-sat)

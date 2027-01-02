@@ -1,0 +1,6 @@
+(declare-const A (Array Int Int))
+(declare-const B (Array Int Int))
+(declare-const i Int)
+(assert (= B (store A i 1)))
+(assert (distinct (default A) (default B)))
+(check-sat)

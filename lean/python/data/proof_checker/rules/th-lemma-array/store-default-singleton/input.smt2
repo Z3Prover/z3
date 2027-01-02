@@ -1,0 +1,6 @@
+(declare-datatype D ((only)))
+(declare-const A (Array D Int))
+(declare-const B (Array D Int))
+(assert (= B (store A only 1)))
+(assert (distinct (default B) 1))
+(check-sat)

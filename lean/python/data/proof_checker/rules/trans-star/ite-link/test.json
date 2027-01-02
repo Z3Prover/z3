@@ -1,0 +1,5 @@
+{
+ "rule": "trans*",
+ "description": "An ITE definitional axiom resolved against the positive guard supplies the first equality link.",
+ "expect": {"scripts": {"equality over uninterpreted": "ACCEPT"}}
+}

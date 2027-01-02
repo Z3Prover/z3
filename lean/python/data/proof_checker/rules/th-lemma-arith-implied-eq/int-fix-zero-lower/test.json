@@ -1,0 +1,5 @@
+{
+ "rule": "th-lemma arith implied-eq",
+ "description": "The incoming Int lower bound meets the upper bound at zero and equates the column to Int zero.",
+ "expect": {"scripts": {"Int, unit": "ACCEPT"}}
+}

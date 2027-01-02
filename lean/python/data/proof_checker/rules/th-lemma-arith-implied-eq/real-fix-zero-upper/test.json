@@ -1,0 +1,5 @@
+{
+ "rule": "th-lemma arith implied-eq",
+ "description": "The incoming Real upper bound meets the lower bound at zero and equates the column to Real zero.",
+ "expect": {"scripts": {"Real, unit": "ACCEPT"}}
+}

@@ -1,0 +1,5 @@
+{
+ "rule": "th-lemma array",
+ "description": "A binary map read applies its function to the two source reads.",
+ "expect": {}
+}

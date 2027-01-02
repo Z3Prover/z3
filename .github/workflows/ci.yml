@@ -367,7 +367,7 @@ jobs:
           sudo apt-get update && sudo apt-get install -y elan
           elan toolchain install "$(cat lean/lean-toolchain)"
 
-      - name: Run the sparse CDCL and LP model proof cost tests
+      - name: Run the sparse CDCL and LP proof cost tests
         if: matrix.name == 'releaseClang'
         working-directory: lean/python
         env:
@@ -376,9 +376,10 @@ jobs:
           python -m unittest -v \
             test_proof_to_lean_checker_case_search_cost.CaseSearchCostTests.test_sparse_level_zero_hints_do_not_scan_the_whole_trail \
             test_proof_to_lean_checker_case_search_cost.CaseSearchCostTests.test_theory_search_does_not_reclassify_boolean_units_per_conflict \
+            test_proof_to_lean_checker_theory_lp_width \
             test_proof_to_lean_checker_lp_model_cost
 
-      - name: Run the unit-reduced Tseitin proof tests
+      - name: Run the unit-reduced Tseitin and legacy arithmetic assertion proof tests
         if: matrix.name == 'releaseClang'
         working-directory: lean/python
         env:
@@ -390,8 +391,34 @@ jobs:
           python -m unittest -v \
             test_proof_to_lean_proof_checker.TestLeanProofChecker.test_log_tseitin_ite__units_first \
             test_proof_to_lean_proof_checker.TestLeanProofChecker.test_log_tseitin_ite_term__guard_unit_first \
+            test_proof_to_lean_proof_checker.TestLeanProofChecker.test_asserted__int_equality \
+            test_proof_to_lean_proof_checker.TestLeanProofChecker.test_asserted__real_equality \
+            test_proof_to_lean_proof_checker.TestLeanProofChecker.test_asserted__distinct_pair \
+            test_proof_to_lean_proof_checker.LegacyCutOutTests.test_verified_arithmetic_assertions_match_exact_source_terms \
             test_proof_to_lean_checker_unit_tseitin.UnitTseitinTests.test_ite_unit_requires_the_logged_guard \
             test_proof_to_lean_proof_checker.TseitinCutOutTests
+
+      - name: Run the legacy proof rule suites
+        if: matrix.name == 'releaseClang'
+        working-directory: lean/python
+        env:
+          PYTHONPATH: ${{ github.workspace }}/build/python
+          Z3_EXE: ${{ github.workspace }}/build/z3
+          Z3_LEAN_PROOF_CHECKER_JOBS: '1'
+          Z3_LEAN_SLOW_TESTS: '1'
+        run: |
+          python - <<'PY'
+          import unittest
+          from test_proof_to_lean_proof_checker import TestLeanProofChecker
+
+          rules = ("th_lemma_arith_bound", "th_lemma_arith_implied_eq", "th_lemma_arith_lp_input",
+                   "th_lemma_array", "trans_star", "true_axiom")
+          prefixes = tuple(f"test_{rule}__" for rule in rules)
+          loader = unittest.defaultTestLoader
+          suite = unittest.TestSuite(TestLeanProofChecker(name) for name in loader.getTestCaseNames(TestLeanProofChecker)
+                                     if name.startswith(prefixes))
+          raise SystemExit(not unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessful())
+          PY
 
       - name: Run proof canaries
         if: matrix.name == 'releaseClang'

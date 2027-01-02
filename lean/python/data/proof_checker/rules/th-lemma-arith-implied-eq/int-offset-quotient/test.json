@@ -1,0 +1,5 @@
+{
+ "rule": "th-lemma arith implied-eq",
+ "description": "The ordinary Int zero-offset equality path also works with an internalized quotient operand.",
+ "expect": {"scripts": {"Int, unit": "ACCEPT"}}
+}

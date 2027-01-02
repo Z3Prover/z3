@@ -20,8 +20,9 @@ obligations. Both depend only on `propext`, `Classical.choice` and `Quot.sound`.
 
 The certificate format is described at the top of `lean/checker/z3cert.py`, the untrusted
 normalizer that writes it from an SMT-LIB input and a Z3 `sat.smt` clause log.
-The Lean Proof Checker also uses `legacy_certificate` to read propositional `asserted` cut-outs
-of a legacy proof DAG, with checked assumptions and RUP for the closing refutation.
+The Lean Proof Checker also uses `legacy_certificate` to read selected propositional and
+Int/Real arithmetic `asserted` cut-outs of a legacy proof DAG, with checked assumptions and
+RUP for the closing refutation. It does not translate legacy arithmetic theory lemmas.
 `lean/checker/refcheck.py` is a Python reference checker with the same semantics, for
 differential testing.
 

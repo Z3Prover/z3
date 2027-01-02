@@ -1,0 +1,5 @@
+{
+ "rule": "th-lemma arith lp-input",
+ "description": "LP conflict inputs bind to a learned Int split bound and to theory-propagated integral bounds.",
+ "expect": {"scripts": {"Int, unit": "ACCEPT"}}
+}

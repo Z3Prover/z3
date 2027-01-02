@@ -1,0 +1,5 @@
+{
+ "rule": "th-lemma arith bound",
+ "description": "A non-strict Real lower LP bound makes an upper-bound atom false across a strict gap.",
+ "expect": {"scripts": {"Real, unit": "ACCEPT"}}
+}

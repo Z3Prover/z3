@@ -1,0 +1,6 @@
+{
+ "rule": "th-lemma arith lp-input",
+ "description": "A term-ite arm inequality is an LP input backed by a local hypothesis in one branch and a resolved axiom in the other.",
+ "sample_all": true,
+ "expect": {"scripts": {"Int, unit": "ACCEPT"}}
+}

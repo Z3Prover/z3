@@ -8603,6 +8603,31 @@ fell from 636,500 to 14,008; the certificate and checker are unchanged.
 The Boolean-unit cost pin checks a smaller theory refutation with
 `z3check` and bounds repeated classification of unrelated units.
 
+## 2027-01-01: verified legacy Int and Real arithmetic assertions
+
+The Lean Proof Checker routes legacy `asserted` cut-outs in the
+`atom over Int` and `atom over Real` classes to `z3check` for supported
+arithmetic inputs, including positive and negated equalities. The
+normalizer matches the typed proof terms to the original source and uses
+existing assumption and RUP steps. Legacy arithmetic theory inferences
+are unchanged.
+
+## 2027-01-01: partition CDCL arithmetic conflicts by shared variables
+
+The compiled normalizer tries small arithmetic components first instead
+of building one Farkas LP for the whole assignment. A disequality split
+can join multiple components and still needs both branches refuted.
+On the 15-node startup and current-frame inputs, normalization took
+2.21 → 2.01 s and 2.64 → 1.26 s, respectively. The checker and
+certificate rules are unchanged.
+
+## 2027-01-01: verified legacy binary Int distinct assertions
+
+The Lean Proof Checker routes the native binary Int `asserted / distinct`
+cut-out to `z3check`. It uses the existing exact source matching and
+checked assumption and RUP steps. This does not cover the `distinct`
+rewrite or the subsequent modus ponens in the full proof.
+
 ## Completed first-milestone evidence
 
 - CMake/Ninja Release build with local Python bindings; full native build

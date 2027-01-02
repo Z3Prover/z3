@@ -1,0 +1,5 @@
+(declare-const A (Array Int Bool Int))
+(declare-const B (Array Int Bool Int))
+(assert (distinct A B))
+(assert (forall ((i Int) (k Bool)) (= (select A i k) (select B i k))))
+(check-sat)

@@ -543,13 +543,13 @@ class CaseSearchResultTests(unittest.TestCase):
             def theory(self, lemma):
                 return self.emit("th", lemma)
 
-            def farkas(self, premises):
+            def arithmetic_conflict(self, plain, diseqs):
                 # Model a theory oracle with a fixed set of valid lemmas, reported
                 # in assignment order, as in a real Farkas conflict.
-                false = {-p[1] for p in premises}
+                false = {-l for l, _ in plain}
                 for lemma in self.lemmas:
                     if lemma <= false:
-                        return [int(-p[1] in lemma) for p in premises]
+                        return [l for l, _ in plain if -l in lemma]
                 return None
 
         cases = [
@@ -563,7 +563,7 @@ class CaseSearchResultTests(unittest.TestCase):
                 steps = TheorySteps(clauses, lemmas)
                 # Watching the first two literals on insertion misses a unit and
                 # needs a seventh non-root conflict in the corresponding case.
-                with mock.patch.object(z3cert, "farkas", steps.farkas):
+                with mock.patch.object(z3cert, "arithmetic_conflict", steps.arithmetic_conflict):
                     derived = z3cert.cdcl(steps, [], list(steps.clauses), conflict_limit=6, theory_limit=10)
                 self.assertIsNotNone(derived, "missed refutation within the conflict budget")
                 self.checked_steps(steps, [], derived, kind, steps.lemmas)

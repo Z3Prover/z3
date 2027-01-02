@@ -1,0 +1,6 @@
+(declare-const A (Array Int Int))
+(declare-const B (Array Int Int))
+(assert (distinct A B))
+(assert (= (select A ((_ array-ext 0) A B))
+           (select B ((_ array-ext 0) A B))))
+(check-sat)

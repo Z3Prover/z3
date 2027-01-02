@@ -1,0 +1,5 @@
+{
+ "rule": "th-lemma array",
+ "description": "The default of a constant array equals its value without a read index.",
+ "expect": {}
+}

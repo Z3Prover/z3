@@ -1,0 +1,5 @@
+{
+ "rule": "th-lemma arith implied-eq",
+ "description": "The incoming upper bound fixes an Int column to a registered numeral other than zero or one.",
+ "expect": {"scripts": {"Int, unit": "ACCEPT"}}
+}

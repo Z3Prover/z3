@@ -1,0 +1,5 @@
+{
+ "rule": "th-lemma array",
+ "description": "Read-over-store skips the equal first coordinate and uses the disequal Boolean coordinate.",
+ "expect": {}
+}

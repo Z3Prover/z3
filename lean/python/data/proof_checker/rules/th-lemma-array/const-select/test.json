@@ -1,0 +1,5 @@
+{
+ "rule": "th-lemma array",
+ "description": "A read from an alias of a constant array must equal its value.",
+ "expect": {}
+}

@@ -1,0 +1,5 @@
+{
+ "rule": "th-lemma arith lp-input",
+ "description": "Lean checks the fixed-factor inputs to monomial substitution; the separate strict Real product hypothesis is unsupported by the exporter.",
+ "expect": {"scripts": {"Real, unit": "ACCEPT"}}
+}

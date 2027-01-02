@@ -1,0 +1,5 @@
+{
+ "rule": "th-lemma array",
+ "description": "Explicit agreement at the extensionality witness contradicts array disequality.",
+ "expect": {}
+}

@@ -1,0 +1,5 @@
+{
+ "rule": "th-lemma arith implied-eq",
+ "description": "Nonlinear propagation equates an Int product to zero using bounds fixing one factor.",
+ "expect": {"scripts": {"Int, unit": "ACCEPT"}}
+}

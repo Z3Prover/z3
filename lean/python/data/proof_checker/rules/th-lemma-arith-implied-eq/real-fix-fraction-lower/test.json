@@ -1,0 +1,5 @@
+{
+ "rule": "th-lemma arith implied-eq",
+ "description": "The incoming lower bound fixes a Real column to a registered fractional numeral.",
+ "expect": {"scripts": {"Real, unit": "ACCEPT"}}
+}

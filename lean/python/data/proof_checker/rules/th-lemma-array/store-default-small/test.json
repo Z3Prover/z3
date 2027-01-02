@@ -1,0 +1,6 @@
+{
+ "rule": "th-lemma array",
+ "description": "For a two-element domain the store preserves the read at the diagonal index.",
+ "expect": {},
+ "required_classes": ["Int, unit"]
+}

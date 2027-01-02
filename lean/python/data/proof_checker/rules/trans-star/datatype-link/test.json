@@ -1,0 +1,5 @@
+{
+ "rule": "trans*",
+ "description": "Datatype accessor propagation supplies a theory-lemma link in the chain equating the payloads.",
+ "expect": {}
+}

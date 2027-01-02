@@ -1,0 +1,5 @@
+{
+ "rule": "trans*",
+ "description": "An asserted disjunction resolved against a negative guard supplies an equality link.",
+ "expect": {"scripts": {"equality over uninterpreted": "ACCEPT"}}
+}

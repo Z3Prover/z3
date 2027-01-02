@@ -1,0 +1,5 @@
+{
+ "rule": "trans*",
+ "description": "Three asserted Real equalities form a forward chain.",
+ "expect": {"scripts": {"equality over Real": "ACCEPT"}}
+}

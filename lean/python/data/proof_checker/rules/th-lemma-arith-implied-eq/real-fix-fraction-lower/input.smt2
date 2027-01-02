@@ -1,0 +1,6 @@
+(declare-const x Real)
+(declare-fun f (Real) Real)
+(assert (<= x 1.5))
+(assert (>= x 1.5))
+(assert (not (= (f x) (f 1.5))))
+(check-sat)

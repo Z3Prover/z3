@@ -1,0 +1,5 @@
+{
+ "rule": "th-lemma arith implied-eq",
+ "description": "A Real difference fixed to zero propagates equality to a predicate application.",
+ "expect": {"scripts": {"Real, unit": "ACCEPT"}}
+}
