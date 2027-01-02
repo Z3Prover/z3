@@ -24,6 +24,7 @@ Author:
 #include "ast/seq/seq_power_facet.h"
 #include "ast/seq/seq_assumption_facet.h"
 #include "smt/seq_solver_facet.h"
+#include "api/z3.h"
 #include <iostream>
 #include <string>
 
@@ -683,6 +684,39 @@ namespace {
         ENSURE(prefix);
     }
 
+    // `epsilon = U^n` holds if `n <= 0` or `U = epsilon`. The equation used to
+    // substitute the power by epsilon without either condition.
+    static void tst_power_empty_equation() {
+        struct { char const* script; char const* expected; } const tests[] = {
+            // A base that is not a variable or a literal.
+            { "(assert (> n 0))(assert (= \"\" (str.power (ite p \"c\" \"b\") n)))(check-sat)", "unsat\n" },
+            { "(assert (<= n 0))(assert (= \"\" (str.power (ite p \"c\" \"b\") n)))(check-sat)", "sat\n" },
+            { "(assert (<= n 1))(assert (= \"\" (str.power (ite p \"c\" \"b\") n)))(maximize n)(check-sat)(get-objectives)",
+              "sat\n(objectives\n (n 0)\n)\n" },
+            // The base can be empty.
+            { "(assert (> n 0))(assert (= \"\" (str.power (ite p x \"b\") n)))(check-sat)", "sat\n" },
+            { "(assert (> n 0))(assert (= \"\" (str.power (ite p x \"b\") n)))(assert (not (= x \"\")))(check-sat)", "unsat\n" },
+            // Next to a variable, and nested.
+            { "(assert (> n 0))(assert (= \"\" (str.++ x (str.power (ite p \"c\" \"b\") n) x)))(check-sat)", "unsat\n" },
+            { "(assert (> n 0))(assert (= \"\" (str.power (str.power (ite p \"c\" \"b\") n) n)))(check-sat)", "unsat\n" },
+            // A numeral that is too large to unfold.
+            { "(assert (= \"\" (str.power (ite p x \"b\") 5000)))(assert (not (= x \"\")))(check-sat)", "unsat\n" },
+            { "(assert (= \"\" (str.power (ite p x \"b\") 5000)))(check-sat)", "sat\n" },
+        };
+        for (auto const& [script, expected] : tests) {
+            Z3_config cfg = Z3_mk_config();
+            Z3_context ctx = Z3_mk_context(cfg);
+            Z3_del_config(cfg);
+            std::string input = std::string("(set-option :model_validate true)"
+                                            "(declare-const n Int)(declare-const p Bool)(declare-const x String)") + script;
+            std::string result = Z3_eval_smtlib2_string(ctx, input.c_str());
+            if (result != expected)
+                std::cerr << script << "\nexpected: " << expected << "got: " << result << "\n";
+            ENSURE(result == expected);
+            Z3_del_context(ctx);
+        }
+    }
+
 void tst_seq_power_facet() {
     tst_power_known_exponent_sat();
     tst_power_known_exponent_conflict();
@@ -736,5 +770,7 @@ void tst_seq_power_facet() {
     tst_power_trichotomy_cyclic_base();
     std::cout << "=== test6h ===\n" << std::flush;
     tst_power_trichotomy_char_free_cycle();
+    std::cout << "=== test6i ===\n" << std::flush;
+    tst_power_empty_equation();
     std::cout << "seq_power_facet: all tests passed\n";
 }

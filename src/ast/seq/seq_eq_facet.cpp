@@ -328,14 +328,21 @@ namespace seq {
         split_stored = true;
 
         // If one side is empty, the other side must reduce to epsilon.
-        // Leading variables become forced substitutions; a leading unit
-        // is a conflict. Use broadcast_subst so sibling facets stay in sync.
+        // Variables become forced substitutions; a unit is a conflict.
+        // A power is kept: `U^n` is empty if `n <= 0` or `U` is empty, and
+        // power_peel branches on that. Use broadcast_subst so sibling
+        // facets stay in sync.
         equation& cur = m_eqs[idx];
         if (cur.m_lhs.empty() != cur.m_rhs.empty()) {
             expr_ref_vector& side = cur.m_lhs.empty() ? cur.m_rhs : cur.m_lhs;
             eq_tree::dep_tracker eq_dep = cur.m_dep;
-            while (!side.empty()) {
-                expr* tok = side.get(0);
+            unsigned num_powers = 0;
+            while (num_powers < side.size()) {
+                expr* tok = side.get(num_powers);
+                if (u.str.is_power(tok)) {
+                    ++num_powers;
+                    continue;
+                }
                 if (u.str.is_unit(tok)) {
                     conflict = true;
                     conflict_dep = eq_dep;
