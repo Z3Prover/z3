@@ -18,6 +18,7 @@ Author:
 
 #include "qe/qe_mbp.h"
 #include "qe/mbp/mbp_qel_util.h"
+#include "qe/mbp/mbp_term_graph.h"
 #include "qe/qe_tactic.h"
 #include "qe/qsat.h"
 #include "ast/array_decl_plugin.h"
@@ -28,6 +29,7 @@ Author:
 #include "ast/ast_pp.h"
 #include "ast/rewriter/th_rewriter.h"
 #include "smt/smt_context.h"
+#include "muz/spacer/spacer_util.h"
 #include "params/smt_params.h"
 #include "cmd_context/cmd_context.h"
 #include "parsers/smt2/smt2parser.h"
@@ -470,6 +472,115 @@ static void test_qsat_set_maps() {
     }
 }
 
+static void test_equality_class_literals() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    arith_util a(m);
+    app_ref x(m.mk_const("x", a.mk_int()), m);
+    app_ref y(m.mk_const("y", a.mk_int()), m);
+    app_ref z(m.mk_const("z", a.mk_int()), m);
+    app_ref w(m.mk_const("w", a.mk_int()), m);
+    expr_ref eq1(m.mk_eq(x, y), m);
+    expr_ref eq2(m.mk_eq(z, w), m);
+    expr_ref neq1(m.mk_not(eq1), m);
+    expr_ref neq2(m.mk_not(eq2), m);
+    expr* args1[] = { x, y, z };
+    expr* args2[] = { y, z, w };
+    expr_ref distinct1(m.mk_distinct(3, args1), m);
+    expr_ref distinct2(m.mk_distinct(3, args2), m);
+    expr* left[] = { eq1, neq1, distinct1 };
+    expr* right[] = { eq2, neq2, distinct2 };
+
+    for (unsigned i = 0; i < 3; ++i) {
+        for (bool all : { false, true }) {
+            mbp::term_graph graph(m);
+            graph.add_eq(left[i], right[i]);
+            expr_ref_vector lits(m);
+            graph.to_lits(lits, all);
+            smt_params params;
+            smt::context ctx(m, params);
+            for (expr* lit : lits)
+                ctx.assert_expr(lit);
+            ctx.assert_expr(m.mk_not(m.mk_eq(left[i], right[i])));
+            VERIFY(ctx.check() == l_false);
+        }
+    }
+}
+
+static void test_boolean_equality_projection() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    arith_util a(m);
+    app_ref x(m.mk_const("x", a.mk_int()), m);
+    app_ref y(m.mk_const("y", a.mk_int()), m);
+    app_ref c(m.mk_const("c", a.mk_int()), m);
+    app_ref v(m.mk_const("v", a.mk_int()), m);
+    expr_ref eq(m.mk_eq(x, y), m);
+    expr_ref bound(a.mk_gt(a.mk_add(v, a.mk_int(1)), c), m);
+    expr_ref iff(m.mk_eq(bound, eq), m);
+    expr_ref limit(a.mk_le(v, a.mk_int(2)), m);
+    expr_ref fml(m.mk_and(iff, limit), m);
+
+    smt_params params;
+    params.m_model = true;
+    smt::context ctx(m, params);
+    ctx.assert_expr(fml);
+    ctx.assert_expr(eq);
+    ctx.assert_expr(m.mk_eq(c, a.mk_int(1)));
+    VERIFY(ctx.check() == l_true);
+    model_ref mdl;
+    ctx.get_model(mdl);
+
+    app_ref_vector vars(m);
+    vars.push_back(v);
+    expr_ref projected(fml, m);
+    spacer::qe_project(m, vars, projected, *mdl);
+    VERIFY(vars.empty());
+    VERIFY(mdl->is_true(projected));
+
+    smt::context check(m, params);
+    check.assert_expr(projected);
+    check.assert_expr(eq);
+    check.assert_expr(a.mk_gt(c, a.mk_int(2)));
+    VERIFY(check.check() == l_false);
+}
+
+static void test_boolean_equality_quantifiers() {
+    cmd_context commands;
+    std::ostringstream output;
+    commands.set_regular_stream(output);
+    commands.set_solver_factory(mk_smt_strategic_solver_factory());
+    std::istringstream script(R"(
+(assert (forall ((x Int) (c Int)) (exists ((s (Array Int Bool)) (v Int))
+  (and (= (store s 0 (= x 0)) (store s 0 (> v c))) (<= v 0)))))
+(check-sat-using qsat)
+(check-sat-using (then qe2 smt))
+)");
+    ENSURE(parse_smt2_commands(commands, script));
+    ENSURE(output.str() == "unsat\nunsat\n");
+}
+
+static void test_boolean_equality_spacer() {
+    cmd_context commands;
+    std::ostringstream output;
+    commands.set_regular_stream(output);
+    commands.set_solver_factory(mk_smt_strategic_solver_factory());
+    std::istringstream script(R"(
+(set-logic HORN)
+(declare-fun P (Int Int Int) Bool)
+(declare-fun N (Int Int Int) Bool)
+(assert (forall ((x Int) (c Int) (s (Array Int Bool)) (v Int))
+  (=> (and (= (store s 0 (= x 0)) (store s 0 (> v c))) (<= v 0)) (P x c 0))))
+(assert (forall ((x Int) (c Int) (n Int)) (=> (P x c n) (P x c (+ n 1)))))
+(assert (forall ((x Int) (c Int)) (=> (and (= x 0) (= c 0)) (N x c 0))))
+(assert (forall ((x Int) (c Int) (n Int)) (=> (N x c n) (N x c (+ n 1)))))
+(assert (forall ((x Int) (c Int) (n Int) (m Int)) (=> (and (P x c n) (N x c m) (>= n 1)) false)))
+(check-sat)
+)");
+    ENSURE(parse_smt2_commands(commands, script));
+    ENSURE(output.str() == "sat\n");
+}
+
 static void test_array_partial_equality() {
     ast_manager m;
     reg_decl_plugins(m);
@@ -536,6 +647,10 @@ static void test_user_function_named_partial_eq() {
 }
 
 void tst_mbp_qel() {
+    test_equality_class_literals();
+    test_boolean_equality_projection();
+    test_boolean_equality_quantifiers();
+    test_boolean_equality_spacer();
     test_qsat_set_maps();
     test_array_partial_equality();
     test_user_function_named_partial_eq();
