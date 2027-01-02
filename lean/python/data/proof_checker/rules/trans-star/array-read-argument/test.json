@@ -1,0 +1,5 @@
+{
+ "rule": "trans*",
+ "description": "Two reversed array equalities feed a select congruence rather than directly contradicting a disequality.",
+ "expect": {"scripts": {"equality over Array": "ACCEPT"}}
+}

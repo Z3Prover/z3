@@ -1,0 +1,5 @@
+{
+ "rule": "th-lemma array",
+ "description": "Distinct numeral indices make the off-index read-over-store axiom a unit.",
+ "expect": {}
+}

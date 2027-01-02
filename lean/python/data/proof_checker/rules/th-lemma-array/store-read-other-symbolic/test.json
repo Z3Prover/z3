@@ -1,0 +1,5 @@
+{
+ "rule": "th-lemma array",
+ "description": "A symbolic index disequality resolves the guard of a read-over-store clause.",
+ "expect": {}
+}

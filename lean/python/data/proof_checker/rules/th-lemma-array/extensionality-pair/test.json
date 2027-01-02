@@ -1,0 +1,5 @@
+{
+ "rule": "th-lemma array",
+ "description": "Two extensionality witness coordinates instantiate a universal pointwise equality.",
+ "expect": {}
+}

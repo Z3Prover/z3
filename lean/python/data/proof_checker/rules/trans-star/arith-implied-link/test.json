@@ -1,0 +1,5 @@
+{
+ "rule": "trans*",
+ "description": "An equality implied by opposite arithmetic bounds joins an asserted equality in the path.",
+ "expect": {"scripts": {"equality over Int": "ACCEPT"}}
+}

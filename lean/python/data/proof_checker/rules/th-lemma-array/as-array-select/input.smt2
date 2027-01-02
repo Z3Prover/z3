@@ -1,0 +1,6 @@
+(declare-const A (Array Int Int))
+(declare-const i Int)
+(declare-fun f (Int) Int)
+(assert (= A (_ as-array f)))
+(assert (distinct (select A i) (f i)))
+(check-sat)

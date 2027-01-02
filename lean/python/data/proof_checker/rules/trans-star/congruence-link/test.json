@@ -1,0 +1,5 @@
+{
+ "rule": "trans*",
+ "description": "A congruence-derived equality is a link of the chain, followed by an asserted equality.",
+ "expect": {"scripts": {"equality over uninterpreted": "ACCEPT"}}
+}

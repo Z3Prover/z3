@@ -1,0 +1,6 @@
+{
+ "rule": "th-lemma array",
+ "description": "An array equal to a lambda agrees with its body at every index.",
+ "expect": {},
+ "required_classes": ["Bool, binary"]
+}

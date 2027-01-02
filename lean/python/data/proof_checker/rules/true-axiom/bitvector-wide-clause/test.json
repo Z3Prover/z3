@@ -1,0 +1,5 @@
+{
+ "rule": "true-axiom",
+ "description": "The true unit discharges multiple false literals from a wide BitVec theory clause.",
+ "expect": {"scripts": {"all": "ACCEPT"}}
+}

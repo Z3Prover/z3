@@ -1,0 +1,8 @@
+(declare-const A (Array Int Int))
+(declare-const B (Array Int Int))
+(declare-const C (Array Int Int))
+(declare-const i Int)
+(declare-fun f (Int Int) Int)
+(assert (= C ((_ map f) A B)))
+(assert (distinct (select C i) (f (select A i) (select B i))))
+(check-sat)

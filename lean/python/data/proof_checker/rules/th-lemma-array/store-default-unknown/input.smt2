@@ -1,0 +1,8 @@
+(declare-sort U 0)
+(declare-const i U)
+(declare-const A (Array U Int))
+(declare-const B (Array U Int))
+(assert (= B (store A i 1)))
+(assert (forall ((j U)) (= (select B j) 1)))
+(assert (distinct (default B) 1))
+(check-sat)

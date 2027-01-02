@@ -1,0 +1,5 @@
+(declare-const A (Array Int Int))
+(declare-const y Int)
+(assert (= A (lambda ((x Int)) (+ x 1))))
+(assert (distinct (select A y) (+ y 1)))
+(check-sat)

@@ -1,0 +1,5 @@
+{
+ "rule": "true-axiom",
+ "description": "The true unit discharges a false literal in the IFF clause that produces a positive Boolean select.",
+ "expect": {"scripts": {"all": "ACCEPT"}}
+}

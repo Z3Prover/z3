@@ -1,0 +1,5 @@
+{
+ "rule": "trans*",
+ "description": "The two Boolean arguments are identified through their proofs of equality to true.",
+ "expect": {"scripts": {"equivalence": "ACCEPT"}}
+}

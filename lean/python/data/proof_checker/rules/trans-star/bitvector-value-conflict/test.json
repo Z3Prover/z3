@@ -1,0 +1,5 @@
+{
+ "rule": "trans*",
+ "description": "Incompatible bit-vector values are joined through two one-link root paths.",
+ "expect": {}
+}

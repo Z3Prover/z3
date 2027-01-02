@@ -1,0 +1,6 @@
+(declare-const A (Array Int Int))
+(declare-const B (Array Int Int))
+(declare-fun f (Int) Int)
+(assert (= B ((_ map f) A)))
+(assert (distinct (default B) (f (default A))))
+(check-sat)

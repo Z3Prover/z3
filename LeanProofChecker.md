@@ -130,7 +130,7 @@ parallel campaign, run by id it checks only that test's input.
 
 <!-- lean-rules:start -->
 
-Measured 2027-01-02 04:09 UTC on revision `61de1a590` with Z3 5.5.0 and Lean 4.34.0.
+Measured 2027-01-02 06:33 UTC on revision `a1be81125` with Z3 5.5.0 and Lean 4.34.0.
 
 [![Z3 proof rules checked in Lean](doc/lean-proof-checker/progress.svg)](https://z3prover.github.io/coz3/lean-proof-checker.html)
 
@@ -140,8 +140,8 @@ Each rule's unit tests are directories of their own, `lean/python/data/proof_che
 
 | Status | Scripts | Verified checker |
 |---|---:|---:|
-| ACCEPT | 24 | 19 |
-| PARTIAL | 15 | 3 |
+| ACCEPT | 23 | 19 |
+| PARTIAL | 16 | 3 |
 | FAIL | 2 | 0 |
 | UNSUPPORTED | 16 | 4 |
 | NO CASE | 21 | 10 |
@@ -150,7 +150,7 @@ Each rule's unit tests are directories of their own, `lean/python/data/proof_che
 
 Status: **ACCEPT**: every unit test of the rule checks and every mutant is rejected. **PARTIAL**: some unit tests check. **FAIL**: the route rejects them. **UNSUPPORTED**: the route does not handle the formulas or the rule yet (for example quantifiers, or bit-vectors and constant arrays in the verified checker). **NO CASE**: no test makes Z3 use the rule yet, a gap of the catalog. **UNSOUND**: a mutant was accepted. The verified checker reads clause logs and selected legacy proof steps. Verified statuses count only the instances sent to that route.
 
-Coverage of the catalog: 57 of 78 inference rules have a unit test (488 tests: 452 aimed at their rule, 36 with an input shared by several rules); the scripts accept 24 of the rules, the verified checker 19 of the 36 applicable rules.
+Coverage of the catalog: 57 of 78 inference rules have a unit test (519 tests: 483 aimed at their rule, 36 with an input shared by several rules); the scripts accept 23 of the rules, the verified checker 19 of the 36 applicable rules.
 
 Rules without a unit test (add one to `lean/python/data/proof_checker/rules/SLUG/TEST/`): `goal` (`goal`), `iff-true` (`iff-true`), `iff-false` (`iff-false`), `distributivity` (`distributivity`), `intro-def` (`intro-def`), `apply-def` (`apply-def`), `hyper-res` (`hyper-res`), `rewrite*` (`rewrite-star`), `iff~` (`iff-oeq`), `pull-quant` (`pull-quant`), `push-quant` (`push-quant`), `log tseitin =>` (`log-tseitin-implies`), `log tseitin xor` (`log-tseitin-xor`), `log alldiff` (`log-alldiff`), `log bit2ne` (`log-bit2ne`), `log ne2bit` (`log-ne2bit`), `log bv2int` (`log-bv2int`), `log ff-pac` (`log-ff-pac`), `log smt` (`log-smt`), `log res` (`log-res`), `log cnf` (`log-cnf`).
 
@@ -163,7 +163,7 @@ Unit tests that do not meet their `test.json`: none.
 | `asserted` | an assertion of the input | 10/12 | PARTIAL | ACCEPT | 40/42 (mutants rejected 40/40) | 40/40 (mutants rejected 40/40) | bool-iff, bool-ite, bool-or, bool-xor, distinct-pair, exists-forall, implication, int-equality, negated-and, negated-iff, negated-implication, negated-ite, negated-xor, or-against-negated-prefix, positive-and, real-equality |
 | `hypothesis` | a local hypothesis; checked inside the subproofs of the lemma row | 0/3 | PARTIAL | N/A | 10/24 (mutants rejected 11/11) | - | binary-clauses, bit-vector-comparator-gates, bit-vector-integer-conversion, congruence-equality-and-disequality, datatype-negative-testers, integer-parity-assumptions, negated-integer-bound, predicate-truth-under-equality, quantifier-and-negated-instance, read-at-equal-index, ternary-clauses, transitive-equality-decision |
 | `lemma` | discharges the hypotheses of a refutation; the unit test keeps its subproof | 2/3 | PARTIAL | N/A | 8/15 (mutants rejected 9/9) | - | array-extensionality-finite-index, array-read-at-other-index, binary-clauses, datatype-disjoint-constructors, datatype-injective-constructor, datatype-recursive-cycle, integer-tightening-discharge, negated-existential-guard, nonlinear-product-discharge, positive-transitive-equality, real-bounds-force-equality, ternary-clauses |
-| `true-axiom` | proves true | 1/1 | ACCEPT | N/A | 1/1 (mutants rejected 1/1) | - | div-pinned |
+| `true-axiom` | proves true | 1/1 | ACCEPT | N/A | 5/5 (mutants rejected 5/5) | - | bitvector-wide-clause, boolean-array-read, boolean-array-read-negative, div-pinned, real-floor-upper |
 | `goal` | a goal of a tactic | - | NO CASE | N/A | - | - | - |
 
 <details>
@@ -189,7 +189,7 @@ Unit tests that do not meet their `test.json`: none.
 | `lemma` | 1 hypothesis | PARTIAL | N/A | 11 | array-extensionality-finite-index, array-read-at-other-index, binary-clauses, datatype-disjoint-constructors, datatype-injective-constructor, datatype-recursive-cycle, integer-tightening-discharge, negated-existential-guard, nonlinear-product-discharge, positive-transitive-equality, real-bounds-force-equality |
 | `lemma` | 2 hypotheses | ACCEPT | N/A | 3 | integer-tightening-discharge, ternary-clauses |
 | `lemma` | 3+ hypotheses | ACCEPT | N/A | 1 | ternary-clauses |
-| `true-axiom` | all | ACCEPT | N/A | 1 | div-pinned |
+| `true-axiom` | all | ACCEPT | N/A | 5 | bitvector-wide-clause, boolean-array-read, boolean-array-read-negative, div-pinned, real-floor-upper |
 
 </details>
 
@@ -255,11 +255,11 @@ Unit tests that do not meet their `test.json`: none.
 | `refl` | t = t | 0/1 | UNSUPPORTED | N/A | 0/19 (mutants rejected 0/0) | - | negative-and, negative-ite-branches, negative-nested-or, or-exists, or-with-term-ite-equality, positive-bool-equality, positive-ite-ground-guard, positive-ite-quantified-guard, positive-nested-and, ternary-or, xor-via-negative-equality |
 | `symm` | from s = t, t = s | 2/2 | ACCEPT | N/A | 2/2 (mutants rejected 2/2) | - | int-function-congruence, predicate-congruence |
 | `trans` | from s = t and t = u, s = u | 1/2 | PARTIAL | N/A | 3/4 (mutants rejected 4/4) | - | iff-double-negation, nested-plus-zero, unit-times-sum |
-| `trans*` | transitivity along a chain of equalities | 1/1 | ACCEPT | N/A | 1/1 (mutants rejected 1/1) | - | int-chain |
+| `trans*` | transitivity along a chain of equalities | 3/5 | PARTIAL | N/A | 11/14 (mutants rejected 10/10) | - | arith-implied-link, array-read-argument, asserted-clause-link, bitvector-value-conflict, bool-argument, congruence-link, datatype-link, int-chain, ite-link, nested-value-conflict, real-three-links, uf-fork |
 | `monotonicity` | congruence: equal arguments give equal applications | 10/14 | PARTIAL | N/A | 26/33 (mutants rejected 30/30) | - | eq-plus-zero, ge-plus-zero, iff-double-negation, implies-double-negation, int-function-congruence, ite-branch, le-plus-one, nested-plus-zero, nested-quantifiers, or-double-negation, predicate-and, quantified-disjunct, real-function-congruence, select-congruence, sum-unit-product |
 
 <details>
-<summary>20 classes of steps in Equality</summary>
+<summary>24 classes of steps in Equality</summary>
 
 | Rule | Class | Scripts | Verified checker | Steps | Tests |
 |---|---|---|---|---:|---|
@@ -268,7 +268,11 @@ Unit tests that do not meet their `test.json`: none.
 | `symm` | equivalence | ACCEPT | N/A | 1 | predicate-congruence |
 | `trans` | equality over Int | PARTIAL | N/A | 2 | nested-plus-zero, unit-times-sum |
 | `trans` | equivalence | ACCEPT | N/A | 2 | iff-double-negation |
-| `trans*` | equality over Int | ACCEPT | N/A | 1 | int-chain |
+| `trans*` | equality over Array | ACCEPT | N/A | 1 | array-read-argument |
+| `trans*` | equality over Int | PARTIAL | N/A | 5 | arith-implied-link, datatype-link, int-chain, nested-value-conflict |
+| `trans*` | equality over Real | ACCEPT | N/A | 1 | real-three-links |
+| `trans*` | equality over uninterpreted | PARTIAL | N/A | 6 | asserted-clause-link, bitvector-value-conflict, congruence-link, datatype-link, ite-link, uf-fork |
+| `trans*` | equivalence | ACCEPT | N/A | 1 | bool-argument |
 | `monotonicity` | + over Int | PARTIAL | N/A | 4 | nested-plus-zero, nested-quantifiers, sum-unit-product |
 | `monotonicity` | <= over Int | ACCEPT | N/A | 2 | le-plus-one, nested-quantifiers |
 | `monotonicity` | = over Int | ACCEPT | N/A | 1 | eq-plus-zero |
@@ -331,10 +335,10 @@ Unit tests that do not meet their `test.json`: none.
 | `th-lemma arith` | an arithmetic lemma without a hint | 0/2 | PARTIAL | N/A | 4/11 (mutants rejected 4/4) | - | floor-lower, floor-upper, int-div-bound, real-div-nonzero, rem-negative-divisor, rem-nonnegative-divisor, symbolic-div-product-bound, symbolic-mod-lower, symbolic-mod-negative-upper, symbolic-mod-positive-upper |
 | `th-lemma arith lp-input` | an input bound of the LP solver's explanation | 2/2 | ACCEPT | N/A | 32/32 (mutants rejected 32/32) | - | division-axiom-inputs, int-resolved-bound-bridge, int-split-inputs, int-sum-bounds, int-tightening-inputs, mixed-coercion, monomial-interval-inputs, monomial-substitute-inputs, real-equality-side, real-propagated-disjunct, real-sum-bounds, term-ite-hypothesis |
 | `th-lemma arith lp-linear` | a linear combination of the LP solver's explanation | 2/3 | PARTIAL | N/A | 14/16 (mutants rejected 14/14) | - | affine-monomial-bound, euf-equality-in-row, four-bound-row, fractional-row-weight, int-sum-bounds, integer-row-parity, mixed-int-real-row, monomial-interval-premise, opposite-row-coefficients, proportional-row-bounds, row-with-integer-tightening, row-with-monomial-upper-bound, strict-weighted-real |
-| `th-lemma array` | an array axiom: read over write, extensionality | 0/1 | UNSUPPORTED | N/A | 0/1 (mutants rejected 1/1) | - | store-read |
+| `th-lemma array` | an array axiom: read over write, extensionality | 0/3 | UNSUPPORTED | N/A | 0/17 (mutants rejected 9/9) | - | as-array-select, const-default, const-select, extensionality-pair, extensionality-witness, lambda-congruence, map-default, map-select-binary, store-default-infinite, store-default-singleton, store-default-small, store-default-unknown, store-read, store-read-other-coordinate, store-read-other-numeral, store-read-other-symbolic, store-read-pair |
 
 <details>
-<summary>19 classes of steps in Theory lemmas</summary>
+<summary>21 classes of steps in Theory lemmas</summary>
 
 | Rule | Class | Scripts | Verified checker | Steps | Tests |
 |---|---|---|---|---:|---|
@@ -356,7 +360,9 @@ Unit tests that do not meet their `test.json`: none.
 | `th-lemma arith lp-linear` | Bool, empty | PARTIAL | N/A | 13 | affine-monomial-bound, euf-equality-in-row, four-bound-row, fractional-row-weight, int-sum-bounds, integer-row-parity, mixed-int-real-row, monomial-interval-premise, opposite-row-coefficients, proportional-row-bounds, row-with-integer-tightening, row-with-monomial-upper-bound, strict-weighted-real |
 | `th-lemma arith lp-linear` | Int, unit | ACCEPT | N/A | 2 | integer-row-parity |
 | `th-lemma arith lp-linear` | Real, unit | ACCEPT | N/A | 1 | affine-monomial-bound |
-| `th-lemma array` | Int, unit | UNSUPPORTED | N/A | 1 | store-read |
+| `th-lemma array` | Bool, binary | UNSUPPORTED | N/A | 1 | lambda-congruence |
+| `th-lemma array` | Int, binary | UNSUPPORTED | N/A | 4 | extensionality-pair, extensionality-witness, store-read-other-coordinate, store-read-other-symbolic |
+| `th-lemma array` | Int, unit | UNSUPPORTED | N/A | 12 | as-array-select, const-default, const-select, map-default, map-select-binary, store-default-infinite, store-default-singleton, store-default-small, store-default-unknown, store-read, store-read-other-numeral, store-read-pair |
 
 </details>
 
@@ -546,7 +552,7 @@ Unit tests that do not meet their `test.json`: none.
 </details>
 
 <details>
-<summary>488 unit tests</summary>
+<summary>519 unit tests</summary>
 
 One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of the rule's steps in the test's input that reach ACCEPT, of those observed. `test.json`: the classes it expects, and whether the test meets them.
 
@@ -592,7 +598,11 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 | `lemma/positive-transitive-equality` | `lemma` | Discharge a disequality hypothesis to conclude a positive equality after a transitivity conflict. | aimed | 1/1 | - | 1 classes, meets |
 | `lemma/real-bounds-force-equality` | `lemma` | Discharge a guard after two opposing real bounds propagate the equality denied by that branch. | aimed | 1/1 | - | 1 classes, meets |
 | `lemma/ternary-clauses` | `lemma` | all eight ternary clauses over three atoms | shared with 1 | 2/2 | - | 2 classes, meets |
+| `true-axiom/bitvector-wide-clause` | `true-axiom` | The true unit discharges multiple false literals from a wide BitVec theory clause. | aimed | 1/1 | - | 1 classes, meets |
+| `true-axiom/boolean-array-read` | `true-axiom` | The true unit discharges a false literal in the IFF clause that produces a positive Boolean select. | aimed | 1/1 | - | 1 classes, meets |
+| `true-axiom/boolean-array-read-negative` | `true-axiom` | The true unit discharges a false literal in the other IFF clause to produce a negated Boolean select. | aimed | 1/1 | - | 1 classes, meets |
 | `true-axiom/div-pinned` | `true-axiom` | an integer division pinned to 1 with a zero dividend | aimed | 1/1 | - | 1 classes, meets |
+| `true-axiom/real-floor-upper` | `true-axiom` | The true unit removes the false literal from the floor bound yielding a negated Real inequality. | aimed | 1/1 | - | 1 classes, meets |
 | `mp/bool-implication` | `mp` | an asserted implication is rewritten to a disjunction | shared with 2 | 1/1 | - | 1 classes, meets |
 | `mp/elim-unused-forall` | `mp` | a universal whose bound variable is unused is replaced by its body | shared with 1 | 0/1 | - | meets |
 | `mp/predicate-product` | `mp` | a predicate argument (* 2 3 x) is simplified by congruence | shared with 1 | 1/1 | - | 1 classes, meets |
@@ -652,7 +662,18 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 | `trans/iff-double-negation` | `trans` | Simplification of a negated equivalence with a double negation, chaining rewrites. | shared with 1 | 1/1 | - | 1 classes, meets |
 | `trans/nested-plus-zero` | `trans` | Two rewrite steps of a nested Int sum chained under a predicate. | aimed | 0/1 | - | meets |
 | `trans/unit-times-sum` | `trans` | Rewriting a product of one and a sum under a predicate in two chained steps. | aimed | 1/1 | - | 1 classes, meets |
+| `trans-star/arith-implied-link` | `trans*` | An equality implied by opposite arithmetic bounds joins an asserted equality in the path. | aimed | 1/1 | - | 1 classes, meets |
+| `trans-star/array-read-argument` | `trans*` | Two reversed array equalities feed a select congruence rather than directly contradicting a disequality. | aimed | 1/1 | - | 1 classes, meets |
+| `trans-star/asserted-clause-link` | `trans*` | An asserted disjunction resolved against a negative guard supplies an equality link. | aimed | 1/1 | - | 1 classes, meets |
+| `trans-star/bitvector-value-conflict` | `trans*` | Incompatible bit-vector values are joined through two one-link root paths. | aimed | 0/1 | - | meets |
+| `trans-star/bool-argument` | `trans*` | The two Boolean arguments are identified through their proofs of equality to true. | aimed | 1/1 | - | 1 classes, meets |
+| `trans-star/congruence-link` | `trans*` | A congruence-derived equality is a link of the chain, followed by an asserted equality. | aimed | 1/1 | - | 1 classes, meets |
+| `trans-star/datatype-link` | `trans*` | Datatype accessor propagation supplies a theory-lemma link in the chain equating the payloads. | aimed | 0/2 | - | meets |
 | `trans-star/int-chain` | `trans*` | A chain of two Int equalities contradicting a disequality. | aimed | 1/1 | - | 1 classes, meets |
+| `trans-star/ite-link` | `trans*` | An ITE definitional axiom resolved against the positive guard supplies the first equality link. | aimed | 1/1 | - | 1 classes, meets |
+| `trans-star/nested-value-conflict` | `trans*` | An incompatible-value conflict joins two nontrivial paths whose equalities themselves use condensed transitivity. | aimed | 1/1 | - | 1 classes, meets |
+| `trans-star/real-three-links` | `trans*` | Three asserted Real equalities form a forward chain. | aimed | 1/1 | - | 1 classes, meets |
+| `trans-star/uf-fork` | `trans*` | Two uninterpreted constants point to a common term, so one equality premise is reversed. | aimed | 1/1 | - | 1 classes, meets |
 | `monotonicity/eq-plus-zero` | `monotonicity` | Rewriting the left side of an Int equality. | aimed | 1/1 | - | 1 classes, meets |
 | `monotonicity/ge-plus-zero` | `monotonicity` | Rewriting the left side of an Int >=. | aimed | 2/2 | - | 2 classes, meets |
 | `monotonicity/iff-double-negation` | `monotonicity` | Rewriting a double negation inside a negated equivalence. | shared with 1 | 2/2 | - | 2 classes, meets |
@@ -749,7 +770,23 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 | `th-lemma-arith-lp-linear/row-with-integer-tightening` | `th-lemma arith lp-linear` | A three-premise Int row conflict combines input bounds with an integer tightening. | aimed | 1/1 | - | 1 classes, meets |
 | `th-lemma-arith-lp-linear/row-with-monomial-upper-bound` | `th-lemma arith lp-linear` | A three-premise Real tableau row combines a derived monomial interval with two input bounds. | aimed | 0/1 | - | meets |
 | `th-lemma-arith-lp-linear/strict-weighted-real` | `th-lemma arith lp-linear` | A strict Real lower bound supplies the infinitesimal in a weighted row conflict at equality. | aimed | 1/1 | - | 1 classes, meets |
+| `th-lemma-array/as-array-select` | `th-lemma array` | Reading an alias of as-array yields the function application at that index. | aimed | 0/1 | - | meets |
+| `th-lemma-array/const-default` | `th-lemma array` | The default of a constant array equals its value without a read index. | aimed | 0/1 | - | meets |
+| `th-lemma-array/const-select` | `th-lemma array` | A read from an alias of a constant array must equal its value. | aimed | 0/1 | - | meets |
+| `th-lemma-array/extensionality-pair` | `th-lemma array` | Two extensionality witness coordinates instantiate a universal pointwise equality. | aimed | 0/1 | - | meets |
+| `th-lemma-array/extensionality-witness` | `th-lemma array` | Explicit agreement at the extensionality witness contradicts array disequality. | aimed | 0/1 | - | meets |
+| `th-lemma-array/lambda-congruence` | `th-lemma array` | An array equal to a lambda agrees with its body at every index. | aimed | 0/1 | - | meets |
+| `th-lemma-array/map-default` | `th-lemma array` | The map default axiom uses the source default instead of a select. | aimed | 0/1 | - | meets |
+| `th-lemma-array/map-select-binary` | `th-lemma array` | A binary map read applies its function to the two source reads. | aimed | 0/1 | - | meets |
+| `th-lemma-array/store-default-infinite` | `th-lemma array` | A store over an infinite Int index preserves the original default. | aimed | 0/1 | - | meets |
+| `th-lemma-array/store-default-singleton` | `th-lemma array` | For a singleton index domain the store replaces the default with the stored value. | aimed | 0/1 | - | meets |
+| `th-lemma-array/store-default-small` | `th-lemma array` | For a two-element domain the store preserves the read at the diagonal index. | aimed | 0/1 | - | meets |
+| `th-lemma-array/store-default-unknown` | `th-lemma array` | With unknown index cardinality the generated default read is available without assuming an off-store index. | aimed | 0/1 | - | meets |
 | `th-lemma-array/store-read` | `th-lemma array` | Reading a stored index of an array equal to the store gives another value. | aimed | 0/1 | - | meets |
+| `th-lemma-array/store-read-other-coordinate` | `th-lemma array` | Read-over-store skips the equal first coordinate and uses the disequal Boolean coordinate. | aimed | 0/1 | - | meets |
+| `th-lemma-array/store-read-other-numeral` | `th-lemma array` | Distinct numeral indices make the off-index read-over-store axiom a unit. | aimed | 0/1 | - | meets |
+| `th-lemma-array/store-read-other-symbolic` | `th-lemma array` | A symbolic index disequality resolves the guard of a read-over-store clause. | aimed | 0/1 | - | meets |
+| `th-lemma-array/store-read-pair` | `th-lemma array` | The same-index unit includes both coordinates of an Int/Bool index. | aimed | 0/1 | - | meets |
 | `nnf-pos/drop-negative-label` | `nnf-pos` | Positive traversal drops a negative label from a ground disjunction using one premise. | aimed | 0/1 | - | meets |
 | `nnf-pos/forall-after-outer-witness` | `nnf-pos` | The inner universal is normalized after its outer existential variable becomes a fresh constant. | aimed | 0/1 | - | meets |
 | `nnf-pos/forall-binds-dependent-witness` | `nnf-pos` | The universal's proof-bind premise rewrites its existential body to a witness function of the retained variable. | aimed | 0/1 | - | meets |
@@ -1058,11 +1095,12 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 | `commutativity` | scripts | unsupported (swapped-array-extensionality-index): unsupported arithmetic operator: array-ext |
 | `refl` | scripts | unsupported (negative-and): equisatisfiability (~): the Lean checker states equivalences only |
 | `trans` | scripts | rejected (nested-plus-zero): incorrect trans premises or conclusion at node 11 |
+| `trans*` | scripts | unsupported (bitvector-value-conflict): unsupported sort: BitVec(4) |
 | `monotonicity` | scripts | rejected (nested-plus-zero): monotonicity requires matching heads and arities at node 10 |
 | `rewrite` | scripts | unsupported (quantified-or): quantified formulas: the Lean checker states quantifier-free formulas only |
 | `th-lemma arith` | scripts | unsupported (real-div-nonzero): nonlinear multiplication is supported over Int only: a product of Real terms is not certified |
 | `th-lemma arith lp-linear` | scripts | unsupported (monomial-interval-premise): nonlinear multiplication is supported over Int only: a product of Real terms is not certified |
-| `th-lemma array` | scripts | unsupported (store-read): th-lemma without a replayable theory hint: array |
+| `th-lemma array` | scripts | unsupported (as-array-select): unsupported array operator: as-array |
 | `nnf-pos` | scripts | unsupported (drop-negative-label): equisatisfiability (~): the Lean checker states equivalences only |
 | `nnf-neg` | scripts | unsupported (binary-and): equisatisfiability (~): the Lean checker states equivalences only |
 | `sk` | scripts | unsupported (exists-bool-witness): equisatisfiability (~): the Lean checker states equivalences only |
@@ -1091,7 +1129,7 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 
 </details>
 
-Rules Z3 used that no row lists: `th-lemma arith lp-integer-lattice` (2), `th-lemma arith lp-integer-tighten` (9), `th-lemma arith lp-monomial-interval` (7), `th-lemma arith lp-monomial-substitute` (1), `th-lemma arith nla` (1), `th-lemma arith unsupported` (2), `th-lemma bv` (3), `th-lemma datatype` (14), `th-lemma fpa` (2).
+Rules Z3 used that no row lists: `th-lemma arith lp-integer-lattice` (2), `th-lemma arith lp-integer-tighten` (9), `th-lemma arith lp-monomial-interval` (7), `th-lemma arith lp-monomial-substitute` (1), `th-lemma arith nla` (1), `th-lemma arith unsupported` (2), `th-lemma bv` (8), `th-lemma datatype` (16), `th-lemma fpa` (2).
 
 ### Rounds
 
@@ -1150,5 +1188,6 @@ Rules Z3 used that no row lists: `th-lemma arith lp-integer-lattice` (2), `th-le
 | 225 | 2027-01-02 | `e485e38cc` | 24 | 15 | 2 | 16 | 21 | 19 | 0 | Expand and check distinct legacy arithmetic proof paths |
 | 226 | 2027-01-02 | `de0a445e1` | 24 | 15 | 2 | 16 | 21 | 19 | 0 | Partition CDCL arithmetic conflicts by shared linear variables; try small components first |
 | 227 | 2027-01-02 | `61de1a590` | 24 | 15 | 2 | 16 | 21 | 19 | 0 | Verify native binary Int distinct assertions using checked assumptions and RUP |
+| 228 | 2027-01-02 | `a1be81125` | 23 | 16 | 2 | 16 | 21 | 19 | 0 | Expand legacy array, transitivity, and true-axiom emitter suites; no checker changes |
 
 <!-- lean-rules:end -->

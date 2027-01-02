@@ -1,0 +1,5 @@
+{
+ "rule": "th-lemma array",
+ "description": "For a singleton index domain the store replaces the default with the stored value.",
+ "expect": {}
+}

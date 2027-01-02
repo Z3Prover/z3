@@ -1,0 +1,5 @@
+{
+ "rule": "th-lemma array",
+ "description": "Reading an alias of as-array yields the function application at that index.",
+ "expect": {}
+}

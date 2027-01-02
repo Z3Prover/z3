@@ -189,6 +189,45 @@ def _nonconstant_product_equality(steps):
                and len(lean_proof_checker._premises(step)) == 3)
 
 
+def _trans_star_evidence(steps, first, unit_source=None):
+    for step in steps.get("trans*", ()):
+        premises = lean_proof_checker._premises(step)
+        if [lean_proof_checker.row_of(p) for p in premises] == [first, "asserted"]:
+            yield (unit_source is None or
+                   [lean_proof_checker.row_of(p) for p in lean_proof_checker._premises(premises[0])]
+                   == [unit_source, "asserted"])
+
+
+def _finite_store_diagonal(steps):
+    for step in steps.get("th-lemma array", ()):
+        conclusion = lean_proof_checker._conclusion(step)
+        if not z3.is_eq(conclusion):
+            continue
+        left, right = conclusion.children()
+        if not (z3.is_select(left) and z3.is_select(right) and z3.is_store(left.arg(0))):
+            continue
+        store, index = left.children()
+        yield (store.arg(0).eq(right.arg(0)) and index.eq(right.arg(1))
+               and z3.is_app_of(index, z3.Z3_OP_UNINTERPRETED) and index.num_args() == 1
+               and index.arg(0).eq(store.arg(1)) and z3.is_bool(index))
+
+
+def _true_theory_resolution(steps, theory, false_literals):
+    for step in steps.get("unit-resolution", ()):
+        clause, *units = lean_proof_checker._premises(step)
+        if (lean_proof_checker.row_of(clause) != theory
+                or not any(lean_proof_checker.row_of(p) == "true-axiom" for p in units)):
+            continue
+        body = lean_proof_checker._conclusion(clause)
+        if not z3.is_or(body) or sum(z3.is_false(term) for term in body.children()) != false_literals:
+            continue
+        if theory == "th-lemma arith":
+            result = lean_proof_checker._conclusion(step)
+            yield z3.is_not(result) and z3.is_ge(result.arg(0)) and z3.is_real(result.arg(0).arg(0))
+        else:
+            yield len(units) > 1
+
+
 # These branches share Lean Proof Checker classes with other steps, or are nested below proof-bind and
 # not routed to either checker. Check their native shape without using printed witness names.
 _BRANCH_CHECKS = {
@@ -217,6 +256,12 @@ _BRANCH_CHECKS = {
     "th-lemma-arith-lp-input/real-propagated-disjunct":
         lambda steps: _lp_inputs_from(steps, "unit-resolution", "th-lemma arith bound"),
     "th-lemma-arith-lp-input/term-ite-hypothesis": _term_ite_inputs,
+    "th-lemma-array/store-default-small": _finite_store_diagonal,
+    "trans-star/arith-implied-link": lambda steps: _trans_star_evidence(steps, "th-lemma arith implied-eq"),
+    "trans-star/asserted-clause-link": lambda steps: _trans_star_evidence(steps, "unit-resolution", "asserted"),
+    "trans-star/ite-link": lambda steps: _trans_star_evidence(steps, "unit-resolution", "def-axiom"),
+    "true-axiom/bitvector-wide-clause": lambda steps: _true_theory_resolution(steps, "th-lemma bv", 2),
+    "true-axiom/real-floor-upper": lambda steps: _true_theory_resolution(steps, "th-lemma arith", 1),
 }
 
 

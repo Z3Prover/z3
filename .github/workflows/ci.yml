@@ -398,7 +398,7 @@ jobs:
             test_proof_to_lean_checker_unit_tseitin.UnitTseitinTests.test_ite_unit_requires_the_logged_guard \
             test_proof_to_lean_proof_checker.TseitinCutOutTests
 
-      - name: Run the legacy arithmetic proof rule suites
+      - name: Run the legacy proof rule suites
         if: matrix.name == 'releaseClang'
         working-directory: lean/python
         env:
@@ -411,7 +411,9 @@ jobs:
           import unittest
           from test_proof_to_lean_proof_checker import TestLeanProofChecker
 
-          prefixes = tuple(f"test_th_lemma_arith_{rule}__" for rule in ("bound", "implied_eq", "lp_input"))
+          rules = ("th_lemma_arith_bound", "th_lemma_arith_implied_eq", "th_lemma_arith_lp_input",
+                   "th_lemma_array", "trans_star", "true_axiom")
+          prefixes = tuple(f"test_{rule}__" for rule in rules)
           loader = unittest.defaultTestLoader
           suite = unittest.TestSuite(TestLeanProofChecker(name) for name in loader.getTestCaseNames(TestLeanProofChecker)
                                      if name.startswith(prefixes))

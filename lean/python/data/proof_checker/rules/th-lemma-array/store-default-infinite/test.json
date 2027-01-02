@@ -1,0 +1,5 @@
+{
+ "rule": "th-lemma array",
+ "description": "A store over an infinite Int index preserves the original default.",
+ "expect": {}
+}

@@ -1,0 +1,5 @@
+{
+ "rule": "trans*",
+ "description": "An incompatible-value conflict joins two nontrivial paths whose equalities themselves use condensed transitivity.",
+ "expect": {"scripts": {"equality over Int": "ACCEPT"}}
+}

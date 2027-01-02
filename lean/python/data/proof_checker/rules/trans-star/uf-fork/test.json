@@ -1,0 +1,5 @@
+{
+ "rule": "trans*",
+ "description": "Two uninterpreted constants point to a common term, so one equality premise is reversed.",
+ "expect": {"scripts": {"equality over uninterpreted": "ACCEPT"}}
+}
