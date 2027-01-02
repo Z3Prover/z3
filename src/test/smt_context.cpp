@@ -4359,6 +4359,30 @@ static void check_pb_resolve_rounding() {
         "(check-sat-using sat)\n") == "sat\n");
 }
 
+static void check_pb_rounding_theory_explanations() {
+    ENSURE(run_pb2bv_commands(
+        "(set-option :tactic.default_tactic smt)\n"
+        "(set-option :sat.euf true)\n"
+        "(set-option :sat.pb.resolve rounding)\n"
+        "(declare-const b0 Bool)\n"
+        "(declare-const x0 Int)\n"
+        "(declare-const x1 Int)\n"
+        "(assert (<= x1 3))\n"
+        "(assert ((_ pbge 2 2) b0))\n"
+        "(assert (or (not (>= x0 2)) (not (= x1 3))))\n"
+        "(assert (= (+ x0 1) x1))\n"
+        "(assert (<= x0 3))\n"
+        "(check-sat)\n") == "sat\n");
+    ENSURE(run_pb2bv_commands(
+        "(set-option :tactic.default_tactic smt)\n"
+        "(set-option :sat.euf true)\n"
+        "(set-option :sat.pb.resolve rounding)\n"
+        "(declare-const x0 Int)\n"
+        "(declare-const x1 Int)\n"
+        "(assert ((_ pbeq 2 1 1 1) (= x0 x1) (>= x0 2) (= (+ x0 1) x1)))\n"
+        "(check-sat)\n") == "sat\n");
+}
+
 static void check_bv1_blast_scopes() {
     // The bits of x blasted inside a scope must not be reused after pop,
     // where x is no longer defined by them.
@@ -4676,6 +4700,7 @@ void tst_smt_context()
     check_pb_euf_pure_literal();
     check_pb2bv_regressions();
     check_pb_resolve_rounding();
+    check_pb_rounding_theory_explanations();
     check_bv_roundtrip_propagation();
     check_regex_precheck_with_word_constraints();
     check_bounded_string_preprocessing();
