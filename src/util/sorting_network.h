@@ -315,7 +315,10 @@ Notes:
             if (k > n) {
                 return ctx.mk_false();
             }
-            SASSERT(k <= n);
+            if (k == 0) {
+                return mk_not(mk_or(n, xs));
+            }
+            SASSERT(0 < k && k <= n);
             literal_vector in, out;
             if (dualize(k, n, xs, in)) {
                 return eq(full, k, n, in.data());
@@ -335,12 +338,7 @@ Notes:
                     m_t = EQ;
                     card(k+1, n, xs, out);
                     SASSERT(out.size() >= k+1);
-                    if (k == 0) {
-                        return mk_not(out[k]);
-                    }
-                    else {
-                        return mk_min(out[k-1], mk_not(out[k]));
-                    }
+                    return mk_min(out[k-1], mk_not(out[k]));
                 case sorting_network_encoding::unate_at_most:
                     return unate_eq(k, n, xs);              
                 case sorting_network_encoding::circuit_at_most:

@@ -500,6 +500,72 @@ static void test_at_most1(sorting_network_encoding enc) {
     //std::cout << ext.m_clauses << "\n";
 }
 
+static void test_eq_boundaries(sorting_network_encoding enc) {
+    ast_manager m;
+    reg_decl_plugins(m);
+    for (unsigned n = 0; n <= 4; ++n) {
+        expr_ref_vector in(m), nxs(m);
+        for (unsigned i = 0; i < n; ++i) {
+            expr_ref a(m.mk_fresh_const("a", m.mk_bool_sort()), m);
+            expr_ref na(m.mk_not(a), m);
+            in.push_back(a);
+            nxs.push_back(na);
+        }
+        for (unsigned k = 0; k <= n + 1; ++k) {
+            for (bool full : {false, true}) {
+                ast_ext2 ext(m);
+                psort_nw<ast_ext2> sn(ext);
+                sn.cfg().m_encoding = enc;
+                expr_ref eq(sn.eq(full, k, in.size(), in.data()), m);
+
+                smt_params fp;
+                smt::kernel solver(m, fp);
+                for (expr* cls : ext.m_clauses) {
+                    solver.assert_expr(cls);
+                }
+
+                unsigned const num_masks = 1u << n;
+                for (unsigned mask = 0; mask < num_masks; ++mask) {
+                    solver.push();
+                    unsigned count = 0;
+                    for (unsigned j = 0; j < n; ++j) {
+                        if (0 != (mask & (1u << j))) {
+                            solver.assert_expr(in.get(j));
+                            ++count;
+                        }
+                        else {
+                            solver.assert_expr(nxs.get(j));
+                        }
+                    }
+                    expr_ref expected(m);
+                    expr_ref unexpected(m);
+                    if (count == k) {
+                        expected = eq;
+                        unexpected = m.mk_not(eq);
+                    }
+                    else {
+                        expected = m.mk_not(eq);
+                        unexpected = eq;
+                    }
+                    solver.push();
+                    solver.assert_expr(expected);
+                    ENSURE(solver.check() == l_true);
+                    solver.pop(1);
+
+                    if (full) {
+                        solver.push();
+                        solver.assert_expr(unexpected);
+                        ENSURE(solver.check() == l_false);
+                        solver.pop(1);
+                    }
+
+                    solver.pop(1);
+                }
+            }
+        }
+    }
+}
+
 static void test_sorting5(sorting_network_encoding enc) {
     test_sorting_eq(11,7, enc);
     for (unsigned n = 3; n < 20; n += 2) {
@@ -521,6 +587,7 @@ static void tst_sorting_network(sorting_network_encoding enc) {
     }
     test_at_most1(enc);
     test_sorting5(enc);
+    test_eq_boundaries(enc);
 }
 
 static void test_pb(unsigned max_w, unsigned sz, unsigned_vector& ws) {
@@ -661,6 +728,7 @@ static void tst_pb() {
 
 void tst_sorting_network() {
     tst_pb();
+    tst_sorting_network(sorting_network_encoding::sorted_at_most);
     tst_sorting_network(sorting_network_encoding::unate_at_most);
     tst_sorting_network(sorting_network_encoding::circuit_at_most);
     tst_sorting_network(sorting_network_encoding::ordered_at_most);
