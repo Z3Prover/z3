@@ -39,6 +39,9 @@ namespace euf {
             unsigned num = is_app(e) ? to_app(e)->get_num_args() : 0;
 
             while (m_stack[fsz - 1].m_idx < num) {
+                // visit attaches an argument without arguments of its own right away.
+                if (m.limit().is_canceled())
+                    throw tactic_exception(m.limit().get_cancel_msg());
                 expr* arg = to_app(e)->get_arg(m_stack[fsz - 1].m_idx);
                 m_stack[fsz - 1].m_idx++;
                 if (!visit(arg))
