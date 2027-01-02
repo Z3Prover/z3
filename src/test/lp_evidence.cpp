@@ -6,6 +6,7 @@ Copyright (c) 2026 Microsoft Corporation
 #include "math/lp/int_solver.h"
 #include "math/lp/gomory.h"
 #include "math/lp/dioph_eq.h"
+#include "math/lp/var_register.h"
 #include "math/lp/nla_core.h"
 #include "math/lp/monomial_bounds.h"
 #include "ast/reg_decl_plugins.h"
@@ -25,6 +26,34 @@ Copyright (c) 2026 Microsoft Corporation
 
 namespace {
     using manager = lp::evidence_manager;
+
+    void test_variable_registration() {
+        lp::var_register vars;
+        unsigned local = 0;
+        VERIFY(!vars.external_is_used(42, local) && local == UINT_MAX);
+        VERIFY(vars.add_var(42, true) == 0);
+        VERIFY(vars.add_var(42, false) == 0);
+        VERIFY(vars.external_is_used(42, local) && local == 0);
+        VERIFY(vars.local_is_int(local));
+        VERIFY(vars.add_var(UINT_MAX, false) == 1);
+        VERIFY(vars.add_var(UINT_MAX, true) == 2);
+        VERIFY(!vars.external_is_used(UINT_MAX, local) && local == UINT_MAX);
+        VERIFY(vars.add_var(1000000, false) == 3);
+        vars.shrink(1);
+        VERIFY(!vars.external_is_used(1000000, local) && local == UINT_MAX);
+        VERIFY(vars.external_is_used(42, local) && local == 0);
+        VERIFY(vars.add_var(1000000, true) == 1);
+
+        lp::lar_solver s;
+        auto x = s.add_var(42, true);
+        s.push();
+        auto y = s.add_var(1000000, false);
+        VERIFY(s.external_to_local(1000000) == y);
+        s.pop();
+        VERIFY(s.external_to_local(1000000) == lp::null_lpvar);
+        VERIFY(s.external_to_local(42) == x);
+        VERIFY(s.add_var(1000000, true) == y);
+    }
 
     void test_export(manager::proof_expression const& e) {
         ast_manager m(ast_config{PGM_ENABLED});
@@ -664,6 +693,30 @@ namespace {
         s.pop();
     }
 
+    void test_lattice_changed_columns() {
+        lp::lar_solver s;
+        lp::int_solver integers(s);
+        lp::dioph_eq equations(integers);
+        s.push();
+        auto x = s.add_var(10, true), y = s.add_var(20, true), z = s.add_var(30, true);
+        vector<std::pair<lp::mpq, lp::lpvar>> coefficients{{lp::mpq(2), x}, {lp::mpq(3), y}};
+        auto term = s.add_term(coefficients, UINT_MAX);
+        s.activate(s.add_var_bound(term, lp::GE, lp::mpq(6)));
+        s.activate(s.add_var_bound(term, lp::LE, lp::mpq(6)));
+        VERIFY(s.find_feasible_solution() != lp::lp_status::INFEASIBLE);
+        VERIFY(equations.check() != lp::lia_move::conflict);
+        for (auto [j, value] : {std::pair{x, 0}, std::pair{y, 0}, std::pair{z, 1}}) {
+            s.push();
+            s.activate(s.add_var_bound(j, lp::GE, lp::mpq(value)));
+            s.activate(s.add_var_bound(j, lp::LE, lp::mpq(value)));
+            VERIFY(s.find_feasible_solution() != lp::lp_status::INFEASIBLE);
+            VERIFY(equations.check() != lp::lia_move::conflict);
+            s.pop();
+            VERIFY(equations.check() != lp::lia_move::conflict);
+        }
+        s.pop();
+    }
+
     void test_native_monomial_witnesses() {
         for (unsigned category = 0; category < 9; ++category) {
             std::cout << "nonlinear evidence category " << category << "\n";
@@ -1198,6 +1251,7 @@ namespace {
 }  // namespace
 
 void tst_lp_evidence() {
+    test_variable_registration();
     test_native_equivalent_bounds(false);
     test_native_equivalent_bounds(true);
     test_open_export();
@@ -1213,6 +1267,7 @@ void tst_lp_evidence() {
     test_integer_calculus();
     test_native_integer_witnesses();
     test_native_lattice_tightening();
+    test_lattice_changed_columns();
     test_native_monomial_witnesses();
     test_affine_monomial_witness();
     test_native_optimized_bound_witnesses();
