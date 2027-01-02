@@ -282,6 +282,27 @@ static void test_sorting_eq(unsigned n, unsigned k, sorting_network_encoding enc
     ext.m_clauses.reset();
 }
 
+static void test_sorting_eq_boundary(unsigned n, unsigned k, bool full, sorting_network_encoding enc) {
+    ast_manager m;
+    reg_decl_plugins(m);
+    ast_ext2 ext(m);
+    expr_ref_vector in(m), expected(m);
+    for (unsigned i = 0; i < n; ++i) {
+        in.push_back(m.mk_fresh_const("a", m.mk_bool_sort()));
+        expected.push_back(k == 0 ? m.mk_not(in[i].get()) : in[i].get());
+    }
+    psort_nw<ast_ext2> sn(ext);
+    sn.cfg().m_encoding = enc;
+    expr_ref result(sn.eq(full, k, n, in.data()), m);
+    expr_ref expected_result = mk_and(expected);
+    smt_params fp;
+    smt::kernel solver(m, fp);
+    for (expr* cl : ext.m_clauses)
+        solver.assert_expr(cl);
+    solver.assert_expr(m.mk_not(m.mk_eq(result, expected_result)));
+    ENSURE(solver.check() == l_false);
+}
+
 static void test_sorting_le(unsigned n, unsigned k, sorting_network_encoding enc) {
     ast_manager m;
     reg_decl_plugins(m);
@@ -510,6 +531,12 @@ static void test_sorting5(sorting_network_encoding enc) {
 }
 
 static void tst_sorting_network(sorting_network_encoding enc) {
+    for (unsigned n = 0; n <= 5; ++n) {
+        for (bool full : {false, true}) {
+            test_sorting_eq_boundary(n, 0, full, enc);
+            test_sorting_eq_boundary(n, n, full, enc);
+        }
+    }
     for (unsigned i = 1; i < 17; ++i) {
         test_at_most_1(i, true, enc);
         test_at_most_1(i, false, enc);
@@ -666,6 +693,12 @@ void tst_sorting_network() {
     tst_sorting_network(sorting_network_encoding::ordered_at_most);
     tst_sorting_network(sorting_network_encoding::grouped_at_most);
     tst_sorting_network(sorting_network_encoding::bimander_at_most);
+    for (unsigned n = 0; n <= 5; ++n) {
+        for (bool full : {false, true}) {
+            test_sorting_eq_boundary(n, 0, full, sorting_network_encoding::sorted_at_most);
+            test_sorting_eq_boundary(n, n, full, sorting_network_encoding::sorted_at_most);
+        }
+    }
     test_sorting1();
     test_sorting2();
     test_sorting3();

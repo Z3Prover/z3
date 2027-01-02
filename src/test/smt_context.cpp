@@ -4249,7 +4249,41 @@ static std::string run_pb2bv_commands(char const* script) {
     return out.str();
 }
 
+static void check_pb2bv_cardinality_boundaries() {
+    scoped_set_gparam saved_encoding("sat.cardinality.encoding", "grouped");
+    scoped_set_gparam saved_solver("sat.cardinality.solver", "false");
+    for (char const* encoding : {"circuit", "unate"}) {
+        gparams::set("sat.cardinality.encoding", encoding);
+        ENSURE(run_pb2bv_commands(
+            "(declare-const a Bool)\n"
+            "(declare-const b Bool)\n"
+            "(push)\n"
+            "(assert ((_ pbeq 0 1 1) a b))\n"
+            "(assert a)\n"
+            "(check-sat-using (then pb2bv smt))\n"
+            "(pop)\n"
+            "(push)\n"
+            "(assert ((_ pbeq 0 1 1) a b))\n"
+            "(assert (not a))\n"
+            "(assert (not b))\n"
+            "(check-sat-using (then pb2bv smt))\n"
+            "(pop)\n"
+            "(push)\n"
+            "(assert ((_ pbeq 2 1 1) a b))\n"
+            "(assert (not a))\n"
+            "(check-sat-using (then pb2bv smt))\n"
+            "(pop)\n"
+            "(push)\n"
+            "(assert ((_ pbeq 2 1 1) a b))\n"
+            "(assert a)\n"
+            "(assert b)\n"
+            "(check-sat-using (then pb2bv smt))\n"
+            "(pop)\n") == "unsat\nsat\nunsat\nsat\n");
+    }
+}
+
 static void check_pb2bv_regressions() {
+    check_pb2bv_cardinality_boundaries();
     // A numeral other than zero or one on the left of an equality cannot be
     // equal to a Boolean-valued integer variable.
     ENSURE(run_pb2bv_commands(
