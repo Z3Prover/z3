@@ -275,6 +275,10 @@ shape of the regexes they build.
 ### Loops
 
 `RE.loop r lo hi` is Z3's `re.loop`, with `hi = none` for `r{lo,}`.
+For consistent bounds, `mk_re_loop` simplifies `ε{lo,hi}` to `ε` and
+`(ε ∪ s){lo,hi}` to `s{0,hi}` in either order of the union. More generally,
+if the body accepts the empty word, empty repetitions can pad any count
+up to `lo`, so `loopNull` can drop the lower bound.
 `Loops.lean` proves the algebra of loop languages, by which the models of
 `mk_re_loop`, `mk_re_power`, the loop merges of `mk_re_concat`,
 `reduce_re_is_empty`, `is_subset` and the derivative are sound.
@@ -294,7 +298,6 @@ that constructor (`loopR`, `starR`, `unionR` or `interR` in
 | C++ site | Lean rule | Rewrite |
 | --- | --- | --- |
 | `mk_re_loop` | `loopFlat` | `(r{a,b}){lo,h} → r{lo·a,h·b}` and `(r{a,b}){lo,} → r{lo·a,}` when the intervals `[j·a, j·b]`, `lo ≤ j`, leave no gap; `(r{a,}){lo,hi} → r{lo·a,}` for `hi ≠ 0` when `lo ≥ 1` or `a ≤ 1`; `(r*){lo,hi} → r*` for `hi ≠ 0` |
-| `mk_re_loop` | `loopNull` | `ε{lo,hi} → ε`; `(ε ∪ s){lo,hi} → s{0,hi}`; `r{lo,hi} → r{0,hi}` for nullable `r` |
 | `mk_re_star` | `starLoop` | `(r{a,hi})* → r*` for `a ≤ 1 ≤ hi` |
 | `mk_re_union` | `loopUnion` | `r{a,ha} ∪ r{c,hc} → r{min a c, max ha hc}` when the intervals touch or overlap, reading `r*`, `ε` and `r` as `r{0,}`, `r{0,0}` and `r{1,1}` |
 | `mk_re_inter` | `loopInter` | `p{a,ha} ∩ q{c,hc} → (p ⊓ q){max a c, min ha hc}` for character classes `p` and `q` |

@@ -42,9 +42,10 @@ that this regex denotes the language of the raw node.
   with `R*` or with `R` (`loopIter`). The merged loop is built by `mk_loop`.
 * `RE.loop r lo (some hi)` is `((_ re.loop lo hi) r)` and `RE.loop r lo none`
   is the one-parameter `((_ re.loop lo) r)`, i.e. `r{lo,}`. `mk_re_loop`
-  applies five rules for empty bounds, an empty body, `{0,0}`, `{0,}` and
-  `{1,1}` (`loopHead`), then flattens a nested loop or `R⁺` by calling
-  `mk_loop` again, which `loopR` does by structural recursion.
+  handles empty bounds, empty and epsilon bodies, `{0,0}`, `{0,}` and
+  `{1,1}` (`loopHead`), then simplifies nullable bodies (`loopNullBody`)
+  before flattening nested loops or `R⁺`. Z3 tests for known nullability
+  (`get_info(r).nullable == l_true`), which `null r` decides on `RE`.
   `mk_re_power` turns `((_ re.^ k) r)` into `mk_loop(r, k, k)`. Z3's bounds
   are `unsigned`; under its overflow guards against `UINT_MAX` (`uintMax`),
   `Nat` arithmetic agrees with Z3's.
@@ -1199,11 +1200,63 @@ compare against it. Under the guards, `Nat` arithmetic agrees with Z3's
 `unsigned` arithmetic. -/
 def uintMax : Nat := 4294967295
 
+/-- `r` as `ε ∪ s` or `s ∪ ε`. -/
+def RE.optBody? : RE α → Option (RE α)
+  | .union .eps s => some s
+  | .union s .eps => some s
+  | _ => none
+
+theorem RE.optBody?_sound {r s : RE α} (h : r.optBody? = some s) (v : List σ) :
+    L r v ↔ v = [] ∨ L s v := by
+  unfold RE.optBody? at h
+  split at h
+  · cases h
+    exact Iff.rfl
+  · cases h
+    exact or_comm
+  · cases h
+
+/-- If the loop can be padded with empty words, use a zero lower bound.
+An explicit epsilon alternative can also be removed from the body. -/
+def loopNullBody (r : RE α) (lo : Nat) : Option (RE α) :=
+  match r.optBody? with
+  | some s => some s
+  | none => if lo ≠ 0 ∧ null r = true then some r else none
+
+theorem loopNullBody_decreases {r s : RE α} {lo : Nat} (h : loopNullBody r lo = some s) :
+    Prod.Lex (· < ·) (· < ·) (s.size, 0) (r.size, lo) := by
+  unfold loopNullBody at h
+  split at h
+  · rename_i t ht
+    cases h
+    apply Prod.Lex.left
+    unfold RE.optBody? at ht
+    split at ht <;> cases ht <;> simp [RE.size] <;> omega
+  · split at h
+    · rename_i hg
+      cases h
+      exact Prod.Lex.right _ (Nat.pos_of_ne_zero hg.1)
+    · cases h
+
+theorem loopNullBody_sound {r s : RE α} {lo : Nat} {hi : Option Nat}
+    (h : loopNullBody r lo = some s) (hc : ∀ n, hi = some n → lo ≤ n) (w : List σ) :
+    L (.loop s 0 hi) w ↔ L (.loop r lo hi) w := by
+  unfold loopNullBody at h
+  split at h
+  · rename_i t ht
+    cases h
+    exact ((loopL_congr (RE.optBody?_sound ht) lo hi w).trans (loopL_opt hc w)).symm
+  · split at h
+    · rename_i hg
+      cases h
+      exact (loopL_of_nil ((null_correct r).mp hg.2) hc w).symm
+    · cases h
+
 section Loop
 variable [DecidableEq α] [TotalOrder (RE α)]
 
-/-- The first five rules of `mk_re_loop` for `(loop body lo hi)`, as a
-partial rewrite: empty bounds, an empty body, `{0,0}`, `{0,}` and `{1,1}`.
+/-- The non-recursive loop rules of `mk_re_loop`: empty bounds, an empty
+body, `{0,0}`, `{0,}`, `{1,1}` and an epsilon body.
 `hi = none` is the one-parameter loop `body{lo,}`. The parameters are read
 as `unsigned`, so the tests `hi2 < 0` and `lo2 < 0` are false. -/
 def loopHead (body : RE α) (lo : Nat) (hi : Option Nat) : Option (RE α) :=
@@ -1212,7 +1265,7 @@ def loopHead (body : RE α) (lo : Nat) (hi : Option Nat) : Option (RE α) :=
   else if lo = 0 ∧ hi = some 0 then some .eps
   else if lo = 0 ∧ hi = none then some (starR body)
   else if lo = 1 ∧ hi = some 1 then some body
-  else none
+  else if body.isEpsilon then some .eps else none
 
 theorem loopHead_sound {b r : RE α} {lo : Nat} {hi : Option Nat}
     (h : loopHead b lo hi = some r) (w : List σ) : L r w ↔ L (.loop b lo hi) w := by
@@ -1249,6 +1302,14 @@ theorem loopHead_sound {b r : RE α} {lo : Nat} {hi : Option Nat}
     cases h
     obtain ⟨rfl, rfl⟩ := h11
     exact loopL_one_one.symm
+  split at h
+  · rename_i he
+    cases h
+    obtain rfl := RE.isEpsilon_true_iff.mp he
+    apply (loopL_eps _ w).symm
+    intro n hn
+    subst hi
+    simp_all
   · cases h
 
 /-- When no rule of `loopHead` applies, the bounds are consistent, and
@@ -1289,6 +1350,8 @@ theorem loopHead_getD {b d : RE α} {lo : Nat} {hi : Option Nat}
 /-- `mk_loop`: `mk_re_loop`'s rules, then the raw loop on `BR_FAILED`. After
 `loopHead`:
 
+* `(ε ∪ s){lo,hi} → s{0,hi}` in either order, and `r{lo,hi} → r{0,hi}`
+  if `r` is nullable and `lo ≠ 0`;
 * `(R+){lo,hi} → R{lo,}`. Its `is_plus` matches only `re.+ re.allchar`,
   which is `RE.dotPlus`, as `mk_re_plus` turns every other `re.+ a` into
   `a·a*`. Its other test matches `a·a*`. On `RE`, both are
@@ -1298,79 +1361,94 @@ theorem loopHead_getD {b d : RE α} {lo : Nat} {hi : Option Nat}
 
 The last two have overflow guards. `is_loop` with one `unsigned` matches
 only one-parameter loops, and with two only two-parameter loops. The
-recursive calls are `mk_loop`'s. -/
-def loopR : RE α → Nat → Option Nat → RE α
-  | .concat a (.star c), lo, hi => (loopHead (.concat a (.star c)) lo hi).getD
-      (if a = c then loopR a lo none else .loop (.concat a (.star c)) lo hi)
-  | .loop a l none, lo, hi => (loopHead (.loop a l none) lo hi).getD
-      (if hi = none ∧ (l = 0 ∨ lo ≤ uintMax / l) then loopR a (lo * l) none
-       else .loop (.loop a l none) lo hi)
-  | .loop a l (some u), lo, hi => (loopHead (.loop a l (some u)) lo hi).getD
-      (if l = u ∧ hi = some lo ∧ (l = 0 ∨ lo ≤ uintMax / l)
-       then loopR a (lo * l) (some (lo * l))
-       else .loop (.loop a l (some u)) lo hi)
-  | b, lo, hi => (loopHead b lo hi).getD (.loop b lo hi)
-termination_by structural b _ _ => b
-
-theorem loopR_eq_getD {b : RE α} {lo : Nat} {hi : Option Nat}
-    (hs : ∀ a c, b ≠ .concat a (.star c)) (hl : ∀ a l u, b ≠ .loop a l u) :
-    loopR b lo hi = (loopHead b lo hi).getD (.loop b lo hi) := by
-  cases b with
-  | concat a s =>
-    cases s with
-    | star c => exact absurd rfl (hs a c)
-    | _ => rfl
-  | loop a l u => exact absurd rfl (hl a l u)
-  | _ => rfl
+recursive calls decrease the body size or reset a positive lower bound. -/
+def loopR (b : RE α) (lo : Nat) (hi : Option Nat) : RE α :=
+  (loopHead b lo hi).getD <|
+    match _h : loopNullBody b lo with
+    | some s => loopR s 0 hi
+    | none =>
+      match b with
+      | .concat a (.star c) =>
+        if a = c then loopR a lo none else .loop b lo hi
+      | .loop a l none =>
+        if hi = none ∧ (l = 0 ∨ lo ≤ uintMax / l) then loopR a (lo * l) none
+        else .loop b lo hi
+      | .loop a l (some u) =>
+        if l = u ∧ hi = some lo ∧ (l = 0 ∨ lo ≤ uintMax / l)
+        then loopR a (lo * l) (some (lo * l)) else .loop b lo hi
+      | _ => .loop b lo hi
+termination_by (b.size, lo)
+decreasing_by
+  · exact loopNullBody_decreases _h
+  all_goals apply Prod.Lex.left; simp [RE.size] <;> omega
 
 /-- `mk_loop` builds the loop. -/
 theorem loopR_correct (b : RE α) (lo : Nat) (hi : Option Nat) (w : List σ) :
     L (loopR b lo hi) w ↔ L (.loop b lo hi) w := by
-  induction b generalizing lo hi w with
-  | concat a s iha _ =>
-    cases s with
-    | star c =>
-      rw [loopR]
-      refine loopHead_getD (fun hn w => ?_) w
+  induction b, lo, hi using loopR.induct generalizing w with
+  | case1 b lo hi ihs ih =>
+    rw [loopR]
+    refine loopHead_getD (fun hn w => ?_) w
+    obtain ⟨hc, h0⟩ := loopHead_eq_none hn
+    split
+    · rename_i s hs
+      exact (ihs s hs w).trans (loopNullBody_sound hs hc w)
+    rename_i hnul
+    specialize ih hnul
+    split
+    · rename_i a c
       split
       · rename_i hac
         subst hac
-        obtain ⟨hc, h0⟩ := loopHead_eq_none hn
-        rw [iha]
+        dsimp only at ih
+        rw [ih]
         exact ((loopL_congr (L_concat_star_self _) lo hi w).trans
           (loopL_loopL_one_none hc h0 w)).symm
       · exact Iff.rfl
-    | _ =>
-      rw [loopR_eq_getD (fun _ _ h => by cases h) (fun _ _ _ h => by cases h)]
-      exact loopHead_getD (fun _ _ => Iff.rfl) w
-  | loop a l u iha =>
-    cases u with
-    | none =>
-      rw [loopR]
-      refine loopHead_getD (fun hn w => ?_) w
-      split
+    · split
       · rename_i hg
         obtain ⟨rfl, -⟩ := hg
-        obtain ⟨-, h0⟩ := loopHead_eq_none hn
         have hlo : 1 ≤ lo := by
           refine Nat.pos_of_ne_zero fun h => ?_
           obtain ⟨n, hn', -⟩ := h0 h
           cases hn'
-        rw [iha]
+        dsimp only at ih
+        rw [ih]
         exact (loopL_loopL_none hlo w).symm
       · exact Iff.rfl
-    | some u =>
-      rw [loopR]
-      refine loopHead_getD (fun _ w => ?_) w
-      split
+    · split
       · rename_i hg
         obtain ⟨rfl, rfl, -⟩ := hg
-        rw [iha]
+        dsimp only at ih
+        rw [ih]
         exact (loopL_loopL_exact _ _ w).symm
       · exact Iff.rfl
-  | _ =>
-    rw [loopR_eq_getD (fun _ _ h => by cases h) (fun _ _ _ h => by cases h)]
-    exact loopHead_getD (fun _ _ => Iff.rfl) w
+    · exact Iff.rfl
+
+/-- The nullable loop rule on its own, including the epsilon case of `loopHead`. -/
+def loopNull (r : RE α) (lo : Nat) (hi : Option Nat) : Option (RE α) :=
+  if hi.all (fun n => decide (lo ≤ n)) = true then
+    if r = .eps then some .eps
+    else (loopNullBody r lo).map (fun s => loopR s 0 hi)
+  else none
+
+theorem loopNull_sound {r z : RE α} {lo : Nat} {hi : Option Nat}
+    (h : loopNull r lo hi = some z) (w : List σ) : L z w ↔ L (.loop r lo hi) w := by
+  unfold loopNull at h
+  split at h
+  · rename_i hg
+    have hc : ∀ n, hi = some n → lo ≤ n := by
+      intro n hn
+      subst hi
+      exact of_decide_eq_true hg
+    split at h
+    · rename_i he
+      cases h
+      subst he
+      exact (loopL_eps hc w).symm
+    · obtain ⟨s, hs, rfl⟩ := Option.map_eq_some_iff.mp h
+      exact (loopR_correct s 0 hi w).trans (loopNullBody_sound hs hc w)
+  · cases h
 
 /-- `mk_re_power`: `((_ re.^ k) a)` is `mk_loop(a, k, k)`. -/
 def powerR (a : RE α) (k : Nat) : RE α := loopR a k (some k)

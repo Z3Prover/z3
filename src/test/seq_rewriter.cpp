@@ -696,6 +696,52 @@ static void tst_positive_closure_repetition() {
     member(repeated, "", false);
 }
 
+static void tst_nullable_repetition() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    seq_util su(m);
+    seq_rewriter rw(m);
+    expr_ref eps(su.re.mk_epsilon(su.str.mk_string_sort()), m);
+    expr_ref a(su.re.mk_to_re(su.str.mk_string("a")), m);
+    expr_ref left(su.re.mk_union(eps, a), m);
+    expr_ref right(su.re.mk_union(a, eps), m);
+    ENSURE(rw.mk_loop(eps, 2, 4) == eps);
+    ENSURE(rw.mk_loop(eps, 2) == eps);
+    ENSURE(su.re.is_empty(rw.mk_loop(eps, 4, 2)));
+    for (expr* body : {left.get(), right.get()}) {
+        ENSURE(rw.mk_loop(body, 2, 4) == su.re.mk_loop(a, 0u, 4));
+        ENSURE(rw.mk_loop(body, 0, 4) == su.re.mk_loop(a, 0u, 4));
+        ENSURE(rw.mk_loop(body, 2) == rw.mk_star(a));
+        ENSURE(su.re.is_empty(rw.mk_loop(body, 4, 2)));
+    }
+    expr_ref nested(su.re.mk_union(eps, right), m);
+    ENSURE(rw.mk_loop(nested, 2, 4) == su.re.mk_loop(a, 0u, 4));
+
+    // The inner loop accepts either the empty word or a single a.
+    expr_ref optional = rw.mk_loop(a, 0, 1);
+    expr_ref repeated = rw.mk_loop(optional, 2, 4);
+    ENSURE(repeated == su.re.mk_loop(optional, 0u, 4));
+    ENSURE(rw.mk_loop(optional, 2) == rw.mk_star(optional));
+    th_rewriter simplify(m);
+    auto check = [&](char const* word, bool expected) {
+        expr_ref member(su.re.mk_in_re(su.str.mk_string(word), repeated), m);
+        simplify(member);
+        ENSURE(expected ? m.is_true(member) : m.is_false(member));
+    };
+    check("", true);
+    check("a", true);
+    check("aaaa", true);
+    check("aaaaa", false);
+
+    // Unknown nullability does not justify dropping the lower bound.
+    expr_ref x(m.mk_fresh_const("x", su.str.mk_string_sort()), m);
+    expr_ref symbolic(su.re.mk_to_re(x), m);
+    for (expr* body : {a.get(), symbolic.get()}) {
+        ENSURE(rw.mk_loop(body, 2, 4) == su.re.mk_loop(body, 2, 4));
+        ENSURE(rw.mk_loop(body, 2) == su.re.mk_loop(body, 2));
+    }
+}
+
 static void tst_empty_language_repetition() {
     ast_manager m;
     reg_decl_plugins(m);
@@ -1297,6 +1343,7 @@ void tst_seq_rewriter() {
     tst_empty_language_repetition();
     tst_invalid_repetition_bounds();
     tst_positive_closure_repetition();
+    tst_nullable_repetition();
     tst_epsilon_intersection();
     tst_negated_complement_membership();
     tst_non_ground_membership();
