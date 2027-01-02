@@ -260,7 +260,7 @@ def wide_clause_search(z3cert, width):
     return clause_search_certificate(z3cert, graph, clauses)
 
 
-def clause_search_certificate(z3cert, graph, clauses):
+def clause_search_certificate(z3cert, graph, clauses, theory_limit=0):
     def node(lit):
         atom = int(abs(lit)) - 1
         return atom if lit > 0 else graph.node("!", [atom], "Bool")
@@ -275,7 +275,7 @@ def clause_search_certificate(z3cert, graph, clauses):
         norm.index(cid)
         local.append(cid)
     Literal.lookups = 0
-    result = z3cert.cdcl(norm, [], local, conflict_limit=2000)
+    result = z3cert.cdcl(norm, [], local, conflict_limit=2000, theory_limit=theory_limit)
     lookups = Literal.lookups
     certificate = "\n".join(z3cert.certificate_header(graph, assertions) + norm.out) + "\n"
     return result, lookups, certificate
@@ -298,6 +298,36 @@ def sparse_reason_search(z3cert, size):
         clauses.extend(([x, y, -implied], [x, -y, -implied], [-x, y]))
     clauses.append([-x for x, _ in choices])
     return clause_search_certificate(z3cert, graph, clauses)
+
+
+def theory_search_with_boolean_units(z3cert, refcheck, conflicts, padding):
+    graph = z3cert.Graph()
+    choices = [graph.constant(f"p{i}", "Bool") + 1 for i in range(conflicts)]
+    units = [graph.constant(f"u{i}", "Bool") for i in range(padding)]
+    zero, one = [graph.node("k", [str(i)], "Real") for i in (0, 1)]
+    clauses = [[u + 1] for u in units]
+    # A false choice forces x >= 1 and x < 0. Once every choice is true,
+    # the last clause is false. The Boolean units never participate in a
+    # theory conflict, even though they are assigned in every candidate model.
+    for i, p in enumerate(choices):
+        x = graph.constant(f"x{i}", "Real")
+        lower = graph.node(">=", [x, one], "Bool") + 1
+        upper = graph.node(">=", [x, zero], "Bool") + 1
+        clauses.extend(([p, lower], [p, -upper]))
+    clauses.append([-p for p in choices])
+    units = set(units)
+    original = refcheck.Keys.key
+    lookups = 0
+
+    def count(keys, node, positive):
+        nonlocal lookups
+        if node in units:
+            lookups += 1
+        return original(keys, node, positive)
+
+    with mock.patch.object(refcheck.Keys, "key", count):
+        result, _, certificate = clause_search_certificate(z3cert, graph, clauses, theory_limit=2 * conflicts)
+    return result, lookups, certificate
 
 
 class CaseSearchCostTests(unittest.TestCase):
@@ -327,6 +357,19 @@ class CaseSearchCostTests(unittest.TestCase):
         self.assertLessEqual(counts[1], 16 * counts[0],
                              f"CDCL made {counts[0]:,} literal lookups at size 64 and "
                              f"{counts[1]:,} at size 512 (bound: 16x growth)")
+
+    def test_theory_search_does_not_reclassify_boolean_units_per_conflict(self):
+        z3cert, refcheck = checker_modules()
+        conflicts, padding = 24, 512
+        result, lookups, certificate = theory_search_with_boolean_units(z3cert, refcheck, conflicts, padding)
+        self.assertIsNotNone(result, "CDCL did not finish the theory refutation")
+        self.assertIn("\nf ", certificate, "the refutation must use a checked arithmetic lemma")
+        derived, failed, obligations, summary = z3check(certificate)
+        self.assertEqual((derived, failed, obligations), (True, 0, 0), summary)
+        # The base does 24 lookups per unrelated unit, one per theory conflict.
+        # Allow four passes for setup and classification.
+        self.assertLessEqual(lookups, 4 * padding,
+                             f"theory search made {lookups:,} key lookups for {padding} unrelated Boolean units")
 
     def test_lines_grow_with_the_choices_a_case_search_decides_not_their_square(self):
         """An input clause the normalizer derives by case analysis, in an assertion with `frame`

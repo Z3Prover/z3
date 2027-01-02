@@ -1,0 +1,5 @@
+{
+ "rule": "quant-intro",
+ "description": "An equal-branch ite rewrite is lifted under mixed Int and Bool binders before the Bool binder is dropped.",
+ "expect": {}
+}

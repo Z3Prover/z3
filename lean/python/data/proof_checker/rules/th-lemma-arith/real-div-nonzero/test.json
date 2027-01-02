@@ -1,0 +1,5 @@
+{
+ "rule": "th-lemma arith",
+ "description": "Multiplying real division by its nonzero symbolic divisor recovers the dividend.",
+ "expect": {}
+}

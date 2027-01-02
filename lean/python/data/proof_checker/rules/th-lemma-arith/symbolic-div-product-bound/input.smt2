@@ -1,0 +1,5 @@
+(declare-const x Int)
+(declare-const y Int)
+(assert (not (= y 0)))
+(assert (> (* y (div x y)) x))
+(check-sat)

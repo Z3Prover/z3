@@ -1,0 +1,9 @@
+{
+ "rule": "th-lemma arith",
+ "description": "The gap from the floor's real coercion to the original real is strictly below one.",
+ "expect": {
+  "scripts": {
+   "Real, binary": "ACCEPT"
+  }
+ }
+}

@@ -1,0 +1,5 @@
+{
+ "rule": "th-lemma arith",
+ "description": "The quotient times a nonzero symbolic divisor cannot exceed the dividend.",
+ "expect": {}
+}

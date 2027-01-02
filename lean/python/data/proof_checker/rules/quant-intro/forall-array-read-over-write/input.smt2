@@ -1,0 +1,5 @@
+(declare-fun U (Bool) Bool)
+(declare-const i Int)
+(assert (forall ((a (Array Int Bool))) (U (select (store a i (select a 0)) i))))
+(assert (not (U false)))
+(check-sat)

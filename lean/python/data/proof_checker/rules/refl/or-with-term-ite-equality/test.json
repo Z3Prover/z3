@@ -1,0 +1,5 @@
+{
+ "rule": "refl",
+ "description": "NNF skips an entire ground Int equality containing a term ite while skolemizing its sibling.",
+ "expect": {}
+}

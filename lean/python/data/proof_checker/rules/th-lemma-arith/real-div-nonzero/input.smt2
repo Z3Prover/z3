@@ -1,0 +1,5 @@
+(declare-const r Real)
+(declare-const s Real)
+(assert (not (= s 0.0)))
+(assert (not (= (* s (/ r s)) r)))
+(check-sat)

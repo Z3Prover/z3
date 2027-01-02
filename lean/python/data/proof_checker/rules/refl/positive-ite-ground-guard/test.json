@@ -1,0 +1,5 @@
+{
+ "rule": "refl",
+ "description": "NNF skips the ground guard in both polarities and the ground else branch while skolemizing the then branch.",
+ "expect": {}
+}

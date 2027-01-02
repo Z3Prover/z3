@@ -1,0 +1,5 @@
+(declare-const x Int)
+(declare-const y Int)
+(assert (>= y 0))
+(assert (not (= (rem x y) (mod x y))))
+(check-sat)

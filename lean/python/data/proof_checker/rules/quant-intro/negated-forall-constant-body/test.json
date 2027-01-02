@@ -1,0 +1,5 @@
+{
+ "rule": "quant-intro",
+ "description": "A universal in negative position gets a constant true body before its binder is eliminated.",
+ "expect": {}
+}

@@ -8579,6 +8579,30 @@ keep earlier units that refute omitted disjuncts and add the negated
 target only after the inference. The Boolean and integer ITE unit cases
 now pass `z3check`; the checker rules are unchanged.
 
+## 2027-01-01: read Farkas LP models in bulk
+
+The compiled route's normalizer reads one exact SMT-LIB model per LP
+instead of evaluating each multiplier separately. On 15-node startup,
+normalization took 3.08 → 2.40 s with the same certificate size and
+checker verdict. The checker and certificate format are unchanged.
+Other inputs can produce different certificate bytes or step counts
+without changing the verdict.
+
+## 2027-01-01: verified legacy Boolean XOR assertions
+
+The Lean Proof Checker routes positive and negated propositional `asserted / xor`
+cut-outs to `z3check`. They use the existing exact source matching and
+checked closing RUP step. XOR rewrites in whole legacy proofs are unchanged.
+
+## 2027-01-01: cache signed literal classifications during CDCL theory search
+
+The compiled normalizer classifies each signed literal once per CDCL
+search, including non-arithmetic literals, and collects premises in the
+current assignment order. On 15-node startup, theory classifications
+fell from 636,500 to 14,008; the certificate and checker are unchanged.
+The Boolean-unit cost pin checks a smaller theory refutation with
+`z3check` and bounds repeated classification of unrelated units.
+
 ## Completed first-milestone evidence
 
 - CMake/Ninja Release build with local Python bindings; full native build

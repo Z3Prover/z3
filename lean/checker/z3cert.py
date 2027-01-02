@@ -2515,18 +2515,23 @@ def cdcl(norm, target, local, conflict_limit, theory_limit=0):
         elif val(c[0]) is None:
             assign(c[0], cid)
 
+    # A signed literal keeps its normalized premise across backjumps. Cache
+    # non-arithmetic literals too (as empty tuples), on demand for theory search.
+    theory_premises = {}
+
     def theory_conflict():
         """A Farkas lemma refuting the arithmetic literals of the current model, emitted and added
         to the clauses (all its literals false now); its id, or None if they are consistent."""
         kn = norm.k.kn
-        true_lits = []
+        plain, diseqs = [], []
         for v, b in value.items():
             l = v if b else -v
-            key = norm.k.lit_key(l)
-            if kn[key][0] in ("le", "lt", "eq"):
-                true_lits.append((l, kn[key]))
-        plain = [(l, p) for l, p in true_lits if not (p[0] == "eq" and not p[2])]
-        diseqs = [(l, p) for l, p in true_lits if p[0] == "eq" and not p[2]]
+            p = theory_premises.get(l)
+            if p is None:
+                p = kn[norm.k.lit_key(l)]
+                theory_premises[l] = p = p if p[0] in ("le", "lt", "eq") else ()
+            if p:
+                (diseqs if p[0] == "eq" and not p[2] else plain).append((l, p))
         core = None
         coeffs = farkas([p for _, p in plain]) if plain else None
         if coeffs is not None:
@@ -2788,9 +2793,35 @@ def lp_solver(count, constraints):
     return s
 
 
+def lp_rational(term):
+    """Read an exact rational from Z3's SMT-LIB model printer."""
+    if isinstance(term, str):
+        return Fraction(term)
+    if len(term) == 2 and term[0] == "-":
+        return -lp_rational(term[1])
+    if len(term) == 3 and term[0] == "/":
+        return lp_rational(term[1]) / lp_rational(term[2])
+    raise ValueError("unexpected LP model value: %r" % (term,))
+
+
 def lp_values(model, positions):
-    """The values of the unknowns y_i, i in `positions`, in a model of `lp_solver`: Fractions."""
-    return [Fraction(str(model.eval(z3.Real("y%d" % i), model_completion=True).as_fraction())) for i in positions]
+    """Read the LP's Real constants in bulk, then return Fractions in the requested order."""
+    values = {}
+    zero = Fraction(0)
+    for definition in iter_sexpressions(model.sexpr()):
+        if (not isinstance(definition, list) or len(definition) != 5
+                or definition[0] != "define-fun" or definition[2:4] != [[], "Real"]
+                or not isinstance(definition[1], str) or not re.fullmatch(r"y[0-9]+", definition[1])):
+            raise ValueError("unexpected LP model definition: %r" % (definition,))
+        i = int(definition[1][1:])
+        term = definition[4]
+        magnitude = term[1] if isinstance(term, list) and len(term) == 2 and term[0] == "-" else term
+        if isinstance(magnitude, str) and magnitude.endswith("?"):
+            values[i] = model.eval(z3.Real(definition[1], ctx=model.ctx)).as_fraction()
+        else:
+            values[i] = zero if term == "0.0" else lp_rational(term)
+    # A missing Real constant is unconstrained and model completion would give it zero.
+    return [values.get(i, zero) for i in positions]
 
 
 class Equalities:

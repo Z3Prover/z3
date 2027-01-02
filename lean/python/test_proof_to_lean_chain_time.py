@@ -93,21 +93,24 @@ class TestChainModulesUseTheCores(unittest.TestCase):
         self.assertGreater(cpu, 1.5 * wall, "Lean used %.1f s of CPU in %.1f s" % (cpu, wall))
 
     @lean_test_support.slow("QF_IDL plan-21: export and reconstruction about 62 s, Lean 344 s as a chain of 50 "
-                            "modules today (killed here after 280 s; 200 s in parallel)")
+                            "modules one declaration at a time (200 s in parallel)")
     def test_planning_refutation_verifies_within_the_time_of_a_test(self):
         # SMT-LIB QF_IDL planning/plan-21: 49,070,895 bytes of Lean today.
         # Its chain took 343.7 s of Lean (CPU 339.8 s, 2.99 GB), 200.2 s
         # with its modules elaborated in parallel (CPU 576.0 s, 3.07 GB).
-        # The deadline of 280 s leaves 40% over the parallel time; with the
-        # export, the test then takes about 4.5 minutes, under the limit of
-        # 10 minutes per test. The peak is bounded too: faster must not mean
-        # a module past the memory of the serial schedule's 3 GB by much.
+        # A deadline between the two times would depend on the machine (a
+        # Linux server passed 280 s in parallel), so the schedule is checked
+        # by the ratio of CPU to wall time, as above: 1.0 one declaration at
+        # a time, 2.9 in parallel. The deadline only stops a hung Lean. The
+        # peak is bounded too: faster must not mean a module past the memory
+        # of the serial schedule's 3 GB by much.
         source = (_EXAMPLES / "data" / "QF_IDL_plan-21.cvc.smt2").read_text()
         certificate = proof_certificate.export_clause_log_certificate(source)
         text = proof_to_lean.reconstruct(source, certificate)
         self.assertGreater(len(text), 4 * proof_to_lean._MODULE_CHARS)
-        report, wall, cpu = timed_check(self, source, text, 280)
+        report, wall, cpu = timed_check(self, source, text, 540)
         self.assertIn(_STANDARD_AXIOMS, report)
+        self.assertGreater(cpu, 1.5 * wall, "Lean used %.1f s of CPU in %.1f s" % (cpu, wall))
         _, peak = _children()
         self.assertLess(peak, 6.0, "peak resident memory of one child: %.2f GB" % peak)
 

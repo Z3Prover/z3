@@ -1,0 +1,9 @@
+{
+ "rule": "th-lemma arith",
+ "description": "The floor's real coercion cannot exceed the original real.",
+ "expect": {
+  "scripts": {
+   "Real, binary": "ACCEPT"
+  }
+ }
+}
