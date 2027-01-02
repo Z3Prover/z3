@@ -8612,6 +8612,15 @@ normalizer matches the typed proof terms to the original source and uses
 existing assumption and RUP steps. Legacy arithmetic theory inferences
 are unchanged.
 
+## 2027-01-01: partition CDCL arithmetic conflicts by shared variables
+
+The compiled normalizer tries small arithmetic components first instead
+of building one Farkas LP for the whole assignment. A disequality split
+can join multiple components and still needs both branches refuted.
+On the 15-node startup and current-frame inputs, normalization took
+2.21 → 2.01 s and 2.64 → 1.26 s, respectively. The checker and
+certificate rules are unchanged.
+
 ## Completed first-milestone evidence
 
 - CMake/Ninja Release build with local Python bindings; full native build

@@ -126,7 +126,7 @@ parallel campaign, run by id it checks only that test's input.
 
 <!-- lean-rules:start -->
 
-Measured 2027-01-02 01:25 UTC on revision `e485e38cc` with Z3 5.5.0 and Lean 4.34.0.
+Measured 2027-01-02 02:31 UTC on revision `de0a445e1` with Z3 5.5.0 and Lean 4.34.0.
 
 [![Z3 proof rules checked in Lean](doc/lean-proof-checker/progress.svg)](https://z3prover.github.io/coz3/lean-proof-checker.html)
 
@@ -1144,5 +1144,6 @@ Rules Z3 used that no row lists: `th-lemma arith lp-integer-lattice` (2), `th-le
 | 222 | 2027-01-01 | `34e31c3a9` | 24 | 15 | 2 | 16 | 21 | 19 | 0 | Expand quant-intro, refl, and unhinted arithmetic emitter suites |
 | 224 | 2027-01-01 | `2920dfa41` | 24 | 15 | 2 | 16 | 21 | 19 | 0 | Verify legacy Int and Real equality assertions using checked assumptions and RUP |
 | 225 | 2027-01-02 | `e485e38cc` | 24 | 15 | 2 | 16 | 21 | 19 | 0 | Expand and check distinct legacy arithmetic proof paths |
+| 226 | 2027-01-02 | `de0a445e1` | 24 | 15 | 2 | 16 | 21 | 19 | 0 | Partition CDCL arithmetic conflicts by shared linear variables; try small components first |
 
 <!-- lean-rules:end -->

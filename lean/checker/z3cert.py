@@ -2532,19 +2532,7 @@ def cdcl(norm, target, local, conflict_limit, theory_limit=0):
                 theory_premises[l] = p = p if p[0] in ("le", "lt", "eq") else ()
             if p:
                 (diseqs if p[0] == "eq" and not p[2] else plain).append((l, p))
-        core = None
-        coeffs = farkas([p for _, p in plain]) if plain else None
-        if coeffs is not None:
-            core = [l for (l, _), c in zip(plain, coeffs) if c]
-        else:
-            for l, p in diseqs:
-                t = p[1]
-                ps = [q for _, q in plain]
-                c1 = farkas(ps + [refcheck.norm_lt(t)])
-                c2 = farkas(ps + [refcheck.norm_lt(refcheck.lin_neg(t))]) if c1 is not None else None
-                if c1 is not None and c2 is not None:
-                    core = [x for (x, _), a, b in zip(plain, c1, c2) if a or b] + [l]
-                    break
+        core = arithmetic_conflict(plain, diseqs)
         if core is None:
             return None
         lemma = [-l for l in core]
@@ -2747,6 +2735,59 @@ def linked_premises(over, variables, mentions):
                         seen.add(v)
                         todo.append(v)
     return sorted(found)
+
+
+def arithmetic_conflict(plain, diseqs):
+    """Signed literals refuted by a Farkas sum or by splitting one disequality.
+
+    The plain premises are nonconstant bounds and equalities. Disjoint
+    components cannot help cancel one another's variables. If the plain
+    components are feasible, a split only needs those touched by its linear
+    form, which may link several components.
+    """
+    parent = {}
+
+    def root(v):
+        while v in parent:
+            p = parent[v]
+            if p in parent:
+                parent[v] = parent[p]
+            v = p
+        return v
+
+    for _, p in plain:
+        terms = p[1][0]
+        if len(terms) > 1:
+            first = root(terms[0][0])
+            for v, _ in terms[1:]:
+                other = root(v)
+                if other != first:
+                    parent[other] = first
+
+    groups = {}
+    for i, (_, p) in enumerate(plain):
+        terms, _ = p[1]
+        groups.setdefault(root(terms[0][0]), []).append(i)
+    # Try small conflicts first; many need only elimination or a difference cycle.
+    for indices in sorted(groups.values(), key=len):
+        if len(indices) == 1:
+            continue  # one nonconstant bound or equality has a rational solution
+        coeffs = farkas([plain[i][1] for i in indices])
+        if coeffs is not None:
+            return [plain[i][0] for i, c in zip(indices, coeffs) if c]
+
+    for l, p in diseqs:
+        t = p[1]
+        touched = {root(v) for v, _ in t[0]}
+        indices = sorted(i for v in touched for i in groups.get(v, ()))
+        if not indices:
+            continue
+        ps = [plain[i][1] for i in indices]
+        c1 = farkas(ps + [refcheck.norm_lt(t)])
+        c2 = farkas(ps + [refcheck.norm_lt(refcheck.lin_neg(t))]) if c1 is not None else None
+        if c1 is not None and c2 is not None:
+            return [plain[i][0] for i, a, b in zip(indices, c1, c2) if a or b] + [l]
+    return None
 
 
 def lp_columns(premises):
