@@ -4,7 +4,7 @@
 <rect width="100%" height="100%" fill="#111827"/>
 <g font-family="sans-serif">
 <text x="24" y="34" font-size="24" fill="#e5e7eb">Lean Proof Checker: Z3 inference rules checked in Lean</text>
-<text x="24" y="62" font-size="15" fill="#e5e7eb">Round 226: 78 inference rules, 57 with a unit test; 488 unit tests, 452 aimed at their rule, 36 with an input shared by several rules.</text>
+<text x="24" y="62" font-size="15" fill="#e5e7eb">Round 227: 78 inference rules, 57 with a unit test; 488 unit tests, 452 aimed at their rule, 36 with an input shared by several rules.</text>
 <text x="24" y="84" font-size="15" fill="#e5e7eb">Rules on the scripts route: 24 accept, 15 partial, 2 fail, 16 unsupported, 21 no case.</text>
 <text x="24" y="106" font-size="15" fill="#e5e7eb">Rules on the verified checker: 19 accept, 3 partial, 4 unsupported, 10 no case.</text>
 <g data-rule="rule"><title>rule: 
@@ -55,7 +55,7 @@ Classes of its steps (scripts / verified, steps):
   atom over Bool: ACCEPT / ACCEPT, 20
   atom over Int: ACCEPT / ACCEPT, 3
   atom over Real: ACCEPT / ACCEPT, 2
-  distinct: ACCEPT / N/A, 1
+  distinct: ACCEPT / ACCEPT, 1
   exists: UNSUPPORTED / N/A, 1
   forall: UNSUPPORTED / N/A, 1
   iff: ACCEPT / ACCEPT, 2
@@ -268,7 +268,9 @@ Input: lean/python/data/proof_checker/rules/asserted/distinct-pair/input.smt2
 Exercises: a distinct of two Int constants asserted with their equality
 Route: verified checker (z3check): ACCEPT
   atom over Int: ACCEPT (expects ACCEPT)
-    step x == y: accepted, mutant rejected</title><circle cx="78.5" cy="320.9" r="1.62" fill="#111827" fill-opacity="0"/><circle cx="78.5" cy="320.9" r="1.9" fill="#34d399"/></g></a>
+    step x == y: accepted, mutant rejected
+  distinct: ACCEPT (expects ACCEPT)
+    step x != y: accepted, mutant rejected</title><circle cx="78.5" cy="320.9" r="1.62" fill="#111827" fill-opacity="0"/><circle cx="78.5" cy="320.9" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/asserted/implication" target="_blank" aria-label="asserted/implication, verified checker (z3check): ACCEPT"><g data-rule="asserted/implication verified"><title>Unit test asserted/implication (rule asserted)
 Input: lean/python/data/proof_checker/rules/asserted/implication/input.smt2
 Exercises: an implication asserted with its premise and the negated conclusion

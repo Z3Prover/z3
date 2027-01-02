@@ -94,6 +94,10 @@ Small fixtures can set `sample_all` in `test.json` to check every distinct step
 of the aimed rule. The steps
 are real output of Z3, not hand-written proofs. A rule is only as well tested
 as its tests: one ACCEPT does not mean that every instance of the rule checks.
+For legacy classes, the Steps column counts all sampled instances, but
+the verified status counts only routed instances. For example, the
+`asserted / distinct` class is not limited to the positive binary Int
+assertions eligible for this verified route.
 For a specific conclusion, `verified_instances` in `test.json` can require
 acceptance by `z3check` and rejection of its mutant on the verified route.
 
@@ -126,7 +130,7 @@ parallel campaign, run by id it checks only that test's input.
 
 <!-- lean-rules:start -->
 
-Measured 2027-01-02 02:31 UTC on revision `de0a445e1` with Z3 5.5.0 and Lean 4.34.0.
+Measured 2027-01-02 04:09 UTC on revision `61de1a590` with Z3 5.5.0 and Lean 4.34.0.
 
 [![Z3 proof rules checked in Lean](doc/lean-proof-checker/progress.svg)](https://z3prover.github.io/coz3/lean-proof-checker.html)
 
@@ -156,7 +160,7 @@ Unit tests that do not meet their `test.json`: none.
 
 | Rule | What it proves | Classes accepted | Scripts | Verified checker | Unit tests, scripts | Unit tests, verified | Tests |
 |---|---|---:|---|---|---|---|---|
-| `asserted` | an assertion of the input | 10/12 | PARTIAL | ACCEPT | 40/42 (mutants rejected 40/40) | 39/39 (mutants rejected 39/39) | bool-iff, bool-ite, bool-or, bool-xor, distinct-pair, exists-forall, implication, int-equality, negated-and, negated-iff, negated-implication, negated-ite, negated-xor, or-against-negated-prefix, positive-and, real-equality |
+| `asserted` | an assertion of the input | 10/12 | PARTIAL | ACCEPT | 40/42 (mutants rejected 40/40) | 40/40 (mutants rejected 40/40) | bool-iff, bool-ite, bool-or, bool-xor, distinct-pair, exists-forall, implication, int-equality, negated-and, negated-iff, negated-implication, negated-ite, negated-xor, or-against-negated-prefix, positive-and, real-equality |
 | `hypothesis` | a local hypothesis; checked inside the subproofs of the lemma row | 0/3 | PARTIAL | N/A | 10/24 (mutants rejected 11/11) | - | binary-clauses, bit-vector-comparator-gates, bit-vector-integer-conversion, congruence-equality-and-disequality, datatype-negative-testers, integer-parity-assumptions, negated-integer-bound, predicate-truth-under-equality, quantifier-and-negated-instance, read-at-equal-index, ternary-clauses, transitive-equality-decision |
 | `lemma` | discharges the hypotheses of a refutation; the unit test keeps its subproof | 2/3 | PARTIAL | N/A | 8/15 (mutants rejected 9/9) | - | array-extensionality-finite-index, array-read-at-other-index, binary-clauses, datatype-disjoint-constructors, datatype-injective-constructor, datatype-recursive-cycle, integer-tightening-discharge, negated-existential-guard, nonlinear-product-discharge, positive-transitive-equality, real-bounds-force-equality, ternary-clauses |
 | `true-axiom` | proves true | 1/1 | ACCEPT | N/A | 1/1 (mutants rejected 1/1) | - | div-pinned |
@@ -172,7 +176,7 @@ Unit tests that do not meet their `test.json`: none.
 | `asserted` | atom over Bool | ACCEPT | ACCEPT | 20 | bool-iff, bool-ite, bool-or, bool-xor, implication, negated-and, negated-iff, negated-ite, negated-xor, or-against-negated-prefix, positive-and |
 | `asserted` | atom over Int | ACCEPT | ACCEPT | 3 | distinct-pair, int-equality |
 | `asserted` | atom over Real | ACCEPT | ACCEPT | 2 | real-equality |
-| `asserted` | distinct | ACCEPT | N/A | 1 | distinct-pair |
+| `asserted` | distinct | ACCEPT | ACCEPT | 1 | distinct-pair |
 | `asserted` | exists | UNSUPPORTED | N/A | 1 | exists-forall |
 | `asserted` | forall | UNSUPPORTED | N/A | 1 | exists-forall |
 | `asserted` | iff | ACCEPT | ACCEPT | 2 | bool-iff, negated-iff |
@@ -552,7 +556,7 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 | `asserted/bool-ite` | `asserted` | a Boolean ite asserted with both branches false | shared with 1 | 2/2 | 2/2 | 4 classes, meets |
 | `asserted/bool-or` | `asserted` | a binary disjunction asserted with both disjuncts false | shared with 1 | 2/2 | 2/2 | 4 classes, meets |
 | `asserted/bool-xor` | `asserted` | an exclusive or asserted with both sides true | shared with 1 | 2/2 | 2/2 | 4 classes, meets |
-| `asserted/distinct-pair` | `asserted` | a distinct of two Int constants asserted with their equality | aimed | 2/2 | 1/1 | 3 classes, meets |
+| `asserted/distinct-pair` | `asserted` | a distinct of two Int constants asserted with their equality | aimed | 2/2 | 2/2 | 4 classes, meets |
 | `asserted/exists-forall` | `asserted` | an existential witness contradicting a universal negation | aimed | 0/2 | - | meets |
 | `asserted/implication` | `asserted` | an implication asserted with its premise and the negated conclusion | shared with 2 | 2/2 | 2/2 | 4 classes, meets |
 | `asserted/int-equality` | `asserted` | an equality and its negation over Int | shared with 1 | 1/1 | 1/1 | 2 classes, meets |
@@ -1145,5 +1149,6 @@ Rules Z3 used that no row lists: `th-lemma arith lp-integer-lattice` (2), `th-le
 | 224 | 2027-01-01 | `2920dfa41` | 24 | 15 | 2 | 16 | 21 | 19 | 0 | Verify legacy Int and Real equality assertions using checked assumptions and RUP |
 | 225 | 2027-01-02 | `e485e38cc` | 24 | 15 | 2 | 16 | 21 | 19 | 0 | Expand and check distinct legacy arithmetic proof paths |
 | 226 | 2027-01-02 | `de0a445e1` | 24 | 15 | 2 | 16 | 21 | 19 | 0 | Partition CDCL arithmetic conflicts by shared linear variables; try small components first |
+| 227 | 2027-01-02 | `61de1a590` | 24 | 15 | 2 | 16 | 21 | 19 | 0 | Verify native binary Int distinct assertions using checked assumptions and RUP |
 
 <!-- lean-rules:end -->

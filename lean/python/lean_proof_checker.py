@@ -1100,7 +1100,12 @@ def plan(row, candidates, exhaustive=()):
                     jobs.append(entry)
             continue
         _, step = step
-        arithmetic_asserted = row["kind"] == z3.Z3_OP_PR_ASSERTED and kind in ("atom over Int", "atom over Real")
+        conclusion = _conclusion(step)
+        arithmetic_asserted = row["kind"] == z3.Z3_OP_PR_ASSERTED and (
+            kind in ("atom over Int", "atom over Real")
+            or (kind == "distinct" and z3.is_distinct(conclusion) and conclusion.num_args() == 2
+                and z3.is_int(conclusion.arg(0)))
+        )
         fragments = ("qf_lia", "qf_lra") if arithmetic_asserted else ("propositional",)
         verified = (
             row["kind"] == z3.Z3_OP_PR_ASSERTED and kind in ("atom over Bool", "or", "=>", "and", "iff", "ite", "xor")
@@ -1111,7 +1116,7 @@ def plan(row, candidates, exhaustive=()):
         explanation = _explain_step(step, keep)
         for mutant in (False, True):
             entry = dict(row=row["key"], index=index, test=case,
-                         conclusion=_conclusion(step).sexpr(), mutant=mutant, kind=kind,
+                         conclusion=conclusion.sexpr(), mutant=mutant, kind=kind,
                          explanation=explanation)
             certificate = None
             try:

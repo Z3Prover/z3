@@ -393,6 +393,7 @@ jobs:
             test_proof_to_lean_proof_checker.TestLeanProofChecker.test_log_tseitin_ite_term__guard_unit_first \
             test_proof_to_lean_proof_checker.TestLeanProofChecker.test_asserted__int_equality \
             test_proof_to_lean_proof_checker.TestLeanProofChecker.test_asserted__real_equality \
+            test_proof_to_lean_proof_checker.TestLeanProofChecker.test_asserted__distinct_pair \
             test_proof_to_lean_proof_checker.LegacyCutOutTests.test_verified_arithmetic_assertions_match_exact_source_terms \
             test_proof_to_lean_checker_unit_tseitin.UnitTseitinTests.test_ite_unit_requires_the_logged_guard \
             test_proof_to_lean_proof_checker.TseitinCutOutTests

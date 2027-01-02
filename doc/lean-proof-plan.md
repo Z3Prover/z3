@@ -8621,6 +8621,13 @@ On the 15-node startup and current-frame inputs, normalization took
 2.21 → 2.01 s and 2.64 → 1.26 s, respectively. The checker and
 certificate rules are unchanged.
 
+## 2027-01-01: verified legacy binary Int distinct assertions
+
+The Lean Proof Checker routes the native binary Int `asserted / distinct`
+cut-out to `z3check`. It uses the existing exact source matching and
+checked assumption and RUP steps. This does not cover the `distinct`
+rewrite or the subsequent modus ponens in the full proof.
+
 ## Completed first-milestone evidence
 
 - CMake/Ninja Release build with local Python bindings; full native build
