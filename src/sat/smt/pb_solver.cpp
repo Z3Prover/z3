@@ -1035,7 +1035,8 @@ namespace pb {
                 auto* ext = sat::constraint_base::to_extension(index);
                 if (ext != this) {
                     m_lemma.reset();
-                    ext->get_antecedents(consequent, index, m_lemma, false);
+                    // The top-level extension also expands equalities in theory explanations.
+                    s().get_extension()->get_antecedents(consequent, index, m_lemma, false);
                     for (literal l : m_lemma) 
                         process_antecedent(~l, 1);
                     break;
