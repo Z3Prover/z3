@@ -4360,11 +4360,10 @@ static void check_pb_resolve_rounding() {
 }
 
 static void check_pb_rounding_theory_explanations() {
-    scoped_set_gparam euf("sat.euf", "true");
-    scoped_set_gparam resolve("sat.pb.resolve", "rounding");
-    scoped_set_gparam tactic("tactic.default_tactic", "smt");
-    scoped_set_gparam pre_simplify("sat.enable_pre_simplify", "false");
     ENSURE(run_pb2bv_commands(
+        "(set-option :tactic.default_tactic smt)\n"
+        "(set-option :sat.euf true)\n"
+        "(set-option :sat.pb.resolve rounding)\n"
         "(declare-const b0 Bool)\n"
         "(declare-const x0 Int)\n"
         "(declare-const x1 Int)\n"
@@ -4375,6 +4374,9 @@ static void check_pb_rounding_theory_explanations() {
         "(assert (<= x0 3))\n"
         "(check-sat)\n") == "sat\n");
     ENSURE(run_pb2bv_commands(
+        "(set-option :tactic.default_tactic smt)\n"
+        "(set-option :sat.euf true)\n"
+        "(set-option :sat.pb.resolve rounding)\n"
         "(declare-const x0 Int)\n"
         "(declare-const x1 Int)\n"
         "(assert ((_ pbeq 2 1 1 1) (= x0 x1) (>= x0 2) (= (+ x0 1) x1)))\n"
