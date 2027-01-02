@@ -782,14 +782,19 @@ class DirectCheckerTests(unittest.TestCase):
                     self.assertEqual((result.returncode, result.stdout.strip()), (0, "ACCEPT"), result.stderr)
                     self.assertNotIn("obligation\t", result.stderr)
                 else:
-                    self.assert_partial(result)
+                    # The carry lemmas are certified; a backend may still leave other
+                    # rules (e.g. intro-def without definition replay) pending.
+                    self.assertIn(result.returncode, (0, 3), result.stdout + result.stderr)
+                    self.assertRegex(result.stdout.strip(), r"^(ACCEPT|PARTIAL [1-9][0-9]*)$")
+                    self.assertNotRegex(result.stderr, r"(?m)^obligation\tth-lemma")
             with self.subTest(name=name, interactive=True):
                 result = self.run_checker(source, "--interactive")
                 if name == "ring_2exp4_6vars_3ite_unsat.smt2":
                     self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                     self.assertIn("unsat\n; proof-check ACCEPT", result.stdout)
                 else:
-                    self.assert_partial(result, True)
+                    self.assertIn(result.returncode, (0, 3), result.stdout + result.stderr)
+                    self.assertRegex(result.stdout, r"unsat\n; proof-check (ACCEPT|PARTIAL [1-9][0-9]*)\n")
 
     def test_bv_benchmarks_remain_pending_without_legacy_evaluation(self):
         # SMT-LIB QF_ABV/egt/egt-0160.smt2, egt-0218.smt2 and egt-4297.smt2 (Vijay Ganesh, Clark Barrett),
