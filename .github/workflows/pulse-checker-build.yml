@@ -176,6 +176,7 @@ jobs:
               "theories/arith/number_theory/Z3.Arith.NumberTheory.CoprimePower.fst",
               "theories/arith/number_theory/Z3.Arith.NumberTheory.PrimeEvidence.fst",
               "glue/checker/Z3.Checker.ProofIndex.fst",
+              "glue/checker/Z3.Checker.SkolemFirst.fst",
               "theories/finite_field/Z3.FiniteField.Monomial.fst",
               "theories/finite_field/Z3.FiniteField.Polynomial.fst",
               "theories/finite_field/Z3.FiniteField.Budget.fst",
