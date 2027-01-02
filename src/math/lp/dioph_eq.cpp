@@ -1102,9 +1102,10 @@ namespace lp {
                         mark_term_change(k);
                     }
                 }
-                if (!m_var_register.external_is_used(j))
+                unsigned local_j;
+                if (!m_var_register.external_is_used(j, local_j))
                     continue;
-                for (const auto& p : m_e_matrix.column(this->lar_solver_to_local(j))) {
+                for (const auto& p : m_e_matrix.column(local_j)) {
                     m_changed_rows.insert(p.var());
                 }
             }
