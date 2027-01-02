@@ -193,6 +193,29 @@ static void test_smt2_parametric_datatype_is_constructor() {
     ENSURE(l_true == smt_ctx.check());
 }
 
+// The accessor of a parametric datatype can have the same name as accessors of
+// other datatypes. The argument decides which one is meant.
+static void test_smt2_shared_accessor_name() {
+    std::cout << "test_smt2_shared_accessor_name\n";
+
+    cmd_context ctx;
+    std::istringstream input(
+        "(declare-datatypes ((Option 1)) ((par (T) ((none) (some (value T))))))\n"
+        "(declare-datatypes ((Box 1)) ((par (T) ((mkBox (value T))))))\n"
+        "(declare-datatype Config ((mkConfig (value Int))))\n"
+        "(declare-const x Int)\n"
+        "(assert (= (value (some x)) 1))\n"
+        "(assert (= (value (mkBox x)) 1))\n"
+        "(assert (= (value (mkConfig x)) 1))\n");
+    ENSURE(parse_smt2_commands(ctx, input));
+    ENSURE(ctx.assertions().size() == 3);
+    smt_params params;
+    smt::context smt_ctx(ctx.m(), params);
+    for (expr* a : ctx.assertions())
+        smt_ctx.assert_expr(a);
+    ENSURE(l_true == smt_ctx.check());
+}
+
 static void test_failed_datatype_declarations() {
     char const* failures[] = {
         "(declare-datatypes ((A 0)) (((mkA (a X)))))",
@@ -1177,6 +1200,7 @@ void tst_parametric_datatype() {
     test_polymorphic_datatype_api();
     test_nested_datatype_declaration_printing();
     test_smt2_parametric_datatype_is_constructor();
+    test_smt2_shared_accessor_name();
     test_subterm_declarations();
     test_datatype_block_cardinality();
     test_datatype_block_check_sat();

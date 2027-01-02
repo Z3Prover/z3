@@ -1533,7 +1533,10 @@ bool cmd_context::try_mk_pdecl_app(symbol const & s, unsigned num_args, expr * c
     if (!dt.is_datatype(args[0]->get_sort()))
         return false;
 
-    for (auto* a : dt.plugin().get_accessors(s)) {     
+    for (auto* a : dt.plugin().get_accessors(s)) {
+        // other datatypes can have an accessor with the same name
+        if (a->get_def().name() != args[0]->get_sort()->get_name())
+            continue;
         fn = a->instantiate(args[0]->get_sort());
         r = m().mk_app(fn, num_args, args);
         return true;
