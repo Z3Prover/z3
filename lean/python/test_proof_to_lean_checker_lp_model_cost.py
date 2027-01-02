@@ -40,9 +40,14 @@ class LPModelCostTests(unittest.TestCase):
             "(= y0 (/ (- 2.0) 3.0))", "(= y2 0.0)", "(= y3 (/ 4.0 7.0))", "(= y4 (- 5.0))",
         ])
         self.assertEqual(solver.check(), z3.sat)
-        values = z3cert.lp_values(solver.model(), [3, 1, 4, 0, 2])
-        self.assertEqual(values, [Fraction(4, 7), Fraction(0), Fraction(-5), Fraction(-2, 3), Fraction(0)])
-        self.assertTrue(all(isinstance(v, Fraction) for v in values))
+        self.addCleanup(z3.set_param, "pp.decimal", z3.get_param("pp.decimal"))
+        for decimal in ("false", "true"):
+            with self.subTest(decimal=decimal):
+                z3.set_param("pp.decimal", decimal)
+                values = z3cert.lp_values(solver.model(), [3, 1, 4, 0, 2])
+                self.assertEqual(values, [Fraction(4, 7), Fraction(0), Fraction(-5), Fraction(-2, 3), Fraction(0)])
+                self.assertTrue(all(isinstance(v, Fraction) for v in values))
+                self.assertEqual(z3.get_param("pp.decimal"), decimal)
 
     def test_sparse_farkas_model_does_not_use_one_query_per_multiplier(self):
         z3cert, _ = checker_modules()

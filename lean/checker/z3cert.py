@@ -2815,7 +2815,11 @@ def lp_values(model, positions):
             raise ValueError("unexpected LP model definition: %r" % (definition,))
         i = int(definition[1][1:])
         term = definition[4]
-        values[i] = zero if term == "0.0" else lp_rational(term)
+        magnitude = term[1] if isinstance(term, list) and len(term) == 2 and term[0] == "-" else term
+        if isinstance(magnitude, str) and magnitude.endswith("?"):
+            values[i] = model.eval(z3.Real(definition[1], ctx=model.ctx)).as_fraction()
+        else:
+            values[i] = zero if term == "0.0" else lp_rational(term)
     # A missing Real constant is unconstrained and model completion would give it zero.
     return [values.get(i, zero) for i in positions]
 
