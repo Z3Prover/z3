@@ -745,14 +745,14 @@ end Union
 section Leaf
 variable [DecidableEq α] [TotalOrder (RE α)]
 
-/-- `r = set[0]`, then `r = m_re.mk_union(r, set[i])` for the other
+/-- `r = set[0]`, then `r = m_re.mk_union_base(r, set[i])` for the other
 members; `∅` for the empty set. -/
 def foldUnion : List (RE α) → RE α
   | [] => .bot
-  | r :: rs => rs.foldl unionR r
+  | r :: rs => rs.foldl unionBase r
 
-theorem foldl_unionR_lang (w : List σ) :
-    ∀ (rs : List (RE α)) (acc : RE α), L (rs.foldl unionR acc) w ↔ L acc w ∨ LAny rs w := by
+theorem foldl_unionBase_lang (w : List σ) :
+    ∀ (rs : List (RE α)) (acc : RE α), L (rs.foldl unionBase acc) w ↔ L acc w ∨ LAny rs w := by
   intro rs
   induction rs with
   | nil =>
@@ -761,12 +761,12 @@ theorem foldl_unionR_lang (w : List σ) :
     exact ⟨Or.inl, fun h => h.elim id fun h' => (LAny_nil w h').elim⟩
   | cons r rs ih =>
     intro acc
-    rw [List.foldl_cons, ih, unionR_correct, L_union_iff, LAny_cons, or_assoc]
+    rw [List.foldl_cons, ih, unionBase_correct, L_union_iff, LAny_cons, or_assoc]
 
 theorem foldUnion_lang (S : List (RE α)) (w : List σ) : L (foldUnion S) w ↔ LAny S w := by
   cases S with
   | nil => exact ⟨False.elim, fun h => (LAny_nil w h).elim⟩
-  | cons r rs => rw [foldUnion, foldl_unionR_lang, LAny_cons]
+  | cons r rs => rw [foldUnion, foldl_unionBase_lang, LAny_cons]
 
 /-- `mk_union_core`. -/
 def unionD (a b : RE α) : RE α :=

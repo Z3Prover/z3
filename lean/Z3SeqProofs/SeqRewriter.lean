@@ -3,16 +3,17 @@ import Z3SeqProofs.RegexOrder
 
 /-
 The regex constructors of `seq_rewriter` (`src/ast/rewriter/seq_rewriter.cpp`,
-wrappers in `seq_rewriter.h`) that the symbolic derivative builds its
-results with. `seq_derive.cpp` holds the rewriter as `seq_rewriter& m_re`
-and calls `m_re.mk_union`, `m_re.mk_inter`, `m_re.mk_complement`,
-`m_re.mk_re_append`, `m_re.mk_star` and `m_re.mk_loop`. Each wrapper applies
-a rewrite (`mk_re_union`, `mk_re_inter`, `mk_re_complement`, `mk_re_concat`,
-`mk_re_star`, and `mk_re_loop` through `mk_app`) and builds the raw node on
-`BR_FAILED`. It takes any other result as is, without rewriting it again.
+wrappers in `seq_rewriter.h`).
+`seq_derive.cpp` holds the rewriter as `seq_rewriter& m_re`
+and calls `m_re.mk_union_base`, `m_re.mk_inter`, `m_re.mk_complement`,
+`m_re.mk_re_append`, `m_re.mk_star` and `m_re.mk_loop`. The wrappers apply a rewrite
+(`mk_re_union`, `mk_re_inter`, `mk_re_complement`, `mk_re_concat`,
+`mk_re_star`, and `mk_re_loop` through `mk_app`) and build the raw node on
+`BR_FAILED`. They take any other result as is, without rewriting it again.
 
   Z3               model      theorem
   `mk_union`       `unionR`   `unionR_correct`
+  `mk_union_base`  `unionBase` `unionBase_correct`
   `mk_inter`       `interR`   `interR_correct`
   `mk_complement`  `complR`   `complR_correct`
   `mk_re_append`   `appendR`  `appendR_correct`
@@ -24,16 +25,19 @@ Each model applies Z3's rules in Z3's order, so that it builds the regex
 that Z3 builds, up to the differences listed below. Each theorem proves
 that this regex denotes the language of the raw node.
 
-* `mk_re_union` is `try_collapse_re_union`, else `mk_regex_union_normalize`,
+* `mk_re_union` first tries `loopUnion` on two repetitions of the same body.
+  Its fallback `mk_union_base` is also used directly by the derivative to
+  preserve its union atoms, and by the recursive constructors below.
+  It tries `try_collapse_re_union`, else `mk_regex_union_normalize`,
   and `mk_re_inter` is analogous. Both normalizers end in
   `merge_regex_sets` (`mergeAux`), whose `compose` consults `is_subset`
   (`isSubset`, `SeqSubset.lean`). Z3 orders the merged sets by expression
   id, comparing a complement by the id of its argument; `cmpRE` takes any
   `TotalOrder (RE α)` instead.
 * `mk_re_complement` distributes over unions and intersections with
-  `mk_inter` and `mk_union`, so `complR` calls `interR` and `unionR`.
+  `mk_inter` and `mk_union_base`, so `complR` calls `interR` and `unionBase`.
 * `mk_re_concat` calls `mk_re_append` again for `r*·r → r·r*` and
-  `(a1·a2)·b → a1·(a2·b)`, and `mk_re_star` calls `mk_star(mk_union(..))`.
+  `(a1·a2)·b → a1·(a2·b)`, and `mk_re_star` calls `mk_star(mk_union_base(..))`.
   `appendR` recurses structurally. `starR` uses fuel `a.size`, and
   `starRAux_correct` holds for every fuel.
 * Between these two rules, `mk_re_concat` merges two repetitions of one
@@ -93,7 +97,7 @@ Not modeled:
 * rules that cannot fire: the two `false &&` xor rules of
   `mk_regex_union_normalize`, and the range hull and range meet rules of
   the normalizers. Their `is_range` accepts only one-character string
-  bounds. `mk_re_union` and `mk_re_inter` call `try_collapse` first, which
+  bounds. `mk_union_base` and `mk_re_inter` call `try_collapse` first, which
   collapses such pairs, and the other caller, the distribution
   `Σ*·(u1|u2)` of `mk_re_concat`, never passes ranges;
 * `mk_re_union0` and `mk_re_inter0`, which nothing calls;
@@ -683,17 +687,16 @@ theorem interNorm_correct (r1 r2 : RE α) (w : List σ) :
   · rw [interCore_correct]; exact And.comm
   · exact interCore_correct r1 r2 w
 
-/-- `mk_union`, i.e. `mk_re_union`: `try_collapse_re_union`, else
-`mk_regex_union_normalize`. `mk_re_union` never fails. -/
-def unionR (a b : RE α) : RE α := (tryCollapseU a b).getD (unionNorm a b)
+/-- `mk_union_base` tries `try_collapse_re_union`, else `mk_regex_union_normalize`. -/
+def unionBase (a b : RE α) : RE α := (tryCollapseU a b).getD (unionNorm a b)
 
 /-- `mk_inter`, i.e. `mk_re_inter`: `try_collapse_re_inter`, else
 `mk_regex_inter_normalize`. -/
 def interR (a b : RE α) : RE α := (tryCollapseI a b).getD (interNorm a b)
 
-/-- `mk_union` builds the union. -/
-theorem unionR_correct (a b : RE α) (w : List σ) : L (unionR a b) w ↔ L (.union a b) w := by
-  unfold unionR
+/-- `mk_union_base` builds the union. -/
+theorem unionBase_correct (a b : RE α) (w : List σ) : L (unionBase a b) w ↔ L (.union a b) w := by
+  unfold unionBase
   cases h : tryCollapseU a b with
   | some r => exact tryCollapseU_sound h w
   | none => exact unionNorm_correct a b w
@@ -709,7 +712,7 @@ theorem interR_correct (a b : RE α) (w : List σ) : L (interR a b) w ↔ L (.in
 complement of `ε` is `mk_plus(re.allchar)`, which stays `re.+ re.allchar`,
 i.e. `RE.dotPlus`. -/
 def complR : RE α → RE α
-  | .inter e1 e2 => unionR (complR e1) (complR e2)
+  | .inter e1 e2 => unionBase (complR e1) (complR e2)
   | .union e1 e2 => interR (complR e1) (complR e2)
   | .bot => RE.fullSeq
   | .compl e => e
@@ -724,7 +727,7 @@ def complR : RE α → RE α
 theorem complR_correct (r : RE α) (w : List σ) : L (complR r) w ↔ ¬ L r w := by
   induction r generalizing w with
   | inter e1 e2 ih1 ih2 =>
-    rw [complR, unionR_correct]
+    rw [complR, unionBase_correct]
     show (L (complR e1) w ∨ L (complR e2) w) ↔ ¬ (L e1 w ∧ L e2 w)
     rw [ih1, ih2]
     exact ⟨fun h ⟨h1, h2⟩ => h.elim (· h1) (· h2),
@@ -1086,7 +1089,7 @@ section Star
 variable [DecidableEq α] [TotalOrder (RE α)]
 
 /-- `mk_star`: `mk_re_star`'s rules, then the raw star on `BR_FAILED`. The
-recursive calls are Z3's `mk_star(mk_union(..))`. The fuel only makes the
+recursive calls are Z3's `mk_star`. The fuel only makes the
 recursion structural: `starRAux_correct` holds for every fuel, and an
 exhausted fuel returns the raw star. -/
 def starRAux : Nat → RE α → RE α
@@ -1100,10 +1103,10 @@ def starRAux : Nat → RE α → RE α
     else match a.asUnion with
       | some (b, c) =>
         match b.asStarZ with
-        | some b1 => starRAux n (unionR b1 c)
+        | some b1 => starRAux n (unionBase b1 c)
         | none =>
           match c.asStarZ with
-          | some c1 => starRAux n (unionR b c1)
+          | some c1 => starRAux n (unionBase b c1)
           | none =>
             if b.isEpsilon then starRAux n c
             else if c.isEpsilon then starRAux n b
@@ -1112,8 +1115,8 @@ def starRAux : Nat → RE α → RE α
         match a.asConcat with
         | some (b, c) =>
           match b.asStarZ, c.asStarZ with
-          | some b1, some c1 => starRAux n (unionR b1 c1)
-          | _, _ => if b.isFullSeq then unionR .eps a else .star a
+          | some b1, some c1 => starRAux n (unionBase b1 c1)
+          | _, _ => if b.isFullSeq then unionBase .eps a else .star a
         | none => .star a
 
 theorem starRAux_correct (n : Nat) (a : RE α) (w : List σ) :
@@ -1148,12 +1151,12 @@ theorem starRAux_correct (n : Nat) (a : RE α) (w : List σ) :
       split
       · rename_i b1 hb
         obtain rfl := RE.asStarZ_eq_some hb
-        rw [ih, L_star_congr (unionR_correct b1 c)]
+        rw [ih, L_star_congr (unionBase_correct b1 c)]
         exact (starL_union_absorb_left (P := L b1) (Q := L c)).symm
       · split
         · rename_i c1 hc
           obtain rfl := RE.asStarZ_eq_some hc
-          rw [ih, L_star_congr (unionR_correct b c1)]
+          rw [ih, L_star_congr (unionBase_correct b c1)]
           exact (starL_union_absorb_right (P := L b) (Q := L c1)).symm
         · split
           · rename_i hb
@@ -1173,12 +1176,12 @@ theorem starRAux_correct (n : Nat) (a : RE α) (w : List σ) :
         · rename_i b1 c1 hb1 hc1
           obtain rfl := RE.asStarZ_eq_some hb1
           obtain rfl := RE.asStarZ_eq_some hc1
-          rw [ih, L_star_congr (unionR_correct b1 c1)]
+          rw [ih, L_star_congr (unionBase_correct b1 c1)]
           exact (starL_concat_absorb (P := L b1) (Q := L c1)).symm
         · split
           · rename_i hb
             obtain rfl := RE.isFullSeq_true_iff.mp hb
-            rw [unionR_correct]
+            rw [unionBase_correct]
             exact (starL_fullSeq_concat_absorb (Q := L c)).symm
           · exact Iff.rfl
       · exact Iff.rfl
@@ -1499,6 +1502,107 @@ theorem loopMerge_sound {a b r : RE α} (h : loopMerge a b = some r) (w : List �
         ((loopL_append_swap hc1 hc2 w).symm.trans (concatL_congr hy hx w).symm)
 
 end Loop
+
+/-! ## Unions of repetitions -/
+
+/-- The body of a loop or a star. -/
+def RE.repBody? : RE α → Option (RE α)
+  | .loop r _ _ | .star r => some r
+  | _ => none
+
+section RepOf
+variable [DecidableEq α]
+
+/-- `x` as a repetition `body{lo,hi}`: a loop of `body`, `body* = body{0,}`,
+`ε = body{0,0}` or `body = body{1,1}`. -/
+def RE.repOf? (body : RE α) : RE α → Option (Nat × Option Nat)
+  | .loop r lo hi => if r = body then some (lo, hi) else none
+  | .star r => if r = body then some (0, none) else none
+  | .eps => some (0, some 0)
+  | x => if x = body then some (1, some 1) else none
+
+theorem RE.repOf?_sound {body x : RE α} {lo : Nat} {hi : Option Nat}
+    (h : body.repOf? x = some (lo, hi)) (w : List σ) : L x w ↔ loopL (L body) lo hi w := by
+  unfold RE.repOf? at h
+  split at h
+  · split at h
+    · rename_i he
+      cases h
+      subst he
+      exact Iff.rfl
+    · cases h
+  · split at h
+    · rename_i he
+      cases h
+      subst he
+      exact loopL_zero_none.symm
+    · cases h
+  · cases h
+    exact loopL_zero_zero.symm
+  · split at h
+    · rename_i he
+      cases h
+      subst he
+      exact loopL_one_one.symm
+    · cases h
+
+end RepOf
+
+section Union
+variable [DecidableEq α] [TotalOrder (RE α)]
+
+/-- `x ∪ y → r{min a c, max ha hc}` for repetitions `x = r{a,ha}` and
+`y = r{c,hc}` (see `RE.repOf?`) whose intervals touch or overlap. `mk_loop`
+builds the result. -/
+def loopUnionWith (r x y : RE α) : Option (RE α) :=
+  match r.repOf? x, r.repOf? y with
+  | some (a, ha), some (c, hc) =>
+    if ha.all (fun n => decide (c ≤ n + 1)) = true ∧ hc.all (fun n => decide (a ≤ n + 1)) = true
+    then some (loopR r (min a c) (optMax ha hc)) else none
+  | _, _ => none
+
+theorem loopUnionWith_sound {r x y z : RE α} (h : loopUnionWith r x y = some z) (w : List σ) :
+    L z w ↔ L (.union x y) w := by
+  unfold loopUnionWith at h
+  rcases hx : r.repOf? x with _ | ⟨a, ha⟩ <;> rcases hy : r.repOf? y with _ | ⟨c, hc⟩ <;>
+    simp only [hx, hy, reduceCtorEq] at h
+  split at h
+  · rename_i hg
+    cases h
+    obtain ⟨g1, g2⟩ := hg
+    rw [loopR_correct]
+    exact (loopL_union (fun n hn => of_decide_eq_true ((Option.all_eq_true _ _).mp g1 n hn))
+      (fun n hn => of_decide_eq_true ((Option.all_eq_true _ _).mp g2 n hn)) w).symm.trans
+      (or_congr (RE.repOf?_sound hx w).symm (RE.repOf?_sound hy w).symm)
+  · cases h
+
+/-- Merges a union of two repetitions of the body of a loop or star `x` or `y`
+(see `loopUnionWith`). -/
+def loopUnion (x y : RE α) : Option (RE α) :=
+  match x.repBody?, y.repBody? with
+  | some r, _ => loopUnionWith r x y
+  | none, some r => loopUnionWith r x y
+  | none, none => none
+
+theorem loopUnion_sound {x y z : RE α} (h : loopUnion x y = some z) (w : List σ) :
+    L z w ↔ L (.union x y) w := by
+  unfold loopUnion at h
+  split at h
+  · exact loopUnionWith_sound h w
+  · exact loopUnionWith_sound h w
+  · cases h
+
+/-- `mk_union` calls `mk_re_union`, which merges adjacent or overlapping
+repetitions before the usual union normalization. -/
+def unionR (a b : RE α) : RE α := (loopUnion a b).getD (unionBase a b)
+
+theorem unionR_correct (a b : RE α) (w : List σ) : L (unionR a b) w ↔ L (.union a b) w := by
+  unfold unionR
+  cases h : loopUnion a b with
+  | some r => exact loopUnion_sound h w
+  | none => exact unionBase_correct a b w
+
+end Union
 
 section Append
 variable [DecidableEq α] [TotalOrder (RE α)]

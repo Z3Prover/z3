@@ -35,6 +35,7 @@ Authors:
 #include "ast/rewriter/expr_safe_replace.h"
 #include "params/seq_rewriter_params.hpp"
 #include <functional>
+#include <optional>
 
 
 void seq_rewriter::updt_params(params_ref const & p) {
@@ -4738,11 +4739,63 @@ br_status seq_rewriter::mk_re_union0(expr* a, expr* b, expr_ref& result) {
     return BR_FAILED;
 }
 
-/* Creates a normalized union. */
-br_status seq_rewriter::mk_re_union(expr* a, expr* b, expr_ref& result) {
+// loopUnion in SeqRewriter.lean. At least one operand must identify the
+// body of the repetition. The other may also be epsilon or the body itself.
+bool seq_rewriter::try_merge_re_loops(expr* a, expr* b, expr_ref& result) {
+    struct repetition {
+        expr* body;
+        unsigned lo;
+        std::optional<unsigned> hi;
+    };
+    auto parse = [&](expr* e) -> repetition {
+        expr* body;
+        unsigned lo, hi;
+        if (re().is_loop(e, body, lo, hi))
+            return {body, lo, hi};
+        if (re().is_loop(e, body, lo))
+            return {body, lo, std::nullopt};
+        if (re().is_star(e, body))
+            return {body, 0, std::nullopt};
+        return {nullptr, 0, 0};
+    };
+
+    auto x = parse(a), y = parse(b);
+    if (!x.body && !y.body)
+        return false;
+    if (!x.body) {
+        std::swap(x, y);
+        std::swap(a, b);
+    }
+    if (!y.body) {
+        if (re().is_epsilon(b))
+            y = {x.body, 0, 0};
+        else if (b == x.body)
+            y = {x.body, 1, 1};
+    }
+    if (x.body != y.body)
+        return false;
+
+    // Widen before adding one. UINT_MAX is a finite upper bound.
+    if ((x.hi && y.lo > uint64_t(*x.hi) + 1) ||
+        (y.hi && x.lo > uint64_t(*y.hi) + 1))
+        return false;
+    unsigned lo = std::min(x.lo, y.lo);
+    result = x.hi && y.hi ? mk_loop(x.body, lo, std::max(*x.hi, *y.hi)) : mk_loop(x.body, lo);
+    return true;
+}
+
+// The derivative and recursive constructors use this operation directly.
+// In particular, mk_loop can call mk_star, which builds unions in turn.
+expr_ref seq_rewriter::mk_union_base(expr* a, expr* b) {
+    expr_ref result(m());
     if (try_collapse_re_union(a, b, result))
-        return BR_DONE;
-    result = mk_regex_union_normalize(a, b);
+        return result;
+    return mk_regex_union_normalize(a, b);
+}
+
+br_status seq_rewriter::mk_re_union(expr* a, expr* b, expr_ref& result) {
+    if (!try_merge_re_loops(a, b, result))
+        result = mk_union_base(a, b);
     return BR_DONE;
 }
 
@@ -4753,7 +4806,7 @@ br_status seq_rewriter::mk_re_complement(expr* a, expr_ref& result) {
         // enforce deterministic evaluation order for nested complement arguments
         auto a1 = mk_complement(e1);
         auto b1 = mk_complement(e2);
-        result = mk_union(a1, b1);
+        result = mk_union_base(a1, b1);
         return BR_DONE;
     }
     if (re().is_union(a, e1, e2)) {
@@ -5087,11 +5140,11 @@ br_status seq_rewriter::mk_re_star(expr* a, expr_ref& result) {
     }
     if (re().is_union(a, b, c)) {
         if (re().is_star(b, b1)) {
-            result = mk_star(mk_union(b1, c));
+            result = mk_star(mk_union_base(b1, c));
             return BR_DONE;
         }
         if (re().is_star(c, c1)) {
-            result = mk_star(mk_union(b, c1));
+            result = mk_star(mk_union_base(b, c1));
             return BR_DONE;
         }
         if (re().is_epsilon(b)) {
@@ -5105,7 +5158,7 @@ br_status seq_rewriter::mk_re_star(expr* a, expr_ref& result) {
     }
     if (re().is_concat(a, b, c) &&
         re().is_star(b, b1) && re().is_star(c, c1)) {
-        result = mk_star(mk_union(b1, c1));
+        result = mk_star(mk_union_base(b1, c1));
         return BR_DONE;
     }
     // (Σ*·S)* = () | Σ*·S.
@@ -5115,7 +5168,7 @@ br_status seq_rewriter::mk_re_star(expr* a, expr_ref& result) {
     if (re().is_concat(a, b, c) && re().is_full_seq(b)) {
         sort* seq_sort = nullptr;
         VERIFY(m_util.is_re(a, seq_sort));
-        result = mk_union(re().mk_epsilon(seq_sort), a);
+        result = mk_union_base(re().mk_epsilon(seq_sort), a);
         return BR_DONE;
     }
     if (m().is_ite(a, c, b1, c1)) {

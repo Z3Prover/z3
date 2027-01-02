@@ -12,7 +12,7 @@ merges (`mergeRE`) build unions and intersections. So a property that holds
 of the constants, passes to the operands of unions and intersections and
 survives the merges, is compositional on the other raw nodes, holds of every
 concatenation that `appendR` leaves alone, and fails on loops (`NodeClosed`)
-is preserved by all of them (`unionR_P`, `appendR_P`, `cleanLeaf_P`, ...).
+is preserved by all of them (`unionBase_P`, `appendR_P`, `cleanLeaf_P`, ...).
 Three such properties matter:
 
 * loop-freeness (`nodeClosed_loopFree`): every leaf of the derivative of a
@@ -567,9 +567,9 @@ theorem ofPred_P {P : RE α → Prop} (hP : NodeClosed P) (p : α) : P (ofPred p
   · exact hP.bot
   · exact hP.pred p
 
-theorem unionR_P {P : RE α → Prop} (hP : NodeClosed P) {a b : RE α} (ha : P a) (hb : P b) :
-    P (unionR a b) := by
-  unfold unionR
+theorem unionBase_P {P : RE α → Prop} (hP : NodeClosed P) {a b : RE α} (ha : P a) (hb : P b) :
+    P (unionBase a b) := by
+  unfold unionBase
   cases h : tryCollapseU a b with
   | some r =>
     obtain ⟨p, -, rfl⟩ := Option.map_eq_some_iff.mp h
@@ -592,7 +592,7 @@ theorem complR_P {P : RE α → Prop} (hP : NodeClosed P) : ∀ r, P r → P (co
     intro hr
     obtain ⟨h1, h2⟩ := hP.inter e1 e2 hr
     rw [complR]
-    exact unionR_P hP (ih1 h1) (ih2 h2)
+    exact unionBase_P hP (ih1 h1) (ih2 h2)
   | union e1 e2 ih1 ih2 =>
     intro hr
     obtain ⟨h1, h2⟩ := hP.union e1 e2 hr
@@ -650,8 +650,8 @@ theorem flatU_P {P : RE α → Prop} (hP : NodeClosed P) : ∀ r, P r → ∀ z 
     subst hz
     exact hr
 
-theorem foldl_unionR_P {P : RE α → Prop} (hP : NodeClosed P) :
-    ∀ (rs : List (RE α)) (acc : RE α), P acc → (∀ x ∈ rs, P x) → P (rs.foldl unionR acc) := by
+theorem foldl_unionBase_P {P : RE α → Prop} (hP : NodeClosed P) :
+    ∀ (rs : List (RE α)) (acc : RE α), P acc → (∀ x ∈ rs, P x) → P (rs.foldl unionBase acc) := by
   intro rs
   induction rs with
   | nil =>
@@ -660,14 +660,14 @@ theorem foldl_unionR_P {P : RE α → Prop} (hP : NodeClosed P) :
   | cons r rs ih =>
     intro acc hacc hrs
     rw [List.foldl_cons]
-    exact ih _ (unionR_P hP hacc (hrs r List.mem_cons_self))
+    exact ih _ (unionBase_P hP hacc (hrs r List.mem_cons_self))
       fun x hx => hrs x (List.mem_cons_of_mem _ hx)
 
 theorem foldUnion_P {P : RE α → Prop} (hP : NodeClosed P) :
     ∀ S : List (RE α), (∀ x ∈ S, P x) → P (foldUnion S)
   | [], _ => hP.bot
   | r :: rs, h =>
-    foldl_unionR_P hP rs r (h r List.mem_cons_self) fun x hx => h x (List.mem_cons_of_mem _ hx)
+    foldl_unionBase_P hP rs r (h r List.mem_cons_self) fun x hx => h x (List.mem_cons_of_mem _ hx)
 
 theorem unionD_P {P : RE α → Prop} (hP : NodeClosed P) {a b : RE α} (ha : P a) (hb : P b) :
     P (unionD a b) := by
@@ -761,11 +761,11 @@ theorem starRAux_P {P : RE α → Prop} (hP : NodeClosed P) :
       split
       · rename_i b1 hb1
         obtain rfl := RE.asStarZ_eq_some hb1
-        exact ih _ (unionR_P hP ((hP.star b1).mp hb) hc)
+        exact ih _ (unionBase_P hP ((hP.star b1).mp hb) hc)
       · split
         · rename_i c1 hc1
           obtain rfl := RE.asStarZ_eq_some hc1
-          exact ih _ (unionR_P hP hb ((hP.star c1).mp hc))
+          exact ih _ (unionBase_P hP hb ((hP.star c1).mp hc))
         · split
           · exact ih _ hc
           · split
@@ -779,9 +779,9 @@ theorem starRAux_P {P : RE α → Prop} (hP : NodeClosed P) :
         · rename_i b1 c1 hb1 hc1
           obtain rfl := RE.asStarZ_eq_some hb1
           obtain rfl := RE.asStarZ_eq_some hc1
-          exact ih _ (unionR_P hP ((hP.star b1).mp hb) ((hP.star c1).mp hc))
+          exact ih _ (unionBase_P hP ((hP.star b1).mp hb) ((hP.star c1).mp hc))
         · split
-          · exact unionR_P hP hP.eps ha
+          · exact unionBase_P hP hP.eps ha
           · exact (hP.star _).mpr ha
       · exact (hP.star _).mpr ha
 
