@@ -5085,6 +5085,17 @@ br_status seq_rewriter::mk_re_star(expr* a, expr_ref& result) {
             result = mk_star(b);
         return BR_DONE;
     }
+    // (R{lo,hi})* = R* when the loop admits one repetition.
+    // Strip consecutive loops without recursing over their nesting depth.
+    expr* body = a;
+    unsigned lo, hi;
+    while ((re().is_loop(body, b, lo, hi) && lo <= 1 && hi >= 1) ||
+           (re().is_loop(body, b, lo) && lo <= 1))
+        body = b;
+    if (body != a) {
+        result = mk_star(body);
+        return BR_DONE;
+    }
     if (re().is_union(a, b, c)) {
         if (re().is_star(b, b1)) {
             result = mk_star(mk_union(b1, c));

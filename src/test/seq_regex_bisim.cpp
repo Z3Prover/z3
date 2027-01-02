@@ -444,13 +444,27 @@ static void test_shared_regex_constructor_boundaries() {
     ENSURE(u.re.is_loop(nested, inner, lo));
     ENSURE(inner == many && lo == 65536);
 
+    // A star absorbs a loop whose interval contains one repetition.
+    expr_ref ab_star = rw.mk_star(ab);
+    ENSURE(rw.mk_star(rw.mk_loop(ab, 0, 3)) == ab_star);
+    ENSURE(rw.mk_star(rw.mk_loop(ab, 1, 3)) == ab_star);
+    ENSURE(rw.mk_star(one_or_more) == ab_star);
+    ENSURE(rw.mk_star(rw.mk_loop(dot, 0, 1)) == full);
+    ENSURE(rw.mk_star(u.re.mk_loop(ab, 0u, 0u)) != ab_star);
+
+    expr_ref two_or_three = rw.mk_loop(ab, 2, 3);
+    expr_ref bounded_star = rw.mk_star(two_or_three);
+    ENSURE(u.re.is_star(bounded_star, inner) && inner == two_or_three);
+    ENSURE(rw.mk_star(rw.mk_loop(rw.mk_loop(two_or_three, 0, 3), 1)) == bounded_star);
     expr_ref at_least_two = rw.mk_loop(ab, 2);
     expr_ref zero_or_at_least_two = rw.mk_loop(at_least_two, 0);
     ENSURE(u.re.is_star(zero_or_at_least_two, inner) && inner == at_least_two);
     expr_ref ch_a(u.mk_char('a'), m);
     for (auto kind : {seq::derivative_kind::antimirov_t, seq::derivative_kind::brzozowski_t}) {
-        expr_ref derivative = rw.get_derive()(kind, ch_a, zero_or_at_least_two);
-        ENSURE(m.is_false(rw.is_nullable(derivative)));
+        for (expr* r : {bounded_star.get(), zero_or_at_least_two.get()}) {
+            expr_ref derivative = rw.get_derive()(kind, ch_a, r);
+            ENSURE(m.is_false(rw.is_nullable(derivative)));
+        }
     }
 }
 

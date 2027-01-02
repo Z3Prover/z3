@@ -2,8 +2,8 @@ import Z3SeqProofs.SmartStar
 
 /-
 The algebra of `powL` and `loopL`, the languages of `r{k}` and of Z3's
-`re.loop` (`Regex.lean`). The loop rules of `mk_re_loop`, of `mk_re_concat`
-and of `reduce_re_is_empty` (`SeqRewriter.lean`), of `seq_subset::is_subset`
+`re.loop` (`Regex.lean`). The loop rules of `mk_re_loop`, `mk_re_star`,
+`mk_re_concat` and `reduce_re_is_empty` (`SeqRewriter.lean`), of `seq_subset::is_subset`
 (`SeqSubset.lean`) and of the derivative engine (`SmartDerivative.lean`)
 are sound by the facts proved here.
 
@@ -170,6 +170,17 @@ theorem loopL_zero_none {P : List σ → Prop} {w : List σ} : loopL P 0 none w 
     exact ⟨k, hk⟩
   · rintro ⟨k, hk⟩
     exact ⟨k, Nat.zero_le k, none_bound, hk⟩
+
+/-- `(P{a,hi})* = P*` for `a ≤ 1 ≤ hi`. -/
+theorem starL_loopL {P : List σ → Prop} {a : Nat} {hi : Option Nat} (ha : a ≤ 1)
+    (h1 : ∀ n, hi = some n → 1 ≤ n) (w : List σ) :
+    starL (loopL P a hi) w ↔ starL P w := by
+  constructor
+  · intro h
+    refine starL_flatten (starL_mono (fun v hv => ?_) h)
+    obtain ⟨k, -, -, hk⟩ := hv
+    exact starL_iff_powL.mpr ⟨k, hk⟩
+  · exact starL_mono fun _ hv => ⟨1, ha, h1, powL_one.mpr hv⟩
 
 /-- A repetition of the empty language: only `ε`, and only when `lo = 0`. -/
 theorem loopL_of_empty {P : List σ → Prop} (hP : ∀ w, ¬ P w) {lo : Nat} {hi : Option Nat}

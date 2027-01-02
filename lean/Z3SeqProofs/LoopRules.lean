@@ -4,8 +4,8 @@ import Z3SeqProofs.SeqRewriter
 Loop rules that are sound but that Z3 does not apply yet, and the bridge from
 loops to the loop-free operators.
 
-`Loops.lean` and the `Loop` section of `SeqRewriter.lean` prove the loop rules
-that Z3 applies today. The rules here are candidates for Z3 (see the Z3 TODO
+`Loops.lean` and `SeqRewriter.lean` prove the loop rules that Z3 applies
+today. The rules here are candidates for Z3 (see the Z3 TODO
 list in the README).
 
 The bridge relates `r{lo,hi}` to concatenation: `r{k,k}` is the `k`-fold
@@ -348,17 +348,6 @@ theorem loopL_starL {P : List σ → Prop} {lo : Nat} {hi : Option Nat}
     have : n ≠ 0 := fun e => h0 (by rw [hn, e])
     omega
 
-/-- `(P{a,hi})* = P*` for `a ≤ 1 ≤ hi`. -/
-theorem starL_loopL {P : List σ → Prop} {a : Nat} {hi : Option Nat} (ha : a ≤ 1)
-    (h1 : ∀ n, hi = some n → 1 ≤ n) (w : List σ) :
-    starL (loopL P a hi) w ↔ starL P w := by
-  constructor
-  · intro h
-    refine starL_flatten (starL_mono (fun v hv => ?_) h)
-    obtain ⟨k, -, -, hk⟩ := hv
-    exact starL_iff_powL.mpr ⟨k, hk⟩
-  · exact starL_mono fun _ hv => ⟨1, ha, h1, powL_one.mpr hv⟩
-
 section Flatten
 variable [DecidableEq α] [TotalOrder (RE α)]
 
@@ -428,26 +417,6 @@ theorem loopFlat_sound {x z : RE α} {lo : Nat} {hi : Option Nat}
     · cases h
   · cases h
     exact (loopL_starL none_bound (fun e => nomatch e) w).symm
-  · cases h
-
-/-- `(r{a,hi})* → r*` for `a ≤ 1 ≤ hi`. `mk_star` builds the result.
-`mk_re_star` has no loop rule. -/
-def starLoop : RE α → Option (RE α)
-  | .loop r a hi =>
-    if a ≤ 1 ∧ hi.all (fun n => decide (1 ≤ n)) = true then some (starR r) else none
-  | _ => none
-
-theorem starLoop_sound {x z : RE α} (h : starLoop x = some z) (w : List σ) :
-    L z w ↔ L (.star x) w := by
-  unfold starLoop at h
-  split at h
-  · split at h
-    · rename_i hg
-      cases h
-      obtain ⟨ha, h1⟩ := hg
-      rw [starR_correct]
-      exact (starL_loopL ha (fun n hn => of_decide_eq_true (bound_of_all h1 n hn)) w).symm
-    · cases h
   · cases h
 
 end Flatten
