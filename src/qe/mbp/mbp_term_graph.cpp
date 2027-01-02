@@ -1011,7 +1011,6 @@ void term_graph::to_lits(expr_ref_vector &lits, bool all_equalities,
     }
 
     for (term *t : m_terms) {
-        if (t->is_eq_or_neq()) continue;
         if (!t->is_repr())
             continue;
         else if (all_equalities)
@@ -1054,7 +1053,6 @@ void term_graph::to_lits_qe_lite(expr_ref_vector &lits,
 
     // equalities
     for (term *t : m_terms) {
-        if (t->is_eq_or_neq()) continue;
         if (!t->is_repr()) continue;
         mk_qe_lite_equalities(*t, lits, contains_nc);
     }

@@ -9,6 +9,8 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/reg_decl_plugins.h"
 #include "ast/rewriter/bool_rewriter.h"
 #include "qe/lite/qe_lite_tactic.h"
+#include "qe/qsat.h"
+#include "tactic/tactic.h"
 #include "parsers/smt2/smt2parser.h"
 #include "smt/smt_context.h"
 #include <sstream>
@@ -209,6 +211,71 @@ static void test_datatype_constructor_lower_bound() {
     VERIFY(has_quantifiers(apply_qe_lite(m, cmd.assertions()[1])));
 }
 
+static void test_eq_representative_projection() {
+    ast_manager m;
+    reg_decl_plugins(m);
+
+    // Both qsat and qe2 project via mbp::term_graph; eliminating v makes (= x 0)
+    // the representative of the {(= x 0), (> v c)} equivalence class.
+    char const* qsat_smt = R"(
+(declare-const x Int)
+(declare-const c Int)
+(declare-const s (Array Int Bool))
+(declare-const v Int)
+(assert (forall ((x Int) (c Int))
+  (exists ((s (Array Int Bool)) (v Int))
+    (and (= (store s 0 (= x 0)) (store s 0 (> v c))) (<= v 0)))))
+)";
+
+    // Test qsat tactic
+    {
+        cmd_context cmd(false, &m);
+        std::istringstream input(qsat_smt);
+        VERIFY(parse_smt2_commands(cmd, input));
+        VERIFY(cmd.assertions().size() == 1);
+        tactic_ref t = mk_qsat_tactic(m, params_ref());
+        goal_ref g = alloc(goal, m);
+        g->assert_expr(cmd.assertions()[0]);
+        goal_ref_buffer result;
+        (*t)(g, result);
+        VERIFY(result.size() == 1);
+        VERIFY(result[0]->is_decided_unsat());
+    }
+
+    // Test qe2 tactic on the existential body: result must not be satisfied by x = 0, c = 0.
+    {
+        char const* qe2_smt = R"(
+(declare-const x Int)
+(declare-const c Int)
+(assert (exists ((s (Array Int Bool)) (v Int))
+  (and (= (store s 0 (= x 0)) (store s 0 (> v c))) (<= v 0))))
+)";
+        cmd_context cmd(false, &m);
+        std::istringstream input(qe2_smt);
+        VERIFY(parse_smt2_commands(cmd, input));
+        VERIFY(cmd.assertions().size() == 1);
+
+        tactic_ref t = mk_qe2_tactic(m, params_ref());
+        goal_ref g = alloc(goal, m);
+        g->assert_expr(cmd.assertions()[0]);
+        goal_ref_buffer result;
+        (*t)(g, result);
+        VERIFY(result.size() == 1);
+        VERIFY(!has_quantifiers(result[0]->form(0)));
+
+        arith_util arith(m);
+        smt_params params;
+        smt::context ctx(m, params);
+        ctx.assert_expr(result[0]->form(0));
+        expr_ref x0(arith.mk_numeral(rational(0), true), m);
+        expr_ref c_const(m.mk_const("c", arith.mk_int()), m);
+        expr_ref x_const(m.mk_const("x", arith.mk_int()), m);
+        ctx.assert_expr(m.mk_eq(x_const, x0));
+        ctx.assert_expr(m.mk_eq(c_const, x0));
+        VERIFY(l_false == ctx.check());
+    }
+}
+
 void tst_qe_lite() {
     test_datatype_constructor_lower_bound();
     test_multidimensional_array_indices();
@@ -217,4 +284,5 @@ void tst_qe_lite() {
     test_mixed_sort_declarations();
     test_lambda_unchanged();
     test_nested_array_index_occurrence();
+    test_eq_representative_projection();
 }
