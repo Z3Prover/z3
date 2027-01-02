@@ -139,6 +139,10 @@ namespace {
 
     void tst_smt() {
         std::string check_sat = "(check-sat)";
+        std::string const incremental_macro =
+            std::string("(set-logic AUFLIRA)(declare-fun f (Int) Int)") + def_f + "(push 1)";
+        check(incremental_macro + "(set-option :rlimit 200000)(assert (not (= (f 0) 1)))" + check_sat,
+              "unsat\n");
         for (std::string const& fmls : { tc_macro, tc_neg, tc_chain1, tc_chain2, tc_chain3, as_array_chain, map,
                                          recfun_tc, recfun_as_array, recfun_map }) {
             check(macro_finder + fmls + check_sat, "unsat\n");

@@ -131,7 +131,7 @@ namespace {
                 (m_context.size() != 0 || m_context.get_scope_level() != 0))
                 throw default_exception("clause_proof cannot be changed after assertions or push; reset the solver first");
             solver::updt_params(p);
-            m_smt_params.updt_params(solver::get_params());
+            // The context updates the shared SMT parameters without resetting logic defaults after setup.
             m_context.updt_params(solver::get_params());
             smt_params_helper smth(solver::get_params());
             m_core_extend_patterns = smth.core_extend_patterns();

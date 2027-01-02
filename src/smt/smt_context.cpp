@@ -17,6 +17,7 @@ Revision History:
 
 --*/
 #include<math.h>
+#include "util/gparams.h"
 #include "util/luby.h"
 #include "util/warning.h"
 #include "util/timeit.h"
@@ -121,7 +122,8 @@ namespace smt {
         }
         else {
             // selected parameters are safe to update after initialization
-            m_fparams.m_max_conflicts = p.get_uint("max_conflicts", m_fparams.m_max_conflicts);
+            auto global = gparams::get_module("smt");
+            m_fparams.m_max_conflicts = p.get_uint("max_conflicts", global.get_uint("max_conflicts", m_fparams.m_max_conflicts));
         }
         for (auto th : m_theory_set)
             if (th)
