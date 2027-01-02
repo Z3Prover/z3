@@ -50,6 +50,18 @@ node_id basic_rewriter::junction(decl_kind kind, argument_view args, node_id ori
         }
         if (covered) return b.boolean(!conjunction);
     }
+    // A shared junction of the same kind is not flattened, but its operands still hold (and)
+    // or fail (or) with it: one complementary to a literal decides the junction, as legacy
+    // flattening would (nec-smt: (and (not p) (and p q)) with (and p q) shared).
+    for (auto n : result) {
+        if (!b.is_basic(n, kind)) continue;
+        for (auto child : b.args_view(n)) {
+            if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+            bool negated = b.is_basic(child, OP_NOT);
+            if ((negated ? positive : negative).contains(negated ? b.a.arg(child, 0) : child))
+                return b.boolean(!conjunction);
+        }
+    }
     // Absorb an opposite junction containing an existing literal. With arena_aig_rules this
     // also applies the two-level AIG rules of aig.cpp (mk_node) in n-ary form. A literal x of
     // the junction (assumed true under and, false under or) decides an operand's child:
@@ -260,6 +272,13 @@ node_id basic_rewriter::equality(node_id x, node_id y, node_id original) {
         }
     }
     if (opt().ite_extra_rules && (b.is_basic(x, OP_ITE) || b.is_basic(y, OP_ITE))) {
+        // An ite tree whose leaves are all values distinct from a value is never equal to it.
+        // The result is a constant, so sharing does not matter (nec-smt program counters:
+        // (= (ite c1 (ite c2 27 ..) 26) 762) with shared arms, which legacy try_ite_value folds).
+        for (unsigned swap = 0; swap < 2; ++swap)
+            if (b.is_basic(swap ? y : x, OP_ITE) && value_leaf(swap ? x : y) &&
+                ite_leaves_differ(swap ? y : x, swap ? x : y))
+                return b.boolean(false);
         unsigned pairs = 0;
         bool shared = false;
         // A shared ite stays in the query, so only a result no larger than the equality is
@@ -341,6 +360,31 @@ bool basic_rewriter::ite_values_fit(node_id x, node_id y, unsigned& pairs, bool&
         ye = b.a.arg(y, 2);
     }
     return ite_values_fit(b.a.arg(x, 1), yt, pairs, shared) && ite_values_fit(b.a.arg(x, 2), ye, pairs, shared);
+}
+
+// Whether every leaf of the ite DAG x is a value provably distinct from the value v. Shared
+// arms are visited once, so the walk is linear in the ite DAG; it gives up after a bounded
+// number of ite nodes (legacy simplify_eq_ite is unbounded; nec-smt program counters reach
+// several hundred).
+bool basic_rewriter::ite_leaves_differ(node_id x, node_id v) const {
+    node_set visited;
+    sbuffer<node_id, 16> todo;
+    todo.push_back(x);
+    unsigned budget = 4096;
+    while (!todo.empty()) {
+        auto n = todo.back();
+        todo.pop_back();
+        if (visited.contains(n)) continue;
+        visited.insert(n);
+        if (b.is_basic(n, OP_ITE)) {
+            if (budget-- == 0) return false;
+            todo.push_back(b.a.arg(n, 1));
+            todo.push_back(b.a.arg(n, 2));
+            continue;
+        }
+        if (!value_leaf(n) || !b.distinct(n, v)) return false;
+    }
+    return true;
 }
 
 // Decides an equality checked by ite_values_fit as a Boolean term over the ite conditions.

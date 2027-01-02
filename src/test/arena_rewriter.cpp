@@ -574,6 +574,33 @@ static void arithmetic_porting_rules() {
     }
 }
 
+static void arena_ite_value_tree_distinct() {
+    // nec-smt program counters: (= pc k) where pc is a shared ite DAG of several hundred
+    // nodes over values and k is none of them folds to false, as legacy simplify_eq_ite does.
+    ast_manager m;
+    reg_decl_plugins(m);
+    arith_util arith(m);
+    expr_ref pc(arith.mk_int(0), m);
+    expr_ref_vector keep(m);
+    for (unsigned i = 0; i < 300; ++i) {
+        expr_ref c(m.mk_const(symbol(("pc_c" + std::to_string(i)).c_str()), m.mk_bool_sort()), m);
+        pc = m.mk_ite(c, arith.mk_int(2 * i + 1), pc);
+        keep.push_back(pc);
+    }
+    arena_rewriter rw(m);
+    expr_ref result(m);
+    // Several users keep the ite shared; 100000 is none of its leaves.
+    rw(m.mk_and(m.mk_eq(pc, arith.mk_int(100000)), m.mk_eq(keep.get(10), arith.mk_int(5))), result);
+    ENSURE(m.is_false(result));
+    rw(m.mk_eq(pc, arith.mk_int(7)), result);
+    ENSURE(!m.is_false(result));
+    // A shared conjunction's operand complementary to an outer literal decides the junction.
+    expr_ref p(m.mk_const("shared_and_p", m.mk_bool_sort()), m), q(m.mk_const("shared_and_q", m.mk_bool_sort()), m);
+    expr_ref pq(m.mk_and(p, q), m);
+    rw(m.mk_and(m.mk_not(p), pq, m.mk_or(pq, q)), result);
+    ENSURE(m.is_false(result));
+}
+
 static void bounded_lookahead() {
     for (bool proofs : {false, true}) {
         ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
@@ -7449,6 +7476,7 @@ void tst_arena_rewriter() {
     arena_linear_equations();
     arena_assertion_read_premises();
     arena_pipeline_default_steps();
+    arena_ite_value_tree_distinct();
     xnor_bit_blaster_semantics();
     blast_reused_fallback();
     public_parity_rules();

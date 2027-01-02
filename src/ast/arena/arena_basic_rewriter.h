@@ -78,6 +78,7 @@ class basic_rewriter : public rewriter_plugin {
     bool final_difference(node_id n) const;
     bool value_leaf(node_id n) const;
     bool ite_values_fit(node_id x, node_id y, unsigned& pairs, bool& shared) const;
+    bool ite_leaves_differ(node_id x, node_id v) const;
     node_id ite_values_eq(node_id x, node_id y);
 public:
     explicit basic_rewriter(rewrite_builder& builder, params_ref const& params = params_ref()): rewriter_plugin(params), b(builder) {}

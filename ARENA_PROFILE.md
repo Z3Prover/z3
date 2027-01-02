@@ -23710,3 +23710,35 @@ Validation: 20 sampled unknowns now agree with legacy (12 unsat, 8 sat, model_va
 new test-z3 fpa case (`fpa2bv bit-blast sat` on fp.sub vs fp.add/fp.neg): old binary
 unknown, new unsat. test-z3 fpa; test-arena arena_fpa_rewriter, arena_theory_plugins,
 arena_rewriter PASS. QF_BVFP archive downloaded (1.0 MB) to C:\smtlib-benchmarks\archives.
+## 2026-12-28 — QF_LIA nec-smt arena-simplify slowdown (ite value trees)
+
+Source: arena @ 43363e026 + this change. Host: local Windows ARM64, Ninja Release, ~70% background CPU load during part of the session (timings below taken when the host was quieter; legacy baselines measured in the same runs).
+
+**Symptom (CoZ3 run-1595 vs run-1594, e7c8b3d4):** QF_LIA arena-simplify ~40% slower; nec-smt accounts for 913 s of the 1,271 s extra time (1,001 files, ~4 s each).
+
+**Root cause:** nec-smt program traces compare a program counter, a shared ite DAG of several hundred nodes over integer values, with constants ((= pc 641)). Legacy ool_rewriter::simplify_eq_ite folds this to false when no leaf equals the constant, regardless of size. Arena's ite_values_fit accepts only up to 4 leaf pairs (2 when shared), so the equality stayed. Arena-simplify then spent ~0.7 s per pass (3 passes in the QF_LIA preamble) and produced a larger DAG that rena_no_expand discarded, while legacy decided the query in its first simplify.
+
+**Change (rena_basic_rewriter.cpp):**
+- ite_leaves_differ: a linear, visited-set walk of the ite DAG (at most 4096 ite nodes) folds (= ite-tree value) to false when every leaf is a value distinct from it. The result is a constant, so sharing does not matter.
+- n-ary and/or: operands of a shared (non-flattened) same-kind junction that are complementary to an outer literal decide the junction.
+- Rejected experiments: (1) a direct port of 	ry_ite_value pushing into value arms, which grew the DAG 10→18 MB and did not decide the query; (2) a transitive nested-junction complement walk, which made per-junction work 5–10x slower without deciding the query.
+
+**Measurements (20 nec-smt files with the largest CoZ3 regression; -st total-time, sum):**
+
+| | arena | legacy |
+|---|---|---|
+| before (prp-56-50 alone) | 2.47 s (rewrite 2.4 s, undecided) | 0.22 s |
+| after (prp-56-50 alone) | 0.76 s (rewrite 0.63 s, decided in pass 1) | 0.21 s |
+| after, 20 files | 21.9 s | 8.2 s |
+
+```
+prp-56-50 arena  before |#########################| 2.47 s
+prp-56-50 arena  after  |########                 | 0.76 s
+prp-56-50 legacy        |##                       | 0.21 s
+```
+
+All 20 results agree with legacy (model_validate=true). 40 QF_BV samples: no mismatches or errors.
+
+**Remaining hotspots:** arena rewriting is still ~0.5 s/file slower than legacy simplify on nec-smt (~30k rewrite steps). convert-jpg2gif/slack differences are solver-search sensitivity to arena normal forms (arena rewrite 3–20 ms), not rewrite cost.
+
+**Validation:** test-arena arena_rewriter (new rena_ite_value_tree_distinct), rewrite_arena, arena_bv_sharing, arena_seq_rewriter, arena_theory_plugins, solve_context_eqs_arena, elim_unconstrained_arena, arena_fpa_rewriter; test-z3 qfbv_default_params, tactic_unused_params — all pass.
