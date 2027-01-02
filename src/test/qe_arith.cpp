@@ -164,6 +164,33 @@ static void test_nested_array_store_elimination() {
     }
 }
 
+// The constraints of a cached branch have to be added for every branch that
+// uses it. Without them, qe treats unsatisfiable branches as satisfiable.
+static void test_issue_12337() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    smt_params params;
+    qe::expr_quant_elim qelim(m, params);
+    for (char const* sort : {"Int", "Real"}) {
+        std::ostringstream formula;
+        formula << "(exists (";
+        for (char const* v : {"a", "b", "c", "d", "e", "f", "g", "h", "i1", "j1", "k1"})
+            formula << "(" << v << " " << sort << ")";
+        formula << ") (and (not (= a 1)) (or (not (= b 1)) (= i 1)) (= b c) (= a d)"
+                << " (or (<= g h) (= c 1)) (or (= f 1) (= g e))"
+                << " (or (not (<= g h)) (= d 1)) (= f i1)"
+                << " (or (= j1 1) (= i1 1)) (not (= k1 1))))";
+        expr_ref fml = parse_fml(m, formula.str().c_str());
+        expr_ref expected = parse_fml(m, "(= i 1)");
+        expr_ref result(m);
+        qelim(m.mk_true(), fml, result);
+        VERIFY(!has_quantifiers(result));
+        smt::context ctx(m, params);
+        ctx.assert_expr(m.mk_not(m.mk_iff(result, expected)));
+        VERIFY(l_false == ctx.check());
+    }
+}
+
 static char const* example1 = "(and (<= x 3.0) (<= (* 3.0 x) y) (<= z y))";
 static char const* example2 = "(and (<= z x) (<= x 3.0) (<= (* 3.0 x) y) (<= z y))";
 static char const* example3 = "(and (<= z x) (<= x 3.0) (< (* 3.0 x) y) (<= z y))";
@@ -723,6 +750,7 @@ void tst_qe_arith() {
     test_nested_array_store_elimination();
     test_issue_6946();
     test_issue_11882();
+    test_issue_12337();
     test_project();
     return;
     check_random_ineqs();
