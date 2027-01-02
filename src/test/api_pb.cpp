@@ -222,5 +222,44 @@ void tst_api_pb() {
         }
     }
 
+    // Regression tests for #12346: PB rounding conflict resolution under sat.euf
+    // must obtain theory antecedents through the top-level extension so EUF
+    // equalities are expanded inside begin_explain/end_explain.
+    {
+        char const* cases[][2] = {
+            {
+                "(set-option :sat.euf true)"
+                "(set-option :sat.pb.resolve rounding)"
+                "(declare-const b0 Bool)"
+                "(declare-const x0 Int)"
+                "(declare-const x1 Int)"
+                "(assert (<= x1 3))"
+                "(assert ((_ pbge 2 2) b0))"
+                "(assert (or (not (>= x0 2)) (not (= x1 3))))"
+                "(assert (= (+ x0 1) x1))"
+                "(assert (<= x0 3))"
+                "(check-sat)",
+                "sat\n"
+            },
+            {
+                "(set-option :sat.euf true)"
+                "(set-option :sat.pb.resolve rounding)"
+                "(declare-const x0 Int)"
+                "(declare-const x1 Int)"
+                "(assert ((_ pbeq 2 1 1 1) (= x0 x1) (>= x0 2) (= (+ x0 1) x1)))"
+                "(check-sat)",
+                "sat\n"
+            },
+        };
+        for (auto const& c : cases) {
+            Z3_config cfg2 = Z3_mk_config();
+            Z3_context ctx2 = Z3_mk_context(cfg2);
+            Z3_del_config(cfg2);
+            std::string actual = Z3_eval_smtlib2_string(ctx2, c[0]);
+            ENSURE(actual == c[1]);
+            Z3_del_context(ctx2);
+        }
+    }
+
     Z3_del_context(ctx);
 }

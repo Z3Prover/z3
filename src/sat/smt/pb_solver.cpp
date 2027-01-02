@@ -1035,8 +1035,13 @@ namespace pb {
                 auto* ext = sat::constraint_base::to_extension(index);
                 if (ext != this) {
                     m_lemma.reset();
-                    ext->get_antecedents(consequent, index, m_lemma, false);
-                    for (literal l : m_lemma) 
+                    s().get_extension()->get_antecedents(consequent, index, m_lemma, false);
+                    if (consequent != sat::null_literal) {
+                        round_to_one(consequent.var());
+                        inc_coeff(consequent, 1);
+                    }
+                    inc_bound(1);
+                    for (literal l : m_lemma)
                         process_antecedent(~l, 1);
                     break;
                 }
